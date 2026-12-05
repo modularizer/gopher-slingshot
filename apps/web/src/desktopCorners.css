@@ -1,0 +1,71 @@
+/* The left rail lives in spare desktop space and never covers the full-screen aim. */
+.desktop-corners {
+  display: none;
+}
+
+@media (min-width: 70rem) and (min-height: 30rem) and (hover: hover) and (pointer: fine) {
+  .desktop-corners {
+    position: fixed;
+    inset-block: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-bottom));
+    inset-inline-start: max(0.75rem, env(safe-area-inset-left));
+    z-index: 12;
+    display: flex;
+    width: 4.25rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .desktop-corners a {
+    display: grid;
+    place-items: center;
+    pointer-events: auto;
+  }
+
+  .desktop-corners a:focus-visible {
+    outline: 2px solid #ffe27b;
+    outline-offset: 3px;
+  }
+
+  .desktop-logo {
+    border-radius: 50%;
+  }
+
+  .desktop-logo img {
+    display: block;
+    width: 4.25rem;
+    height: 4.25rem;
+  }
+
+  .desktop-logo:hover img {
+    filter: brightness(1.12);
+  }
+
+  .desktop-github {
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid #799a8c;
+    border-radius: 0.75rem;
+    background: #17372d;
+    color: #edf9ee;
+  }
+
+  .desktop-github:hover {
+    border-color: #d1eccb;
+    background: #284b3d;
+  }
+
+  #root:has(.desktop-corners) main:has(.room-lobby-landing) {
+    max-width: min(1600px, calc(100% - 11rem));
+  }
+
+  #root:has(.desktop-corners) .animation-studio {
+    max-width: min(1300px, calc(100% - 11rem));
+  }
+
+  #root:has(.round-aim) .desktop-corners,
+  #root:has(.desktop-corners):not(:has(.round-aim)) .home-button {
+    display: none;
+  }
+}

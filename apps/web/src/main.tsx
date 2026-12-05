@@ -17,6 +17,7 @@ import { parsePublicRoom, publicRoomId } from "./publicLobby";
 import { takeLaunch } from "./matchLaunch";
 import { PublicRooms } from "./PublicRooms";
 import { HomeButton } from "./HomeButton";
+import { DesktopCorners } from "./DesktopCorners";
 import "./styles.css";
 import { LaunchSceneProvider } from "./gopher/LaunchScenePicker";
 import { CostumeProvider } from "./gopher/CostumePicker";
@@ -201,6 +202,7 @@ if (!root) throw new Error("Missing application root");
 createRoot(root).render(
   <CostumeProvider>
     <LaunchSceneProvider>
+      {route.screen !== "controller" && <DesktopCorners home={base} />}
       <App />
     </LaunchSceneProvider>
   </CostumeProvider>,
