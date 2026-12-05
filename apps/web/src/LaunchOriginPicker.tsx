@@ -5,6 +5,7 @@ import { lazy, Suspense, useState } from "react";
 import { readDeviceOrigin } from "./deviceOrigin";
 import { coordinateOrigin, resolveCoordinateOrigin } from "./launchOrigins";
 import type { Place } from "./locations";
+import { PlaceOptions } from "./PlaceOptions";
 import "./launchOrigin.css";
 
 const OriginMap = lazy(async () => ({ default: (await import("./OriginMap")).OriginMap }));
@@ -142,6 +143,9 @@ function OriginPresetSummary({
   return <summary aria-label={label}>{compact ? name : label}</summary>;
 }
 
+/** More presets than this are a grouped drop-down rather than a row of buttons. */
+const maxPresetButtons = 12;
+
 function presetName(id: string, measured: Place | undefined, available: readonly Place[]): string {
   return (
     featuredOrigin(id)?.name ??
@@ -187,12 +191,29 @@ export function LaunchOriginPicker({
     <div className="launch-origin-picker">
       <details className="launch-origin-presets">
         <OriginPresetSummary name={originName} compact={compactSummary} />
-        <ChoiceStrip
-          label="Preset locations"
-          value={id}
-          options={available.map(({ id, name }) => ({ id, label: name }))}
-          onChange={changeOrigin}
-        />
+        {available.length > maxPresetButtons ? (
+          <label className="room-destination">
+            <strong>Preset locations</strong>
+            <select
+              value={available.some((place) => place.id === id) ? id : ""}
+              onChange={(event) => {
+                changeOrigin(event.target.value);
+              }}
+            >
+              <option value="" disabled>
+                Choose a starting point
+              </option>
+              <PlaceOptions places={available} />
+            </select>
+          </label>
+        ) : (
+          <ChoiceStrip
+            label="Preset locations"
+            value={id}
+            options={available.map(({ id, name }) => ({ id, label: name }))}
+            onChange={changeOrigin}
+          />
+        )}
       </details>
       <div className="controls">
         {allowDeviceLocation && (

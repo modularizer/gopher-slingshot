@@ -1,39 +1,40 @@
 /** Curated offline locations, grouped into selectable game modes. */
-import type { GeoPoint } from "@gopher/engine";
 import { customDestinationPrefix, customPlaceIds } from "./customPlaces";
+import { placeById } from "./places/catalog";
+import { ancient } from "./places/ancient";
+import { capitals } from "./places/capitals";
+import { castles } from "./places/castles";
+import { stateCapitols } from "./places/capitolsUs";
+import { landmarks } from "./places/landmarks";
+import { landmarksUs } from "./places/landmarksUs";
+import { lakes, mountains, nationalParks } from "./places/nature";
+import { parliaments } from "./places/parliaments";
+import { baseball } from "./places/sportsBaseball";
+import { football } from "./places/sportsFootball";
+import { soccer } from "./places/sportsSoccer";
+import { bridges, towers } from "./places/structures";
+import { beaches, libraries, themeParks, vacations } from "./places/travel";
+import type { Place } from "./places/place";
 
-export interface Place {
+export type { Place } from "./places/place";
+export { groupPlaces, placeById, placeGroups, places } from "./places/catalog";
+
+const idsOf = (...lists: readonly (readonly Place[])[]): string[] =>
+  lists.flatMap((list) => list.map(({ id }) => id));
+
+/** A named collection of places a game can aim at or launch from. */
+export interface Mode {
   id: string;
   name: string;
-  /** City plus state or country, shown beneath the name. */
-  locale?: string;
-  point: GeoPoint;
+  ids: string[];
 }
-const place = (id: string, name: string, locale: string, lat: number, lon: number): Place => ({
-  id,
-  name,
-  locale,
-  point: { latitudeDeg: lat, longitudeDeg: lon, heightMeters: 0 },
-});
-export const places: Place[] = [
-  place("nyc", "New York", "New York, New York", 40.7484, -73.9857),
-  place("paris", "Eiffel Tower", "Paris, France", 48.8584, 2.2945),
-  place("tokyo", "Tokyo Tower", "Tokyo, Japan", 35.6586, 139.7454),
-  place("sydney", "Sydney Opera House", "Sydney, Australia", -33.8568, 151.2153),
-  place("rio", "Christ the Redeemer", "Rio de Janeiro, Brazil", -22.9519, -43.2105),
-  place("rome", "Colosseum", "Rome, Italy", 41.8902, 12.4922),
-  place("cairo", "Great Pyramid", "Giza, Egypt", 29.9792, 31.1342),
-  place("london", "Big Ben", "London, England", 51.5007, -0.1246),
-  place("sf", "Golden Gate Bridge", "San Francisco, California", 37.8199, -122.4783),
-  place("dc", "Washington Monument", "Washington, D.C.", 38.8895, -77.0353),
-  place("la", "Dodger Stadium", "Los Angeles, California", 34.0739, -118.24),
-  place("nyy", "Yankee Stadium", "Bronx, New York", 40.8296, -73.9262),
-  place("chi", "Wrigley Field", "Chicago, Illinois", 41.9484, -87.6553),
-  place("bos", "Fenway Park", "Boston, Massachusetts", 42.3467, -71.0972),
-  place("sea", "T-Mobile Park", "Seattle, Washington", 47.5914, -122.3325),
-];
-export const modes = [
-  { id: "world", name: "Around the World", ids: places.map((p) => p.id) },
+
+export const modes: Mode[] = [
+  {
+    id: "world",
+    name: "Around the World",
+    ids: idsOf(landmarks, landmarksUs, ancient, castles, towers, bridges),
+  },
   {
     id: "wonders",
     name: "World Wonders",
@@ -44,8 +45,28 @@ export const modes = [
     name: "Cities",
     ids: ["nyc", "paris", "tokyo", "sydney", "rio", "rome", "cairo", "london", "sf", "dc"],
   },
-  { id: "usa", name: "United States", ids: ["nyc", "sf", "dc", "la", "nyy", "chi", "bos", "sea"] },
-  { id: "stadiums", name: "Baseball Stadiums", ids: ["la", "nyy", "chi", "bos", "sea"] },
+  {
+    id: "usa",
+    name: "United States",
+    ids: ["nyc", "sf", "dc", "la", "nyy", "chi", "bos", "sea", ...idsOf(landmarksUs)],
+  },
+  { id: "stadiums", name: "Baseball Stadiums", ids: idsOf(baseball) },
+  { id: "football", name: "Football Stadiums", ids: idsOf(football) },
+  { id: "soccer", name: "Soccer Stadiums", ids: idsOf(soccer) },
+  { id: "capitols", name: "State Capitols", ids: idsOf(stateCapitols) },
+  { id: "parliaments", name: "Parliaments and Congresses", ids: ["london", ...idsOf(parliaments)] },
+  { id: "capitals", name: "Capital Cities", ids: idsOf(capitals) },
+  { id: "mountains", name: "Mountains", ids: idsOf(mountains) },
+  { id: "lakes", name: "Lakes", ids: idsOf(lakes) },
+  { id: "beaches", name: "Beaches", ids: idsOf(beaches) },
+  { id: "vacations", name: "Vacation Destinations", ids: idsOf(vacations) },
+  { id: "libraries", name: "University Libraries", ids: idsOf(libraries) },
+  { id: "parks", name: "National Parks", ids: idsOf(nationalParks) },
+  { id: "themeparks", name: "Theme Parks", ids: idsOf(themeParks) },
+  { id: "ancient", name: "Ancient Sites", ids: idsOf(ancient) },
+  { id: "castles", name: "Castles and Palaces", ids: idsOf(castles) },
+  { id: "towers", name: "Towers and Skyscrapers", ids: idsOf(towers) },
+  { id: "bridges", name: "Bridges", ids: idsOf(bridges) },
 ];
 /** "Everyone's locations" games aim every round at one place: the mode id is `each-<place>`. */
 export const eachPrefix = "each-";
@@ -53,13 +74,13 @@ export const eachModeId = (placeId: string): string => eachPrefix + placeId;
 /** The single destination of an everyone's-locations mode, if `modeId` is one. */
 export function eachDestination(modeId: string): string | undefined {
   const id = modeId.startsWith(eachPrefix) ? modeId.slice(eachPrefix.length) : undefined;
-  return places.some((place) => place.id === id) ? id : undefined;
+  return id !== undefined && placeById(id) ? id : undefined;
 }
 /** A location collection, or the one-place collection behind an everyone's-locations mode. */
 export function findMode(modeId: string): { id: string; name: string; ids: string[] } | undefined {
   const known = modes.find(({ id }) => id === modeId);
   if (known) return known;
-  const place = places.find(({ id }) => id === eachDestination(modeId));
+  const place = placeById(eachDestination(modeId) ?? "");
   if (place) return { id: modeId, name: place.name, ids: [place.id] };
   const custom = modeId.startsWith(customDestinationPrefix) && modeId.length <= 4100;
   const ids = custom ? customPlaceIds(modeId.slice(customDestinationPrefix.length)) : [];

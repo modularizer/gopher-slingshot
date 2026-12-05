@@ -1,0 +1,30 @@
+/** Castles and palaces. */
+import { placesFrom } from "./place";
+
+export const castles = placesFrom([
+  ["buckingham-palace", "Buckingham Palace", "London, England", 51.5014, -0.1419],
+  ["tower-of-london", "Tower of London", "London, England", 51.5081, -0.0759],
+  ["windsor-castle", "Windsor Castle", "Windsor, England", 51.4839, -0.6044],
+  ["edinburgh-castle", "Edinburgh Castle", "Edinburgh, Scotland", 55.9486, -3.1999],
+  ["eilean-donan", "Eilean Donan Castle", "Scottish Highlands", 57.2743, -5.5164],
+  ["blarney-castle", "Blarney Castle", "County Cork, Ireland", 51.9291, -8.5707],
+  ["versailles", "Palace of Versailles", "Versailles, France", 48.8049, 2.1204],
+  ["chambord", "Château de Chambord", "Loire Valley, France", 47.6162, 1.517],
+  ["neuschwanstein", "Neuschwanstein Castle", "Bavaria, Germany", 47.5576, 10.7498],
+  ["hohenzollern", "Hohenzollern Castle", "Baden-Württemberg, Germany", 48.3232, 8.9676],
+  ["schonbrunn", "Schönbrunn Palace", "Vienna, Austria", 48.1845, 16.3122],
+  ["prague-castle", "Prague Castle", "Prague, Czechia", 50.0901, 14.4],
+  ["malbork", "Malbork Castle", "Malbork, Poland", 54.0399, 19.0283],
+  ["bran-castle", "Bran Castle", "Brașov County, Romania", 45.515, 25.3672],
+  ["segovia-alcazar", "Alcázar of Segovia", "Segovia, Spain", 40.9529, -4.1318],
+  ["pena-palace", "Pena Palace", "Sintra, Portugal", 38.7876, -9.3906],
+  ["kremlin", "Moscow Kremlin", "Moscow, Russia", 55.752, 37.6175],
+  ["peterhof", "Peterhof Palace", "Saint Petersburg, Russia", 59.8837, 29.9087],
+  ["topkapi", "Topkapı Palace", "Istanbul, Türkiye", 41.0115, 28.9834],
+  ["amer-fort", "Amer Fort", "Jaipur, India", 26.9855, 75.8513],
+  ["mysore-palace", "Mysore Palace", "Mysuru, India", 12.3052, 76.6552],
+  ["himeji-castle", "Himeji Castle", "Himeji, Japan", 34.8394, 134.6939],
+  ["osaka-castle", "Osaka Castle", "Osaka, Japan", 34.6873, 135.5262],
+  ["frontenac", "Château Frontenac", "Québec City, Canada", 46.8119, -71.2051],
+  ["hearst-castle", "Hearst Castle", "San Simeon, California", 35.6852, -121.1681],
+]);

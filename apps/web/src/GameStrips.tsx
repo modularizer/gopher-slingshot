@@ -1,5 +1,7 @@
 /** The lobby's game choices: where shots start, what they aim at, and how many rounds. */
 import { ChoiceStrip } from "./ChoiceStrip";
+import { places } from "./locations";
+import { PlaceOptions } from "./PlaceOptions";
 import {
   defaultDestination,
   destinations,
@@ -52,11 +54,7 @@ function TargetStrip({ game, onGame }: { game: Game; onGame: (game: Game) => voi
             onGame({ origins: "each", targets: event.target.value });
           }}
         >
-          {destinations.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
+          <PlaceOptions places={places} />
         </select>
       </label>
     );
@@ -66,14 +64,21 @@ function TargetStrip({ game, onGame }: { game: Game; onGame: (game: Game) => voi
     ? [...named, { id: game.targets, label: "Custom places" }]
     : named;
   return (
-    <ChoiceStrip
-      label="Shoot at"
-      value={game.targets}
-      options={options}
-      onChange={(targets) => {
-        onGame({ ...game, targets });
-      }}
-    />
+    <label className="room-destination">
+      <strong>Shoot at</strong>
+      <select
+        value={game.targets}
+        onChange={(event) => {
+          onGame({ ...game, targets: event.target.value });
+        }}
+      >
+        {options.map(({ id, label }) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

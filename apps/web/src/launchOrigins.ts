@@ -7,7 +7,7 @@ import {
   customPlacePrefix,
   resolveCustomPlace,
 } from "./customPlaces";
-import { places, type Place } from "./locations";
+import { placeById, type Place } from "./locations";
 
 export type CoordinateSource = "gps" | "virtual";
 const coordinateId =
@@ -51,10 +51,7 @@ function resolveCustomOrigin(id: string): Place | undefined {
 
 export function resolveOrigin(id: string): Place | undefined {
   return (
-    places.find((place) => place.id === id) ??
-    featuredOrigin(id) ??
-    resolveCoordinateOrigin(id) ??
-    resolveCustomOrigin(id)
+    placeById(id) ?? featuredOrigin(id) ?? resolveCoordinateOrigin(id) ?? resolveCustomOrigin(id)
   );
 }
 

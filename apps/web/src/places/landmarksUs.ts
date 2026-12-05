@@ -1,0 +1,31 @@
+/** Famous landmarks in the United States. */
+import { placesFrom } from "./place";
+
+export const landmarksUs = placesFrom([
+  ["statue-of-liberty", "Statue of Liberty", "New York, New York", 40.6892, -74.0445],
+  ["ellis-island", "Ellis Island", "New York, New York", 40.6995, -74.0396],
+  ["rockefeller-center", "Rockefeller Center", "New York, New York", 40.7587, -73.9787],
+  ["lincoln-memorial", "Lincoln Memorial", "Washington, D.C.", 38.8893, -77.0502],
+  ["white-house", "White House", "Washington, D.C.", 38.8977, -77.0365],
+  ["mount-vernon", "Mount Vernon", "Virginia", 38.7076, -77.0861],
+  ["liberty-bell", "Liberty Bell", "Philadelphia, Pennsylvania", 39.9496, -75.1503],
+  ["independence-hall", "Independence Hall", "Philadelphia, Pennsylvania", 39.9489, -75.15],
+  ["cloud-gate", "Cloud Gate", "Chicago, Illinois", 41.8827, -87.6233],
+  ["mount-rushmore", "Mount Rushmore", "South Dakota", 43.8791, -103.4591],
+  ["gateway-arch", "Gateway Arch", "St. Louis, Missouri", 38.6247, -90.1848],
+  ["space-needle", "Space Needle", "Seattle, Washington", 47.6205, -122.3493],
+  ["pike-place", "Pike Place Market", "Seattle, Washington", 47.6097, -122.3425],
+  ["alcatraz", "Alcatraz Island", "San Francisco, California", 37.8267, -122.423],
+  ["lombard-street", "Lombard Street", "San Francisco, California", 37.8021, -122.4187],
+  ["hollywood-sign", "Hollywood Sign", "Los Angeles, California", 34.1341, -118.3215],
+  ["hoover-dam", "Hoover Dam", "Nevada and Arizona", 36.0161, -114.7377],
+  ["vegas-sign", "Welcome to Las Vegas Sign", "Las Vegas, Nevada", 36.082, -115.1728],
+  ["monument-valley", "Monument Valley", "Utah and Arizona", 36.998, -110.0985],
+  ["alamo", "The Alamo", "San Antonio, Texas", 29.426, -98.4861],
+  ["jackson-square", "Jackson Square", "New Orleans, Louisiana", 29.9574, -90.0629],
+  ["graceland", "Graceland", "Memphis, Tennessee", 35.0456, -90.026],
+  ["kennedy-space-center", "Kennedy Space Center", "Florida", 28.5729, -80.649],
+  ["biltmore", "Biltmore Estate", "Asheville, North Carolina", 35.5405, -82.552],
+  ["uss-arizona", "USS Arizona Memorial", "Honolulu, Hawaii", 21.3649, -157.95],
+  ["diamond-head", "Diamond Head", "Honolulu, Hawaii", 21.262, -157.8059],
+]);
