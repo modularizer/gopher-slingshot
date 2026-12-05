@@ -111,6 +111,7 @@ export function mountStage(
   const arrival = createReplayArrivalPhoto(
     initial.reducedMotion ? undefined : initial.presentation?.arrival,
     initial.presentation?.arrivalRadius,
+    initial.presentation?.arrivalTerrain,
   );
   const showArrival = reportArrivalCredit(canvas);
   let hasPainted = false;

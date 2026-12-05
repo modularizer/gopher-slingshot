@@ -1,6 +1,7 @@
 /** Near-camera choreography only. Geographic motion is rendered by the engine replay separately. */
 import type { GeoPoint } from "@gopher/engine";
 import type { CinematicOptions } from "./cinematicFlight";
+import type { WildTerrain } from "./wildLandingTerrain";
 import type { LaunchSceneId } from "./launchScenes";
 
 export interface LaunchPresentation {
@@ -12,6 +13,7 @@ export interface LaunchPresentation {
   cinematic?: CinematicOptions;
   arrival?: GeoPoint;
   arrivalRadius?: number;
+  arrivalTerrain?: WildTerrain;
 }
 export interface ExitPose {
   lift: number;

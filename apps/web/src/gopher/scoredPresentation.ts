@@ -1,6 +1,7 @@
 /** Let the game film follow the same landed flight that the scored globe displays. */
 import { surfaceDistanceMeters, type PhysicalResult } from "@gopher/engine";
 import { arrivalSearchRadius } from "../photoProviderChoice.mjs";
+import { wildLandingTerrain } from "./wildLandingTerrain";
 import { scoredFlightTrack } from "./engineFlightTrack";
 import type { LaunchPresentation } from "./launchPresentation";
 
@@ -15,6 +16,7 @@ export function scoredPresentation(
     ...launch,
     cinematic: { impact: "ground", angle: "Auto", ...(track ? { track } : {}) },
     arrival: result.landing,
+    arrivalTerrain: wildLandingTerrain(result.landing, result.impact?.surface),
     arrivalRadius: arrivalSearchRadius(surfaceDistanceMeters(result.start, result.landing)),
   };
 }

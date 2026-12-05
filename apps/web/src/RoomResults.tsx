@@ -7,6 +7,7 @@ import { ResultsPodium } from "./ResultsPodium";
 import { roomPodium } from "./podiumResults";
 import { ReviewRoundLabel, ShotScoreCard } from "./ShotScoreCard";
 import { LandingPhoto } from "./MapillarySettings";
+import { nearbyLandingRadius } from "./gopher/wildLandingBackdrop";
 import { gamePhoto, photoPoint } from "./mapillaryPhotos";
 import { resultFacts } from "./shotFacts";
 import { LaunchPreview } from "./gopher/LaunchPreview";
@@ -93,10 +94,19 @@ function useReviewFlow({ state, onReviewReady }: RoomRoundProps, hasReplay: bool
 
 function useArrivalSearch(replay: ReturnType<typeof useRoomReplay>): void {
   useEffect(() => {
-    if (!replay?.arrival || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (
+      !replay?.arrival ||
+      replay.arrivalTerrain === "ocean" ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
     // Start looking as soon as the scored shot is known, while the replay canvas loads.
     // The canvas will share this lookup, not make a second provider request.
-    void gamePhoto(photoPoint(replay.arrival), true, replay.arrivalRadius ?? 50);
+    void gamePhoto(
+      photoPoint(replay.arrival),
+      true,
+      nearbyLandingRadius(replay.arrivalRadius ?? 50, replay.arrivalTerrain),
+    );
   }, [replay]);
 }
 

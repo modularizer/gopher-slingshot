@@ -15,45 +15,39 @@ import { photoNorthU, rotationForNorthU } from "../panoramaNorth";
 import { fade } from "./cinematicFlight";
 import { landingPhotoSurface } from "./landingPhotoSurface";
 import type { LandingPhotoFrame } from "./landingPhotoFrame";
+import {
+  nearbyLandingRadius,
+  wildLandingBackdrop,
+  type WildLandingBackdrop,
+} from "./wildLandingBackdrop";
+import type { WildTerrain } from "./wildLandingTerrain";
 
-export interface ReplayPhotoCredit {
+interface RealPhotoCredit {
+  kind: "photo";
   photo: ScenePhoto;
   distance: number;
   reportUrl?: string;
 }
+type TerrainCredit = { kind: "terrain"; backdrop: WildLandingBackdrop };
+export type ReplayPhotoCredit = RealPhotoCredit | TerrainCredit;
+
 const districtName = "authored arrival scenery";
 export { districtName };
 
-async function loadPhoto(point: GeoPoint, radius: number, signal: AbortSignal) {
-  const loaded = await arrivalAsset(photoPoint(point), radius, signal);
-  if (!loaded) return;
-  const northU = photoNorthU(loaded.photo);
-  if (northU === undefined) return;
-  signal.throwIfAborted();
-  const image = await createImageBitmap(
-    loaded.canvas ?? (await (await panoramaApi()).photoBytes(loaded.photo, signal)),
-    { imageOrientation: "flipY" },
-  );
-  if (signal.aborted || image.width < 900 || Math.abs(image.width / image.height - 2) > 0.035) {
-    image.close();
-    return;
-  }
+function prepareSurface(
+  image: ImageBitmap,
+  credit: ReplayPhotoCredit,
+  northU: number,
+  height?: number,
+) {
   const texture = new Texture(image);
   texture.flipY = false;
   texture.colorSpace = SRGBColorSpace;
   texture.needsUpdate = true;
-  const surface = landingPhotoSurface(
-    texture,
-    rotationForNorthU(northU),
-    loaded.photo.captureHeight,
-  );
+  const surface = landingPhotoSurface(texture, rotationForNorthU(northU), height);
   return {
     surface,
-    credit: {
-      photo: loaded.photo,
-      distance: loaded.distance,
-      ...(loaded.reportUrl ? { reportUrl: loaded.reportUrl } : {}),
-    },
+    credit,
     dispose(): void {
       surface.dispose();
       texture.dispose();
@@ -62,21 +56,115 @@ async function loadPhoto(point: GeoPoint, radius: number, signal: AbortSignal) {
   };
 }
 
-export function createReplayArrivalPhoto(point: GeoPoint | undefined, radius = 50) {
+async function checkedImage(input: Blob | HTMLCanvasElement, signal: AbortSignal) {
+  const image = await createImageBitmap(input, { imageOrientation: "flipY" });
+  if (signal.aborted || image.width < 900 || Math.abs(image.width / image.height - 2) > 0.035) {
+    image.close();
+    return undefined;
+  }
+  return image;
+}
+
+async function loadPhoto(point: GeoPoint, radius: number, signal: AbortSignal) {
+  const loaded = await arrivalAsset(photoPoint(point), radius, signal);
+  if (!loaded) return;
+  const northU = photoNorthU(loaded.photo);
+  if (northU === undefined) return;
+  signal.throwIfAborted();
+  const image = await checkedImage(
+    loaded.canvas ?? (await (await panoramaApi()).photoBytes(loaded.photo, signal)),
+    signal,
+  );
+  if (!image) return;
+  return prepareSurface(
+    image,
+    {
+      kind: "photo",
+      photo: loaded.photo,
+      distance: loaded.distance,
+      ...(loaded.reportUrl ? { reportUrl: loaded.reportUrl } : {}),
+    },
+    northU,
+    loaded.photo.captureHeight,
+  );
+}
+
+async function loadWildScene(point: GeoPoint, terrain: WildTerrain, signal: AbortSignal) {
+  const backdrop = wildLandingBackdrop(terrain, point);
+  const response = await fetch(backdrop.href, { signal, priority: "low" });
+  if (!response.ok) throw new Error("Terrain panorama unavailable.");
+  const image = await checkedImage(await response.blob(), signal);
+  return image ? prepareSurface(image, { kind: "terrain", backdrop }, 0.25) : undefined;
+}
+
+type Prepared = ReturnType<typeof prepareSurface>;
+
+function prepareArrival(
+  point: GeoPoint | undefined,
+  radius: number,
+  terrain: WildTerrain | undefined,
+) {
   const lifetime = new AbortController();
   const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(8500)]);
-  let ready: Awaited<ReturnType<typeof loadPhoto>>;
-  if (point)
-    void loadPhoto(point, radius, signal)
+  const photoDeadline = new AbortController();
+  let exact: Prepared | undefined;
+  let fallback: Prepared | undefined;
+  let lookingForPhoto = Boolean(point && terrain !== "ocean");
+
+  function keep(value: Prepared | undefined, kind: "exact" | "fallback"): void {
+    if (lifetime.signal.aborted) value?.dispose();
+    else if (kind === "exact") exact = value;
+    else fallback = value;
+  }
+
+  function quiet(error: unknown): void {
+    if (!signal.aborted && !photoDeadline.signal.aborted)
+      console.debug("Arrival imagery unavailable.", error);
+  }
+
+  if (point && terrain)
+    void loadWildScene(point, terrain, signal).then((value) => {
+      keep(value, "fallback");
+    }, quiet);
+  if (point && lookingForPhoto)
+    void loadPhoto(
+      point,
+      nearbyLandingRadius(radius, terrain),
+      AbortSignal.any([signal, photoDeadline.signal]),
+    )
       .then((value) => {
-        if (lifetime.signal.aborted) {
-          value?.dispose();
-          return;
-        }
-        ready = value;
-      })
-      .catch(() => {});
-  let active = false;
+        keep(value, "exact");
+      }, quiet)
+      .finally(() => {
+        lookingForPhoto = false;
+      });
+
+  return {
+    pick(amount: number): Prepared | undefined {
+      if (exact) return exact;
+      if (lookingForPhoto && amount < 0.27) return undefined;
+      if (fallback) photoDeadline.abort();
+      return fallback;
+    },
+    closePhotoSearch: () => {
+      photoDeadline.abort();
+    },
+    dispose(): void {
+      lifetime.abort();
+      exact?.dispose();
+      fallback?.dispose();
+    },
+  };
+}
+
+/** Use a ready local panorama before the crash; otherwise blend in the terrain match once. */
+export function createReplayArrivalPhoto(
+  point: GeoPoint | undefined,
+  radius = 50,
+  terrain?: WildTerrain,
+) {
+  const candidates = prepareArrival(point, radius, terrain);
+  let active: Prepared | undefined;
   const district = sceneryFade();
   function paint(
     scene: Scene,
@@ -85,22 +173,22 @@ export function createReplayArrivalPhoto(point: GeoPoint | undefined, radius = 5
     rider: Vector3,
   ): ReplayPhotoCredit | undefined {
     if (frame.amount <= 0) {
-      ready?.surface.remove();
+      active?.surface.remove();
       district(scene, 0);
-      active = false;
+      active = undefined;
       return undefined;
     }
-    if (!ready || (!active && !frame.mayBegin)) return undefined;
-    active = true;
-    ready.surface.paint(scene, camera, frame.amount, rider, frame.anchor);
+    if (!active && frame.mayBegin) active = candidates.pick(frame.amount);
+    if (!active && !frame.mayBegin) candidates.closePhotoSearch();
+    if (!active) return undefined;
+    active.surface.paint(scene, camera, frame.amount, rider, frame.anchor, terrain === "ocean");
     district(scene, frame.amount);
-    return ready.credit;
+    return active.credit;
   }
   return {
     paint,
-    dispose(): void {
-      lifetime.abort();
-      ready?.dispose();
+    dispose() {
+      candidates.dispose();
     },
   };
 }
@@ -144,8 +232,10 @@ export function reportArrivalCredit(canvas: HTMLCanvasElement) {
   ): void => {
     if (credit === previous) return;
     previous = credit;
-    if (credit) canvas.dataset.arrivalPhoto = credit.photo.id;
+    if (credit?.kind === "photo") canvas.dataset.arrivalPhoto = credit.photo.id;
     else delete canvas.dataset.arrivalPhoto;
+    if (credit?.kind === "terrain") canvas.dataset.arrivalTerrain = credit.backdrop.terrain;
+    else delete canvas.dataset.arrivalTerrain;
     show?.(credit);
   };
 }

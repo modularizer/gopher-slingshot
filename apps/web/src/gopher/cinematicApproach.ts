@@ -22,6 +22,8 @@ import {
 } from "three";
 import { cinemaRandom, fade, type CinematicRoute } from "./cinematicFlight";
 import { districtName } from "./replayArrivalPhoto";
+import type { WildTerrain } from "./wildLandingTerrain";
+import { oceanLandingImpact } from "./oceanLandingImpact";
 import { impactDust } from "./cinematicImpactDust";
 
 function material(color: number): MeshStandardMaterial {
@@ -193,6 +195,32 @@ function destination(scene: Scene, route: CinematicRoute): Group {
   return root;
 }
 
+const terrainColor: Record<WildTerrain, number> = {
+  ocean: 0x336c84,
+  forest: 0x4f6152,
+  dry: 0xa08161,
+  open: 0x7d884f,
+  mountain: 0x746e65,
+  snow: 0xb6c5c9,
+};
+
+function naturalSurface(scene: Scene, route: CinematicRoute, terrain: WildTerrain): Group {
+  const root = new Group();
+  const at = route.touchdown;
+  const ground = piece(
+    root,
+    new CircleGeometry(97, 48),
+    material(terrainColor[terrain]),
+    at.x,
+    0,
+    at.z,
+  );
+  ground.rotation.x = -Math.PI / 2;
+  root.visible = false;
+  scene.add(root);
+  return root;
+}
+
 function climbGrove(scene: Scene, route: CinematicRoute): Group | undefined {
   if (route.passes.treetops === undefined) return;
   const root = new Group();
@@ -222,13 +250,16 @@ function passSeconds(route: CinematicRoute, pathTime: number | undefined): numbe
 }
 
 /** Keep close passes readable in film time even when the physical source crosses a layer quickly. */
-export function cinematicApproach(scene: Scene, route: CinematicRoute) {
-  const district = destination(scene, route);
+export function cinematicApproach(scene: Scene, route: CinematicRoute, terrain?: WildTerrain) {
+  const district = terrain ? naturalSurface(scene, route, terrain) : destination(scene, route);
   district.name = districtName;
   const commuter = route.passes.plane === undefined ? undefined : plane(scene);
   const flock = route.passes.birds === undefined ? [] : birds(scene);
   const grove = climbGrove(scene, route);
-  const dust = impactDust(scene, route.touchdown);
+  const impact =
+    terrain === "ocean"
+      ? oceanLandingImpact(scene, route.touchdown)
+      : impactDust(scene, route.touchdown);
   const planeAt = passSeconds(route, route.passes.plane);
   const birdsAt = passSeconds(route, route.passes.birds);
   const treesAt = passSeconds(route, route.passes.treetops);
@@ -286,6 +317,6 @@ export function cinematicApproach(scene: Scene, route: CinematicRoute) {
       if (commuter) commuter.visible = false;
       for (const { bird } of flock) bird.visible = false;
     }
-    dust(seconds);
+    impact(seconds);
   };
 }

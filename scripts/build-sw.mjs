@@ -72,6 +72,7 @@ for (const scene of ["forest", "street", "empire", "summit"]) {
 }
 // The install must not bypass the turntable's network budget.
 const deferredArt = (name) =>
+  name.startsWith("landing-scenes/") ||
   name.startsWith("wardrobe-posters/") ||
   name.startsWith("wardrobe-starter/") ||
   (name.startsWith("gopher/") && name.endsWith(".glb")) ||
@@ -139,7 +140,7 @@ self.addEventListener("fetch", (event) => {
     if (installed) return installed;
     const response = await fetch(request);
     const inFolder = (folder) => url.pathname.startsWith(new URL(folder, self.registration.scope).pathname);
-    const deferredArt = inFolder("./wardrobe-posters/") || inFolder("./wardrobe-starter/") ||
+    const deferredArt = inFolder("./landing-scenes/") || inFolder("./wardrobe-posters/") || inFolder("./wardrobe-starter/") ||
       (inFolder("./gopher/") && url.pathname.endsWith(".glb")) ||
       (inFolder("./mapillary-scenes/") && url.pathname.endsWith(".webp")) ||
       (inFolder("./launch-scenes/") && url.pathname.endsWith("-360.webp"));

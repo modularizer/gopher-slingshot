@@ -31,6 +31,7 @@ import {
 import { createNeonTrail } from "./cinematicTrail";
 import { cinematicEarth, type GeographicFlight } from "./cinematicEarth";
 import { cinematicWeather } from "./cinematicWeather";
+import type { WildTerrain } from "./wildLandingTerrain";
 import type { GopherModel } from "./gopherModel";
 
 export interface CinematicHandoff {
@@ -172,7 +173,7 @@ function disposableScene(scene: Scene): void {
 export function createCinematicReplay(
   gopher: GopherModel,
   handoff: CinematicHandoff,
-  input: GeographicFlight,
+  input: GeographicFlight & { arrivalTerrain?: WildTerrain },
   cameraFov: number,
   launchScene: Scene,
   launcherRoot: Object3D,
@@ -201,7 +202,8 @@ export function createCinematicReplay(
   scene.add(ambient, sky, key, rim);
   const earth = route.apexHeight >= 4.5 ? cinematicEarth(scene, input) : undefined;
   const weather = cinematicWeather(scene, route);
-  const approach = cinematicApproach(scene, route);
+  const water = input.arrivalTerrain === "ocean";
+  const approach = cinematicApproach(scene, route, input.arrivalTerrain);
   const shoot = cinematographer(handoff, cameraFov);
   const tangent = new Vector3();
   const pastTangent = new Vector3();
@@ -217,6 +219,9 @@ export function createCinematicReplay(
       const frame = route.frame(seconds);
       const pathTime = frame.time;
       route.sample(pathTime, gopher.root.position, tangent);
+      if (water)
+        gopher.root.position.y -=
+          0.35 * fade(cinematicContactSeconds, cinematicContactSeconds + 0.5, pathTime);
       if (seconds > 0.001) {
         const sample = sampleAction(pathTime);
         const hover = frame.hovering

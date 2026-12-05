@@ -83,6 +83,7 @@ export function landingPhotoSurface(
       amount: number,
       rider: Vector3,
       anchor?: LandingPhotoAnchor,
+      water = false,
     ): void {
       if (dome.parent !== scene) scene.add(dome);
       dome.material.opacity = amount;
@@ -95,7 +96,7 @@ export function landingPhotoSurface(
         floor.mesh.rotation.y = dome.rotation.y;
         floor.uniforms.opacity.value = amount;
         if (floor.mesh.parent !== scene) scene.add(floor.mesh);
-        paintShadow(scene, rider, anchor, amount);
+        if (!water) paintShadow(scene, rider, anchor, amount);
       } else dome.position.copy(camera.position);
     },
     remove(): void {

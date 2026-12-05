@@ -179,6 +179,10 @@ function ReplayCredit({
   arrival: ReplayPhotoCredit | undefined;
   launch: ScenePhoto | undefined;
 }): React.JSX.Element {
+  if (arrival?.kind === "terrain")
+    return (
+      <small className="mapillary-credit">{arrival.backdrop.label} · representative terrain</small>
+    );
   return (
     <PhotoCredit
       photo={arrival?.photo ?? launch}

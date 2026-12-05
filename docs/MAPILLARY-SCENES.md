@@ -106,3 +106,12 @@ rather than switching after the crash. Photography is scenery only. Its
 position, projected floor and pictured objects never affect the simulated
 impact, and pictured buildings are not collision geometry. The attribution
 includes the photo's distance from the scored landing.
+
+If no usable nearby photo is ready when the final approach begins, the replay
+uses one of the representative terrain panoramas, not a distant street.
+For land, a real photo still takes priority within the shot's error bound
+and at most 850 m from the landing. Ocean landings do not query street
+imagery. They use an open-water panorama with a splash at the original
+impact point. Terrain panoramas are labeled as representative, not as the
+exact photographed place. None of these choices changes the result,
+trajectory, or replay duration.
