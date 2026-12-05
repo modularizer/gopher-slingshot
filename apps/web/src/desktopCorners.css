@@ -69,3 +69,23 @@
     display: none;
   }
 }
+
+.desktop-corner-foot {
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+}
+
+.desktop-build-date {
+  display: none;
+  color: #b8cfc4;
+  font-size: 0.625rem;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+}
+
+#root:has(.room-lobby-landing) .desktop-build-date {
+  display: grid;
+  pointer-events: auto;
+}

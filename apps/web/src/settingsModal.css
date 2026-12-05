@@ -56,3 +56,10 @@
     background: #1c3a2f;
   }
 }
+
+.settings-build-date {
+  display: block;
+  margin-top: 0.2rem;
+  color: #b8cfc4;
+  font-size: 0.75rem;
+}

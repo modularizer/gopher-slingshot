@@ -1,4 +1,5 @@
 /** Static build configuration for GitHub Pages project subpath. */
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -17,8 +18,33 @@ const https =
     ? { key: readFileSync(certificate("key.pem")), cert: readFileSync(certificate("cert.pem")) }
     : undefined;
 
+/** Read the bundled commit, not the date the browser opened or cached the game. */
+function buildVersion(): { revision: string | null; updatedAt: string } {
+  try {
+    const [revision, updatedAt] = execFileSync("git", ["show", "-s", "--format=%H%n%cI", "HEAD"], {
+      cwd: fileURLToPath(new URL(".", import.meta.url)),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    })
+      .trim()
+      .split("\n");
+    if (
+      revision &&
+      updatedAt &&
+      /^[0-9a-f]{40,64}$/.test(revision) &&
+      Number.isFinite(Date.parse(updatedAt))
+    ) {
+      return { revision, updatedAt };
+    }
+  } catch {
+    // Source archives can still be built without a Git checkout.
+  }
+  return { revision: null, updatedAt: new Date().toISOString() };
+}
+
 export default defineConfig({
   base: process.env.GITHUB_PAGES === "true" ? "/gopher-slingshot/" : "/",
+  define: { __GOPHER_BUILD__: JSON.stringify(buildVersion()) },
   build: { outDir: "dist", emptyOutDir: true },
   server: { allowedHosts, ...(https && { https }) },
   preview: { allowedHosts, ...(https && { https }) },

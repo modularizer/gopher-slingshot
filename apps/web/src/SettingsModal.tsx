@@ -1,5 +1,6 @@
 /** One settings icon + modal, used by the room lobby. */
 import { useContext, useId, useRef, useState, type ReactNode } from "react";
+import { BuildVersion } from "./BuildVersion";
 import { SettingsExtras } from "./settingsExtras";
 import "./settingsModal.css";
 
@@ -48,7 +49,10 @@ export function SettingsModal({ children }: { children: ReactNode }): React.JSX.
         }}
       >
         <header>
-          <h3 id={title}>Settings</h3>
+          <div>
+            <h3 id={title}>Settings</h3>
+            <BuildVersion />
+          </div>
           <button
             type="button"
             className="secondary"
