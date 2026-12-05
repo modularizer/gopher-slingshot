@@ -27,7 +27,6 @@ const compassChoices: readonly { id: CompassCode; label: string }[] = [
 ];
 
 const originHints: Record<string, string> = {
-  me: "Everyone shoots from where they are.",
   cities: "Famous city spots, one per round.",
   each: "One round per player's location, all at one place.",
 };
@@ -132,7 +131,9 @@ export function RoomBuilder({ base }: { base: string }): React.JSX.Element {
             change({ ...game, origins, targets: targetsFor(origins, game.targets) });
           }}
         />
-        <p className="muted room-builder-hint">{originHints[game.origins]}</p>
+        {originHints[game.origins] && (
+          <p className="muted room-builder-hint">{originHints[game.origins]}</p>
+        )}
         <div className="room-builder-pair">
           <TargetPicker game={game} onGame={change} />
           <RoundsPicker game={game} onGame={change} />
