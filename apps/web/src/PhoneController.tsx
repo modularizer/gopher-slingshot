@@ -106,9 +106,11 @@ function PhoneLocation({ sendOrigin }: { sendOrigin: (id: string) => void }): Re
 export default function PhoneController({
   token,
   code,
+  allowLocation,
 }: {
   token: string;
   code: string;
+  allowLocation: boolean;
 }): React.JSX.Element {
   const [{ heading, elevation, power }, setAim] = useState<ControllerAim>(initial);
   const last = useRef(initial);
@@ -179,10 +181,12 @@ export default function PhoneController({
         <p className="phone-motion-message" role="status">
           {aim.status}
         </p>
-        <details>
-          <summary>Launch location</summary>
-          <PhoneLocation sendOrigin={sendOrigin} />
-        </details>
+        {allowLocation && (
+          <details>
+            <summary>Launch location</summary>
+            <PhoneLocation sendOrigin={sendOrigin} />
+          </details>
+        )}
       </section>
       <p>For flight, pull sets the requested distance. The room screen shows miles.</p>
       <a className="phone-room-return" href={roomPath(import.meta.env.BASE_URL, code)}>

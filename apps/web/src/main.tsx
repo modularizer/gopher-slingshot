@@ -2,6 +2,7 @@
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { Multiplayer } from "./Multiplayer";
+import { usesDeviceOrigin } from "./lobbyDevicePolicy";
 import { PhoneControllerProvider } from "./PhoneControllerSession";
 import { newCode } from "./peer";
 import { setRoomStartingMode } from "./CompassToggle";
@@ -94,7 +95,11 @@ function App(): React.JSX.Element {
           </main>
         }
       >
-        <PhoneController token={route.token} code={route.code} />
+        <PhoneController
+          token={route.token}
+          code={route.code}
+          allowLocation={usesDeviceOrigin(route.originSet ?? "")}
+        />
       </Suspense>
     );
   if (route.screen === "studio") return <StudioPage />;

@@ -60,7 +60,7 @@ export function CalibrationDialog({
 }): React.JSX.Element {
   const dialog = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState<Step>(() => urlCalibrationStep() ?? "sensor");
-  // Ask for the phone's location the moment calibration opens, not when a button is pressed.
+  // Calibration reuses a lobby fix when available rather than reopening a permission prompt.
   const where = useAutoLocation();
   // The open step is kept in the address; closing the screen removes it.
   useEffect(() => {

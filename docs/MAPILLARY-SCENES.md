@@ -19,6 +19,23 @@ that use the player's own camera don't warm a background they won't show.
 The default scene is included in the offline install; the other backgrounds
 are cached as they are warmed or used.
 
+## Location and camera setup in the lobby
+
+The lobby offers a location request only for `/me/` and `/each/`. Preset and
+custom-set games do not request location. A mobile device with motion-sensor
+support can also opt into a rear camera in these two modes. The camera is
+requested only once a valid orientation reading arrives, and never requests a
+microphone. The video track stays disabled until a
+round or calibration actually needs it. Refusing camera access leaves the
+panorama and manual controls available.
+
+A device fix warms a single nearby Esri calibration viewport at the initial
+zoom using HTTP caching, not a persistent tile download. Where live Mapillary
+lookup is enabled, the lobby also checks for a nearby spherical panorama;
+bundled and saved images work without live access. The resulting launch
+photo is reused in the tab if the camera is unavailable. No Google tiles are
+requested by this warmup.
+
 ## Online lookup
 
 Live lookup is on by default when the build has a `VITE_MAPILLARY_TOKEN`

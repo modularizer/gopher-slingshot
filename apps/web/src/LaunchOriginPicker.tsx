@@ -14,6 +14,7 @@ interface Props {
   onChange: (id: string) => void;
   sharing?: "room" | "shot" | undefined;
   compactSummary?: boolean;
+  allowDeviceLocation?: boolean;
 }
 
 function coordinates(id: string): { lat: string; lon: string; height: string } {
@@ -145,6 +146,7 @@ export function LaunchOriginPicker({
   onChange,
   sharing,
   compactSummary,
+  allowDeviceLocation = true,
 }: Props): React.JSX.Element {
   const measured = resolveCoordinateOrigin(id);
   const [editing, setEditing] = useState(false);
@@ -182,14 +184,16 @@ export function LaunchOriginPicker({
         />
       </details>
       <div className="controls">
-        <button
-          type="button"
-          className="secondary"
-          disabled={pending}
-          onClick={() => void useDevice()}
-        >
-          Use current location
-        </button>
+        {allowDeviceLocation && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={pending}
+            onClick={() => void useDevice()}
+          >
+            Use current location
+          </button>
+        )}
         <button
           type="button"
           className="secondary"

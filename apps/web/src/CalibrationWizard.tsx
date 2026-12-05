@@ -15,6 +15,7 @@ import {
   type useAutoLocation,
   type WizardStep,
 } from "./calibrationSession";
+import { calibrationStartZoom } from "./lobbyLocationImagery";
 import { useCameraFeed } from "./useCameraFeed";
 
 type Session = ReturnType<typeof useCalibrationSession>;
@@ -86,7 +87,7 @@ function MapStage({ session, where }: { session: Session; where: Where }): React
     <CalibrationMap
       key={located ? "located" : "world"}
       start={centre ?? { latitudeDeg: 20, longitudeDeg: 0 }}
-      startZoom={centre ? 18 : 3}
+      startZoom={centre ? calibrationStartZoom : 3}
       markers={markersFor(session)}
       doubleTap={placing}
       onTap={placing ? setStand : session.setPending}
@@ -121,11 +122,6 @@ function PlaceStep({ session, where }: { session: Session; where: Where }): Reac
       <p>Double-tap the map where you are.</p>
       {where.note && <p role="status">{where.note}</p>}
       <MapStage session={session} where={where} />
-      {!where.point && (
-        <button type="button" className="secondary" onClick={where.find}>
-          Try location again
-        </button>
-      )}
       <Nav
         session={session}
         next={() => {

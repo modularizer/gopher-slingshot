@@ -33,6 +33,7 @@ interface Props {
   onStart: () => void;
   personalOrigin?: string | undefined;
   personalCamera?: boolean | undefined;
+  deviceSetup?: React.ReactNode;
   onWardrobeSettled?: ((full: boolean) => void) | undefined;
 }
 function PublicProgress({ state }: { state: RoomState }): React.JSX.Element | null {
@@ -172,6 +173,7 @@ export function RoomLobby(props: Props): React.JSX.Element {
         <RoomNameEditor name={props.name} current={shownName(me)} onSave={props.onName} />
         <RoomRoster state={state} localId={me?.id} />
         {sharing && <p className="muted room-lobby-wait">Costumes can be shared in this room.</p>}
+        {props.deviceSetup}
         <LobbyActions {...props} />
         <RoomBuilder base={import.meta.env.BASE_URL} />
       </aside>

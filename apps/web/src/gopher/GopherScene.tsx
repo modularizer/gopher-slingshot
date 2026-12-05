@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { mountStage, type StageInput } from "./gopherStage";
 import type { GeoPoint } from "@gopher/engine";
-import { gamePhoto, type ScenePhoto, useMapillaryAccess } from "../mapillaryPhotos";
+import { launchStagePhoto, type ScenePhoto, useMapillaryAccess } from "../mapillaryPhotos";
 import type { ReplayPhotoCredit } from "./replayArrivalPhoto";
 import { PhotoCredit } from "../MapillarySettings";
 import { defaultLaunchScene } from "./launchScenes";
@@ -29,7 +29,7 @@ function useStagePhoto(origin: GeoPoint | undefined, bare: boolean) {
   const longitude = origin?.longitudeDeg;
   const photo = useMemo(() => {
     if (bare || latitude === undefined || longitude === undefined) return undefined;
-    return { load: () => gamePhoto({ latitude, longitude }), show: setCredit };
+    return { load: () => launchStagePhoto({ latitude, longitude }), show: setCredit };
   }, [latitude, longitude, generation, bare]);
   return { photo, credit, setCredit };
 }

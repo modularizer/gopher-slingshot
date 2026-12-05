@@ -7,6 +7,9 @@ interface MeasuredOrigin {
   accuracyMeters: number;
 }
 
+let lastFix: MeasuredOrigin | undefined;
+export const knownDeviceOrigin = (): Place | undefined => lastFix?.place;
+
 function unavailable(error: GeolocationPositionError): Error {
   if (error.code === 1)
     return new Error("Location permission denied. Pick a preset or enter coordinates instead.");
@@ -33,12 +36,13 @@ export function readDeviceOrigin(): Promise<MeasuredOrigin> {
           reject(new Error("The location reading was invalid."));
           return;
         }
-        resolve({
+        lastFix = {
           place,
           accuracyMeters: Number.isFinite(coords.accuracy)
             ? Math.max(1, Math.round(coords.accuracy))
             : 0,
-        });
+        };
+        resolve(lastFix);
       },
       (error) => {
         reject(unavailable(error));

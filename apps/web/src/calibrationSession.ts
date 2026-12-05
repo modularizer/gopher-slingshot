@@ -5,6 +5,7 @@
  * worked out from where "You" is now, so correcting your position never loses a sighting.
  */
 import { useEffect, useState } from "react";
+import { knownDeviceOrigin } from "./deviceOrigin";
 import { surfaceDistanceMeters } from "@gopher/engine";
 import {
   angleDifference,
@@ -179,25 +180,9 @@ export function useCalibrationSession(calibrator: AimCalibrator) {
 
 /** The phone's own position, requested once on mount. A refusal leaves a note and `find` to retry. */
 export function useAutoLocation() {
-  const [point, setPoint] = useState<LatLon | undefined>(undefined);
-  const [note, setNote] = useState("");
-  function find(): void {
-    if (!("geolocation" in navigator)) {
-      setNote("This device cannot find its location. Tap the map where you are standing.");
-      return;
-    }
-    setNote("Finding your location…");
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setNote("");
-        setPoint({ latitudeDeg: coords.latitude, longitudeDeg: coords.longitude });
-      },
-      () => {
-        setNote("Location was not shared. Pan the map to where you stand and tap it.");
-      },
-      { enableHighAccuracy: true, timeout: 10000 },
-    );
-  }
-  useEffect(find, []);
-  return { point, note, find };
+  const point = knownDeviceOrigin()?.point;
+  const note = point
+    ? ""
+    : "Set your position on the map, or use location setup in a /me/ or /each/ lobby.";
+  return { point, note };
 }

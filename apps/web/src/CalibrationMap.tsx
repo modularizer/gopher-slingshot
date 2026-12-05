@@ -177,6 +177,7 @@ export function CalibrationMap({
           <img
             key={`${zoom.toString()}/${tile.x.toString()}/${tile.y.toString()}/${tile.left.toString()}`}
             src={satelliteTileUrl(zoom, tile.x, tile.y)}
+            referrerPolicy="no-referrer"
             alt=""
             draggable={false}
             style={{ left: tile.left, top: tile.top }}

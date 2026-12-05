@@ -5,7 +5,7 @@ import { validControllerToken } from "./phoneControllerWire";
 
 export type AppRoute =
   | { screen: "room"; code: string; fresh: boolean; game?: Game }
-  | { screen: "controller"; code: string; token: string }
+  | { screen: "controller"; code: string; token: string; originSet?: string }
   | { screen: "studio" | "public" | "invalid" };
 
 const roomIdPattern = /^[A-Z0-9][A-Z0-9-]{0,39}$/;
@@ -42,11 +42,11 @@ function legacySoloLink(slug: string, searchParams: URLSearchParams): boolean {
   return slug === "SOLO" || searchParams.get("solo") === "1";
 }
 
-function controllerRoute(code: string, hash: string): AppRoute | undefined {
+function controllerRoute(code: string, hash: string, originSet?: string): AppRoute | undefined {
   const token = new URLSearchParams(hash.slice(1)).get("controller");
   if (token === null) return;
   return validRoomCode(code) && validControllerToken(token)
-    ? { screen: "controller", code, token }
+    ? { screen: "controller", code, token, ...(originSet && { originSet }) }
     : { screen: "invalid" };
 }
 
@@ -87,11 +87,13 @@ function gameParts(segment: string): GameParts | undefined {
   return { origins: parts[0] ?? "", targets: parts[1] ?? "", ...options, room };
 }
 
-function gameRoute(segment: string, makeCode: () => string): AppRoute | undefined {
+function gameRoute(segment: string, makeCode: () => string, hash: string): AppRoute | undefined {
   const parts = gameParts(segment);
   const game = parts && parseGame(parts.origins, parts.targets, parts.rounds, parts.compass);
   if (!parts || !game) return undefined;
   if (parts.room === undefined) return { screen: "room", code: makeCode(), fresh: true, game };
+  const controller = controllerRoute(parts.room, hash, game.origins);
+  if (controller) return controller;
   return validRoomCode(parts.room)
     ? { screen: "room", code: parts.room, fresh: false, game }
     : { screen: "invalid" };
@@ -116,7 +118,7 @@ export function readRoute(url: URL, base: string, makeCode: () => string): AppRo
   const { pathname } = url;
   const segment = pathname.startsWith(base) ? pathname.slice(base.length) : pathname.slice(1);
   return (
-    gameRoute(segment, makeCode) ??
+    gameRoute(segment, makeCode, url.hash) ??
     plainRoute(url, segment.replace(/\/$/, "").toUpperCase(), makeCode)
   );
 }

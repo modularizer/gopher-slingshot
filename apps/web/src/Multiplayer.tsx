@@ -18,7 +18,7 @@ import type { Game } from "./games";
 import { useRoomGame } from "./useRoomGame";
 import { useShareLocation } from "./useShareLocation";
 import { useDeviceAim } from "./useDeviceAim";
-import { useDetectedOrigin } from "./useDetectedOrigin";
+import { useLobbyDevices } from "./useLobbyDevices";
 import { useRoomAimResume, useSaveRoomAim, type RoomAimResume } from "./roomAimResume";
 import { localPeerId } from "./peer";
 import { canContinueEarly, type RoomState, type ShotCommand } from "./room";
@@ -30,7 +30,6 @@ import { admitsGuest, parsePublicRoom, playAgainFor } from "./publicLobby";
 import type { MatchLaunch } from "./matchLaunch";
 import { useMatchHandoff } from "./useMatchHandoff";
 import { recordPlayedCostume, storeRoomPick } from "./gopher/costumeHistory";
-
 function canFireRoom(
   state: RoomState,
   view: RoomView | null,
@@ -138,7 +137,6 @@ function RoomConnectionStatus({
     </section>
   );
 }
-
 interface Props {
   code: string;
   /** The game named in the address, applied when this player starts the room. */
@@ -156,7 +154,6 @@ export function Multiplayer({ code, game, watchOnly, launch }: Props): React.JSX
   const personalOriginRef = useRef(personalOrigin);
   personalOriginRef.current = personalOrigin;
   const [state, setState] = useState<RoomState | null>(null);
-  useDetectedOrigin(personalOrigin, setPersonalOrigin);
   const [finished, setFinished] = useState<FinishedMatch | null>(null);
   const connectionRef = useRef<RoomConnection | null>(null);
   const [connection, setConnection] = useState("Connecting to room…");
@@ -198,7 +195,6 @@ export function Multiplayer({ code, game, watchOnly, launch }: Props): React.JSX
     setState(null);
     setAttempt((value) => value + 1);
   });
-
   function rename(next: string): void {
     setName(next);
     nameRef.current = next;
@@ -226,14 +222,14 @@ export function Multiplayer({ code, game, watchOnly, launch }: Props): React.JSX
   const aim = useDeviceAim((reading) => {
     setHeading(reading.heading);
     setElevation((previous) => launchElevationFromTilt(previous, reading.elevation));
-  });
+  }, false);
   const [submittedRound, setSubmittedRound] = useState<number | null>(null);
   const view = useMemo(
     () => (state ? roomView(state, id, submittedRound, personalOrigin) : null),
     [state, id, submittedRound, personalOrigin],
   );
   usePlayedRoomCostume(state?.phase, view?.me?.costumeId);
-
+  const lobbyDevices = useLobbyDevices(state, view, personalOrigin, setPersonalOrigin, aim.enable);
   async function fire(pullPower = power, direction = { heading, elevation }): Promise<void> {
     if (!state || !view?.origin || !canFireRoom(state, view, submittedRound)) return;
     const launcher = launchers.find(({ id }) => id === launcherId);
@@ -316,6 +312,7 @@ export function Multiplayer({ code, game, watchOnly, launch }: Props): React.JSX
         <RoomPanel
           state={state}
           view={view}
+          lobbyDevices={lobbyDevices}
           onPersonalOrigin={setPersonalOrigin}
           personalOrigin={personalOrigin}
           launcherId={launcherId}
@@ -393,7 +390,6 @@ export function Multiplayer({ code, game, watchOnly, launch }: Props): React.JSX
     </main>
   );
 }
-
 function canSendPlannedShot<T>(launch: T | undefined, state: RoomState): launch is T {
   return launch !== undefined && !turnHasEnded(state.turnEndsAt, Date.now());
 }

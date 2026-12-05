@@ -38,7 +38,7 @@ function rememberManualAiming(manual: boolean): void {
   }
 }
 
-export function useDeviceAim(onReading: (reading: OrientationReading) => void) {
+export function useDeviceAim(onReading: (reading: OrientationReading) => void, autoAsk = true) {
   const [enabled, setEnabled] = useState(false);
   const [tracking, setTracking] = useState(false);
   const [status, setStatus] = useState("Manual aiming is always available.");
@@ -94,7 +94,7 @@ export function useDeviceAim(onReading: (reading: OrientationReading) => void) {
   const optedOut = useRef(storedManualAiming());
   // Mirrors `optedOut` for the screen: manual aiming chosen, so the camera still shows.
   const [manual, setManual] = useState(optedOut.current);
-  const enableNow = useRef<() => Promise<void>>(() => Promise.resolve());
+  const enableNow = useRef<() => Promise<boolean>>(() => Promise.resolve(false));
   useEffect(() => {
     if (motionAccess() !== "ready") return;
     const start = (): void => {
@@ -105,35 +105,38 @@ export function useDeviceAim(onReading: (reading: OrientationReading) => void) {
       start();
       return;
     }
+    if (!autoAsk) return;
     window.addEventListener("pointerdown", start, { once: true, capture: true });
     return () => {
       window.removeEventListener("pointerdown", start, { capture: true });
     };
-  }, []);
+  }, [autoAsk]);
 
-  async function enable(): Promise<void> {
+  async function enable(): Promise<boolean> {
     optedOut.current = false;
     setManual(false);
     rememberManualAiming(false);
     const access = motionAccess();
     if (access === "insecure") {
       setStatus(insecureMotionMessage);
-      return;
+      return false;
     }
     // A device with no motion sensors has nothing to enable; manual aiming stays in charge.
-    if (access === "none") return;
+    if (access === "none") return false;
     try {
       if (await requestOrientation()) {
         last.current = undefined;
         setTracking(false);
         setEnabled(true);
         setStatus("Waiting for a motion reading…");
+        return true;
       } else {
         setStatus("Motion permission denied. Use manual aiming.");
       }
     } catch {
       setStatus("Motion could not be enabled. Use manual aiming.");
     }
+    return false;
   }
 
   /** Stop using the sensors for now. */

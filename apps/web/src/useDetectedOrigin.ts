@@ -1,21 +1,22 @@
-/** Starts a player on their detected location until they pick another launch origin. */
-import { useEffect, useRef } from "react";
+/** Get a device fix only from explicit lobby setup, while keeping the preset on refusal. */
+import { useRef, useState } from "react";
 import { readDeviceOrigin } from "./deviceOrigin";
 
-/** Launch from the player's detected location unless they chose one; a refusal keeps the preset. */
-export function useDetectedOrigin(
-  chosen: string | undefined,
-  choose: (originId: string) => void,
-): void {
-  const asked = useRef(false);
-  useEffect(() => {
-    if (chosen !== undefined || asked.current) return;
-    asked.current = true;
-    readDeviceOrigin().then(
-      ({ place }) => {
-        choose(place.id);
-      },
-      () => undefined,
-    );
-  }, [chosen, choose]);
+export function useDetectedOrigin(choose: (originId: string) => void) {
+  const pending = useRef(false);
+  const [status, setStatus] = useState("");
+  async function locate(): Promise<void> {
+    if (pending.current) return;
+    pending.current = true;
+    setStatus("Finding your location…");
+    try {
+      choose((await readDeviceOrigin()).place.id);
+      setStatus("");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Location unavailable.");
+    } finally {
+      pending.current = false;
+    }
+  }
+  return { locate, status };
 }

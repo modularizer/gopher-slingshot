@@ -66,6 +66,7 @@ export function useMapillaryAccess() {
 }
 function changed(): void {
   recent.clear();
+  nearby = undefined;
   state = { enabled: Boolean(token), generation: state.generation + 1 };
   listeners.forEach((listener) => {
     listener();
@@ -120,6 +121,28 @@ export function gamePhoto(
     if (eldest !== undefined) recent.delete(eldest);
   }
   return request;
+}
+
+let nearby: { keys: string[]; value: Promise<ScenePhoto | null> } | undefined;
+
+function photoKey(point: PhotoPoint): string {
+  return point.latitude.toFixed(5) + "," + point.longitude.toFixed(5);
+}
+
+/** One tab-local fallback, keyed to the accepted fix and the same fix's shared rounding. */
+export function warmNearbyStagePhoto(point: PhotoPoint, rounded?: PhotoPoint): void {
+  const keys = [photoKey(point), ...(rounded ? [photoKey(rounded)] : [])];
+  if (nearby?.keys.includes(keys[0] ?? "")) return;
+  const value = gamePhoto(point, false, 350).then(async (photo) => {
+    if (photo) await stagePhotoBytes(photo).catch(() => undefined);
+    return photo;
+  });
+  nearby = { keys, value };
+}
+
+export async function launchStagePhoto(point: PhotoPoint): Promise<ScenePhoto | null> {
+  const prefetched = nearby?.keys.includes(photoKey(point)) ? await nearby.value : undefined;
+  return prefetched ?? gamePhoto(point);
 }
 
 const stageBytes = new Map<string, Promise<Blob>>();

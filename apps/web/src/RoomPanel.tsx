@@ -5,13 +5,16 @@ import type { RoomState } from "./room";
 import type { RoomView } from "./roomView";
 import { AimCalibration } from "./AimCalibration";
 import { LaunchOriginPicker } from "./LaunchOriginPicker";
-import { eachDestination, findMode, places } from "./locations";
+import { findMode, places } from "./locations";
 import { ownsLocation } from "./roomEach";
 import { RoomStandingsHUD } from "./RoomStandingsHUD";
 import { RoomLobby } from "./RoomLobby";
 import { RoomLobbySettings } from "./RoomLobbySettings";
 import { motionAccess } from "./controls";
 import { gameOf } from "./games";
+import { LobbyCameraContext } from "./useCameraFeed";
+import type { useLobbyDevices } from "./useLobbyDevices";
+import { usesDeviceOrigin } from "./lobbyDevicePolicy";
 import { RoomInvite } from "./RoomInvite";
 import { RoomRound } from "./RoomRound";
 
@@ -50,13 +53,14 @@ interface Props {
   onMotion: () => void;
   onMotionOff: () => void;
   phoneManual: boolean;
+  lobbyDevices: ReturnType<typeof useLobbyDevices>;
   onReveal: () => void;
   onNext: () => void;
   onReviewReady: (ready: boolean) => void;
 }
 /** Where this player shoots from, or shares from in an everyone's-locations game. */
 function PersonalOrigin(props: Props): React.JSX.Element | null {
-  const shares = props.state.allowPlayerOrigins || eachDestination(props.state.modeId);
+  const shares = usesDeviceOrigin(gameOf(props.state).origins);
   if (!shares || !props.view.origin) return null;
   const ids = findMode(props.state.modeId)?.ids ?? [];
   return (
@@ -64,6 +68,7 @@ function PersonalOrigin(props: Props): React.JSX.Element | null {
       id={props.personalOrigin ?? props.view.origin.id}
       available={places.filter(({ id }) => ids.includes(id))}
       sharing="shot"
+      allowDeviceLocation={false}
       onChange={props.onPersonalOrigin}
     />
   );
@@ -73,11 +78,6 @@ function LobbyAimSettings(props: Props): React.JSX.Element {
   return (
     <>
       <h4>{phoneAiming ? "Phone and launch origin" : "Launch origin"}</h4>
-      {phoneAiming && !props.motionEnabled && (
-        <button type="button" className="secondary" onClick={props.onMotion}>
-          Set up phone aiming
-        </button>
-      )}
       {phoneAiming && <p className="muted">{props.motionMessage}</p>}
       {props.motionEnabled && (
         <AimCalibration
@@ -99,79 +99,106 @@ function RoomMembers({
   return <RoomInvite key={state.code} code={state.code} game={gameOf(state)} actions={actions} />;
 }
 
+function expectsPersonalCamera(props: Props): boolean {
+  return (
+    Boolean(props.lobbyDevices.camera.stream) &&
+    (props.motionTracking || (props.phoneManual && motionAccess() !== "none"))
+  );
+}
+
 export function RoomPanel(props: Props): React.JSX.Element {
   const { state, view } = props;
-  const personalCamera = props.motionTracking || (props.phoneManual && motionAccess() !== "none");
+  const personalCamera = expectsPersonalCamera(props);
   useRoundAssetWarmup(state, view.me, props.personalOrigin, undefined, personalCamera);
 
   const playing = state.phase === "aim" || state.phase === "reveal";
   return (
-    <section className="panel">
-      <ActiveRoomStandings state={state} me={view.me} />
-      {!playing && (
-        <RoomMembers
-          state={state}
-          actions={
-            state.phase === "lobby" ? (
-              <RoomLobbySettings state={state} onSettings={props.onSettings}>
-                <LobbyAimSettings {...props} />
-              </RoomLobbySettings>
-            ) : undefined
-          }
-        />
-      )}
-      {state.phase === "lobby" && (
-        <>
-          <RoomLobby
+    <LobbyCameraContext.Provider value={props.lobbyDevices.camera}>
+      <section className="panel">
+        <ActiveRoomStandings state={state} me={view.me} />
+        {!playing && (
+          <RoomMembers
             state={state}
-            name={props.name}
-            onName={props.onName}
-            me={view.me}
-            onSettings={props.onSettings}
-            onReady={props.onReady}
-            onCostume={props.onCostume}
-            onPreviewCostume={props.onPreviewCostume}
-            onObserve={props.onObserve}
-            onStart={props.onStart}
-            personalOrigin={props.personalOrigin}
-            personalCamera={personalCamera}
+            actions={
+              state.phase === "lobby" ? (
+                <RoomLobbySettings state={state} onSettings={props.onSettings}>
+                  <LobbyAimSettings {...props} />
+                </RoomLobbySettings>
+              ) : undefined
+            }
           />
-        </>
+        )}
+        {state.phase === "lobby" && (
+          <>
+            <RoomLobby
+              state={state}
+              name={props.name}
+              onName={props.onName}
+              me={view.me}
+              onSettings={props.onSettings}
+              onReady={props.onReady}
+              onCostume={props.onCostume}
+              onPreviewCostume={props.onPreviewCostume}
+              onObserve={props.onObserve}
+              onStart={props.onStart}
+              personalOrigin={props.personalOrigin}
+              personalCamera={personalCamera}
+              deviceSetup={<LobbyDeviceAction {...props.lobbyDevices} />}
+            />
+          </>
+        )}
+        {playing && view.target && view.origin && (
+          <RoomRound
+            state={state}
+            origin={view.origin}
+            target={view.target}
+            me={view.me}
+            myShotSent={view.myShotSent}
+            launcherId={props.launcherId}
+            heading={props.heading}
+            elevation={props.elevation}
+            power={props.power}
+            planning={props.planning}
+            planningMessage={props.planningMessage}
+            motionEnabled={props.motionEnabled}
+            motionTracking={props.motionTracking}
+            motionMessage={props.motionMessage}
+            calibrator={props.calibrator}
+            ownLocation={ownsLocation(view.origin.id, props.personalOrigin)}
+            showResults={view.showResults}
+            revealed={view.revealed}
+            onLauncher={props.onLauncher}
+            onHeading={props.onHeading}
+            onElevation={props.onElevation}
+            onPower={props.onPower}
+            onFire={props.onFire}
+            onMotion={props.onMotion}
+            onMotionOff={props.onMotionOff}
+            phoneManual={props.phoneManual}
+            onReveal={props.onReveal}
+            onNextRound={props.onNext}
+            onReviewReady={props.onReviewReady}
+          />
+        )}
+      </section>
+    </LobbyCameraContext.Provider>
+  );
+}
+
+function LobbyDeviceAction({ label, status, prepare }: ReturnType<typeof useLobbyDevices>) {
+  return (
+    <>
+      {label && (
+        <button type="button" className="secondary" onClick={prepare}>
+          {label}
+        </button>
       )}
-      {playing && view.target && view.origin && (
-        <RoomRound
-          state={state}
-          origin={view.origin}
-          target={view.target}
-          me={view.me}
-          myShotSent={view.myShotSent}
-          launcherId={props.launcherId}
-          heading={props.heading}
-          elevation={props.elevation}
-          power={props.power}
-          planning={props.planning}
-          planningMessage={props.planningMessage}
-          motionEnabled={props.motionEnabled}
-          motionTracking={props.motionTracking}
-          motionMessage={props.motionMessage}
-          calibrator={props.calibrator}
-          ownLocation={ownsLocation(view.origin.id, props.personalOrigin)}
-          showResults={view.showResults}
-          revealed={view.revealed}
-          onLauncher={props.onLauncher}
-          onHeading={props.onHeading}
-          onElevation={props.onElevation}
-          onPower={props.onPower}
-          onFire={props.onFire}
-          onMotion={props.onMotion}
-          onMotionOff={props.onMotionOff}
-          phoneManual={props.phoneManual}
-          onReveal={props.onReveal}
-          onNextRound={props.onNext}
-          onReviewReady={props.onReviewReady}
-        />
+      {status && (
+        <p className="muted" role="status">
+          {status}
+        </p>
       )}
-    </section>
+    </>
   );
 }
 

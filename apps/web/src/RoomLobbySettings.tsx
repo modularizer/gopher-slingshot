@@ -88,6 +88,7 @@ export function RoomLobbySettings({
               <LaunchOriginPicker
                 id={state.originId}
                 sharing="room"
+                allowDeviceLocation={false}
                 compactSummary
                 available={places.filter((place) => findMode(state.modeId)?.ids.includes(place.id))}
                 onChange={(originId) => {
