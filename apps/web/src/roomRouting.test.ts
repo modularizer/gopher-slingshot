@@ -1,6 +1,13 @@
 /** Tests for room URL parsing and room code validation. */
 import { describe, expect, it } from "vitest";
-import { readRoute, roomAddress, roomPath, validRoomCode } from "./roomRouting";
+import {
+  courseAddress,
+  readRoute,
+  roomAddress,
+  roomPath,
+  roomQuery,
+  validRoomCode,
+} from "./roomRouting";
 
 const url = (path: string): URL => new URL(path, "https://example.test");
 const newCode = (): string => "AB23CD45E";
@@ -32,11 +39,12 @@ describe("room paths", () => {
     expect(roomPath("/gopher-slingshot/", "FRIDAY-NIGHT")).toBe("/gopher-slingshot/FRIDAY-NIGHT");
   });
 
-  it("has no solo screen, reserves studio and refuses unsafe path characters", () => {
+  it("opens /solo as an offline room, reserves studio and refuses unsafe path characters", () => {
     expect(readRoute(url("/solo"), "/", () => "NEWROOM")).toEqual({
       screen: "room",
       code: "NEWROOM",
       fresh: true,
+      solo: true,
     });
     expect(readRoute(url("/?studio=1"), "/", newCode)).toEqual({
       screen: "studio",
@@ -167,5 +175,75 @@ describe("the compass segment", () => {
     expect(roomAddress("/", "ROOM", { origins: "me", targets: "usa", compass: "nc" })).toBe(
       "/me/usa/5/nc/ROOM",
     );
+  });
+
+  describe("course seeds, solo rooms and daily challenges", () => {
+    const code = () => "NEWROOM";
+    const noon = new Date("2026-12-05T12:00:00Z");
+
+    it("reads a hex course seed from any room address and ignores a bad one", () => {
+      expect(readRoute(url("/me/world?seed=1A2b3c4d"), "/", code)).toMatchObject({
+        fresh: true,
+        seed: 0x1a2b3c4d,
+      });
+      expect(readRoute(url("/me/world/5/ROOM?seed=ff"), "/", code)).toMatchObject({ seed: 255 });
+      expect(readRoute(url("/me/world?seed=xyz"), "/", code)).not.toHaveProperty("seed");
+      expect(readRoute(url("/me/world?seed=123456789"), "/", code)).not.toHaveProperty("seed");
+    });
+
+    it("marks ?solo=1 on game, plain and legacy addresses, but never a public room", () => {
+      expect(readRoute(url("/me/world?solo=1"), "/", code)).toMatchObject({ solo: true });
+      expect(readRoute(url("/me/world/5/ROOM?solo=1"), "/", code)).toMatchObject({
+        code: "ROOM",
+        fresh: false,
+        solo: true,
+      });
+      expect(readRoute(url("/?solo=1"), "/", code)).toMatchObject({ fresh: true, solo: true });
+      expect(readRoute(url("/me/world/5/ROOM"), "/", code)).not.toHaveProperty("solo");
+      expect(readRoute(url("/me/world/5/PUBLIC-2-4?solo=1"), "/", code)).toEqual({
+        screen: "invalid",
+      });
+    });
+
+    it("builds a course link and room query that read back the same", () => {
+      const game = { origins: "me", targets: "mountains", rounds: 5 };
+      expect(courseAddress("/", game, 0x2a)).toBe(
+        "/me/mountains?rounds=5&compass=hc&seed=0000002a",
+      );
+      expect(roomQuery({ seed: 0x2a, solo: true })).toBe("?solo=1&seed=0000002a");
+      expect(roomQuery({})).toBe("");
+      expect(
+        readRoute(url("/me/mountains?rounds=5&compass=hc&seed=0000002a"), "/", code),
+      ).toMatchObject({ fresh: true, game: { ...game, compass: "hc" }, seed: 0x2a });
+      expect(readRoute(url("/me/mountains?rounds=11&seed=1"), "/", code)).toEqual({
+        screen: "invalid",
+      });
+    });
+
+    it("opens /daily as /daily-1 with that day's seeded game", () => {
+      const first = readRoute(url("/daily"), "/", code, noon);
+      expect(first).toEqual(readRoute(url("/daily-1"), "/", code, noon));
+      expect(first).toMatchObject({
+        screen: "room",
+        fresh: true,
+        daily: { date: "2026-12-05", number: 1 },
+        game: { origins: "cities", rounds: 5 },
+      });
+      const other = readRoute(url("/daily-2"), "/", code, noon);
+      expect(other).toMatchObject({ daily: { number: 2 } });
+      expect(other).not.toMatchObject({ seed: (first as { seed: number }).seed });
+    });
+
+    it("takes the day from ?date= and refuses a bad day or number", () => {
+      expect(readRoute(url("/daily-3?date=2026-01-02"), "/", code, noon)).toMatchObject({
+        daily: { date: "2026-01-02", number: 3 },
+      });
+      expect(readRoute(url("/daily-3?date=2026-02-30"), "/", code, noon)).toEqual({
+        screen: "invalid",
+      });
+      expect(readRoute(url("/daily-0"), "/", code, noon)).toEqual({ screen: "invalid" });
+      expect(readRoute(url("/daily-1000"), "/", code, noon)).toEqual({ screen: "invalid" });
+      expect(readRoute(url("/daily-2?solo=1"), "/", code, noon)).toMatchObject({ solo: true });
+    });
   });
 });

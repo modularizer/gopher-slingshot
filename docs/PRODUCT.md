@@ -17,7 +17,7 @@ Gopher Slingshot teaches intuitive geography through a physical aiming game. A d
 
 ## Future scope, deliberately not mandatory now
 
-Public rooms, matchmaking, daily challenges, ranked competition, lifetime/best-N statistics, cross-device account recovery, server-authoritative games and PostgreSQL sync. Curated first-person 3D launch locations (five to ten initially), arbitrary street-level scenery only if licensed and feasible, headset VR, physical slingshot controllers, terrain collisions, wind/drag, altitude-dependent launch speed, landing-angle and velocity challenges, physical tabletop or arcade product.
+Matchmaking, ranked competition and daily leaderboards (shared daily courses exist), lifetime/best-N statistics, cross-device account recovery, server-authoritative games and PostgreSQL sync. Curated first-person 3D launch locations (five to ten initially), arbitrary street-level scenery only if licensed and feasible, headset VR, physical slingshot controllers, terrain collisions, wind/drag, altitude-dependent launch speed, landing-angle and velocity challenges, physical tabletop or arcade product.
 
 ## Settings
 

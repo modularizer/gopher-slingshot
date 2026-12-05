@@ -34,6 +34,8 @@ export const isNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 export const isSafeIndex = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value);
+const isSeed = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
 function validDirection(value: RecordValue): boolean {
   return (
     isNumber(value.azimuthDeg) && isNumber(value.elevationDeg) && Math.abs(value.elevationDeg) <= 90
@@ -58,6 +60,7 @@ function validIdentity(value: RecordValue): boolean {
     isId(value.hostId) &&
     isSafeIndex(value.revision) &&
     (value.matchSerial === undefined || isSafeIndex(value.matchSerial)) &&
+    (value.matchSeed === undefined || isSeed(value.matchSeed)) &&
     (value.handoff === undefined || validHandoff(value.handoff))
   );
 }

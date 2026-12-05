@@ -1,10 +1,24 @@
 /** Canonical room paths, compatible with static project subpaths and old invite links. */
 import { isCompassCode, type CompassCode } from "./compassPolicy";
+import { formatSeed, parseSeed, seedParam } from "./courseSeed";
+import { dailyChallenge, utcDate, validDailyNumber, validDate } from "./dailyChallenge";
 import { defaultGame, gamePath, parseGame, withDefaults, type Game } from "./games";
 import { validControllerToken } from "./phoneControllerWire";
+import { parsePublicRoom } from "./publicLobby";
 
 export type AppRoute =
-  | { screen: "room"; code: string; fresh: boolean; game?: Game }
+  | {
+      screen: "room";
+      code: string;
+      fresh: boolean;
+      game?: Game;
+      /** Course seed from `?seed=`, or the daily challenge's; the host's first match uses it. */
+      seed?: number;
+      /** `?solo=1`: nothing connects to MQTT or WebRTC; the room is this browser alone. */
+      solo?: true;
+      /** Set by `/daily` and `/daily-<n>`. */
+      daily?: { date: string; number: number };
+    }
   | { screen: "controller"; code: string; token: string; originSet?: string }
   | { screen: "studio" | "public" | "invalid" };
 
@@ -28,6 +42,28 @@ export function roomAddress(base: string, code: string, game?: Game): string {
   return roomPath(base, code, withDefaults(game ?? defaultGame));
 }
 
+/**
+ * A link to one specific course: `base/<origins>/<destinations>?rounds=5&compass=hc&seed=<hex>`
+ * opens a fresh room for that game whose first match is the seeded course. Rounds and compass ride
+ * in the query because a fresh room's address has no room segment to anchor them in the path.
+ */
+export function courseAddress(base: string, game: Game, seed: number): string {
+  const { origins, targets, rounds, compass } = withDefaults(game);
+  const params = new URLSearchParams();
+  if (rounds !== undefined) params.set("rounds", rounds.toString());
+  if (compass !== undefined) params.set("compass", compass);
+  params.set(seedParam, formatSeed(seed));
+  return `${base}${origins}/${targets}?${params.toString()}`;
+}
+
+/** The `?seed=` and `?solo=1` parts of a room address, or nothing when neither is set. */
+export function roomQuery({ seed, solo }: { seed?: number | undefined; solo?: boolean }): string {
+  const params = new URLSearchParams();
+  if (solo === true) params.set("solo", "1");
+  if (seed !== undefined) params.set(seedParam, formatSeed(seed));
+  return params.size > 0 ? "?" + params.toString() : "";
+}
+
 function utilityRoute(
   slug: string,
   searchParams: URLSearchParams,
@@ -37,7 +73,7 @@ function utilityRoute(
   return undefined;
 }
 
-/** There is no separate solo game: an old solo link opens a fresh room of one. */
+/** `/solo` and `?solo=1` open a fresh room that never touches the network. */
 function legacySoloLink(slug: string, searchParams: URLSearchParams): boolean {
   return slug === "SOLO" || searchParams.get("solo") === "1";
 }
@@ -87,8 +123,21 @@ function gameParts(segment: string): GameParts | undefined {
   return { origins: parts[0] ?? "", targets: parts[1] ?? "", ...options, room };
 }
 
-function gameRoute(segment: string, makeCode: () => string, hash: string): AppRoute | undefined {
-  const parts = gameParts(segment);
+/** A fresh room has no room segment, so it takes rounds and compass from the query instead. */
+function freshOptions(parts: GameParts, searchParams: URLSearchParams) {
+  if (parts.room !== undefined) return parts;
+  const queryCompass = searchParams.get("compass")?.toLowerCase();
+  return {
+    ...parts,
+    rounds: parts.rounds ?? roundsSegment(searchParams.get("rounds") ?? undefined),
+    compass: parts.compass ?? (isCompassCode(queryCompass) ? queryCompass : undefined),
+  };
+}
+
+function gameRoute(segment: string, makeCode: () => string, url: URL): AppRoute | undefined {
+  const { hash, searchParams } = url;
+  const found = gameParts(segment);
+  const parts = found && freshOptions(found, searchParams);
   const game = parts && parseGame(parts.origins, parts.targets, parts.rounds, parts.compass);
   if (!parts || !game) return undefined;
   if (parts.room === undefined) return { screen: "room", code: makeCode(), fresh: true, game };
@@ -104,7 +153,9 @@ function plainRoute(url: URL, slug: string, makeCode: () => string): AppRoute {
   const { searchParams } = url;
   const utility = utilityRoute(slug, searchParams);
   if (utility) return { screen: utility };
-  if (legacySoloLink(slug, searchParams)) return { screen: "room", code: makeCode(), fresh: true };
+  if (legacySoloLink(slug, searchParams)) {
+    return { screen: "room", code: makeCode(), fresh: true, solo: true };
+  }
   const queryRoom = searchParams.get("room")?.trim().toUpperCase();
   const code = queryRoom ?? slug;
   const controller = controllerRoute(code, url.hash);
@@ -114,11 +165,45 @@ function plainRoute(url: URL, slug: string, makeCode: () => string): AppRoute {
   return validRoomCode(code) ? { screen: "room", code, fresh: false } : { screen: "invalid" };
 }
 
-export function readRoute(url: URL, base: string, makeCode: () => string): AppRoute {
+const dailyPattern = /^daily(?:-(\d+))?$/i;
+
+/** `/daily` is `/daily-1`; `?date=YYYY-MM-DD` opens another UTC day's challenge. */
+function dailyRoute(
+  segment: string,
+  searchParams: URLSearchParams,
+  makeCode: () => string,
+  now: Date,
+): AppRoute | undefined {
+  const match = dailyPattern.exec(segment.replace(/\/$/, ""));
+  if (!match) return undefined;
+  const number = match[1] === undefined ? 1 : Number(match[1]);
+  const queryDate = searchParams.get("date");
+  const date = queryDate === null ? utcDate(now) : queryDate;
+  if (!validDailyNumber(number) || !validDate(date)) return { screen: "invalid" };
+  const { game, seed } = dailyChallenge(date, number);
+  return { screen: "room", code: makeCode(), fresh: true, game, seed, daily: { date, number } };
+}
+
+/** The course seed and solo flag any room address may carry. */
+function withFlags(route: AppRoute, searchParams: URLSearchParams): AppRoute {
+  if (route.screen !== "room") return route;
+  const solo = searchParams.get("solo") === "1";
+  if (solo && parsePublicRoom(route.code)) return { screen: "invalid" };
+  const seed = route.seed ?? parseSeed(searchParams.get(seedParam));
+  return { ...route, ...(seed !== undefined && { seed }), ...(solo && { solo: true as const }) };
+}
+
+export function readRoute(
+  url: URL,
+  base: string,
+  makeCode: () => string,
+  now: Date = new Date(),
+): AppRoute {
   const { pathname } = url;
   const segment = pathname.startsWith(base) ? pathname.slice(base.length) : pathname.slice(1);
-  return (
-    gameRoute(segment, makeCode, url.hash) ??
-    plainRoute(url, segment.replace(/\/$/, "").toUpperCase(), makeCode)
-  );
+  const route =
+    dailyRoute(segment, url.searchParams, makeCode, now) ??
+    gameRoute(segment, makeCode, url) ??
+    plainRoute(url, segment.replace(/\/$/, "").toUpperCase(), makeCode);
+  return withFlags(route, url.searchParams);
 }

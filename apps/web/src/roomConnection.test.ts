@@ -1,0 +1,109 @@
+/** A solo room never opens MQTT or WebRTC, and a seeded start plays the same course every time. */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RoomState } from "./room";
+import { RoomConnection } from "./roomConnection";
+
+const connect = vi.hoisted(() => vi.fn(() => new Promise<never>(() => undefined)));
+vi.mock("./peer", async () => {
+  const actual: Record<string, unknown> = await vi.importActual("./peer");
+  return { ...actual, PeerRoom: { connect } };
+});
+
+const memory = new Map<string, string>();
+const timers = new Set<number>();
+beforeEach(() => {
+  memory.clear();
+  connect.mockClear();
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => memory.get(key) ?? null,
+      setItem: (key: string, value: string) => void memory.set(key, value),
+    },
+  });
+  vi.stubGlobal("window", {
+    setInterval: (run: () => void, ms: number) => {
+      const id = setInterval(run, ms) as unknown as number;
+      timers.add(id);
+      return id;
+    },
+    clearInterval: (id: number) => {
+      clearInterval(id);
+      timers.delete(id);
+    },
+  });
+});
+afterEach(() => {
+  for (const id of timers) clearInterval(id);
+  timers.clear();
+  vi.unstubAllGlobals();
+});
+
+function open(code: string, solo: boolean): { room: RoomConnection; latest: () => RoomState } {
+  let state: RoomState | undefined;
+  const statuses: string[] = [];
+  const room = new RoomConnection({
+    code,
+    id: "player000001",
+    name: "Gopher",
+    watchOnly: false,
+    solo,
+    onState: (next) => {
+      state = next;
+    },
+    onStatus: (message) => statuses.push(message),
+  });
+  return {
+    room,
+    latest: () => {
+      if (!state) throw new Error("The room never appeared");
+      return state;
+    },
+  };
+}
+
+describe("solo rooms", () => {
+  it("never connects to signalling, yet still makes a room this player hosts", () => {
+    const { room, latest } = open("SOLOROOM", true);
+    expect(connect).not.toHaveBeenCalled();
+    expect(latest().players.map(({ id }) => id)).toEqual(["player000001"]);
+    expect(latest().hostId).toBe("player000001");
+    room.close();
+  });
+
+  it("does connect when the room is not solo", () => {
+    const { room } = open("SHAREDROOM", false);
+    expect(connect).toHaveBeenCalledTimes(1);
+    room.close();
+  });
+});
+
+describe("seeded starts", () => {
+  function course(code: string, seed: number | undefined) {
+    const { room, latest } = open(code, true);
+    room.start(false, seed);
+    const state = latest();
+    room.close();
+    return state;
+  }
+
+  it("plays the identical course for the same seed in separate rooms, and records the seed", () => {
+    memory.clear();
+    const first = course("COURSEONE", 0x1a2b3c4d);
+    memory.clear();
+    const second = course("COURSETWO", 0x1a2b3c4d);
+    expect(first.phase).toBe("aim");
+    expect(first.matchSeed).toBe(0x1a2b3c4d);
+    expect(first.targetIds).toHaveLength(5);
+    expect(second.targetIds).toEqual(first.targetIds);
+    expect(second.roundOriginIds).toEqual(first.roundOriginIds);
+  });
+
+  it("plays a different course for a different seed, and a random one when none is given", () => {
+    const base = course("COURSEONE", 1).targetIds;
+    memory.clear();
+    expect(course("COURSETWO", 2).targetIds).not.toEqual(base);
+    memory.clear();
+    expect(course("COURSETHREE", undefined).matchSeed).toBeTypeOf("number");
+  });
+});

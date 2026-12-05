@@ -28,8 +28,12 @@ This is a documentation review, not an implementation audit. Networking source/A
 - Exact launcher scales, scoring curve, tolerance bounds, gravity/arc model and round defaults: tune after sensor and playtest evidence.
 - Map/imagery provider, offline assets and licensing; renderer selection after prototype.
 - Host migration protocol and persistence; no promise of permanent peer-only discovery.
-- Optional PostgreSQL deployment, authentication, public directory, ranked anti-cheat and daily challenge policy: deferred.
+- Optional PostgreSQL deployment, authentication, public directory, ranked anti-cheat and daily scoring/eligibility: deferred. Daily courses themselves are decided: a client-only function of the UTC date and challenge number (`/daily-N`), unranked.
 - Physical controller protocol, first-person locations, full-resolution global terrain, tree/building colliders, active weather, VR: deferred; preserve extension seams.
+
+## Course seeds and catalog versions (open)
+
+A course seed names a course only for the catalog build that produced it: adding, removing or moving a place, or reordering a collection, changes what an old `?seed=` link or past `?date=` daily plays. Reversible default: accept that, keep the daily pool append-only, and do not claim stable history. If links must outlive catalog edits, add a catalog version to the link (and keep old catalogs) before any leaderboard relies on it.
 
 ## Calibration map imagery (open)
 

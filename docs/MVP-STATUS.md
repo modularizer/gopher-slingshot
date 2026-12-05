@@ -19,7 +19,7 @@ room transport; they do not establish aiming accuracy or broker reliability.
 ## Implemented in the repository
 
 - Static React/Vite web frontend, GitHub Pages build, versioned precache service worker and PWA manifest.
-- Four curated place collections (Worldwide, United States, Wonders and Stadiums).
+- About 700 bundled places in 19 catalogs and 21 collections (world landmarks, ancient sites, castles, towers, bridges, mountains, lakes, parks, beaches, vacations, theme parks, university libraries, baseball/football/soccer stadiums, US state capitols, parliaments, capital cities), with seeded course shuffling, `?seed=` course links, `?solo=1` offline rooms and `/daily-N` daily challenges.
 - Five launchers with distinct tunnel ranges and upward flight speeds.
 - A tactile SVG slingshot (mouse/touch drag to pull and release), plus accessible slider/button fallback.
 - Live target-independent range/tunnel distance while aiming in solo and multiplayer, computed from

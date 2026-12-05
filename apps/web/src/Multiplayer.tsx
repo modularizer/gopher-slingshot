@@ -17,6 +17,7 @@ import type { Game } from "./games";
 import { useRoomGame } from "./useRoomGame";
 import { useShareLocation } from "./useShareLocation";
 import { useDeviceAim } from "./useDeviceAim";
+import { useCourseSeed } from "./useCourseSeed";
 import { useLobbyDevices } from "./useLobbyDevices";
 import { useRoomAimResume, useSaveRoomAim, type RoomAimResume } from "./roomAimResume";
 import { localPeerId } from "./peer";
@@ -115,8 +116,18 @@ interface Props {
   game?: Game | undefined;
   watchOnly: boolean;
   launch?: MatchLaunch | undefined;
+  /** Fixes the first match's course; absent for a random one. */
+  seed?: number | undefined;
+  solo?: boolean | undefined;
 }
-export function Multiplayer({ code, game, watchOnly, launch }: Props): React.JSX.Element {
+export function Multiplayer({
+  code,
+  game,
+  watchOnly,
+  launch,
+  seed,
+  solo,
+}: Props): React.JSX.Element {
   const [id] = useState(localPeerId);
   const [name, setName] = useState(storedRoomName);
   const nameRef = useRef(name);
@@ -135,6 +146,7 @@ export function Multiplayer({ code, game, watchOnly, launch }: Props): React.JSX
     const room = new RoomConnection({
       code,
       watchOnly,
+      solo,
       launch,
       id,
       name: wireRoomName(nameRef.current),
@@ -162,7 +174,7 @@ export function Multiplayer({ code, game, watchOnly, launch }: Props): React.JSX
       room.close();
       connectionRef.current = null;
     };
-  }, [archive, attempt, code, id, launch, watchOnly]);
+  }, [archive, attempt, code, id, launch, solo, watchOnly]);
   useMatchHandoff(state, id, () => {
     setState(null);
     setAttempt((value) => value + 1);
@@ -177,6 +189,7 @@ export function Multiplayer({ code, game, watchOnly, launch }: Props): React.JSX
     connectionRef.current?.settings(next);
   }
   useRoomGame(state, id, game, publish);
+  const takeSeed = useCourseSeed(seed);
   useShareLocation(state, id, personalOrigin, (body) => connectionRef.current?.send(body));
   const [chosenLauncher, setLauncherId] = useState<string | undefined>(resume.launcherId);
   const launcherId = chosenLauncher ?? startingLauncher(state?.modeId);
@@ -334,7 +347,8 @@ export function Multiplayer({ code, game, watchOnly, launch }: Props): React.JSX
             connectionRef.current?.send({ kind: "ready", ready });
           }}
           onStart={() => {
-            connectionRef.current?.start(Boolean(parsePublicRoom(state.code)));
+            const publicLobby = Boolean(parsePublicRoom(state.code));
+            connectionRef.current?.start(publicLobby, publicLobby ? undefined : takeSeed());
           }}
           onLauncher={(value) => {
             planner.clear();

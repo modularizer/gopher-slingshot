@@ -1,4 +1,5 @@
 /** Pure room-state checks: late entry, reveal secrecy, host scoring and rematches. */
+import { findMode } from "./locations";
 import { submitRoom } from "./roomScoring";
 import { describe, expect, it } from "vitest";
 import {
@@ -144,5 +145,44 @@ describe("per-round launch origins", () => {
       expect(id).not.toBe(ids[index]);
     });
     expect(new Set(ids).size).toBeGreaterThan(2);
+  });
+});
+
+describe("seeded courses", () => {
+  function course(seed: number, modeId = "world") {
+    let state = createRoom("ABCDEFGHI", hostId, "Host");
+    state = configureRoom(state, modeId, "photo-times-square", 5, true);
+    return startRoom(state, seed);
+  }
+
+  it("fixes the targets and launch spots by the seed alone", () => {
+    const first = course(0xc0ffee);
+    const again = course(0xc0ffee);
+    expect(again.targetIds).toEqual(first.targetIds);
+    expect(again.roundOriginIds).toEqual(first.roundOriginIds);
+    expect(first.matchSeed).toBe(0xc0ffee);
+    expect(new Set(first.targetIds).size).toBe(first.targetIds.length);
+  });
+
+  it("is not a walk down a fixed list: neighbouring seeds give unrelated courses", () => {
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 200; seed += 1) seen.add(course(seed).targetIds.join(","));
+    expect(seen.size).toBeGreaterThan(190);
+    const consecutive = course(7).targetIds.join();
+    const world = course(8).targetIds.join();
+    expect(consecutive).not.toBe(world);
+  });
+
+  it("only ever aims at places in the chosen collection", () => {
+    const mountains = findMode("mountains")?.ids ?? [];
+    expect(mountains.length).toBeGreaterThan(30);
+    for (let seed = 0; seed < 20; seed += 1) {
+      for (const id of course(seed, "mountains").targetIds) expect(mountains).toContain(id);
+    }
+  });
+
+  it("keeps a collection smaller than the round count playable", () => {
+    const room = course(3, "wonders");
+    expect(room.targetIds).toHaveLength(5);
   });
 });

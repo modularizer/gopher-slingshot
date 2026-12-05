@@ -5,21 +5,16 @@
  */
 import { useId, useRef, useState } from "react";
 import { ChoiceStrip } from "./ChoiceStrip";
+import { places } from "./locations";
+import { PlaceOptions } from "./PlaceOptions";
 import { type CompassCode, defaultCompassCode } from "./compassPolicy";
-import {
-  destinations,
-  maxRounds,
-  minRounds,
-  originSets,
-  targetSets,
-  withDefaults,
-  type Game,
-} from "./games";
+import { maxRounds, minRounds, originSets, targetSets, withDefaults, type Game } from "./games";
 import { targetsFor } from "./GameStrips";
 import { newCode } from "./peer";
 import { publicRoomCode, type PublicRules } from "./publicLobby";
 import { roomCapacity } from "./roomCostumes";
-import { roomAddress } from "./roomRouting";
+import { parseSeed } from "./courseSeed";
+import { roomAddress, roomQuery } from "./roomRouting";
 import "./roomBuilder.css";
 
 const compassChoices: readonly { id: CompassCode; label: string }[] = [
@@ -35,7 +30,7 @@ const originHints: Record<string, string> = {
 
 function TargetPicker({ game, onGame }: { game: Game; onGame: (game: Game) => void }) {
   const id = useId();
-  const list = game.origins === "each" ? destinations : targetSets;
+  const list = targetSets;
   return (
     <div className="room-builder-field">
       <label htmlFor={id}>Shoot at</label>
@@ -46,11 +41,15 @@ function TargetPicker({ game, onGame }: { game: Game; onGame: (game: Game) => vo
           onGame({ ...game, targets: event.target.value });
         }}
       >
-        {list.map(({ id: value, name }) => (
-          <option key={value} value={value}>
-            {name}
-          </option>
-        ))}
+        {game.origins === "each" ? (
+          <PlaceOptions places={places} />
+        ) : (
+          list.map(({ id: value, name }) => (
+            <option key={value} value={value}>
+              {name}
+            </option>
+          ))
+        )}
       </select>
     </div>
   );
@@ -124,6 +123,7 @@ function NumberField({
 const visibilityChoices = [
   { id: "private", label: "Private (random code)" },
   { id: "public", label: "Public" },
+  { id: "solo", label: "Just me (offline)" },
 ] as const;
 type Visibility = (typeof visibilityChoices)[number]["id"];
 const defaultPlayers: PublicRules = { min: 1, max: 5 };
@@ -176,9 +176,13 @@ export function RoomBuilder({ base }: { base: string }): React.JSX.Element {
   const [visibility, setVisibility] = useState<Visibility>("private");
   const [players, setPlayers] = useState(defaultPlayers);
   const [copied, setCopied] = useState(false);
+  const [seedText, setSeedText] = useState("");
   const isPublic = visibility === "public";
   const roomCode = isPublic ? publicRoomCode(players) : code;
-  const path = roomAddress(base, roomCode, withDefaults(game));
+  const seed = parseSeed(seedText.trim());
+  const path =
+    roomAddress(base, roomCode, withDefaults(game)) +
+    roomQuery({ seed, solo: visibility === "solo" });
   const link = new URL(path, window.location.origin).href;
   const change = (next: Game): void => {
     setGame(next);
@@ -253,6 +257,27 @@ export function RoomBuilder({ base }: { base: string }): React.JSX.Element {
               setCopied(false);
             }}
           />
+        )}
+        <label className="room-destination">
+          <strong>Course seed (optional, hex)</strong>
+          <input
+            value={seedText}
+            maxLength={8}
+            inputMode="text"
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={seedText.trim() !== "" && seed === undefined}
+            placeholder="1a2b3c4d"
+            onChange={(event) => {
+              setSeedText(event.target.value);
+              setCopied(false);
+            }}
+          />
+        </label>
+        {seedText.trim() !== "" && seed === undefined && (
+          <p className="muted room-builder-hint" role="status">
+            A seed is one to eight hex digits (0-9, a-f).
+          </p>
         )}
         <code className="room-builder-path">{path}</code>
         <div className="calibration-actions">

@@ -27,6 +27,8 @@ export interface RoomConnectOptions {
   /** Set on the first load of a room a public lobby handed this player to. */
   launch?: MatchLaunch | undefined;
   watchOnly: boolean;
+  /** Never open MQTT signalling or WebRTC: the room is this browser alone. */
+  solo?: boolean | undefined;
   name: string;
   onState: (state: RoomState) => void;
   onStatus: RoomStatus;
@@ -58,7 +60,7 @@ export class RoomConnection {
     this.log = loadRoomLog(options.code, options.id);
     this.refresh();
     this.tick();
-    void this.connect();
+    if (!options.solo) void this.connect();
   }
 
   private async connect(): Promise<void> {
@@ -196,7 +198,12 @@ export class RoomConnection {
     this.ensureJoined();
     if (this.pulses % digestEveryPulses === 0) this.sendDigest();
     this.automate();
-    if (!this.online && !this.failed && Date.now() - this.startedAt > retryMs) {
+    if (
+      !this.options.solo &&
+      !this.online &&
+      !this.failed &&
+      Date.now() - this.startedAt > retryMs
+    ) {
       this.options.onStatus("Room discovery is offline. Retry the connection.", true);
     }
   }
@@ -272,9 +279,11 @@ export class RoomConnection {
   }
 
   /** Start the match; in a public lobby, move everyone to a private room instead. */
-  start(publicLobby: boolean): void {
+  start(publicLobby: boolean, seed?: number): void {
     this.say(
-      publicLobby ? { kind: "handoff", code: newCode() } : { kind: "start", seed: randomSeed() },
+      publicLobby
+        ? { kind: "handoff", code: newCode() }
+        : { kind: "start", seed: seed ?? randomSeed() },
     );
   }
 

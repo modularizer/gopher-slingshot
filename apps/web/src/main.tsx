@@ -8,7 +8,9 @@ import { newCode } from "./peer";
 import { setRoomStartingMode } from "./CompassToggle";
 import { startingMode } from "./compassPolicy";
 import { urlCalibrationStep } from "./calibrationUrl";
+import { formatSeed, seedParam } from "./courseSeed";
 import { readRoute, roomAddress } from "./roomRouting";
+import { SoloContext } from "./soloContext";
 import { defaultGame, withDefaults, type Game } from "./games";
 import { parsePublicRoom, publicRoomId } from "./publicLobby";
 import { takeLaunch } from "./matchLaunch";
@@ -29,10 +31,15 @@ const launch =
     ? (takeLaunch(sessionStorage, route.code, Date.now()) ?? undefined)
     : undefined;
 const watchOnly =
-  route.screen === "room" && !route.fresh && initialURL.searchParams.get("watch") === "1";
+  route.screen === "room" &&
+  !route.fresh &&
+  !route.solo &&
+  initialURL.searchParams.get("watch") === "1";
 if (route.screen === "room") {
   setRoomStartingMode(startingMode(route.game?.compass));
   const params = new URLSearchParams(watchOnly ? { watch: "1" } : {});
+  if (route.solo) params.set("solo", "1");
+  if (route.seed !== undefined) params.set(seedParam, formatSeed(route.seed));
   const costume = urlCostume(location.search);
   if (costume) params.set("c", costume);
   const calibration = urlCalibrationStep(location.search);
@@ -73,18 +80,33 @@ function StudioPage(): React.JSX.Element {
   );
 }
 
+/** Phone pairing needs signalling, so a solo room has none of it. */
+function SessionProvider({
+  solo,
+  children,
+}: {
+  solo: boolean;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  return solo ? <>{children}</> : <PhoneControllerProvider>{children}</PhoneControllerProvider>;
+}
+
 function App(): React.JSX.Element {
   if (route.screen === "room")
     return (
-      <PhoneControllerProvider>
-        <HomeButton home={base} />
-        <Multiplayer
-          code={roomIdentity(route.code, route.game)}
-          game={route.game}
-          launch={launch}
-          watchOnly={watchOnly}
-        />
-      </PhoneControllerProvider>
+      <SoloContext.Provider value={route.solo === true}>
+        <SessionProvider solo={route.solo === true}>
+          <HomeButton home={base} />
+          <Multiplayer
+            code={roomIdentity(route.code, route.game)}
+            game={route.game}
+            launch={launch}
+            watchOnly={watchOnly}
+            seed={route.seed}
+            solo={route.solo}
+          />
+        </SessionProvider>
+      </SoloContext.Provider>
     );
   if (route.screen === "controller")
     return (
