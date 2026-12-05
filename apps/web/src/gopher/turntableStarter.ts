@@ -13,6 +13,8 @@ export function turntableStarter(
   initial: number,
   repaint: () => void,
   loadFull: () => void,
+  allowFull: () => boolean,
+  estimateDetailBytes: () => number,
 ) {
   let preview: { index: number; gopher: GopherModel } | undefined;
   let requested = initial;
@@ -24,7 +26,7 @@ export function turntableStarter(
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function release(): void {
-    if (released || deferred) return;
+    if (released || deferred || !allowFull()) return;
     released = true;
     clearTimeout(timer);
     loadFull();
@@ -51,6 +53,7 @@ export function turntableStarter(
         performance.now() - started,
         transfer.bytes,
         transfer.millis,
+        estimateDetailBytes(),
       );
     }
   }
@@ -63,11 +66,15 @@ export function turntableStarter(
     const started = performance.now();
     const paths: string[] = [];
     try {
-      const gopher = await loadGopher(costume.id, (path) => {
-        const url = starterAsset(path);
-        paths.push(url);
-        return url;
-      });
+      const gopher = await loadGopher(
+        costume.id,
+        (path) => {
+          const url = starterAsset(path);
+          paths.push(url);
+          return url;
+        },
+        true,
+      );
       if (stale(index)) {
         gopher.dispose();
         return;
@@ -100,7 +107,7 @@ export function turntableStarter(
   return {
     canLoadFull: (): boolean => released,
     showing: (): boolean => showing,
-    deferred: (): boolean => deferred,
+    deferred: (): boolean => deferred || !allowFull(),
     aim(index: number): void {
       requested = index;
       void load();

@@ -1,12 +1,13 @@
 /** Switch between an existing place, a one-shot location fix, and entered coordinates. */
 import { featuredOrigin } from "./featuredOrigins";
 import { ChoiceStrip } from "./ChoiceStrip";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { readDeviceOrigin } from "./deviceOrigin";
-import { OriginMap } from "./OriginMap";
 import { coordinateOrigin, resolveCoordinateOrigin } from "./launchOrigins";
 import type { Place } from "./locations";
 import "./launchOrigin.css";
+
+const OriginMap = lazy(async () => ({ default: (await import("./OriginMap")).OriginMap }));
 
 interface Props {
   id: string;
@@ -34,6 +35,7 @@ function VirtualOrigin({
   onApply: (id: string) => void;
 }): React.JSX.Element {
   const [draft, setDraft] = useState(() => coordinates(id));
+  const [mapOpen, setMapOpen] = useState(false);
   const [error, setError] = useState("");
   const lat = Number(draft.lat);
   const lon = Number(draft.lon);
@@ -60,18 +62,27 @@ function VirtualOrigin({
   }
   return (
     <div className="launch-origin-fields">
-      <details className="launch-origin-map-panel">
+      <details
+        className="launch-origin-map-panel"
+        onToggle={(event) => {
+          setMapOpen(event.currentTarget.open);
+        }}
+      >
         <summary>Pick a point on the map</summary>
-        <OriginMap
-          pin={pin}
-          choose={(point) => {
-            setDraft({
-              ...draft,
-              lat: point.lat.toFixed(2),
-              lon: point.lon.toFixed(2),
-            });
-          }}
-        />
+        {mapOpen && (
+          <Suspense fallback={<p role="status">Opening coordinate map…</p>}>
+            <OriginMap
+              pin={pin}
+              choose={(point) => {
+                setDraft({
+                  ...draft,
+                  lat: point.lat.toFixed(2),
+                  lon: point.lon.toFixed(2),
+                });
+              }}
+            />
+          </Suspense>
+        )}
       </details>
       <label>
         Latitude

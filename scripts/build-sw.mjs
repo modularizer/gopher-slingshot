@@ -101,10 +101,12 @@ self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     // Keep the mobile install and local HTTP server from receiving the whole wardrobe at once.
-    for (let offset = 0; offset < ASSETS.length; offset += 6) {
-      const files = ASSETS.slice(offset, offset + 6);
+    for (let offset = 0; offset < ASSETS.length; offset += 3) {
+      const files = ASSETS.slice(offset, offset + 3);
       try {
-        await cache.addAll(files);
+        await cache.addAll(files.map((file) =>
+          new Request(new URL(file, self.registration.scope), { priority: "low" })
+        ));
       } catch (error) {
         throw new Error("Offline setup could not cache: " + files.join(", "), { cause: error });
       }

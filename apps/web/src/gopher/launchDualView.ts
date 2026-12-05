@@ -18,6 +18,7 @@ import {
 import { launchViewBasis, launchViewLabel } from "./launchViewGeometry";
 import { orthogonalSideDirection } from "./manualAimCamera";
 import type { LaunchViewing } from "./useLaunchView";
+import { insetQuality, isCompactCanvas } from "./renderBudget";
 
 const worldUp = new Vector3(0, 1, 0);
 
@@ -118,18 +119,23 @@ function createInsetFrame() {
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   let target: WebGLRenderTarget | undefined;
   return {
-    target(width: number, height: number, ratio: number): WebGLRenderTarget {
+    target(width: number, height: number, ratio: number, samples: number): WebGLRenderTarget {
       const w = Math.max(1, Math.round(width * ratio));
       const h = Math.max(1, Math.round(height * ratio));
-      if (target?.width !== w || target.height !== h) {
+      if (target?.width !== w || target.height !== h || target.samples !== samples) {
         target?.dispose();
-        target = new WebGLRenderTarget(w, h, { type: HalfFloatType, samples: 4 });
+        target = new WebGLRenderTarget(w, h, { type: HalfFloatType, samples });
       }
       uniforms.size.value.set(w, h);
       uniforms.radius.value = insetRadius * ratio;
       uniforms.border.value = insetBorder * ratio;
       uniforms.map.value = target.texture;
       return target;
+    },
+    dispose(): void {
+      target?.dispose();
+      quad.geometry.dispose();
+      material.dispose();
     },
     draw(renderer: WebGLRenderer): void {
       const clear = renderer.autoClear;
@@ -143,7 +149,11 @@ function createInsetFrame() {
   };
 }
 
-export function createLaunchDualView(renderer: WebGLRenderer, canvas: HTMLCanvasElement) {
+export function createLaunchDualView(
+  renderer: WebGLRenderer,
+  canvas: HTMLCanvasElement,
+  reducedQuality: () => boolean,
+) {
   const main = new PerspectiveCamera(32, 1, 0.08, 38);
   const inset = new PerspectiveCamera(32, 1, 0.08, 38);
   const frame = createInsetFrame();
@@ -164,7 +174,9 @@ export function createLaunchDualView(renderer: WebGLRenderer, canvas: HTMLCanvas
   ): void {
     renderer.setViewport(0, 0, w, h);
     renderer.render(scene, primary);
-    const target = frame.target(corner.width, corner.height, renderer.getPixelRatio());
+    const quality = insetQuality(isCompactCanvas(canvas), reducedQuality());
+    const ratio = Math.min(renderer.getPixelRatio(), quality.ratio);
+    const target = frame.target(corner.width, corner.height, ratio, quality.samples);
     renderer.setRenderTarget(target);
     try {
       renderer.render(scene, inset);
@@ -189,7 +201,8 @@ export function createLaunchDualView(renderer: WebGLRenderer, canvas: HTMLCanvas
     const box = [corner.x / w, top / h, corner.width / w, corner.height / h]
       .map((value) => value.toFixed(4))
       .join(",");
-    if (canvas.dataset.insetBox !== box) canvas.dataset.insetBox = box;
+    if (canvas.dataset.insetBox === box) return;
+    canvas.dataset.insetBox = box;
     const holder = canvas.parentElement;
     if (!holder) return;
     holder.style.setProperty("--inset-w", corner.width.toFixed(1) + "px");
@@ -198,6 +211,9 @@ export function createLaunchDualView(renderer: WebGLRenderer, canvas: HTMLCanvas
   }
 
   return {
+    dispose(): void {
+      frame.dispose();
+    },
     changed(view: LaunchViewing): boolean {
       return (
         active &&

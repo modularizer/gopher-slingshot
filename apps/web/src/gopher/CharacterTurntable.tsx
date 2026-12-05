@@ -4,12 +4,13 @@ import { costumes } from "./costumes";
 import { urlCostume, writeUrlCostume } from "./costumeUrl";
 import { WardrobeCheckmark, WardrobeName, WardrobeOwner } from "./WardrobeCaption";
 import { randomStop, wrapStop } from "./turntableMotion";
-import type { TurntableView } from "./turntableScene";
+import { useWardrobeStage } from "./useWardrobeStage";
 import { WardrobeStageFrame } from "./WardrobeStageFrame";
 
 interface Props {
   value: string | undefined;
   stageControl?: ReactNode;
+  stageEnabled?: boolean;
   preferred?: readonly string[] | undefined;
   onPreview?: ((id: string) => void) | undefined;
   claims?: ReadonlyMap<string, string>;
@@ -151,9 +152,17 @@ function useSpotlightPreview(
   }, [id, available]);
 }
 
+function showPosterShuffle(
+  enabled: boolean | undefined,
+  preview: "loading" | "ready" | "unavailable",
+): boolean {
+  return enabled === false || preview === "unavailable";
+}
+
 export default function CharacterTurntable({
   value,
   stageControl,
+  stageEnabled,
   preferred,
   onPreview,
   claims,
@@ -167,13 +176,10 @@ export default function CharacterTurntable({
   );
   const [preview, setPreview] = useState<"loading" | "ready" | "unavailable">("loading");
   const [hasRendered, setHasRendered] = useState(false);
-  const latest = useRef({ index, claims, onSettled });
-  latest.current = { index, claims, onSettled };
   const onLever = useRef(shuffle);
   onLever.current = shuffle;
   const dialog = useRef<HTMLDialogElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const view = useRef<TurntableView | undefined>(undefined);
   const title = useId();
   const help = useId();
   const option = costumes[index];
@@ -190,40 +196,19 @@ export default function CharacterTurntable({
     };
   }, []);
 
-  useEffect(() => {
-    const element = canvas.current;
-    if (!element) return;
-    let active = true;
-    void import("./turntableScene")
-      .then(({ mountTurntable }) => {
-        if (!active) return;
-        const { index: openingIndex, claims: openingClaims } = latest.current;
-        const stage = mountTurntable(element, openingIndex, {
-          select: setIndex,
-          status(next) {
-            setPreview(next);
-            if (next === "ready") setHasRendered(true);
-          },
-          settled: (full) => latest.current.onSettled?.(full),
-          spinRandomly: () => {
-            onLever.current();
-          },
-        });
-        view.current = stage;
-        stage.setClaims(openingClaims);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        console.warn("3D costume turntable unavailable", error);
-        setPreview("unavailable");
-        latest.current.onSettled?.(false);
-      });
-    return () => {
-      active = false;
-      view.current?.dispose();
-      view.current = undefined;
-    };
-  }, []);
+  const { view, posterDidSettle } = useWardrobeStage({
+    enabled: stageEnabled !== false,
+    canvas,
+    index,
+    claims,
+    onSettled,
+    select: setIndex,
+    status(next) {
+      setPreview(next);
+      if (next === "ready") setHasRendered(true);
+    },
+    onLever,
+  });
 
   useEffect(() => {
     view.current?.aim(index);
@@ -281,6 +266,7 @@ export default function CharacterTurntable({
         preview={preview}
         stageControl={stageControl}
         posterIndex={posterIndexFor(hasRendered, index)}
+        onPosterSettled={posterDidSettle}
         claims={claims}
       >
         <canvas
@@ -336,7 +322,7 @@ export default function CharacterTurntable({
             <WardrobeIcon kind="right" />
           </button>
         </div>
-        <WardrobeFallback visible={preview === "unavailable"} onRandom={shuffle} />
+        <WardrobeFallback visible={showPosterShuffle(stageEnabled, preview)} onRandom={shuffle} />
       </div>
     </>
   );

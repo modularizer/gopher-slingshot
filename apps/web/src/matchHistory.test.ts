@@ -1,7 +1,9 @@
 /** The endgame archive keeps every player's shots, separable per player, across a reconnect. */
+import { submitRoom } from "./roomScoring";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { advanceRoom, createRoom, joinRoom, revealRoom, startRoom, submitRoom } from "./room";
-import { createRoomShotArchive, rebuildArchivedShot } from "./matchHistory";
+import { advanceRoom, createRoom, joinRoom, revealRoom, startRoom } from "./room";
+import { createRoomShotArchive } from "./matchHistory";
+import { rebuildArchivedShot } from "./matchReplay";
 
 const host = "0123456789ab";
 const guest = "abcdefabcdef";

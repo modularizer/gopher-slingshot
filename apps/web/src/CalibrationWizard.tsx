@@ -15,7 +15,7 @@ import {
   type useAutoLocation,
   type WizardStep,
 } from "./calibrationSession";
-import { calibrationStartZoom } from "./lobbyLocationImagery";
+import { calibrationStartZoom } from "./slippyMap";
 import { useCameraFeed } from "./useCameraFeed";
 
 type Session = ReturnType<typeof useCalibrationSession>;

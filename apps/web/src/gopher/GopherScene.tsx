@@ -1,6 +1,6 @@
 /** Lazy WebGL surface with visible readiness, static fallback, and reduced motion support. */
-import { useEffect, useMemo, useRef, useState } from "react";
-import { mountStage, type StageInput } from "./gopherStage";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { mountStage, stageInvalidateEvent, type StageInput } from "./gopherStage";
 import type { GeoPoint } from "@gopher/engine";
 import { launchStagePhoto, type ScenePhoto, useMapillaryAccess } from "../mapillaryPhotos";
 import type { ReplayPhotoCredit } from "./replayArrivalPhoto";
@@ -83,6 +83,7 @@ export default function GopherScene(props: GopherSceneProps): React.JSX.Element 
       return;
     }
   }, [costume, launcher, presentation, scenery, viewInput, photo, bare]);
+  const invalidate = useStageInvalidation(canvas, props);
   return (
     <div
       className="gopher-webgl"
@@ -108,13 +109,45 @@ export default function GopherScene(props: GopherSceneProps): React.JSX.Element 
         </div>
       )}
       {status === "ready" && !props.manualAim && (
-        <LaunchAngleControls viewing={viewing} offerTilt={presentation !== undefined} />
+        <LaunchAngleControls
+          viewing={viewing}
+          offerTilt={presentation !== undefined}
+          invalidate={invalidate}
+        />
       )}
       {status === "unavailable" && (
         <small className="scene-status">3D unavailable on this device</small>
       )}
     </div>
   );
+}
+
+function useStageInvalidation(
+  canvas: RefObject<HTMLCanvasElement | null>,
+  props: GopherSceneProps,
+): () => void {
+  const { power, elevation, holding, worldHeading, manualAim, compass, aimArc, cameraStream } =
+    props;
+  function invalidate(): void {
+    canvas.current?.dispatchEvent(new Event(stageInvalidateEvent));
+  }
+  useEffect(invalidate, [
+    power,
+    elevation,
+    holding,
+    worldHeading,
+    manualAim?.heading,
+    manualAim?.elevation,
+    manualAim?.zoom,
+    compass?.bearing,
+    compass?.elevation,
+    compass?.show,
+    compass?.mapBearing,
+    compass?.trim,
+    aimArc,
+    cameraStream,
+  ]);
+  return invalidate;
 }
 
 function CameraFeed({ stream }: { stream: MediaStream | undefined }): React.JSX.Element | null {
@@ -148,9 +181,11 @@ function ReplayCredit({
 function LaunchAngleControls({
   viewing,
   offerTilt,
+  invalidate,
 }: {
   viewing: ReturnType<typeof useLaunchView>;
   offerTilt: boolean;
+  invalidate: () => void;
 }): React.JSX.Element {
   return (
     <div
@@ -170,7 +205,10 @@ function LaunchAngleControls({
         className="launch-angle-inset"
         aria-label="Swap launch camera views"
         title="Swap launch camera views"
-        onClick={viewing.swap}
+        onClick={() => {
+          viewing.swap();
+          invalidate();
+        }}
       >
         <span data-inset-label aria-hidden="true">
           Top

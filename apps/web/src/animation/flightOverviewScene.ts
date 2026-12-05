@@ -37,6 +37,8 @@ import {
   type OverviewChapterId,
 } from "./flightOverviewRoute";
 import { addOverviewWeather } from "./flightOverviewWeather";
+import { fitRenderBuffer, isCompactCanvas } from "../gopher/renderBudget";
+import { visibleFrames } from "../gopher/visibleFrames";
 
 const glowColors = [0x9dffd3, 0x87ebf9, 0xbca7fc, 0xff917a] as const;
 
@@ -231,13 +233,12 @@ export function mountFlightOverview(
   const layout = createFlightOverviewLayout(route);
   const renderer = new WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: !isCompactCanvas(canvas),
     alpha: true,
     powerPreference: "low-power",
   });
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
   addOverviewDiorama(world, layout, options.scenery, options.launcher, route.impact);
   addOverviewWeather(world, layout);
   routeLine(world, layout);
@@ -245,10 +246,12 @@ export function mountFlightOverview(
   const texture = studioFloor(world);
   const { camera, controls } = createOrbit(canvas, layout.height);
   const labelFrame = createLabels(canvas, camera, layout, options.labels);
-  function render(): void {
+  const loop = visibleFrames(canvas, () => {
+    const moving = controls.update();
     renderer.render(scene, camera);
     labelFrame();
-  }
+    return moving ? 0 : undefined;
+  });
   function resize(): void {
     const width = Math.max(1, canvas.clientWidth);
     const height = Math.max(1, canvas.clientHeight);
@@ -259,28 +262,25 @@ export function mountFlightOverview(
     camera.top = frameHeight / 2;
     camera.bottom = -frameHeight / 2;
     camera.updateProjectionMatrix();
-    renderer.setSize(width, height, false);
-    render();
+    fitRenderBuffer(renderer, canvas);
+    loop.wake();
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
-  controls.addEventListener("change", render);
-  renderer.setAnimationLoop(() => {
-    controls.update();
-  });
+  controls.addEventListener("change", loop.wake);
   resize();
 
   function zoom(factor: number): void {
     camera.zoom = Math.max(controls.minZoom, Math.min(controls.maxZoom, camera.zoom * factor));
     camera.updateProjectionMatrix();
     controls.update();
-    render();
+    loop.wake();
   }
   function dispose(): void {
     observer.disconnect();
-    controls.removeEventListener("change", render);
+    controls.removeEventListener("change", loop.wake);
     controls.dispose();
-    renderer.setAnimationLoop(null);
+    loop.dispose();
     world.traverse((node) => {
       if (!hasGeometry(node)) return;
       disposeGeometry(node.geometry);
@@ -300,7 +300,7 @@ export function mountFlightOverview(
       controls.reset();
       controls.reset();
       controls.enableDamping = true;
-      render();
+      loop.wake();
     },
     zoom,
     dispose,

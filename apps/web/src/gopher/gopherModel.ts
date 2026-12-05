@@ -17,22 +17,14 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { costumes } from "./costumes";
 import { headAim } from "./gopherHeadAim";
+import { gopherAssetPool } from "./gopherAssetPool";
+import { disposeGopherSkeletons, disposeGopherSource } from "./gopherModelResources";
 import { gopherSulk } from "./gopherSulk";
 import { createSeatSupport } from "./gopherSeatSupport";
 
 import { gameStageAsset, type StageAsset } from "./stageAssets";
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const baseRequests = new Map<string, Promise<GLTF>>();
-function base(url: string): Promise<GLTF> {
-  const found = baseRequests.get(url);
-  if (found) return found;
-  const request = loader.loadAsync(url).catch((error: unknown) => {
-    baseRequests.delete(url);
-    throw error;
-  });
-  baseRequests.set(url, request);
-  return request;
-}
+const assets = gopherAssetPool((url) => loader.loadAsync(url), disposeGopherSource, 8);
 function isSkinned(node: Object3D): node is SkinnedMesh {
   return node instanceof SkinnedMesh;
 }
@@ -229,25 +221,31 @@ function animationController(
     },
   };
 }
-function gopherAssets(costume: string, asset: StageAsset) {
+function gopherAssets(costume: string, asset: StageAsset, keep: boolean) {
   const item = costumes.find((entry) => entry.id === costume);
   const file = item?.src.split("/").at(-1)?.replace(".png", ".glb");
-  return Promise.all([
-    base(asset("gopher/classic.glb")),
-    // Costume files are cached like the base rig; each mount wears its own clone.
-    costume !== "classic" && file ? base(asset("gopher/" + file)) : undefined,
-  ]);
+  const body = assets.acquire(asset("gopher/classic.glb"), keep);
+  const overlay =
+    costume !== "classic" && file ? assets.acquire(asset("gopher/" + file), keep) : undefined;
+  return {
+    value: Promise.all([body.value, overlay?.value]),
+    release(): void {
+      body.release();
+      overlay?.release();
+    },
+  };
 }
 
 export async function warmGopherAssets(costume: string): Promise<void> {
-  await gopherAssets(costume, gameStageAsset);
+  const selection = gopherAssets(costume, gameStageAsset, true);
+  try {
+    await selection.value;
+  } finally {
+    selection.release();
+  }
 }
 
-export async function loadGopher(
-  costume: string,
-  asset: StageAsset = gameStageAsset,
-): Promise<GopherModel> {
-  const [source, outfit] = await gopherAssets(costume, asset);
+function createGopher(source: GLTF, outfit: GLTF | undefined, release: () => void): GopherModel {
   const overlay = outfit && { scene: clone(outfit.scene) };
   const model = clone(source.scene);
   const body = skinPrimitives(model);
@@ -271,5 +269,52 @@ export async function loadGopher(
       if (node instanceof Mesh && node.name.startsWith("Soft_stroke_fur")) node.visible = false;
     });
   }
-  return animationController(source, model, root, sync);
+  const view = animationController(source, model, root, sync);
+  return {
+    ...view,
+    dispose(): void {
+      view.dispose();
+      disposeGopherSkeletons(root);
+      release();
+    },
+  };
+}
+
+/** Mount a rig; the wardrobe requests transient assets that leave memory when removed. */
+export async function loadGopher(
+  costume: string,
+  asset: StageAsset = gameStageAsset,
+  transient = false,
+): Promise<GopherModel> {
+  const selection = gopherAssets(costume, asset, !transient);
+  try {
+    const [source, outfit] = await selection.value;
+    return createGopher(source, outfit, () => {
+      selection.release();
+    });
+  } catch (error) {
+    selection.release();
+    throw error;
+  }
+}
+/** Keep cached full costumes when available; don't require a full download for offline play. */
+export async function loadStageGopher(
+  costume: string,
+  viewAsset?: StageAsset,
+): Promise<GopherModel> {
+  try {
+    return await loadGopher(costume, viewAsset);
+  } catch (error) {
+    if (viewAsset || navigator.onLine) throw error;
+    const starter = await loadGopher("classic", (path) =>
+      gameStageAsset(path.replace(/^gopher\//, "wardrobe-starter/")),
+    );
+    // The starter includes Idle and Blink, not the full rig's action clips.
+    return {
+      ...starter,
+      pose(_clip, progress, _from, blink, saddle) {
+        starter.pose("Idle", progress, undefined, blink, saddle);
+      },
+    };
+  }
 }

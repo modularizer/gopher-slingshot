@@ -26,6 +26,8 @@ import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { earthTexture } from "./matchGlobeTexture";
+import { fitRenderBuffer, isCompactCanvas } from "./gopher/renderBudget";
+import { visibleFrames } from "./gopher/visibleFrames";
 
 export interface MatchGlobeShot {
   round: number;
@@ -242,8 +244,7 @@ export function mountMatchGlobe(
   shots: readonly MatchGlobeShot[],
   animated = false,
 ) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(1.65, window.devicePixelRatio));
+  const renderer = new WebGLRenderer({ canvas, antialias: !isCompactCanvas(canvas), alpha: true });
   const scene = new Scene();
   const texture = makeEarth(scene);
   const camera = new PerspectiveCamera(40, 1, 0.025, 55);
@@ -263,21 +264,22 @@ export function mountMatchGlobe(
   const art = shots.map((shot) => addShot(shot, root));
   if (animated) for (const entry of art) entry.group.visible = false;
   let shown = -1;
-  function render(): void {
+  const loop = visibleFrames(canvas, () => {
     renderer.render(scene, camera);
-  }
+    return undefined;
+  });
   function resize(): void {
     const width = Math.max(1, canvas.clientWidth);
     const height = Math.max(1, canvas.clientHeight);
     camera.aspect = width / height;
     camera.zoom = Math.min(1, camera.aspect / 1.18);
     camera.updateProjectionMatrix();
-    renderer.setSize(width, height, false);
-    render();
+    fitRenderBuffer(renderer, canvas);
+    loop.wake();
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
-  orbit.addEventListener("change", render);
+  orbit.addEventListener("change", loop.wake);
   orbit.update();
   resize();
   function focus(shot: MatchGlobeShot): void {
@@ -293,7 +295,7 @@ export function mountMatchGlobe(
         material.opacity = round == null || round === entry.round ? opacity : 0.19;
     const picked = shots.find((shot) => shot.round === round);
     if (picked) focus(picked);
-    render();
+    loop.wake();
   }
   function reveal(index: number, progress: number, active = true): void {
     for (const [slot, entry] of art.entries()) revealEntry(entry, slot - index, progress, active);
@@ -302,7 +304,7 @@ export function mountMatchGlobe(
       shown = index;
       focus(shot);
     }
-    render();
+    loop.wake();
   }
   function revealTogether(progress: number, active: boolean): void {
     for (const entry of art) {
@@ -310,7 +312,7 @@ export function mountMatchGlobe(
       entry.group.visible = true;
       traceTrack(entry.track, progress, active);
     }
-    render();
+    loop.wake();
   }
   function nudge(key: string): boolean {
     const s = new Spherical().setFromVector3(camera.position);
@@ -339,6 +341,7 @@ export function mountMatchGlobe(
     nudge,
     dispose(): void {
       observer.disconnect();
+      loop.dispose();
       orbit.dispose();
       scene.traverse((item) => {
         if (!(item instanceof Mesh)) return;

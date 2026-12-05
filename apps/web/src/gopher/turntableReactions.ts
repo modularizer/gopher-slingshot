@@ -81,9 +81,25 @@ export function turntableBlinkPeriod(index: number): number {
   return 3.15 + ((index * 9) % 20) * 0.17;
 }
 
+const blinkStartSeconds = 0.34;
+const blinkDurationSeconds = 0.22;
+
+function blinkPhase(index: number, elapsed: number): number {
+  return (elapsed + ((index * 13) % 20) * 0.137) % turntableBlinkPeriod(index);
+}
+
 export function turntableBlink(index: number, elapsed: number): number | undefined {
-  const period = turntableBlinkPeriod(index);
-  const phase = (elapsed + ((index * 13) % 20) * 0.137) % period;
-  const blink = (phase - 0.34) / 0.22;
+  const phase = blinkPhase(index, elapsed);
+  const blink = (phase - blinkStartSeconds) / blinkDurationSeconds;
   return blink >= 0 && blink < 1 ? blink : undefined;
+}
+
+/** Schedule the next idle wake without running a render loop between blinks. */
+export function nextTurntableBlinkMs(index: number, elapsed: number): number {
+  const phase = blinkPhase(index, elapsed);
+  const seconds =
+    phase < blinkStartSeconds
+      ? blinkStartSeconds - phase
+      : turntableBlinkPeriod(index) + blinkStartSeconds - phase;
+  return Math.max(1, seconds * 1000);
 }

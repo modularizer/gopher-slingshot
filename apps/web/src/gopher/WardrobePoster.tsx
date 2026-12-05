@@ -44,9 +44,11 @@ function displayName(value: string): string {
 export function WardrobePoster({
   index,
   claims,
+  onSettled,
 }: {
   index: number;
   claims?: ReadonlyMap<string, string> | undefined;
+  onSettled?: (() => void) | undefined;
 }): React.JSX.Element | null {
   const compact = useCompactWardrobe();
   const anchors = compact ? mobileAnchors : desktopAnchors;
@@ -62,7 +64,13 @@ export function WardrobePoster({
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
     >
-      <image href={gameStageAsset(path + costume.id + ".webp")} width={width} height={height} />
+      <image
+        href={gameStageAsset(path + costume.id + ".webp")}
+        width={width}
+        height={height}
+        onLoad={onSettled}
+        onError={onSettled}
+      />
       {anchors.map(([x, y], slot) => {
         const neighbor =
           costumes[wrapStop(index + slot - Math.floor(anchors.length / 2), costumes.length)];

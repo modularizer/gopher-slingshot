@@ -1,7 +1,6 @@
 /** Reusable launch button for the studio and the local player's costume picker. */
-import { lazy, Suspense, useState } from "react";
-
-const CharacterTurntable = lazy(() => import("./CharacterTurntable"));
+import { useState } from "react";
+import CharacterTurntable from "./CharacterTurntable";
 
 interface Props {
   value: string;
@@ -23,15 +22,13 @@ export function TurntableButton({ value, onChoose }: Props): React.JSX.Element {
         Choose character
       </button>
       {open && (
-        <Suspense fallback={<small role="status">Opening the wardrobe…</small>}>
-          <CharacterTurntable
-            value={value}
-            onChoose={onChoose}
-            onClose={() => {
-              setOpen(false);
-            }}
-          />
-        </Suspense>
+        <CharacterTurntable
+          value={value}
+          onChoose={onChoose}
+          onClose={() => {
+            setOpen(false);
+          }}
+        />
       )}
     </>
   );

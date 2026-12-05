@@ -1,5 +1,5 @@
 /** One settings icon + modal, used by the room lobby. */
-import { useContext, useId, useRef, type ReactNode } from "react";
+import { useContext, useId, useRef, useState, type ReactNode } from "react";
 import { SettingsExtras } from "./settingsExtras";
 import "./settingsModal.css";
 
@@ -7,6 +7,7 @@ export function SettingsModal({ children }: { children: ReactNode }): React.JSX.
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const title = useId();
+  const [opened, setOpened] = useState(false);
   const placeExtras = useContext(SettingsExtras);
   return (
     <>
@@ -17,7 +18,10 @@ export function SettingsModal({ children }: { children: ReactNode }): React.JSX.
         aria-haspopup="dialog"
         aria-label="Settings"
         title="Settings"
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => {
+          setOpened(true);
+          dialog.current?.showModal();
+        }}
       >
         <svg
           viewBox="0 0 24 24"
@@ -56,7 +60,7 @@ export function SettingsModal({ children }: { children: ReactNode }): React.JSX.
           </button>
         </header>
         <div className="settings-extras" ref={placeExtras} />
-        {children}
+        {opened && children}
       </dialog>
     </>
   );

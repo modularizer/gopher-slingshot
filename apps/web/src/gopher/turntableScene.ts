@@ -8,6 +8,9 @@ import {
   type Group,
   type Object3D,
 } from "three";
+import { backgroundAssetPolicy } from "../backgroundAssetPolicy";
+import { createRenderPressure, fitRenderBuffer } from "./renderBudget";
+import { visibleFrames } from "./visibleFrames";
 import { costumes } from "./costumes";
 import { buildTurntable } from "./turntableArt";
 import { turntableLayout } from "./turntableLayout";
@@ -101,7 +104,7 @@ export function mountTurntable(
   });
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.34;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  const pressure = createRenderPressure();
   const art = buildTurntable(count);
   const plaques = buildClaimPlaques(art.slots);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -117,10 +120,28 @@ export function mountTurntable(
   let spin: { from: number; started: number } | undefined;
   let dirty = true;
   let previous = 0;
-  let animation = 0;
+  let firstPaint = false;
   let reported: Preview | undefined;
   let settledReport = false;
   let contextLost = false;
+  const frames = visibleFrames(canvas, draw, resetFrameClock);
+
+  function resetFrameClock(): void {
+    previous = 0;
+  }
+
+  function repaint(): void {
+    dirty = true;
+    frames.wake();
+  }
+
+  function canLoadDetail(): boolean {
+    return backgroundAssetPolicy() === "full";
+  }
+
+  function castIdle(): boolean {
+    return frames.visible && !dragging && !spin && position === goal;
+  }
 
   function report(value: Preview): void {
     if (reported === value) return;
@@ -128,31 +149,18 @@ export function mountTurntable(
     actions.status(value);
   }
 
-  const cast = castTurntable(
-    art.slots,
-    () => requested,
-    () => {
-      dirty = true;
-    },
-    () => {
-      if (!cast.ready(requested) && !cast.failed(requested)) return 0;
-      return layout.isCompact() ? compactSeatRadius : undefined;
-    },
-  );
-  const starter = turntableStarter(
-    true,
-    initial,
-    () => {
-      dirty = true;
-    },
-    () => {
-      cast.pump();
-    },
+  const cast = castTurntable(art.slots, repaint, castIdle);
+  const starter = turntableStarter(true, initial, repaint, repaint, canLoadDetail, () =>
+    layout.isCompact() ? 4_000_000 : 17_000_000,
   );
 
   function loadCast(): void {
-    if (starter.canLoadFull()) cast.pump();
+    if (!starter.canLoadFull() || !canLoadDetail() || !castIdle()) return;
+    const compact = layout.isCompact();
+    cast.keepWindow(requested, compact ? compactSeatRadius : 3, compact);
+    cast.pump();
   }
+
   function aim(index: number): void {
     if (spin && index === requested) return;
     spin = undefined;
@@ -160,8 +168,7 @@ export function mountTurntable(
     requested = index;
     starter.aim(index);
     goal = closestStop(position, index, count);
-    dirty = true;
-    loadCast();
+    repaint();
   }
 
   function choose(index: number): void {
@@ -171,6 +178,7 @@ export function mountTurntable(
 
   function operate(): void {
     operator.pull(performance.now(), reduced.matches);
+    repaint();
   }
 
   function hitsOperator(x: number, y: number): boolean {
@@ -191,7 +199,7 @@ export function mountTurntable(
       spin = undefined;
       dragging = true;
       position = goal = value;
-      dirty = true;
+      repaint();
     },
     select: choose,
     tap(x, y) {
@@ -201,34 +209,32 @@ export function mountTurntable(
       }
       const hit = tapSlot(art.slots, art, canvas, x, y);
       if (hit === undefined) return;
-      if (hit === requested) cast.trick(hit);
-      else choose(hit);
+      if (hit === requested) {
+        cast.trick(hit);
+        repaint();
+      } else choose(hit);
     },
     cancel() {
       spin = undefined;
       dragging = false;
       goal = closestStop(position, requested, count);
+      repaint();
     },
   });
-  const resize = new ResizeObserver(() => {
-    const width = Math.max(1, canvas.clientWidth);
-    const height = Math.max(1, canvas.clientHeight);
-    renderer.setSize(width, height, false);
-    layout.resize(width, height);
-    dirty = true;
-  });
-  resize.observe(canvas);
-  const unwatchLayout = layout.watch(() => {
+  function resizeTurntable(): void {
+    fitRenderBuffer(renderer, canvas, pressure.reduced);
     layout.resize(canvas.clientWidth, canvas.clientHeight);
-    dirty = true;
-    loadCast();
-  });
+    repaint();
+  }
+  const resize = new ResizeObserver(resizeTurntable);
+  resize.observe(canvas);
+  const unwatchLayout = layout.watch(resizeTurntable);
+  reduced.addEventListener("change", repaint);
 
   function reportSettled(phase: string): void {
-    if (!settledReport && (phase === "detailed" || (phase === "starter" && starter.deferred()))) {
-      settledReport = true;
-      actions.settled?.(phase === "detailed");
-    }
+    if (settledReport || phase === "silhouettes") return;
+    settledReport = true;
+    actions.settled?.(phase === "detailed" || !starter.deferred());
   }
 
   function recordLoadPhase(phase: string): void {
@@ -237,10 +243,9 @@ export function mountTurntable(
     if (phase === "detailed" && !canvas.dataset.detailMs)
       canvas.dataset.detailMs = Math.round(performance.now()).toString();
     if (starter.deferred()) canvas.dataset.detailDeferred = "true";
-    reportSettled(phase);
   }
 
-  function publishCast(): void {
+  function publishCast(): string {
     const phase = cast.ready(requested)
       ? "detailed"
       : starter.showing()
@@ -251,6 +256,7 @@ export function mountTurntable(
     recordLoadPhase(phase);
     const loaded = String(cast.count());
     if (canvas.dataset.loaded !== loaded) canvas.dataset.loaded = loaded;
+    return phase;
   }
 
   function showVisibleSeats(moving: boolean): void {
@@ -262,9 +268,8 @@ export function mountTurntable(
       const detail = layout.isCompact()
         ? (art.slots[i]?.visible ?? false)
         : distance <= (moving ? 2 : 3);
-      cast.detail(i, detail);
       plaques.show(i, detail);
-      silhouette.visible = !detail || !cast.ready(i);
+      silhouette.visible = !cast.detail(i, detail, moving);
       if (!silhouette.visible) detailedCount++;
     }
     const detailed = String(detailedCount);
@@ -302,17 +307,35 @@ export function mountTurntable(
     wasMoving = moving;
   }
 
-  function draw(now: number): void {
-    if (contextLost) return;
-    animation = requestAnimationFrame(draw);
+  function paint(frameGapMs: number, active: boolean): void {
+    if (!(dirty || active)) return;
+    const startedAt = performance.now();
+    renderer.render(art.scene, art.camera);
+    if (active && pressure.sample(performance.now() - startedAt, frameGapMs, 26)) {
+      fitRenderBuffer(renderer, canvas, pressure.reduced);
+    }
+    const phase = publishCast();
+    if (!firstPaint && phase !== "silhouettes") {
+      firstPaint = true;
+      performance.mark("gopher-picker-3d-ready");
+    }
+    reportSettled(phase);
+    starter.afterPaint();
+    dirty = false;
+  }
+
+  function draw(now: number): number | undefined {
+    if (contextLost) return undefined;
+    const frameGapMs = now - previous;
     const seconds = frameSeconds(now);
-    if (seconds === 0) return;
+    if (seconds === 0) return 0;
     const next = advance(now, seconds);
     const movement = next - visibleRotation;
     const turning = movement / Math.max(1 / 120, seconds);
     const moving = dragging || Math.abs(movement) > 0.00001;
     const settled = !dragging && Math.abs(next - goal) < 0.08;
     visibleRotation = position = next;
+    loadCast();
     updateSeats(moving);
     const working = operator.animate(now);
     const posing = cast.animate(
@@ -323,12 +346,9 @@ export function mountTurntable(
       settled,
       reduced.matches,
     );
-    publishCast();
-    if (working) dirty = true;
-    if (!(dirty || moving || posing)) return;
-    renderer.render(art.scene, art.camera);
-    starter.afterPaint();
-    dirty = false;
+    const active = working || moving || posing;
+    paint(frameGapMs, active);
+    return active ? 0 : cast.blinkWakeMs(now, reduced.matches);
   }
 
   const lost = (): void => {
@@ -337,8 +357,7 @@ export function mountTurntable(
     if (!settledReport) actions.settled?.(false);
   };
   canvas.addEventListener("webglcontextlost", lost);
-  loadCast();
-  animation = requestAnimationFrame(draw);
+  resizeTurntable();
   return {
     aim,
     operate,
@@ -347,20 +366,23 @@ export function mountTurntable(
       if (reduced.matches || contextLost) return;
       goal = fullSpinGoal(position, index, count);
       spin = { from: position, started: performance.now() };
+      repaint();
     },
     setClaims(names: ReadonlyMap<string, string> | undefined): void {
       if (names) plaques.setNames(names);
-      dirty = true;
+      repaint();
     },
     trick() {
       cast.trick(requested);
+      repaint();
     },
     dispose() {
       clearPointer();
       canvas.removeEventListener("pointermove", hoverLever);
       resize.disconnect();
       unwatchLayout();
-      cancelAnimationFrame(animation);
+      reduced.removeEventListener("change", repaint);
+      frames.dispose();
       canvas.removeEventListener("webglcontextlost", lost);
       starter.dispose();
       cast.dispose();

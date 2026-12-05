@@ -1,5 +1,6 @@
 /** Warm only launch assets, in reusable loader caches, without playing or looking up a landing. */
 import { gameStageAsset } from "./gopher/stageAssets";
+import { compactWardrobeQuery } from "./gopher/turntableMotion";
 import { resolveOrigin } from "./launchOrigins";
 import { localStagePhoto, photoPoint, stagePhotoBytes } from "./mapillaryPhotos";
 import { photoNorthU } from "./panoramaNorth";
@@ -27,29 +28,44 @@ async function warmScene(
   }
   if (!scene || signal.aborted) return;
   // This matches the default WebGL backdrop URL and the same-origin service-worker cache.
+  if (warmedScenes.has(scene)) return;
   const response = await fetch(gameStageAsset("launch-scenes/" + scene + "-360.webp"), {
     signal: AbortSignal.any([signal, AbortSignal.timeout(6_000)]),
     priority: "low",
   });
-  if (response.ok) await response.blob();
+  if (response.ok) {
+    await response.blob();
+    warmedScenes.add(scene);
+  }
 }
 
+const warmedScenes = new Set<string>();
+
+/** Fetch the current round first; don't decode extra costumes or start later rounds on aim. */
 export async function warmRoundAssets(
   steps: readonly RoundWarmStep[],
-  costume: string | undefined,
   signal: AbortSignal,
+  primaryCostume?: string,
 ): Promise<void> {
   if (signal.aborted) return;
-  const chunks = import("./gopher/GopherScene");
-  const shared = costume
-    ? import("./gopher/gopherModel").then(({ warmGopherAssets }) =>
-        signal.aborted ? undefined : warmGopherAssets(costume),
-      )
-    : Promise.resolve();
   const photos = new Map<string, boolean>();
-  await Promise.allSettled([
-    chunks,
-    shared,
-    runWarmPlan(steps, signal, (step, active) => warmScene(step, active, photos)),
-  ]);
+  let initial = primaryCostume;
+  await runWarmPlan(steps, signal, async (step, active) => {
+    const outfit = initial;
+    initial = undefined;
+    await warmScene(step, active, photos);
+    if (!outfit || active.aborted) return;
+    await Promise.allSettled([
+      import("./RoomRound"),
+      import("./gopher/GopherScene"),
+      warmCostume(outfit, active),
+    ]);
+  });
+}
+
+async function warmCostume(outfit: string, signal: AbortSignal): Promise<void> {
+  // The full body is 14 MB. It is never a speculative transfer for a compact device.
+  if (matchMedia(compactWardrobeQuery).matches) return;
+  const { warmGopherAssets } = await import("./gopher/gopherModel");
+  if (!signal.aborted) await warmGopherAssets(outfit);
 }

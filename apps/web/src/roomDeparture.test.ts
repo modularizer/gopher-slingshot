@@ -1,6 +1,7 @@
 /** A departing player is handled in every phase without stalling the remaining players. */
+import { submitRoom } from "./roomScoring";
 import { describe, expect, it } from "vitest";
-import { advanceRoom, createRoom, joinRoom, startRoom, submitRoom } from "./room";
+import { advanceRoom, createRoom, joinRoom, startRoom } from "./room";
 import type { ShotCommand } from "./room";
 import { departRoomPlayer } from "./roomDeparture";
 import { canContinueEarly } from "./roomTurn";

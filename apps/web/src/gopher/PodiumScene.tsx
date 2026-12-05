@@ -32,6 +32,7 @@ import {
 } from "./podiumChoreography";
 import { turntableBlink } from "./turntableReactions";
 import "./podiumScene.css";
+import { fitRenderBuffer, isCompactCanvas } from "./renderBudget";
 
 export type { PodiumEntrant } from "./podiumChoreography";
 interface Props {
@@ -194,7 +195,7 @@ function fit(camera: OrthographicCamera, renderer: WebGLRenderer, canvas: HTMLCa
   camera.top = vertical / 2;
   camera.bottom = -vertical / 2;
   camera.updateProjectionMatrix();
-  renderer.setSize(width, height, false);
+  fitRenderBuffer(renderer, canvas);
 }
 
 async function castActor(actor: Actor) {
@@ -214,10 +215,9 @@ function mountPodium(
   const renderer = new WebGLRenderer({
     canvas,
     alpha: true,
-    antialias: true,
+    antialias: !isCompactCanvas(canvas),
     powerPreference: "low-power",
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   const scene = new Scene();
@@ -237,6 +237,7 @@ function mountPodium(
   let visible = false;
   canvas.dataset.podiumBump = String(actors.some(({ bumped }) => bumped));
   function paint(): void {
+    if (document.hidden || (loaded && !visible)) return;
     for (const [index, { actor, model }] of cast.entries()) {
       const pose = podiumFrame(actor, elapsed, motion.matches);
       model.root.visible = pose.visible;
@@ -268,6 +269,7 @@ function mountPodium(
   const intersection = new IntersectionObserver(
     ([entry]) => {
       visible = Boolean(entry?.isIntersecting);
+      if (visible && loaded) paint();
       begin();
     },
     { threshold: 0.24 },

@@ -1,10 +1,12 @@
 /** GPS and virtual starts round-trip and obey the room's origin authority. */
+import { submitRoom } from "./roomScoring";
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
 import { simulatePhysicalShot } from "@gopher/engine";
 import { coordinateOrigin, resolveOrigin, validOriginId } from "./launchOrigins";
-import { configureRoom, createRoom, startRoom, submitRoom } from "./room";
+import { configureRoom, createRoom, startRoom } from "./room";
 import { roomView } from "./roomView";
+import { reconstructRoomShot } from "./roomShotReplay";
 import { decodePeerMessage } from "./peerValidation";
 import { projectOrientation } from "./controls";
 import { scoredFlightTrack } from "./gopher/engineFlightTrack";
@@ -66,7 +68,12 @@ describe("verified geographic origin paths", () => {
     const view = roomView(state, host, null, gps);
     expect(state.phase).toBe("reveal");
     expect(view.origin?.point).toEqual(virtual);
-    expect(view.revealed?.raw.start.latitudeDeg).toBe(virtual.latitudeDeg);
+    const launch = state.results[0]?.launch;
+    const replay =
+      launch && view.origin && view.target
+        ? reconstructRoomShot(launch, view.origin, view.target, state.toleranceDegrees)
+        : null;
+    expect(replay?.raw.start.latitudeDeg).toBe(virtual.latitudeDeg);
     expect(state.results[0]?.launch.originId).toBeUndefined();
   });
 
@@ -99,7 +106,12 @@ describe("verified geographic origin paths", () => {
     expect(state.results[0]?.launch.originId).toBe(gps);
     const view = roomView(state, host, null, fixed);
     expect(view.origin?.id).toBe(gps);
-    expect(view.revealed?.raw.start.latitudeDeg).toBe(44.08115);
+    const launch = state.results[0]?.launch;
+    const replay =
+      launch && view.origin && view.target
+        ? reconstructRoomShot(launch, view.origin, view.target, state.toleranceDegrees)
+        : null;
+    expect(replay?.raw.start.latitudeDeg).toBe(44.08115);
   });
 });
 

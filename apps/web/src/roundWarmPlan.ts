@@ -1,5 +1,4 @@
 /** Decide which launch scenes can be warmed without choosing a round or exposing its target. */
-import { featuredOrigins } from "./featuredOrigins";
 import { shotOriginId } from "./launchOrigins";
 import { eachDestination } from "./locations";
 import type { RoomState } from "./room";
@@ -17,7 +16,7 @@ export function roundWarmPlan(state: RoomState, personal?: string): RoundWarmSte
   const lobby = state.phase === "lobby";
   const each = lobby && eachDestination(state.modeId) ? eachPlan(state) : undefined;
   const offsets = lobby ? 0 : state.round;
-  const steps = Array.from(
+  return Array.from(
     { length: Math.max(0, (each?.originIds.length ?? state.rounds) - offsets) },
     (_, i) => {
       const round = i + offsets;
@@ -28,10 +27,6 @@ export function roundWarmPlan(state: RoomState, personal?: string): RoundWarmSte
       return { scene: roundScenery(round), ...(origin ? { origin } : {}) };
     },
   );
-  // Future random origins are not known yet. Warm the small bundled pool only, not live lookups.
-  if (lobby && !each && steps.slice(1).some((step) => !step.origin))
-    return [...steps, ...featuredOrigins().map(({ id }) => ({ origin: id }))];
-  return steps;
 }
 
 export async function runWarmPlan(

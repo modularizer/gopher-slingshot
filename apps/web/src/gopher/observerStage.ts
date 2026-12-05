@@ -19,7 +19,9 @@ import {
 } from "three";
 import { loadGopher, type GopherModel } from "./gopherModel";
 import { attachObserverGlasses } from "./observerGlasses";
-import { turntableBlink } from "./turntableReactions";
+import { nextTurntableBlinkMs, turntableBlink } from "./turntableReactions";
+import { fitRenderBuffer, isCompactCanvas } from "./renderBudget";
+import { visibleFrames } from "./visibleFrames";
 
 type State = "loading" | "ready" | "unavailable";
 function buildObserverArt() {
@@ -90,42 +92,44 @@ export function mountObserverStage(
 ): () => void {
   const renderer = new WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: !isCompactCanvas(canvas),
     powerPreference: "low-power",
   });
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.14;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
   const { scene, camera, art } = buildObserverArt();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let actor: GopherModel | undefined;
   let glasses: Group | undefined;
-  let frame = 0;
-  let last = 0;
   let since: number | undefined;
   let disposed = false;
 
+  const loop = visibleFrames(canvas, draw);
+  reduced.addEventListener("change", loop.wake);
   const resize = new ResizeObserver(() => {
     const width = Math.max(1, canvas.clientWidth);
     const height = Math.max(1, canvas.clientHeight);
-    renderer.setSize(width, height, false);
+    fitRenderBuffer(renderer, canvas);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    renderer.render(scene, camera);
+    loop.wake();
   });
   resize.observe(canvas);
 
-  function draw(now: number): void {
+  function draw(now: number): number | undefined {
     if (disposed || !actor) return;
-    frame = requestAnimationFrame(draw);
-    if (now - last < 42) return;
     since ??= now;
-    last = now;
     const age = (now - since) / 1000;
-    const blink = turntableBlink(3, age);
+    const blink = reduced.matches ? undefined : turntableBlink(3, age);
     actor.pose("Idle", 0.19, undefined, blink);
-    actor.root.rotation.y = reduced.matches ? 0.06 : 0.08 + 0.19 * Math.sin(age / 3);
+    actor.root.rotation.y = 0.06;
     renderer.render(scene, camera);
+    if (canvas.dataset.observerGlasses !== "3d") {
+      canvas.dataset.observerGlasses = "3d";
+      status("ready");
+    }
+    if (reduced.matches) return;
+    return blink === undefined ? nextTurntableBlinkMs(3, age) : 0;
   }
 
   void loadGopher("classic")
@@ -139,10 +143,7 @@ export function mountObserverStage(
       glasses = attachObserverGlasses(actor.root);
       actor.root.position.y = 0.1;
       scene.add(actor.root);
-      renderer.render(scene, camera);
-      canvas.dataset.observerGlasses = "3d";
-      status("ready");
-      frame = requestAnimationFrame(draw);
+      loop.wake();
     })
     .catch((error: unknown) => {
       if (disposed) return;
@@ -151,7 +152,7 @@ export function mountObserverStage(
     });
 
   function lost(): void {
-    cancelAnimationFrame(frame);
+    loop.dispose();
     status("unavailable");
   }
   canvas.addEventListener("webglcontextlost", lost);
@@ -159,8 +160,9 @@ export function mountObserverStage(
   return () => {
     disposed = true;
     canvas.removeEventListener("webglcontextlost", lost);
-    cancelAnimationFrame(frame);
+    loop.dispose();
     resize.disconnect();
+    reduced.removeEventListener("change", loop.wake);
     actor?.dispose();
     if (glasses) disposeMeshes(glasses);
     disposeMeshes(art);

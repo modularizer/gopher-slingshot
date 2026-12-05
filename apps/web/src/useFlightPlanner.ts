@@ -1,11 +1,6 @@
 /** Plan airborne releases without blocking the game, with a synchronous compatibility fallback. */
 import { useEffect, useRef, useState } from "react";
-import {
-  planFlight,
-  type PlannedFlight,
-  type RangeResult,
-  type RangeSearch,
-} from "./flightRangePlanner";
+import type { PlannedFlight, RangeResult, RangeSearch } from "./flightRangePlanner";
 import { displayRange, requestedRange } from "./rangeIntent";
 
 export function useFlightPlanner() {
@@ -50,7 +45,7 @@ export function useFlightPlanner() {
         } catch (error) {
           reject(error instanceof Error ? error : new Error(String(error)));
         }
-      }).catch(() => planFlight(search));
+      }).catch(async () => (await import("./flightRangePlanner")).planFlight(search));
       // The aim screen shows the landing of this very flight, so an out-of-reach pull fires the
       // farthest landing found, which is what the player was shown.
       const flight = result.plan ?? result.nearest;

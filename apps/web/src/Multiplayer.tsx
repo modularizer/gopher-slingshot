@@ -1,12 +1,11 @@
 /** Casual WebRTC multiplayer room: every player is equal; rounds, scores and spectators come from a shared event log. */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createRoomShotArchive } from "./matchHistory";
-import { FinishedRoomReview, type FinishedMatch } from "./MatchResults";
+import type { FinishedMatch } from "./MatchResults";
 import { RoomPanel } from "./RoomPanel";
 import { ConnectingLobby } from "./ConnectingLobby";
 import { useControllerReceiver } from "./PhoneControllerSession";
-import { RoomInvite } from "./RoomInvite";
-import { RoomNameEditor } from "./RoomNameEditor";
+import { RoomConnectionStatus } from "./RoomConnectionStatus";
 import { roomView, type RoomView } from "./roomView";
 import { launchers } from "./locations";
 import { startingLauncher } from "./roundAim";
@@ -21,8 +20,7 @@ import { useDeviceAim } from "./useDeviceAim";
 import { useLobbyDevices } from "./useLobbyDevices";
 import { useRoomAimResume, useSaveRoomAim, type RoomAimResume } from "./roomAimResume";
 import { localPeerId } from "./peer";
-import { canContinueEarly, type RoomState, type ShotCommand } from "./room";
-import { scoreSubmission } from "./roomScoring";
+import { canContinueEarly, type RoomState } from "./room";
 import { RoomConnection } from "./roomConnection";
 import { roomPlayerName } from "./roomNames";
 import { persistRoomName, storedRoomName, wireRoomName } from "./roomName";
@@ -30,6 +28,37 @@ import { admitsGuest, parsePublicRoom, playAgainFor } from "./publicLobby";
 import type { MatchLaunch } from "./matchLaunch";
 import { useMatchHandoff } from "./useMatchHandoff";
 import { recordPlayedCostume, storeRoomPick } from "./gopher/costumeHistory";
+const FinishedRoomReview = lazy(async () => ({
+  default: (await import("./MatchResults")).FinishedRoomReview,
+}));
+function usePendingWardrobe(
+  state: RoomState | null,
+  view: RoomView | null,
+  connectionRef: React.RefObject<RoomConnection | null>,
+) {
+  const pendingCostume = useRef<string | undefined>(undefined);
+  const joinedLobby = state?.phase === "lobby" && Boolean(view?.me);
+  useEffect(() => {
+    if (!joinedLobby || !pendingCostume.current || !connectionRef.current) return;
+    const costumeId = pendingCostume.current;
+    pendingCostume.current = undefined;
+    connectionRef.current.send({ kind: "costume", costumeId });
+  }, [joinedLobby, connectionRef]);
+  return (costumeId: string): void => {
+    pendingCostume.current = costumeId;
+  };
+}
+
+async function loadScoring(onError: (message: string) => void) {
+  try {
+    return (await import("./roomScoring")).sendScoredShot;
+  } catch (error) {
+    console.warn("Shot scoring unavailable", error);
+    onError("Couldn't load shot scoring. Try firing again.");
+    return () => false;
+  }
+}
+
 function canFireRoom(
   state: RoomState,
   view: RoomView | null,
@@ -60,18 +89,6 @@ function playerLaunchOrigin(state: RoomState, id?: string): { originId?: string 
   return state.allowPlayerOrigins && id ? { originId: id } : {};
 }
 
-/** Your own device scores the shot; everyone else accepts the result. */
-function sendScoredShot(
-  connection: RoomConnection | null,
-  state: RoomState,
-  id: string,
-  launch: ShotCommand,
-): boolean {
-  const scored = scoreSubmission(state, id, launch);
-  if (scored) connection?.send({ kind: "shot", round: state.round, scored });
-  return scored !== null;
-}
-
 function usePlayedRoomCostume(
   phase: RoomState["phase"] | undefined,
   costume: string | undefined,
@@ -92,51 +109,6 @@ function RoomCapacityMessage({
   return <p role="status">This room is full.</p>;
 }
 
-/** Progress chatter stays available to screen readers but is not shown. */
-const transientStatus = /^(Finding this room|Connecting to room)/;
-
-function RoomConnectionStatus({
-  code,
-  connection,
-  active,
-  name,
-  current,
-  onName,
-  lobby,
-  watchOnly,
-  canRetry,
-  onRetry,
-}: {
-  lobby: React.ReactNode;
-  watchOnly: boolean;
-  code: string;
-  connection: string;
-  active: boolean;
-  name: string;
-  current: string;
-  onName: (name: string) => void;
-  canRetry: boolean;
-  onRetry: () => void;
-}): React.JSX.Element | null {
-  const status = connection ? (
-    <p role="status" className={transientStatus.test(connection) ? "room-status-quiet" : "muted"}>
-      {connection}
-    </p>
-  ) : null;
-  if (active) return status;
-  return (
-    <section className="panel">
-      <RoomInvite code={code} />
-      {watchOnly ? <RoomNameEditor name={name} current={current} onSave={onName} /> : lobby}
-      {status}
-      {canRetry && (
-        <button type="button" onClick={onRetry}>
-          Retry connection
-        </button>
-      )}
-    </section>
-  );
-}
 interface Props {
   code: string;
   /** The game named in the address, applied when this player starts the room. */
@@ -230,15 +202,19 @@ export function Multiplayer({ code, game, watchOnly, launch }: Props): React.JSX
   );
   usePlayedRoomCostume(state?.phase, view?.me?.costumeId);
   const lobbyDevices = useLobbyDevices(state, view, personalOrigin, setPersonalOrigin, aim.enable);
+  const previewCostumeWhileConnecting = usePendingWardrobe(state, view, connectionRef);
   async function fire(pullPower = power, direction = { heading, elevation }): Promise<void> {
     if (!state || !view?.origin || !canFireRoom(state, view, submittedRound)) return;
     const launcher = launchers.find(({ id }) => id === launcherId);
     if (!launcher) return;
-    const launchInput = await planner.prepare(
-      { origin: view.origin.point, launcher, heading: direction.heading },
-      direction.elevation,
-      pullPower,
-    );
+    const [launchInput, sendScoredShot] = await Promise.all([
+      planner.prepare(
+        { origin: view.origin.point, launcher, heading: direction.heading },
+        direction.elevation,
+        pullPower,
+      ),
+      loadScoring(setConnection),
+    ]);
     if (!canSendPlannedShot(launchInput, state)) return;
     const sent = sendScoredShot(connectionRef.current, state, id, {
       launcherId,
@@ -270,24 +246,26 @@ export function Multiplayer({ code, game, watchOnly, launch }: Props): React.JSX
   });
   if (finished)
     return (
-      <FinishedRoomReview
-        match={finished}
-        live={state}
-        localId={id}
-        playAgain={playAgainFor(state, () => {
-          setFinished(null);
-          setSubmittedRound(null);
-          connectionRef.current?.send({ kind: "reset" });
-          connectionRef.current?.start(false);
-        })}
-        close={() => {
-          setFinished(null);
-          if (state?.phase === "complete") {
+      <Suspense fallback={<p role="status">Opening final results…</p>}>
+        <FinishedRoomReview
+          match={finished}
+          live={state}
+          localId={id}
+          playAgain={playAgainFor(state, () => {
+            setFinished(null);
             setSubmittedRound(null);
             connectionRef.current?.send({ kind: "reset" });
-          }
-        }}
-      />
+            connectionRef.current?.start(false);
+          })}
+          close={() => {
+            setFinished(null);
+            if (state?.phase === "complete") {
+              setSubmittedRound(null);
+              connectionRef.current?.send({ kind: "reset" });
+            }
+          }}
+        />
+      </Suspense>
     );
   return (
     <main>
@@ -296,7 +274,15 @@ export function Multiplayer({ code, game, watchOnly, launch }: Props): React.JSX
         connection={connection}
         active={Boolean(state)}
         watchOnly={watchOnly}
-        lobby={<ConnectingLobby id={id} code={code} name={name} onName={rename} />}
+        lobby={
+          <ConnectingLobby
+            id={id}
+            code={code}
+            name={name}
+            onName={rename}
+            onCostume={previewCostumeWhileConnecting}
+          />
+        }
         name={name}
         current={roomPlayerName(state, id)}
         onName={rename}

@@ -48,3 +48,10 @@ export function compactSeatOffset(
   const stop = closestStop(front, index, count);
   return Math.abs(stop - front) <= compactSeatRadius ? stop - position : undefined;
 }
+
+/** Spotlight first, then both nearest neighbors before the outer seats. */
+export function turntableDetailWindow(index: number, count: number, radius: number): number[] {
+  const offsets = [0];
+  for (let distance = 1; distance <= radius; distance++) offsets.push(distance, -distance);
+  return [...new Set(offsets.map((offset) => wrapStop(index + offset, count)))];
+}

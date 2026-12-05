@@ -1,5 +1,5 @@
 /** Room settings, location photos and extra pregame options, inside the shared settings modal. */
-import { MapillarySettings } from "./MapillarySettings";
+import { lazy, Suspense } from "react";
 import { launchPhotoOrigin } from "./mapillaryPhotos";
 import { ChoiceStrip } from "./ChoiceStrip";
 import {
@@ -24,6 +24,10 @@ import { LaunchOriginPicker } from "./LaunchOriginPicker";
 import { GameStrips } from "./GameStrips";
 import { settingsFor, type Game } from "./games";
 import { SettingsModal } from "./SettingsModal";
+
+const MapillarySettings = lazy(async () => ({
+  default: (await import("./MapillarySettings")).MapillarySettings,
+}));
 
 /** Public lobbies run on fixed default rules, so strangers cannot be handed custom settings. */
 function settingsOpen(state: RoomState): boolean {
@@ -192,12 +196,14 @@ export function RoomLobbySettings({
         </>
       )}
       <h4>Location photos</h4>
-      <MapillarySettings
-        onLaunchFrom={(photo) => {
-          const id = launchPhotoOrigin(photo);
-          if (id) config(state.modeId, id, state.rounds, state.blind);
-        }}
-      />
+      <Suspense fallback={<p role="status">Opening location photos…</p>}>
+        <MapillarySettings
+          onLaunchFrom={(photo) => {
+            const id = launchPhotoOrigin(photo);
+            if (id) config(state.modeId, id, state.rounds, state.blind);
+          }}
+        />
+      </Suspense>
       {children}
     </SettingsModal>
   );

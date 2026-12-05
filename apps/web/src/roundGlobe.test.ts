@@ -1,6 +1,7 @@
 /** Scored rounds reveal known shots in order and never plot a made-up path. */
+import { submitRoom } from "./roomScoring";
 import { describe, expect, it } from "vitest";
-import { createRoom, joinRoom, revealRoom, startRoom, submitRoom } from "./room";
+import { createRoom, joinRoom, revealRoom, startRoom } from "./room";
 import { decodePeerMessage } from "./peerValidation";
 import { configureRoundGlobe } from "./roundGlobeMode";
 import { defaultResultDelays } from "./resultDelays";

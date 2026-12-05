@@ -3,6 +3,7 @@ import { Euler, Quaternion, Vector3 } from "three";
 import { closeupDuration, flightDirection, flightRoutine } from "./gopherFlight";
 import type { GopherModel } from "./gopherModel";
 import type { StageInput } from "./gopherStage";
+import { aimIdleSeconds, blinkAt, blinkCycle, idleIntroSeconds } from "./stageIdle";
 import { airborneBlend, exitPose, type LaunchPresentation } from "./launchPresentation";
 import type { LauncherArt } from "./launcherArt";
 import { seatCenterZ, sitterYaw } from "./launcherCradle";
@@ -30,13 +31,21 @@ function drawFrame(power: number, releaseProgress: number): number {
 }
 
 function aim(gopher: GopherModel, opts: StageInput, elapsed: number): void {
-  const cycle = elapsed % 5.1;
+  const cycle = elapsed % blinkCycle;
   const blink =
-    !opts.holding && !opts.reducedMotion && cycle > 4.84 ? (cycle - 4.84) / 0.26 : undefined;
+    !opts.holding && !opts.reducedMotion && cycle >= blinkAt
+      ? (cycle - blinkAt) / (blinkCycle - blinkAt)
+      : undefined;
   if (opts.power > 0.005) {
     gopher.pose("PullBack", drawFrame(opts.power, 0), undefined, blink, 1);
   } else {
-    gopher.pose("Idle", opts.reducedMotion ? 0 : (elapsed % 3.4) / 3.4, undefined, blink, 1);
+    gopher.pose(
+      "Idle",
+      opts.reducedMotion ? 0 : aimIdleSeconds(elapsed) / idleIntroSeconds,
+      undefined,
+      blink,
+      1,
+    );
   }
 }
 

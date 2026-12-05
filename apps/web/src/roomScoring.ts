@@ -4,24 +4,16 @@ import { launchers } from "./locations";
 import { resolveOrigin } from "./launchOrigins";
 import { normalizeRoomLaunch, roomShotOrigin } from "./roomOrigins";
 import { shotEnvironment } from "./terrain";
-import type { RoomState, RoundScore, ShotCommand } from "./room";
+import {
+  submitScored,
+  validSubmission,
+  type RoomState,
+  type RoundScore,
+  type ShotCommand,
+} from "./room";
+import type { RoomConnection } from "./roomConnection";
+import { expireRoomTurn } from "./roomTurn";
 
-export function validSubmission(
-  state: RoomState,
-  id: string,
-  launch: ShotCommand,
-  round: number,
-): boolean {
-  if (state.phase !== "aim" || state.round !== round) return false;
-  if (state.results.some((result) => result.playerId === id)) return false;
-  const params = [launch.azimuthDeg, launch.elevationDeg, launch.power];
-  return (
-    params.every(Number.isFinite) &&
-    Math.abs(launch.elevationDeg) <= 90 &&
-    launch.power >= 0 &&
-    launch.power <= 1
-  );
-}
 export function scoreSubmission(
   state: RoomState,
   id: string,
@@ -57,4 +49,33 @@ export function scoreSubmission(
     missMeters: answer.adjusted.missMeters,
     launch: normalizeRoomLaunch(state, launch),
   };
+}
+
+/** Score and apply a raw command with the shared deterministic engine. */
+export function submitRoom(
+  state: RoomState,
+  id: string,
+  launch: ShotCommand,
+  round: number,
+  now = Date.now(),
+): RoomState {
+  const active = expireRoomTurn(state, now);
+  if (active !== state) return active;
+  if (!validSubmission(state, id, launch, round)) return state;
+  const scored = scoreSubmission(state, id, launch);
+  return scored ? submitScored(state, scored, round, now) : state;
+}
+
+/** This player's device scores the shot and peers accept the result. */
+export function sendScoredShot(
+  connection: RoomConnection | null,
+  state: RoomState,
+  id: string,
+  launch: ShotCommand,
+): boolean {
+  if (!connection) return false;
+  const scored = scoreSubmission(state, id, launch);
+  if (!scored) return false;
+  connection.send({ kind: "shot", round: state.round, scored });
+  return true;
 }

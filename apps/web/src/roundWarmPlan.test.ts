@@ -6,7 +6,7 @@ import { roundWarmPlan, runWarmPlan, type RoundWarmStep } from "./roundWarmPlan"
 describe("round asset warmup", () => {
   const lobby = { ...createRoom("WARM", "host", "Ada"), rounds: 3 };
   it("walks lobby fallbacks in play order without guessing random future origins", () => {
-    expect(roundWarmPlan(lobby).slice(0, 3)).toEqual([
+    expect(roundWarmPlan(lobby)).toEqual([
       { scene: "street", origin: lobby.originId },
       { scene: "forest" },
       { scene: "empire" },

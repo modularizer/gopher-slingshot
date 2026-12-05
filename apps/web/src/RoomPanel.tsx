@@ -16,7 +16,9 @@ import { LobbyCameraContext } from "./useCameraFeed";
 import type { useLobbyDevices } from "./useLobbyDevices";
 import { usesDeviceOrigin } from "./lobbyDevicePolicy";
 import { RoomInvite } from "./RoomInvite";
-import { RoomRound } from "./RoomRound";
+import { lazy, Suspense } from "react";
+
+const RoomRound = lazy(async () => ({ default: (await import("./RoomRound")).RoomRound }));
 
 interface Props {
   state: RoomState;
@@ -148,37 +150,38 @@ export function RoomPanel(props: Props): React.JSX.Element {
           </>
         )}
         {playing && view.target && view.origin && (
-          <RoomRound
-            state={state}
-            origin={view.origin}
-            target={view.target}
-            me={view.me}
-            myShotSent={view.myShotSent}
-            launcherId={props.launcherId}
-            heading={props.heading}
-            elevation={props.elevation}
-            power={props.power}
-            planning={props.planning}
-            planningMessage={props.planningMessage}
-            motionEnabled={props.motionEnabled}
-            motionTracking={props.motionTracking}
-            motionMessage={props.motionMessage}
-            calibrator={props.calibrator}
-            ownLocation={ownsLocation(view.origin.id, props.personalOrigin)}
-            showResults={view.showResults}
-            revealed={view.revealed}
-            onLauncher={props.onLauncher}
-            onHeading={props.onHeading}
-            onElevation={props.onElevation}
-            onPower={props.onPower}
-            onFire={props.onFire}
-            onMotion={props.onMotion}
-            onMotionOff={props.onMotionOff}
-            phoneManual={props.phoneManual}
-            onReveal={props.onReveal}
-            onNextRound={props.onNext}
-            onReviewReady={props.onReviewReady}
-          />
+          <Suspense fallback={<p role="status">Opening the slingshot…</p>}>
+            <RoomRound
+              state={state}
+              origin={view.origin}
+              target={view.target}
+              me={view.me}
+              myShotSent={view.myShotSent}
+              launcherId={props.launcherId}
+              heading={props.heading}
+              elevation={props.elevation}
+              power={props.power}
+              planning={props.planning}
+              planningMessage={props.planningMessage}
+              motionEnabled={props.motionEnabled}
+              motionTracking={props.motionTracking}
+              motionMessage={props.motionMessage}
+              calibrator={props.calibrator}
+              ownLocation={ownsLocation(view.origin.id, props.personalOrigin)}
+              showResults={view.showResults}
+              onLauncher={props.onLauncher}
+              onHeading={props.onHeading}
+              onElevation={props.onElevation}
+              onPower={props.onPower}
+              onFire={props.onFire}
+              onMotion={props.onMotion}
+              onMotionOff={props.onMotionOff}
+              phoneManual={props.phoneManual}
+              onReveal={props.onReveal}
+              onNextRound={props.onNext}
+              onReviewReady={props.onReviewReady}
+            />
+          </Suspense>
         )}
       </section>
     </LobbyCameraContext.Provider>

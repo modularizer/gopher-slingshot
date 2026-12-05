@@ -10,11 +10,17 @@ import { LandingPhoto } from "./MapillarySettings";
 import { resultFacts } from "./shotFacts";
 import { LaunchPreview } from "./gopher/LaunchPreview";
 import type { RoomRoundProps } from "./RoomRound";
+import type { TolerantResult } from "@gopher/engine";
+import { reconstructRoomShot } from "./roomShotReplay";
+
+interface RoomReviewProps extends RoomRoundProps {
+  revealed: TolerantResult | null;
+}
 
 const RoundGlobeReveal = lazy(() => import("./RoundGlobeReveal"));
 const RoundResultsGlobe = lazy(() => import("./RoundResultsGlobe"));
 
-function useRoomReplay({ state, me, revealed }: RoomRoundProps) {
+function useRoomReplay({ state, me, revealed }: RoomReviewProps) {
   const launch = state.results.find(({ playerId }) => playerId === me?.id)?.launch;
   return useMemo(() => {
     if (!launch || !revealed || revealed.raw.status === "no-shot") return;
@@ -31,9 +37,15 @@ function useRoomReplay({ state, me, revealed }: RoomRoundProps) {
   }, [launch, revealed, state.round]);
 }
 
-export function RoomResults(props: RoomRoundProps): React.JSX.Element | null {
-  if (props.state.phase !== "reveal" || !props.showResults) return null;
-  return <RoomReview {...props} />;
+/** Render the revealed round and reconstruct the local shot only for that review. */
+export default function RoomResults(props: RoomRoundProps): React.JSX.Element {
+  const { state, me, origin, target } = props;
+  const launch = state.results.find(({ playerId }) => playerId === me?.id)?.launch;
+  const revealed = useMemo(
+    () => (launch ? reconstructRoomShot(launch, origin, target, state.toleranceDegrees) : null),
+    [launch, origin, target, state.toleranceDegrees],
+  );
+  return <RoomReview {...props} revealed={revealed} />;
 }
 
 function reviewPhase(replayFinished: boolean, hasShots: boolean, globeFinished: boolean) {
@@ -78,11 +90,11 @@ function useReviewFlow({ state, onReviewReady }: RoomRoundProps, hasReplay: bool
   };
 }
 
-function roomReplayOrigin(props: RoomRoundProps) {
+function roomReplayOrigin(props: RoomReviewProps) {
   return props.revealed?.adjusted.start ?? props.origin.point;
 }
 
-function RoomReview(props: RoomRoundProps): React.JSX.Element {
+function RoomReview(props: RoomReviewProps): React.JSX.Element {
   const { state } = props;
   const replay = useRoomReplay(props);
   const flow = useReviewFlow(props, Boolean(replay));
@@ -146,7 +158,7 @@ function RoundScores({
   me,
   header,
   onSettled,
-}: RoomRoundProps & {
+}: RoomReviewProps & {
   header: React.ReactNode;
   onSettled: () => void;
 }): React.JSX.Element {
@@ -174,7 +186,7 @@ function isMissingShot(state: RoomRoundProps["state"], me: RoomRoundProps["me"])
 }
 
 function shotStatus(
-  revealed: RoomRoundProps["revealed"],
+  revealed: RoomReviewProps["revealed"],
   shot: RoomRoundProps["state"]["results"][number] | undefined,
 ): string {
   return revealed?.adjusted.status ?? shot?.status ?? "no-shot";
@@ -187,7 +199,7 @@ function PersonalRoomScore({
   me,
   revealed,
 }: Pick<
-  RoomRoundProps,
+  RoomReviewProps,
   "state" | "origin" | "target" | "me" | "revealed"
 >): React.JSX.Element | null {
   const shot = state.results.find(({ playerId }) => playerId === me?.id);

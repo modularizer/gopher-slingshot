@@ -1,12 +1,12 @@
 /** Casual multiplayer shot controls, early reveal and visual result summary. */
-import type { TolerantResult } from "@gopher/engine";
+import { lazy, Suspense } from "react";
 import type { AimCalibrator } from "./aimCalibrator";
 import type { Place } from "./locations";
 import type { RoomPlayer, RoomState } from "./room";
 import { TurnCountdown } from "./TurnCountdown";
 import { useTurnExpired } from "./useTurnDeadline";
 import { RoomAimControls } from "./RoomAimControls";
-import { RoomResults } from "./RoomResults";
+const RoomResults = lazy(() => import("./RoomResults"));
 
 export interface RoomRoundProps {
   state: RoomState;
@@ -25,7 +25,6 @@ export interface RoomRoundProps {
   motionMessage: string;
   calibrator: AimCalibrator;
   showResults: boolean;
-  revealed: TolerantResult | null;
   onLauncher: (id: string) => void;
   onHeading: (heading: number) => void;
   onElevation: (elevation: number) => void;
@@ -60,7 +59,11 @@ export function RoomRound(props: RoomRoundProps): React.JSX.Element {
       )}
       {expired && <p role="status">Time’s up. Unfired shots score zero.</p>}
       {!expired && <RoomAimControls {...props} />}
-      <RoomResults key={state.round} {...props} />
+      {!aiming && props.showResults && (
+        <Suspense fallback={<p role="status">Opening round results…</p>}>
+          <RoomResults key={state.round} {...props} />
+        </Suspense>
+      )}
     </>
   );
 }

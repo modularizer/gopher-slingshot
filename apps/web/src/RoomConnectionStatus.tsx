@@ -1,0 +1,50 @@
+/** Room connection feedback and the useful pre-connection lobby shell. */
+import { RoomInvite } from "./RoomInvite";
+import { RoomNameEditor } from "./RoomNameEditor";
+
+/** Progress chatter stays available to screen readers but is not shown. */
+const transientStatus = /^(Finding this room|Connecting to room)/;
+
+/** Keep room lookup and non-blocking lobby controls visible together. */
+export function RoomConnectionStatus({
+  code,
+  connection,
+  active,
+  name,
+  current,
+  onName,
+  lobby,
+  watchOnly,
+  canRetry,
+  onRetry,
+}: {
+  lobby: React.ReactNode;
+  watchOnly: boolean;
+  code: string;
+  connection: string;
+  active: boolean;
+  name: string;
+  current: string;
+  onName: (name: string) => void;
+  canRetry: boolean;
+  onRetry: () => void;
+}): React.JSX.Element | null {
+  const status = connection ? (
+    <p role="status" className={transientStatus.test(connection) ? "room-status-quiet" : "muted"}>
+      {connection}
+    </p>
+  ) : null;
+  if (active) return status;
+  return (
+    <section className="panel">
+      <RoomInvite code={code} />
+      {watchOnly ? <RoomNameEditor name={name} current={current} onSave={onName} /> : lobby}
+      {status}
+      {canRetry && (
+        <button type="button" onClick={onRetry}>
+          Retry connection
+        </button>
+      )}
+    </section>
+  );
+}

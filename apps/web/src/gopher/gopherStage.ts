@@ -26,7 +26,7 @@ import { launchCue } from "./launcherMotion";
 import { createLauncher } from "./launcherArt";
 import type { LaunchPresentation } from "./launchPresentation";
 import { createSeatChoreography } from "./gopherStageSeat";
-import { loadGopher, type GopherModel } from "./gopherModel";
+import { loadStageGopher, type GopherModel } from "./gopherModel";
 import type { LaunchSceneId } from "./launchScenes";
 import { createReplayArrivalPhoto, type ReplayPhotoCredit } from "./replayArrivalPhoto";
 import type { StagePhotoRequest } from "./photoGround";
@@ -34,6 +34,9 @@ import type { StageAsset } from "./stageAssets";
 import { debris } from "./stageEnvironment";
 import { stageScenes } from "./stageScenes";
 import { createWorldAlignment } from "./worldAlignment";
+import { createRenderPressure, fitRenderBuffer, isCompactCanvas } from "./renderBudget";
+import { visibleFrames } from "./visibleFrames";
+import { aimIdleDelay } from "./stageIdle";
 export interface StageInput {
   launcher: string;
   costume: string;
@@ -47,11 +50,8 @@ export interface StageInput {
   reducedMotion: boolean;
   launchViewing?: LaunchViewing | undefined;
   manualAim?: ManualAim | undefined;
-  /** Phone-sensor heading: the pedestal stays put on screen and the world turns around it. */
   worldHeading?: number | undefined;
-  /** A live camera feed sits behind the canvas: draw only the launcher and compass over it. */
   cameraFeed?: boolean | undefined;
-  /** Build no backdrop, panorama or foreground: a camera feed is the background. */
   bare?: boolean | undefined;
   compass?: CompassReading | undefined;
   aimArc?: AimTrajectory | undefined;
@@ -73,8 +73,8 @@ export interface StageView {
     dispose(): void;
   };
 }
-/** How long the first frame waits for scenery before drawing the figure without it. */
 const sceneryGraceMs = 350;
+export const stageInvalidateEvent = "gopher-stage-invalidate";
 export function mountStage(
   canvas: HTMLCanvasElement,
   initial: StageInput,
@@ -84,16 +84,16 @@ export function mountStage(
 ): () => void {
   const renderer = new WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: !isCompactCanvas(canvas),
     alpha: true,
     powerPreference: "low-power",
   });
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
-  renderer.setPixelRatio(Math.min(1.55, window.devicePixelRatio));
+  const pressure = createRenderPressure();
   const camera = new PerspectiveCamera(view ? 37 : 32, 1, 0.08, initial.photo ? 90 : 38);
-  const dual = createLaunchDualView(renderer, canvas);
+  const dual = createLaunchDualView(renderer, canvas, () => pressure.reduced);
   const focus = new Vector3();
   const restSeat = new Vector3();
   const props = new Group();
@@ -106,7 +106,8 @@ export function mountStage(
     initial.reducedMotion ? undefined : initial.presentation?.arrival,
     initial.presentation?.arrivalRadius,
   );
-  let lastArrival: ReplayPhotoCredit | undefined;
+  let lastArrival: ReplayPhotoCredit | undefined,
+    hasPainted = false;
   const particles = debris(props);
   const launcher = createLauncher(initial.launcher);
   const cue = launchCue(initial.launcher);
@@ -119,29 +120,25 @@ export function mountStage(
     rider: gopher?.root.position,
   }));
   let canceled = false,
-    frame = 0,
     elapsed = 0;
-  let visible = true,
-    last = -Infinity,
+  let last = -Infinity,
     completed = false,
-    viewTime = 0;
+    viewTime = 0,
+    continuous = false;
   let currentShot: LaunchPresentation | undefined;
   let journey: ReturnType<typeof mountJourney> | undefined;
-  let hasPainted = false;
-  const observer = new IntersectionObserver(([entry]) => {
-    visible = entry?.isIntersecting ?? true;
-  });
-  observer.observe(canvas);
-  const resize = new ResizeObserver(() => {
-    const ratio = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
-    renderer.setSize(Math.max(1, canvas.clientWidth), Math.max(1, canvas.clientHeight), false);
-    camera.aspect = ratio || 1;
-    camera.updateProjectionMatrix();
+  const loop = visibleFrames(canvas, draw, () => {
     last = -Infinity;
-    completed = false;
+  });
+  const resize = new ResizeObserver(() => {
+    fitRenderBuffer(renderer, canvas, pressure.reduced);
+    camera.aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1) || 1;
+    camera.updateProjectionMatrix();
+    loop.wake();
   });
   resize.observe(canvas);
   function unavailable(): void {
+    loop.dispose();
     if (!canceled) state("unavailable");
   }
   canvas.addEventListener("webglcontextlost", unavailable);
@@ -155,7 +152,7 @@ export function mountStage(
     const release = opts.presentation;
     if (release && paintedShot === release && elapsed > duration + 0.05) return duration;
     const time = seatMotion(gopher, opts, opts.reducedMotion ? 0 : elapsed);
-    particles(tunneling ? time - seatMotion.detach : -1, seatMotion.anchor);
+    particles(tunneling ? time - seatMotion.detach : -1, seatMotion.anchor, pressure.reduced);
     paintedShot = release;
     return time;
   }
@@ -260,10 +257,6 @@ export function mountStage(
     groundCompass.publishRing(camera, canvas);
     drawAim(scene, opts, gopher.root.position, manualFocus);
   }
-  /**
-   * Sensor aiming: turn the launcher and the camera together about the pedestal's axis, so the
-   * pedestal never rotates on screen and the scenery sweeps around it as the phone turns.
-   */
   function drawAim(
     scene: Scene,
     opts: StageInput,
@@ -305,11 +298,7 @@ export function mountStage(
       (opts.reducedMotion || elapsed >= presentationSeconds(cue, shot))
     );
   }
-  const frameBudget = initial.presentation || view ? 16 : 34;
-  const waiting = (now: number, viewing: LaunchViewing | undefined): boolean =>
-    !visible ||
-    now - last < frameBudget ||
-    (completed && (viewing === undefined || !dual.changed(viewing)));
+  const frameBudget = initial.presentation || view ? 16 : 32;
   function updateClock(gopher: GopherModel, opts: StageInput, now: number): void {
     if (currentShot !== opts.presentation) {
       if (journey) {
@@ -321,42 +310,59 @@ export function mountStage(
       currentShot = opts.presentation;
       elapsed = 0;
     } else if (Number.isFinite(last)) {
-      elapsed = advanceReplay(elapsed, (now - last) / 1000, view?.speed?.() ?? 1);
+      const delta = (now - last) / 1000;
+      elapsed = currentShot ? advanceReplay(elapsed, delta, view?.speed?.() ?? 1) : elapsed + delta;
     }
   }
-  function draw(now: number): void {
+  function draw(now: number): number | undefined {
     if (!gopher || canceled) return;
-    frame = requestAnimationFrame(draw);
+    const gap = now - last;
+    if (gap < frameBudget) return 0;
     const opts = input();
-    if (waiting(now, opts.launchViewing)) return;
     if (!completed) updateClock(gopher, opts, now);
-    viewTime = now;
-    last = now;
+    viewTime = last = now;
     try {
       renderPose(gopher, opts);
-      if (!hasPainted) {
-        hasPainted = true;
-        state("ready");
-      }
-      if (!completed && atEnd(opts)) opts.onPlaybackEnd?.();
-      completed = atEnd(opts);
+      const delay = nextFrame(opts, now, continuous ? gap : Infinity);
+      continuous = delay === 0;
+      return delay;
     } catch (error) {
       console.warn("3D animation unavailable", error);
-      cancelAnimationFrame(frame);
       unavailable();
+      return undefined;
     }
   }
-  // The gopher and launcher are the point of the screen: show them as soon as they are ready. A
-  // panorama can take seconds to arrive, so scenery only gets a short grace period and then
-  // fades in behind the figure when it lands.
+  function nextFrame(opts: StageInput, now: number, gap: number): number | undefined {
+    if (!hasPainted) {
+      hasPainted = true;
+      state("ready");
+    }
+    const end = atEnd(opts);
+    if (!completed && end) opts.onPlaybackEnd?.();
+    completed = end;
+    if (pressure.sample(performance.now() - now, gap, frameBudget)) {
+      fitRenderBuffer(renderer, canvas, pressure.reduced);
+      return 0; // Resizing clears the old buffer; paint the new tier on the next frame.
+    }
+    if (view || viewIsMoving(opts.launchViewing)) return 0;
+    if (opts.presentation) return end ? undefined : 0;
+    return aimIdleDelay(elapsed, opts.holding, opts.reducedMotion);
+  }
+  canvas.addEventListener(stageInvalidateEvent, loop.wake);
+  function viewIsMoving(viewing: LaunchViewing | undefined): boolean {
+    return viewing !== undefined && dual.changed(viewing);
+  }
+  const orient = (): void => {
+    if (viewIsMoving(input().launchViewing)) loop.wake();
+  };
+  window.addEventListener("deviceorientation", orient);
+  void scenes.ready.then(loop.wake);
   let grace: ReturnType<typeof setTimeout> | undefined;
-  const sceneryGrace = Promise.race([
-    scenes.ready,
-    new Promise<void>((resolve) => {
-      grace = setTimeout(resolve, sceneryGraceMs);
-    }),
-  ]);
-  void Promise.all([loadGopher(initial.costume, view?.asset), sceneryGrace])
+  const waitForScenery = new Promise<void>((resolve) => {
+    grace = setTimeout(resolve, sceneryGraceMs);
+  });
+  const sceneryGrace = Promise.race([scenes.ready, waitForScenery]);
+  void Promise.all([loadStageGopher(initial.costume, view?.asset), sceneryGrace])
     .then(([model]) => {
       if (canceled) {
         model.dispose();
@@ -364,7 +370,7 @@ export function mountStage(
       }
       gopher = model;
       props.add(model.root);
-      draw(performance.now());
+      loop.wake();
     })
     .catch((error: unknown) => {
       console.warn("3D scene unavailable", error);
@@ -373,9 +379,11 @@ export function mountStage(
   return () => {
     canceled = true;
     clearTimeout(grace);
-    cancelAnimationFrame(frame);
+    loop.dispose();
     resize.disconnect();
-    observer.disconnect();
+    canvas.removeEventListener(stageInvalidateEvent, loop.wake);
+    window.removeEventListener("deviceorientation", orient);
+    dual.dispose();
     canvas.removeEventListener("webglcontextlost", unavailable);
     arrival.dispose();
     journey?.dispose();

@@ -132,7 +132,9 @@ export function prepareStage(
   scene.add(key, rim);
   return dressing;
 }
-export function debris(scene: Scene | Group): (time: number, origin: Vector3) => void {
+export function debris(
+  scene: Scene | Group,
+): (time: number, origin: Vector3, reduced?: boolean) => void {
   const root = new Group();
   scene.add(root);
   root.visible = false;
@@ -142,10 +144,13 @@ export function debris(scene: Scene | Group): (time: number, origin: Vector3) =>
     root.add(mesh);
     return mesh;
   });
-  return (time, origin) => {
+  return (time, origin, reduced) => {
     root.visible = time > 0 && time < 1.5;
+    if (!root.visible) return;
     root.position.copy(origin);
     pieces.forEach((piece, i) => {
+      piece.visible = !reduced || i % 3 === 0;
+      if (!piece.visible) return;
       const angle = i * 2.39996;
       const span = time * (0.37 + (i % 7) * 0.2);
       piece.position.set(

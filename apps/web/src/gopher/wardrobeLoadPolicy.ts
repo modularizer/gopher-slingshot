@@ -7,10 +7,11 @@ export function shouldDeferWardrobeDetail(
   elapsedMs: number,
   bytes: number,
   transferMs: number,
+  detailBytes = detailedPreviewBytes,
 ): boolean {
   if (elapsedMs > starterWaitMs) return true;
   // Small or cached responses don't make a reliable throughput sample.
-  return bytes >= 80_000 && (detailedPreviewBytes * transferMs) / bytes > detailWaitMs;
+  return bytes >= 80_000 && (detailBytes * transferMs) / bytes > detailWaitMs;
 }
 
 export function wardrobeTransfer(paths: readonly string[], since: number) {

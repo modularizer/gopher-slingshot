@@ -14,7 +14,7 @@ import { urlCostume } from "./gopher/costumeUrl";
 import { useRoundAssetWarmup } from "./useRoundAssetWarmup";
 import "./roomLobby.css";
 
-const CharacterTurntable = lazy(() => import("./gopher/CharacterTurntable"));
+import CharacterTurntable from "./gopher/CharacterTurntable";
 const RoomObserverSeat = lazy(async () => {
   const { RoomObserverSeat: Seat } = await import("./RoomObserverSeat");
   return { default: Seat };
@@ -23,6 +23,7 @@ const RoomObserverSeat = lazy(async () => {
 interface Props {
   state: RoomState;
   name: string;
+  connecting?: boolean;
   onName: (name: string) => void;
   me: RoomPlayer | undefined;
   onSettings: (state: RoomState) => void;
@@ -47,14 +48,14 @@ function PublicProgress({ state }: { state: RoomState }): React.JSX.Element | nu
     </p>
   );
 }
-function LobbyActions({ state, me, onReady, onStart }: Props): React.JSX.Element {
+function LobbyActions({ state, me, onReady, onStart, connecting }: Props): React.JSX.Element {
   return (
     <>
       <PublicProgress state={state} />
-      <button type="button" onClick={onStart} disabled={!canStartLobby(state)}>
+      <button type="button" onClick={onStart} disabled={connecting || !canStartLobby(state)}>
         Start game
       </button>
-      {me && !me.spectator && (
+      {me && !me.spectator && !connecting && (
         <button
           type="button"
           className="secondary"
@@ -94,6 +95,7 @@ function LobbyWardrobe({
   onObserve,
   onPreviewCostume,
   onWardrobeSettled,
+  connecting,
 }: Props): React.JSX.Element {
   const sharing = canShareCostumes(state.players);
   const claims = roomClaims(state.players);
@@ -127,26 +129,19 @@ function LobbyWardrobe({
   ];
   useInitialWardrobePreview(me, preferred, claims, sharing, onPreviewCostume);
   return (
-    <Suspense
-      fallback={
-        <div className="room-wardrobe-loading" role="status">
-          Loading…
-        </div>
-      }
-    >
-      <CharacterTurntable
-        value={selected}
-        onSettled={onWardrobeSettled}
-        preferred={preferred}
-        stageControl={<RoomObserverToggle player={me} onChange={onObserve} />}
-        onChoose={onCostume}
-        onPreview={(id) => {
-          onPreviewCostume([...new Set([id, ...recent])]);
-        }}
-        claims={claims}
-        allowShared={sharing}
-      />
-    </Suspense>
+    <CharacterTurntable
+      value={selected}
+      onSettled={onWardrobeSettled}
+      preferred={preferred}
+      stageEnabled={!connecting}
+      stageControl={!connecting && <RoomObserverToggle player={me} onChange={onObserve} />}
+      onChoose={onCostume}
+      onPreview={(id) => {
+        onPreviewCostume([...new Set([id, ...recent])]);
+      }}
+      claims={claims}
+      allowShared={sharing}
+    />
   );
 }
 
@@ -165,7 +160,13 @@ function RoomWardrobeStage(props: Props): React.JSX.Element | null {
 export function RoomLobby(props: Props): React.JSX.Element {
   const { state, me } = props;
   const [settled, setSettled] = useState<boolean>();
-  useRoundAssetWarmup(state, me, props.personalOrigin, settled, props.personalCamera);
+  useRoundAssetWarmup(
+    state,
+    props.connecting ? undefined : me,
+    props.personalOrigin,
+    settled,
+    props.personalCamera,
+  );
   const sharing = canShareCostumes(state.players);
   return (
     <div className="room-lobby-landing" data-has-stage={Boolean(me)}>

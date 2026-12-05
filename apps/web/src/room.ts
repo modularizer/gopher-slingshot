@@ -6,7 +6,6 @@ import type { ReplayGate } from "./roomReview";
 export { revealRoom } from "./roomReview";
 import { expireRoomTurn } from "./roomTurn";
 import { admitsGuest, parsePublicRoom } from "./publicLobby";
-import { scoreSubmission, validSubmission } from "./roomScoring";
 import { defaultRounds, validRounds } from "./games";
 import { eachDestination, findMode } from "./locations";
 import { eachPlan } from "./roomEach";
@@ -283,18 +282,22 @@ export function startRoom(state: RoomState, seed: number, now = Date.now()): Roo
     })),
   });
 }
-export function submitRoom(
+/** Validate a shot against the active round before recording it or running physics. */
+export function validSubmission(
   state: RoomState,
   id: string,
   launch: ShotCommand,
   round: number,
-  now = Date.now(),
-): RoomState {
-  const active = expireRoomTurn(state, now);
-  if (active !== state) return active;
-  if (!validSubmission(state, id, launch, round)) return state;
-  const scored = scoreSubmission(state, id, launch);
-  return scored ? recordScore(state, scored, now) : state;
+): boolean {
+  if (state.phase !== "aim" || state.round !== round) return false;
+  if (state.results.some((result) => result.playerId === id)) return false;
+  const params = [launch.azimuthDeg, launch.elevationDeg, launch.power];
+  return (
+    params.every(Number.isFinite) &&
+    Math.abs(launch.elevationDeg) <= 90 &&
+    launch.power >= 0 &&
+    launch.power <= 1
+  );
 }
 /** Record a shot already scored by the shooter's own device; nobody re-runs the physics. */
 export function submitScored(

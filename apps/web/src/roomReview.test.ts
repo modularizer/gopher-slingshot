@@ -1,6 +1,7 @@
 /** The reveal timer is shared state, scoped to the room's current review. */
+import { submitRoom } from "./roomScoring";
 import { describe, expect, it } from "vitest";
-import { advanceRoom, createRoom, joinRoom, revealRoom, startRoom, submitRoom } from "./room";
+import { advanceRoom, createRoom, joinRoom, revealRoom, startRoom } from "./room";
 import { decodePeerMessage } from "./peerValidation";
 import { configureResultDelays, defaultResultDelays } from "./resultDelays";
 import { refreshRoomReview, setRoomReviewReady } from "./roomReview";

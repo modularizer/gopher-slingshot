@@ -6,7 +6,7 @@ import { defaultRoundGlobeMode, type RoundGlobeMode } from "./roundGlobeMode";
 import { defaultResultDelays, type ResultDelays } from "./resultDelays";
 import type { RoomState } from "./room";
 import { roomShotOrigin } from "./roomOrigins";
-import { reconstructRoomShot } from "./roomView";
+import { reconstructRoomShot } from "./roomShotReplay";
 
 export interface RoundGlobeShot extends MatchGlobeShot {
   player: string;

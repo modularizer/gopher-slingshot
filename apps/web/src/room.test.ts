@@ -1,4 +1,5 @@
 /** Pure room-state checks: late entry, reveal secrecy, host scoring and rematches. */
+import { submitRoom } from "./roomScoring";
 import { describe, expect, it } from "vitest";
 import {
   advanceRoom,
@@ -13,7 +14,6 @@ import {
   resetRoom,
   revealRoom,
   startRoom,
-  submitRoom,
 } from "./room";
 
 const hostId = "host11111111";

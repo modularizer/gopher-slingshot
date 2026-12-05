@@ -2,14 +2,10 @@
  * Compact, local-only match history. Every player's launch command is already shared with the
  * room when a round is revealed, so each browser keeps them all to browse at the final standings.
  */
-import type { PhysicalResult } from "@gopher/engine";
-import type { MatchGlobeShot } from "./MatchGlobe";
 import type { RoomState, ShotCommand } from "./room";
-import type { Place } from "./locations";
-import { resolveOrigin, validOriginId } from "./launchOrigins";
+import { validOriginId } from "./launchOrigins";
 import { validLaunch } from "./peerValidation";
 import { roomShotOrigin } from "./roomOrigins";
-import { reconstructRoomShot } from "./roomView";
 
 export interface ArchivedShot {
   /** Whose shot this is; entries saved before everyone was archived belong to the saver. */
@@ -124,33 +120,4 @@ export function createRoomShotArchive(code: string, id: string) {
     /** Every player's shots seen at a reveal, for browsing the final standings. */
     all: (): readonly ArchivedShot[] => shots,
   };
-}
-
-function globeShot(
-  round: number,
-  origin: Place,
-  target: Place,
-  score: number,
-  result?: PhysicalResult,
-): MatchGlobeShot {
-  return {
-    round,
-    origin: origin.point,
-    originName: origin.name,
-    target: target.point,
-    targetName: target.name,
-    score,
-    mode: result?.mode,
-    trajectory: result?.status === "no-shot" ? undefined : result?.trajectory,
-  };
-}
-
-export function rebuildArchivedShot(entry: ArchivedShot): MatchGlobeShot | undefined {
-  const origin = resolveOrigin(entry.originId);
-  const target = resolveOrigin(entry.targetId);
-  if (!origin || !target) return;
-  const simulated = entry.launch
-    ? reconstructRoomShot(entry.launch, origin, target, entry.tolerance)
-    : null;
-  return globeShot(entry.round, origin, target, entry.score, simulated?.adjusted);
 }

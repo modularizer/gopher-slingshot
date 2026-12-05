@@ -1,14 +1,7 @@
 /** Verify lobby and round boundaries for the authoritative observer switch. */
+import { submitRoom } from "./roomScoring";
 import { describe, expect, it } from "vitest";
-import {
-  advanceRoom,
-  claimRoomCostume,
-  createRoom,
-  joinRoom,
-  readyRoom,
-  startRoom,
-  submitRoom,
-} from "./room";
+import { advanceRoom, claimRoomCostume, createRoom, joinRoom, readyRoom, startRoom } from "./room";
 import { decodePeerMessage } from "./peerValidation";
 import { setRoomObserver } from "./roomObserver";
 

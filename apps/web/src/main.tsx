@@ -137,14 +137,26 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
     reloading = true;
     location.reload();
   });
-  window.addEventListener("load", () => {
+  const registerOfflineCache = (): void => {
     void navigator.serviceWorker
       .register(base + "sw.js", { updateViaCache: "none" })
       .then(keepBuildFresh)
       .catch((error: unknown) => {
         console.warn("Offline cache unavailable", error);
       });
-  });
+  };
+  if (hadController) registerOfflineCache();
+  else {
+    window.addEventListener(
+      "load",
+      () => {
+        // The first install queues the complete offline cache. Let the interactive lobby and
+        // its selected poster ask for their own files before that background download begins.
+        window.setTimeout(registerOfflineCache, 2_000);
+      },
+      { once: true },
+    );
+  }
 }
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");

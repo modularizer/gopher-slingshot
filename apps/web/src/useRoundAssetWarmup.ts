@@ -1,10 +1,9 @@
-/** Run the background round queue only after the lobby has settled; stop stale queues. */
+/** Schedule known launch scenery after the lobby becomes usable, never during active aim. */
 import { useEffect, useMemo, useRef } from "react";
+import { backgroundAssetPolicy } from "./backgroundAssetPolicy";
 import type { RoomPlayer, RoomState } from "./room";
 import { ownsLocation } from "./roomEach";
 import { roundWarmPlan } from "./roundWarmPlan";
-
-type SaveData = Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
 
 export function useRoundAssetWarmup(
   state: RoomState,
@@ -13,38 +12,57 @@ export function useRoundAssetWarmup(
   lobbyReady: boolean | undefined,
   personalCamera = false,
 ): void {
-  const plan = useMemo(
-    () =>
-      roundWarmPlan(state, personal).filter(
-        ({ origin }) => !personalCamera || !ownsLocation(origin, personal),
-      ),
-    [state, personal, personalCamera],
-  );
+  const plan = useMemo(() => {
+    const upcoming = roundWarmPlan(state, personal);
+    const first = state.phase === "reveal" ? 1 : 0;
+    return upcoming
+      .slice(first)
+      .filter(({ origin }) => !personalCamera || !ownsLocation(origin, personal));
+  }, [state, personal, personalCamera]);
   const schedule = JSON.stringify(plan);
-  const latestPlan = useRef(plan);
-  latestPlan.current = plan;
+  const latestPlan = useRef({ plan, costume: me?.costumeId });
+  latestPlan.current = { plan, costume: me?.costumeId };
   const lobby = state.phase === "lobby";
-  const enabled = Boolean(me) && state.phase !== "complete" && (!lobby || lobbyReady !== undefined);
-  const outfit = me?.costumeId ?? me?.costumePreferences?.[0];
+  const ready = lobby ? lobbyReady !== undefined : state.phase === "reveal";
+  const enabled = Boolean(me && !me.spectator && ready);
 
   useEffect(() => {
     if (!enabled) return;
-    const controller = new AbortController();
-    const connection = (navigator as SaveData).connection;
-    if (connection?.saveData || connection?.effectiveType === "slow-2g") return;
-    const current = latestPlan.current;
-    const run = (): void => {
-      if (document.visibilityState === "hidden") return;
-      // A lobby that stayed on lightweight 3D should not immediately fetch full models here.
-      const costume = lobby && lobbyReady !== false ? (outfit ?? "classic") : undefined;
-      void import("./roundAssetWarmup")
-        .then(({ warmRoundAssets }) => warmRoundAssets(current, costume, controller.signal))
-        .catch(() => {});
-    };
-    const timer = setTimeout(run, lobby ? 180 : 750);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [enabled, lobby, lobbyReady, outfit, schedule]);
+    return idleTask(() => latestPlan.current, lobby);
+  }, [enabled, lobby, schedule]);
+}
+
+function idleTask(
+  readPlan: () => { plan: ReturnType<typeof roundWarmPlan>; costume: string | undefined },
+  lobby: boolean,
+): () => void {
+  let disposed = false;
+  let cleanup: (() => void) | undefined;
+  void import("./idleAssetQueue")
+    .then(({ runIdleAssetQueue }) => {
+      if (disposed) return;
+      cleanup = runIdleAssetQueue(
+        (signal) => {
+          const policy = backgroundAssetPolicy();
+          if (policy === "off" || (!lobby && policy === "first-round")) return;
+          const planned = readPlan();
+          const plan = planned.plan.slice(0, policy === "first-round" ? 1 : undefined);
+          const outfit = lobby && policy === "full" ? (planned.costume ?? "classic") : undefined;
+          if (!plan.length) return;
+          void import("./roundAssetWarmup")
+            .then(({ warmRoundAssets }) => warmRoundAssets(plan, signal, outfit))
+            .catch((error: unknown) => {
+              if (!signal.aborted) console.debug("Round assets not preloaded.", error);
+            });
+        },
+        lobby ? 240 : 1_000,
+      );
+    })
+    .catch((error: unknown) => {
+      if (!disposed) console.debug("Round asset queue unavailable.", error);
+    });
+  return () => {
+    disposed = true;
+    cleanup?.();
+  };
 }

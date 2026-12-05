@@ -9,15 +9,18 @@ with bundled dioramas when an appropriate real panorama is unavailable.
 
 ## Preparing upcoming rounds
 
-After the lobby scene settles, the game warms the upcoming launch scenes
-in round order. It reuses the selected costume and launch renderer, and warms
-bundled or saved photos before a fallback sky. The queue never searches for a
-future landing or sends any location to an imagery provider. Unknown future
-origins use their numbered fallback scene and the small bundled photo pool;
-once a match starts, the host's actual launch origins take priority. Rounds
-that use the player's own camera don't warm a background they won't show.
-The default scene is included in the offline install; the other backgrounds
-are cached as they are warmed or used.
+After the lobby scene settles, the game warms upcoming launch scenes one at
+a time. It warms bundled or saved photos before a fallback sky, and never
+looks up a future landing or sends the launch origin to an imagery provider.
+If future origins are not known yet, only their numbered fallback scenes are
+warmed. A round that uses the player's camera does not warm a background it
+won't show.
+
+Spinning the wardrobe pauses the queue. Warming stops during aim and resumes
+for upcoming rounds after the shot, when there is bandwidth to spare. On 3G
+only the first round warms; with Data Saver or a 2G connection it waits until
+the scene is needed. The default backdrop is included in the offline install;
+the other backdrops are cached as they are warmed or used.
 
 ## Location and camera setup in the lobby
 

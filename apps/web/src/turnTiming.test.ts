@@ -1,4 +1,5 @@
 /** Checks timed and untimed rounds independently of rendering and host wall-clock time. */
+import { submitRoom } from "./roomScoring";
 import { describe, expect, it } from "vitest";
 import {
   advanceRoom,
@@ -8,7 +9,6 @@ import {
   joinRoom,
   publicRoom,
   startRoom,
-  submitRoom,
 } from "./room";
 import { decodePeerMessage } from "./peerValidation";
 import { projectTurnDeadline, remainingTurnMs } from "./turnTiming";

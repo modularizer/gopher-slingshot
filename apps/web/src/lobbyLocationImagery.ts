@@ -2,9 +2,7 @@
 import { photoPoint, warmNearbyStagePhoto } from "./mapillaryPhotos";
 import { resolveOrigin, resolveCoordinateOrigin } from "./launchOrigins";
 import { sharedLocationId } from "./roomEach";
-import { satelliteTileUrl, visibleTiles } from "./slippyMap";
-
-export const calibrationStartZoom = 18;
+import { calibrationStartZoom, satelliteTileUrl, visibleTiles } from "./slippyMap";
 
 export function calibrationWarmTiles(point: { latitudeDeg: number; longitudeDeg: number }) {
   // One normal viewport, not a tile pyramid or offline export.

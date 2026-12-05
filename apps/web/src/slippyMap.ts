@@ -4,6 +4,8 @@
  * fetching tiles is the caller's choice.
  */
 export const tileSize = 256;
+/** Initial zoom for a calibration map centred on a known location. */
+export const calibrationStartZoom = 18;
 export const minZoom = 3;
 export const maxZoom = 19;
 /** Esri's public imagery layer. Optional online help for calibration; the game never needs it. */

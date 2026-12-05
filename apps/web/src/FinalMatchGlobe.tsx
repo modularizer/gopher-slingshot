@@ -1,7 +1,8 @@
 /** The finished match remains in place while each player explores their own shots. */
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { MatchGlobeShot } from "./MatchGlobe";
-import { rebuildArchivedShot, type ArchivedShot } from "./matchHistory";
+import { rebuildArchivedShot } from "./matchReplay";
+import type { ArchivedShot } from "./matchHistory";
 
 const Globe = lazy(() => import("./MatchGlobe"));
 const empty: readonly ArchivedShot[] = [];

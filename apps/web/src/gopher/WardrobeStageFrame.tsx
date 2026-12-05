@@ -8,12 +8,14 @@ export function WardrobeStageFrame({
   stageControl,
   preview,
   posterIndex,
+  onPosterSettled,
   claims,
 }: {
   children: ReactNode;
   stageControl?: ReactNode;
   preview: "loading" | "ready" | "unavailable";
   posterIndex?: number | undefined;
+  onPosterSettled?: (() => void) | undefined;
   claims?: ReadonlyMap<string, string> | undefined;
 }): React.JSX.Element {
   const hasPoster = posterIndex !== undefined;
@@ -24,7 +26,9 @@ export function WardrobeStageFrame({
       data-stage-control={stageControl ? true : undefined}
     >
       {children}
-      {hasPoster && <WardrobePoster index={posterIndex} claims={claims} />}
+      {hasPoster && (
+        <WardrobePoster index={posterIndex} claims={claims} onSettled={onPosterSettled} />
+      )}
       {!hasPoster && preview !== "ready" && (
         <p className="wardrobe-status" role="status">
           {preview === "loading" ? "Loading…" : "3D preview unavailable."}
