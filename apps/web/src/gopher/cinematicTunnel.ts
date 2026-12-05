@@ -1,4 +1,4 @@
-/** Follow a launched gopher into a growing earth cutaway and back to a grassy landing. */
+/** Follow the growing tunnel, then reuse the terrain pickup after the exit. */
 import {
   AmbientLight,
   Color,
@@ -17,8 +17,16 @@ import {
   type Object3D,
   type PerspectiveCamera,
 } from "three";
+import { createDigExitSet } from "./digExitSet";
 import { contactShadow } from "./dioramaFloor";
 import type { GopherModel } from "./gopherModel";
+import {
+  createOceanDigEmergence,
+  oceanDigBreachSeconds,
+  oceanDigSurfaceSeconds,
+} from "./oceanDigEmergence";
+import { createTerrainRescue } from "./terrainRescue";
+import type { WildTerrain } from "./wildLandingTerrain";
 import { createTunnelEffects } from "./cinematicTunnelEffects";
 import { createTunnelGround } from "./cinematicTunnelGround";
 import {
@@ -31,6 +39,35 @@ import {
 } from "./cinematicTunnelPath";
 
 export { cinematicTunnelSeconds, tunnelChapter } from "./cinematicTunnelPath";
+
+export function digRescueContact(terrain?: WildTerrain): number {
+  return terrain === "ocean" ? oceanDigSurfaceSeconds : tunnelLandSeconds;
+}
+
+function frameExit(
+  camera: PerspectiveCamera,
+  point: Vector3,
+  seconds: number,
+  local: Vector3,
+  focus: Vector3,
+) {
+  const blend = tunnelFade(tunnelPopSeconds + 0.07, tunnelLandSeconds + 0.46, seconds);
+  if (blend <= 0) return;
+  local.copy(camera.position).sub(point);
+  const from = Math.atan2(local.x, local.z);
+  const to = -0.49;
+  const theta = from + (to - from) * blend;
+  const radius = Math.hypot(local.x, local.z) * (1 - blend) + 7.3 * blend;
+  const pitch = local.y + (2.55 - local.y) * blend;
+  camera.position.set(
+    point.x + Math.sin(theta) * radius,
+    point.y + pitch,
+    point.z + Math.cos(theta) * radius,
+  );
+  focus.copy(point);
+  focus.y += 0.42;
+  camera.lookAt(focus);
+}
 
 function isMesh(node: Object3D): node is Mesh {
   return node instanceof Mesh;
@@ -180,13 +217,30 @@ function lightScene(scene: Scene): PointLight {
 }
 
 /** Prepare the cutaway once; updates are deterministic and can be scrubbed or replayed. */
-export function createCinematicTunnel(gopher: GopherModel, handoff: TunnelHandoff) {
+export function createCinematicTunnel(
+  gopher: GopherModel,
+  handoff: TunnelHandoff,
+  terrain?: WildTerrain,
+  cameraFov = 37,
+  cameraFar = 38,
+) {
   const scene = new Scene();
   scene.background = new Color(0xb3c2b4);
-  scene.fog = new Fog(0xb3c2b4, 10, 30);
+  const fog = new Fog(0xb3c2b4, 10, 30);
+  scene.fog = fog;
   const lantern = lightScene(scene);
   const route = createTunnelRoute(handoff.position, handoff.velocity);
   const ground = createTunnelGround(route, handoff.position);
+  const ocean = terrain === "ocean" ? createOceanDigEmergence(route, gopher) : undefined;
+  const touchdown = ocean?.touchdown ?? new Vector3(route.end.x, route.surface + 0.19, route.end.z);
+  const contact = digRescueContact(terrain);
+  const exit = terrain && terrain !== "ocean" ? createDigExitSet(route, terrain) : undefined;
+  const rescue = createTerrainRescue(scene, touchdown, true, terrain);
+  const cool = new Color(0x176179);
+  const exitOffset = new Vector3();
+  const exitFocus = new Vector3();
+  if (ocean) scene.add(ocean.root);
+  if (exit) scene.add(exit.root);
   const effects = createTunnelEffects(route);
   const rider = createRider(handoff, gopher);
   const updateCamera = makeCameraUpdate(handoff);
@@ -194,32 +248,70 @@ export function createCinematicTunnel(gopher: GopherModel, handoff: TunnelHandof
   const disposeShadow = contactShadow(shadow);
   scene.add(ground.root, effects.root, shadow, gopher.root);
 
+  function updateWater(
+    waterScene: ReturnType<typeof createOceanDigEmergence>,
+    seconds: number,
+    camera: PerspectiveCamera,
+  ): void {
+    waterScene.update(seconds, camera);
+    const water =
+      tunnelFade(oceanDigBreachSeconds - 0.15, oceanDigBreachSeconds + 0.45, seconds) *
+      (1 - tunnelFade(waterScene.waterline - 0.04, waterScene.waterline + 0.25, camera.position.y));
+    fog.color.setHex(0xb3c2b4).lerp(cool, water);
+    fog.near = 10 - water * 6.6;
+    fog.far = 30 - water * 12;
+    rescue?.update(seconds >= contact ? seconds - contact : -1, gopher, camera);
+  }
+
+  function setStage(seconds: number, camera: PerspectiveCamera): void {
+    const far = terrain && seconds >= tunnelPopSeconds - 0.3 ? 115 : cameraFar;
+    if (camera.fov !== cameraFov || camera.far !== far) {
+      camera.fov = cameraFov;
+      camera.far = far;
+      camera.updateProjectionMatrix();
+    }
+    const exterior = exit?.update(seconds);
+    ground.root.visible = !exterior && (!ocean || seconds < tunnelPopSeconds + 0.12);
+    effects.root.visible = !ocean || seconds < tunnelPopSeconds - 0.08;
+  }
+
   return {
     scene,
+    touchdown,
+    exit: route.exit,
     update(seconds: number, camera: PerspectiveCamera): void {
       const t = Math.max(0, Math.min(cinematicTunnelSeconds, seconds));
+      setStage(seconds, camera);
       route.sample(t, rider.point, rider.speed);
       rider.update(t);
       ground.update(t, rider.point.z);
       effects.update(t);
-      const height = rider.point.y - route.surface;
-      shadow.visible = height >= 0;
-      shadow.position.set(rider.point.x, route.surface, rider.point.z);
-      shadow.scale.setScalar(0.78 + Math.max(0, height) * 0.54);
 
       lantern.position.copy(rider.point);
       lantern.position.x += 0.95;
       lantern.position.y += 0.75;
       lantern.intensity = 1.9 * tunnelFade(0.4, 1.15, t) * (1 - tunnelFade(5.65, 6.5, t));
       updateCamera(camera, rider.point, t);
+      if (ocean) updateWater(ocean, seconds, camera);
+      else if (terrain) {
+        frameExit(camera, rider.point, seconds, exitOffset, exitFocus);
+        rescue?.update(seconds - contact, gopher, camera);
+      }
+      const height = gopher.root.position.y - route.surface;
+      shadow.visible = (!ocean || seconds < oceanDigBreachSeconds - 0.15) && height >= 0;
+      shadow.position.set(gopher.root.position.x, route.surface, gopher.root.position.z);
+      shadow.scale.setScalar(0.78 + Math.max(0, height) * 0.54);
     },
     dispose(): void {
       if (gopher.root.parent === scene) scene.remove(gopher.root);
-      for (const root of [ground.root, effects.root, shadow])
-        root.traverse((node) => {
-          if (isMesh(node)) disposeMesh(node);
-          else if (isSprite(node)) node.material.dispose();
-        });
+      if (ocean) {
+        ocean.root.removeFromParent();
+        ocean.dispose();
+      }
+      scene.traverse((node) => {
+        if (isMesh(node)) disposeMesh(node);
+        else if (isSprite(node)) node.material.dispose();
+      });
       disposeShadow();
       ground.texture?.dispose();
       effects.texture?.dispose();

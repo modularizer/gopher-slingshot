@@ -5,6 +5,8 @@ import { cinematicContactSeconds, fade, type CinematicRoute } from "./cinematicF
 export interface LandingPhotoAnchor {
   point: Vector3;
   rotationY: number;
+  /** Preserve the 3D opening under the photographic ground patch. */
+  hole?: Vector3;
 }
 
 export interface LandingPhotoFrame {
@@ -47,4 +49,20 @@ export function tunnelPhotoFrame(seconds: number, contact: number): LandingPhoto
 
 export function flightPhotoContact(route: CinematicRoute): number {
   return route.playbackTime(cinematicContactSeconds);
+}
+
+/** Bring in the same landing panorama at the exit, keeping it for the rescue. */
+export function digLandingPhotoFrame(
+  seconds: number,
+  start: number,
+  anchor: LandingPhotoAnchor,
+  water: boolean,
+): LandingPhotoFrame {
+  const preRoll = water ? 0 : 0.26;
+  const end = start + (water ? 0.17 : 0.6);
+  return {
+    amount: fade(start - preRoll, end, seconds),
+    mayBegin: seconds < end,
+    anchor,
+  };
 }

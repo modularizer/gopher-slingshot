@@ -4,6 +4,7 @@ import {
   Material,
   type PerspectiveCamera,
   type Scene,
+  ShaderMaterial,
   SRGBColorSpace,
   Texture,
   type Vector3,
@@ -13,6 +14,7 @@ import { arrivalAsset } from "../googleArrival";
 import { panoramaApi, photoPoint, type ScenePhoto } from "../mapillaryPhotos";
 import { photoNorthU, rotationForNorthU } from "../panoramaNorth";
 import { fade } from "./cinematicFlight";
+import type { StageInput } from "./gopherStage";
 import { landingPhotoSurface } from "./landingPhotoSurface";
 import type { LandingPhotoFrame } from "./landingPhotoFrame";
 import {
@@ -124,7 +126,7 @@ function prepareArrival(
       console.debug("Arrival imagery unavailable.", error);
   }
 
-  if (point && terrain)
+  if (terrain)
     void loadWildScene(terrain, signal).then((value) => {
       keep(value, "fallback");
     }, quiet);
@@ -195,14 +197,47 @@ export function createReplayArrivalPhoto(
   };
 }
 
+/** Track staged replay changes without rebuilding the launcher or refetching on every frame. */
+export function stageArrivalPhoto(initial: StageInput) {
+  const prepare = (opts: StageInput) => {
+    const shot = opts.reducedMotion ? undefined : opts.presentation;
+    return createReplayArrivalPhoto(shot?.arrival, shot?.arrivalRadius, shot?.arrivalTerrain);
+  };
+  let shot = initial.presentation;
+  let current = prepare(initial);
+  return {
+    sync(opts: StageInput): boolean {
+      if (shot === opts.presentation) return false;
+      current.dispose();
+      shot = opts.presentation;
+      current = prepare(opts);
+      return true;
+    },
+    paint(...args: Parameters<typeof current.paint>) {
+      return current.paint(...args);
+    },
+    dispose(): void {
+      current.dispose();
+    },
+  };
+}
+
+function setProceduralOpacity(material: Material, amount: number): void {
+  if (!(material instanceof ShaderMaterial)) return;
+  const uniform = material.uniforms.arrivalSceneryOpacity;
+  if (uniform) uniform.value = amount;
+}
+
 function sceneryFade() {
   let previous: Scene | undefined;
+  let hiddenByPhoto = false;
   const original = new Map<Material, { opacity: number; transparent: boolean }>();
   return (scene: Scene, amount: number): void => {
     const authored = scene.getObjectByName(districtName);
     if (!authored || (amount === 0 && previous !== scene)) return;
     if (previous !== scene) {
       previous = scene;
+      hiddenByPhoto = false;
       original.clear();
       authored.traverse((node) => {
         if (!(node instanceof Mesh)) return;
@@ -217,10 +252,17 @@ function sceneryFade() {
     }
     // Clear the placeholder buildings early so they do not ghost over the photographed street.
     const authoredAmount = 1 - fade(0, 0.3, amount);
-    if (authoredAmount === 0) authored.visible = false;
+    if (authoredAmount === 0) {
+      authored.visible = false;
+      hiddenByPhoto = true;
+    } else if (hiddenByPhoto) {
+      authored.visible = true;
+      hiddenByPhoto = false;
+    }
     for (const [material, prior] of original) {
       material.opacity = prior.opacity * authoredAmount;
       material.transparent = amount > 0 || prior.transparent;
+      setProceduralOpacity(material, authoredAmount);
     }
   };
 }

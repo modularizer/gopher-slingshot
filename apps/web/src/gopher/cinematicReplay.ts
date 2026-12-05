@@ -29,7 +29,7 @@ import {
   type FlightFrame,
   heightBands,
 } from "./cinematicFlight";
-import { createOceanRescue, scoredOceanRescue } from "./oceanRescue";
+import { createTerrainRescue } from "./terrainRescue";
 import { createNeonTrail } from "./cinematicTrail";
 import { cinematicEarth, type GeographicFlight } from "./cinematicEarth";
 import { cinematicWeather } from "./cinematicWeather";
@@ -176,7 +176,7 @@ function disposableScene(scene: Scene): void {
 export function createCinematicReplay(
   gopher: GopherModel,
   handoff: CinematicHandoff,
-  input: GeographicFlight & { arrivalTerrain?: WildTerrain },
+  input: GeographicFlight & { arrivalTerrain?: WildTerrain; rescuePreview?: boolean },
   cameraFov: number,
   launchScene: Scene,
   launcherRoot: Object3D,
@@ -206,10 +206,13 @@ export function createCinematicReplay(
   const earth = route.apexHeight >= 4.5 ? cinematicEarth(scene, input) : undefined;
   const weather = cinematicWeather(scene, route);
   const water = input.arrivalTerrain === "ocean";
-  const rescue = scoredOceanRescue(Boolean(route.scored), input.arrivalTerrain)
-    ? createOceanRescue(scene, route.touchdown)
-    : undefined;
-  const splashAt = route.playbackTime(cinematicContactSeconds);
+  const rescue = createTerrainRescue(
+    scene,
+    route.touchdown,
+    Boolean(route.scored || input.rescuePreview),
+    input.arrivalTerrain,
+  );
+  const impactAt = route.playbackTime(cinematicContactSeconds);
   const approach = cinematicApproach(scene, route, input.arrivalTerrain);
   const shoot = cinematographer(handoff, cameraFov);
   const tangent = new Vector3();
@@ -263,7 +266,7 @@ export function createCinematicReplay(
         fade(heightBands.storm, 25, height) * (1 - fade(33, heightBands.atmosphere, height));
       ambient.intensity = 0.4 - storm * 0.17 + flash * 0.55;
       key.intensity = 2.3 - storm * 0.95 + flash * 0.6;
-      rescue?.update(seconds - splashAt, gopher, camera);
+      rescue?.update(seconds - impactAt, gopher, camera);
       approach(pathTime, gopher.root.position, camera);
       trail.update(
         pathTime,

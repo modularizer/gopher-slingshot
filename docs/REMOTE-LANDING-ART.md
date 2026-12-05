@@ -24,3 +24,14 @@ location, not the exact impact coordinates.
 Scored ocean flights splash on contact, then a rescue helicopter lowers a
 life ring and winches the gopher out. This happens after the scored flight
 and does not change the shot or its score.
+
+Each land terrain also has its own post-impact pickup: a forest ranger's
+ATV and stretcher, a desert medic jeep, a farm tractor and hay wagon, a
+mountain rope litter, or a ski patrol snowmobile with a toboggan. The
+Animation Studio's **Landing** menu lets you watch all six rescues without
+changing a game or choosing coordinates.
+
+A scored dig uses the same arrival lookup and rescue as a flight. At land
+exits the ground photo leaves room for the actual tunnel mouth. Ocean digs
+break through the seabed, swim up through water and bubbles, and reveal
+the same rough-sea panorama at the surface before the helicopter arrives.

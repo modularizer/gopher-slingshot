@@ -30,7 +30,7 @@ import type { GopherModel } from "./gopherModel";
 import { stageRider } from "./stageRider";
 import type { LaunchSceneId } from "./launchScenes";
 import {
-  createReplayArrivalPhoto,
+  stageArrivalPhoto,
   reportArrivalCredit,
   type ReplayPhotoCredit,
 } from "./replayArrivalPhoto";
@@ -94,6 +94,7 @@ export function mountStage(
     alpha: true,
     powerPreference: "low-power",
   });
+  renderer.localClippingEnabled = true;
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
@@ -108,11 +109,7 @@ export function mountStage(
   const manualCamera = createManualAimCamera(camera, props, canvas);
   const groundCompass = createGroundCompass();
   const scenes = stageScenes(initial, props, view);
-  const arrival = createReplayArrivalPhoto(
-    initial.reducedMotion ? undefined : initial.presentation?.arrival,
-    initial.presentation?.arrivalRadius,
-    initial.presentation?.arrivalTerrain,
-  );
+  const arrival = stageArrivalPhoto(initial);
   const showArrival = reportArrivalCredit(canvas);
   let hasPainted = false;
   const particles = debris(props);
@@ -297,6 +294,7 @@ export function mountStage(
   const frameBudget = initial.presentation || view ? 16 : 32;
   function updateClock(gopher: GopherModel, opts: StageInput, now: number): void {
     if (currentShot !== opts.presentation) {
+      if (arrival.sync(opts)) showArrival(undefined, opts.onArrivalPhoto);
       if (journey) {
         journey.dispose();
         journey = undefined;

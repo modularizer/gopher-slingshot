@@ -11,10 +11,19 @@ import {
 } from "../gopher/cinematicFlight";
 import { defaultLaunchScene, launchScene, launchScenes } from "../gopher/launchScenes";
 import type { LaunchPresentation } from "../gopher/launchPresentation";
+import type { WildTerrain } from "../gopher/wildLandingTerrain";
 import { StudioStage, type StudioAvailability } from "./StudioStage";
 import "./studio.css";
 
 const FlightOverview = lazy(() => import("./FlightOverview"));
+const rescueSets = [
+  ["ocean", "Ocean rescue"],
+  ["forest", "Forest ranger rescue"],
+  ["dry", "Desert medic rescue"],
+  ["open", "Farm rescue"],
+  ["mountain", "Mountain rescue"],
+  ["snow", "Ski patrol rescue"],
+] as const satisfies ReadonlyArray<readonly [WildTerrain, string]>;
 
 function selectedAngle(value: string): CinematicAngle {
   return cinematicCameraAngles.find((angle) => angle === value) ?? "Auto";
@@ -64,7 +73,7 @@ export default function AnimationStudio(): React.JSX.Element {
   const [elevation, setElevation] = useState(48);
   const [power, setPower] = useState(62);
   const [angle, setAngle] = useState<CinematicAngle>("Auto");
-  const [impact, setImpact] = useState<CinematicImpact>("ground");
+  const [impact, setImpact] = useState<CinematicImpact | WildTerrain>("ground");
   const [rate, setRate] = useState(1);
   const [status, setStatus] = useState<StudioAvailability>("loading");
   const [shot, setShot] = useState<LaunchPresentation>();
@@ -86,13 +95,15 @@ export default function AnimationStudio(): React.JSX.Element {
     setRoute(undefined);
     setPaused(false);
     setFinished(false);
+    const rescue = rescueSets.find(([id]) => id === impact);
     setShot({
       launcher,
       scenery,
       power: power / 100,
       elevation,
       mode: elevation < 0 ? "tunnel" : "flight",
-      cinematic: { impact, angle: "Auto" },
+      cinematic: { impact: impact === "building" ? "building" : "ground", angle: "Auto" },
+      ...(rescue ? { arrivalTerrain: rescue[0], rescuePreview: true } : {}),
     });
   }
 
@@ -292,21 +303,31 @@ export default function AnimationStudio(): React.JSX.Element {
                 ))}
               </select>
             </label>
-            {elevation >= 0 && (
-              <label>
-                Impact
-                <select
-                  id="studio-impact"
-                  value={impact}
-                  onChange={(e) => {
-                    setImpact(e.target.value === "building" ? "building" : "ground");
-                  }}
-                >
-                  <option value="ground">Ground impact</option>
-                  <option value="building">Rooftop crash</option>
-                </select>
-              </label>
-            )}
+            <label>
+              Landing
+              <select
+                id="studio-impact"
+                value={impact}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  const terrain = rescueSets.find(([id]) => id === value);
+                  backToSet();
+                  setImpact(terrain?.[0] ?? (value === "building" ? "building" : "ground"));
+                }}
+              >
+                <option value="ground">Ground impact</option>
+                <option value="building" disabled={elevation < 0}>
+                  Rooftop crash
+                </option>
+                <optgroup label="Rescues">
+                  {rescueSets.map(([id, title]) => (
+                    <option key={id} value={id}>
+                      {title}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            </label>
             <label>
               Playback speed
               <select

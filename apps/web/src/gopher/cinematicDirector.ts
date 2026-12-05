@@ -3,22 +3,31 @@ import { Vector3, type Object3D, type PerspectiveCamera, type Scene } from "thre
 import {
   flightRuntime,
   cinematicContactSeconds,
+  cinematicFlightSeconds,
   fade,
   flightChapter,
   type CinematicAngle,
   type CinematicRoute,
 } from "./cinematicFlight";
 import { createCinematicReplay, type CinematicHandoff } from "./cinematicReplay";
-import { cinematicTunnelSeconds, createCinematicTunnel, tunnelChapter } from "./cinematicTunnel";
-import { tunnelPopSeconds } from "./cinematicTunnelPath";
 import {
+  cinematicTunnelSeconds,
+  createCinematicTunnel,
+  digRescueContact,
+  tunnelChapter,
+} from "./cinematicTunnel";
+import { tunnelPopSeconds, tunnelLandSeconds } from "./cinematicTunnelPath";
+import { oceanDigBreachSeconds, oceanDigSurfaceSeconds } from "./oceanDigEmergence";
+import {
+  digLandingPhotoFrame,
   flightPhotoContact,
   flightPhotoFrame,
   landingPhotoAnchor,
+  landingPhotoRotation,
   tunnelPhotoFrame,
   type LandingPhotoFrame,
 } from "./landingPhotoFrame";
-import { oceanRescueSeconds, scoredOceanRescue } from "./oceanRescue";
+import { rescueChapter, rescueEpilogue } from "./terrainRescue";
 import { scoredFilmSeconds } from "./scoredCinematicRoute";
 import { closeupDuration } from "./gopherFlight";
 import type { GopherModel } from "./gopherModel";
@@ -40,12 +49,33 @@ function filmSeconds(
   return film.track ? scoredFilmSeconds(film.track) : flightRuntime(film);
 }
 
+function rescueEnabled(shot: LaunchPresentation): boolean {
+  return Boolean(
+    shot.rescuePreview || (shot.mode === "tunnel" ? shot.arrival : shot.cinematic?.track),
+  );
+}
+
 export function presentationSeconds(cue: LaunchCue, shot: LaunchPresentation): number {
   if (!shot.cinematic) return spliceSeconds(cue, shot);
-  const film = filmSeconds(shot.mode, { ...shot, ...shot.cinematic });
-  const rescue =
-    shot.mode === "flight" && scoredOceanRescue(Boolean(shot.cinematic.track), shot.arrivalTerrain);
-  return spliceSeconds(cue, shot) + film + (rescue ? oceanRescueSeconds : 0);
+  const rescue = rescueEpilogue(rescueEnabled(shot), shot.arrivalTerrain);
+  const tunnel = shot.mode === "tunnel";
+  const film =
+    tunnel && rescue
+      ? digRescueContact(shot.arrivalTerrain) + cinematicFlightSeconds - cinematicContactSeconds
+      : filmSeconds(shot.mode, { ...shot, ...shot.cinematic });
+  return spliceSeconds(cue, shot) + film + (rescue?.extraSeconds ?? 0);
+}
+
+function digChapter(seconds: number, terrain: LaunchPresentation["arrivalTerrain"]): string {
+  const rescue = rescueChapter(true, terrain, seconds - digRescueContact(terrain));
+  if (rescue) return rescue;
+  if (terrain === "ocean") {
+    if (seconds >= oceanDigSurfaceSeconds) return "At the surface";
+    if (seconds >= oceanDigBreachSeconds + 0.28) return "Swimming up";
+    if (seconds >= oceanDigBreachSeconds - 0.25) return "Breaking through the seabed";
+  }
+  if (terrain && seconds >= tunnelLandSeconds) return "Back on the surface";
+  return tunnelChapter(seconds);
 }
 
 interface JourneyFrame {
@@ -112,8 +142,13 @@ export function mountJourney(
         launchScene,
         launcherRoot,
       );
-  const replay = flight ?? createCinematicTunnel(gopher, handoff);
-  const arrivalFrame = journeyArrivalFrame(flight?.route, shot);
+  const terrain = rescueEnabled(shot) ? shot.arrivalTerrain : undefined;
+  const dug = tunnel
+    ? createCinematicTunnel(gopher, handoff, terrain, originalFov, originalFar)
+    : undefined;
+  const replay = flight ?? dug;
+  if (!replay) throw new Error("Missing replay scene");
+  const arrivalFrame = journeyArrivalFrame(flight?.route, shot, dug);
   return {
     route: flight?.route,
     update(seconds: number, angle: CinematicAngle): JourneyFrame {
@@ -123,11 +158,12 @@ export function mountJourney(
         scene: replay.scene,
         title:
           flight && frame
-            ? scoredOceanRescue(Boolean(flight.route.scored), shot.arrivalTerrain) &&
-              seconds >= flightPhotoContact(flight.route) + 0.72
-              ? "Ocean rescue"
-              : flightChapter(flight.route, frame)
-            : tunnelChapter(seconds),
+            ? (rescueChapter(
+                Boolean(flight.route.scored || shot.rescuePreview),
+                shot.arrivalTerrain,
+                seconds - flightPhotoContact(flight.route),
+              ) ?? flightChapter(flight.route, frame))
+            : digChapter(seconds, terrain),
         opacity: tunnel ? journeyVeil(seconds, true) : 0,
         veil: tunnel ? "#554232" : "#e4e5db",
         arrival: arrivalFrame(seconds),
@@ -144,9 +180,29 @@ export function mountJourney(
   };
 }
 
-function journeyArrivalFrame(route: CinematicRoute | undefined, shot: LaunchPresentation) {
-  if (!route) return (seconds: number) => tunnelPhotoFrame(seconds, tunnelPopSeconds + 0.14);
-  if (!shot.arrival) return () => ({ amount: 0, mayBegin: false });
+function digArrivalFrame(
+  shot: LaunchPresentation,
+  dug: ReturnType<typeof createCinematicTunnel> | undefined,
+) {
+  if (!dug || !rescueEnabled(shot) || !shot.arrivalTerrain)
+    return (seconds: number) => tunnelPhotoFrame(seconds, tunnelPopSeconds + 0.14);
+  const water = shot.arrivalTerrain === "ocean";
+  const anchor = {
+    point: dug.touchdown.clone().add(new Vector3(0, -0.19, 0)),
+    rotationY: landingPhotoRotation(shot.arrivalHeading ?? 0, new Vector3(0, 0, -1)),
+    ...(water ? {} : { hole: dug.exit }),
+  };
+  const start = water ? oceanDigSurfaceSeconds - 0.07 : tunnelPopSeconds;
+  return (seconds: number) => digLandingPhotoFrame(seconds, start, anchor, water);
+}
+
+function journeyArrivalFrame(
+  route: CinematicRoute | undefined,
+  shot: LaunchPresentation,
+  dug: ReturnType<typeof createCinematicTunnel> | undefined,
+) {
+  if (!route) return digArrivalFrame(shot, dug);
+  if (!shot.arrival && !shot.rescuePreview) return () => ({ amount: 0, mayBegin: false });
   const approach = new Vector3();
   route.sample(cinematicContactSeconds, new Vector3(), approach);
   const anchor = landingPhotoAnchor(

@@ -10,7 +10,8 @@ import {
   type PerspectiveCamera,
   type Scene,
   type Texture,
-  type Vector3,
+  Vector2,
+  Vector3,
 } from "three";
 import { contactShadow } from "./dioramaFloor";
 import type { LandingPhotoAnchor } from "./landingPhotoFrame";
@@ -20,6 +21,8 @@ function floorPatch(texture: Texture, height: number) {
     photo: { value: texture },
     opacity: { value: 0 },
     cameraHeight: { value: height },
+    hole: { value: new Vector2() },
+    hasHole: { value: 0 },
   };
   const material = new ShaderMaterial({
     uniforms,
@@ -34,13 +37,15 @@ function floorPatch(texture: Texture, height: number) {
       }`,
     fragmentShader: `
       uniform sampler2D photo;
-      uniform float opacity, cameraHeight;
+      uniform float opacity, cameraHeight, hasHole;
+      uniform vec2 hole;
       varying vec2 floorPoint;
       void main() {
         vec3 ray = normalize(vec3(floorPoint.x, -cameraHeight, floorPoint.y));
         float u = fract(atan(-ray.z, -ray.x) * .15915494 + 1.);
         float v = asin(clamp(ray.y, -1., 1.)) * .31830989 + .5;
-        float edge = 1. - smoothstep(1.75, 4.2, length(floorPoint));
+        float edge = (1. - smoothstep(1.75, 4.2, length(floorPoint))) *
+          mix(1., smoothstep(.51, .7, length(floorPoint - hole)), hasHole);
         gl_FragColor = vec4(texture2D(photo, vec2(u, v)).rgb, opacity * edge);
         #include <colorspace_fragment>
       }`,
@@ -74,6 +79,8 @@ export function landingPhotoSurface(
   dome.renderOrder = -60;
   const floor = floorPatch(texture, height);
   const shadow = new Group();
+  const floorOffset = new Vector3();
+  const up = new Vector3(0, 1, 0);
   const disposeShadow = contactShadow(shadow);
   const pad = shadow.children[0];
   return {
@@ -93,10 +100,7 @@ export function landingPhotoSurface(
         dome.position.copy(anchor.point);
         dome.position.y += height;
         if (!water) {
-          floor.mesh.position.copy(anchor.point);
-          floor.mesh.rotation.y = dome.rotation.y;
-          floor.uniforms.opacity.value = amount;
-          if (floor.mesh.parent !== scene) scene.add(floor.mesh);
+          paintFloor(scene, anchor, amount);
           paintShadow(scene, rider, anchor, amount);
         }
       } else dome.position.copy(camera.position);
@@ -119,6 +123,19 @@ export function landingPhotoSurface(
       }
     },
   };
+
+  function paintFloor(scene: Scene, anchor: LandingPhotoAnchor, amount: number): void {
+    floor.mesh.position.copy(anchor.point);
+    floor.mesh.rotation.y = dome.rotation.y;
+    floor.uniforms.hasHole.value = anchor.hole ? 1 : 0;
+    if (anchor.hole) {
+      floorOffset.copy(anchor.hole).sub(anchor.point).applyAxisAngle(up, -dome.rotation.y);
+      floor.uniforms.hole.value.set(floorOffset.x, floorOffset.z);
+      floor.mesh.position.y += 0.012;
+    }
+    floor.uniforms.opacity.value = amount;
+    if (floor.mesh.parent !== scene) scene.add(floor.mesh);
+  }
 
   function paintShadow(scene: Scene, rider: Vector3, anchor: LandingPhotoAnchor, amount: number) {
     const clearance = Math.max(0, rider.y - anchor.point.y);

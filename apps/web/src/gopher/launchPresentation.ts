@@ -13,7 +13,10 @@ export interface LaunchPresentation {
   cinematic?: CinematicOptions;
   arrival?: GeoPoint;
   arrivalRadius?: number;
+  arrivalHeading?: number;
   arrivalTerrain?: WildTerrain;
+  /** Animation Studio can stage a rescue without a geographic or scored shot. */
+  rescuePreview?: boolean;
 }
 export interface ExitPose {
   lift: number;
