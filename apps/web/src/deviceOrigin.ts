@@ -10,9 +10,16 @@ interface MeasuredOrigin {
 let lastFix: MeasuredOrigin | undefined;
 export const knownDeviceOrigin = (): Place | undefined => lastFix?.place;
 
+/** The browser refused the location request (code 1), whether or not the user was ever asked. */
+export class LocationDeniedError extends Error {
+  constructor() {
+    super("Location denied");
+    this.name = "LocationDeniedError";
+  }
+}
+
 function unavailable(error: GeolocationPositionError): Error {
-  if (error.code === 1)
-    return new Error("Location permission denied. Pick a preset or enter coordinates instead.");
+  if (error.code === 1) return new LocationDeniedError();
   if (error.code === 3) return new Error("No location fix yet. Try again or enter coordinates.");
   return new Error("Location unavailable. Pick a preset or enter coordinates instead.");
 }

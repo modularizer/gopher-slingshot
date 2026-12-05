@@ -1,10 +1,11 @@
 /** Get a device fix only from explicit lobby setup, while keeping the preset on refusal. */
 import { useRef, useState } from "react";
-import { readDeviceOrigin } from "./deviceOrigin";
+import { LocationDeniedError, readDeviceOrigin } from "./deviceOrigin";
 
 export function useDetectedOrigin(choose: (originId: string) => void) {
   const pending = useRef(false);
   const [status, setStatus] = useState("");
+  const [denied, setDenied] = useState(false);
   async function locate(): Promise<void> {
     if (pending.current) return;
     pending.current = true;
@@ -13,10 +14,13 @@ export function useDetectedOrigin(choose: (originId: string) => void) {
       choose((await readDeviceOrigin()).place.id);
       setStatus("");
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Location unavailable.");
+      // A refusal is shown on the button itself, not as a message.
+      const refused = error instanceof LocationDeniedError;
+      setDenied(refused);
+      setStatus(refused ? "" : error instanceof Error ? error.message : "Location unavailable.");
     } finally {
       pending.current = false;
     }
   }
-  return { locate, status };
+  return { locate, status, denied };
 }

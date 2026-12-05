@@ -197,11 +197,21 @@ export function RoomPanel(props: Props): React.JSX.Element {
   );
 }
 
-function LobbyDeviceAction({ label, status, prepare }: ReturnType<typeof useLobbyDevices>) {
+function LobbyDeviceAction({
+  label,
+  disabled,
+  status,
+  prepare,
+}: ReturnType<typeof useLobbyDevices>) {
   return (
     <>
       {label && (
-        <button type="button" className="secondary room-lobby-setup" onClick={prepare}>
+        <button
+          type="button"
+          className="secondary room-lobby-setup"
+          disabled={disabled}
+          onClick={prepare}
+        >
           {label}
         </button>
       )}

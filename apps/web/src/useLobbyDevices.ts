@@ -49,9 +49,13 @@ export function useLobbyDevices(
     if ((await waitForMotion()) && canRequestCamera.current) void camera.request();
   }
 
+  const label = inLobby
+    ? setupLabel(canUseSensors, usesLocation, personalOrigin, location.denied)
+    : undefined;
   return {
     camera: camera.camera,
-    label: inLobby ? setupLabel(canUseSensors, usesLocation, personalOrigin) : undefined,
+    label,
+    disabled: label === deniedLabel,
     status: usesLocation ? location.status : "",
     prepare,
   };
@@ -68,10 +72,18 @@ function eligibility(state: RoomState | null, view: RoomView | null) {
   return { usesLocation, inLobby, canUseSensors, cameraEligible };
 }
 
-function setupLabel(phone: boolean, location: boolean, origin: string | undefined) {
-  if (phone && location) return "Set up phone and location";
+const deniedLabel = "Location denied";
+
+function setupLabel(
+  phone: boolean,
+  location: boolean,
+  origin: string | undefined,
+  denied: boolean,
+) {
+  if (phone && location && !denied) return "Set up phone and location";
   if (phone) return "Set up phone aiming";
-  return location && !origin?.startsWith("geo:gps:") ? "Use my location" : undefined;
+  if (!location || origin?.startsWith("geo:gps:")) return undefined;
+  return denied ? deniedLabel : "Use my location";
 }
 
 // An exposed browser API doesn't guarantee the device actually has accessible sensors.
