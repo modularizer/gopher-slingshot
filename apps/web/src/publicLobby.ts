@@ -25,7 +25,7 @@ export function parsePublicRoom(code: string): PublicRules | null {
   const match = pattern.exec(code);
   const min = Number(match?.[1]);
   const max = Number(match?.[2]);
-  return min >= 2 && min <= max && max <= roomCapacity ? { min, max } : null;
+  return min >= 1 && max >= 2 && min <= max && max <= roomCapacity ? { min, max } : null;
 }
 /** Canonical code for a public lobby. */
 export function publicRoomCode({ min, max }: PublicRules): string {

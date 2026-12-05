@@ -25,9 +25,13 @@ const memory = () => {
 describe("public room codes", () => {
   it("parses limits and rejects malformed or impossible ones", () => {
     expect(parsePublicRoom("PUBLIC-2-2")).toEqual({ min: 2, max: 2 });
+    expect(parsePublicRoom("PUBLIC-1-5")).toEqual({ min: 1, max: 5 });
+    expect(parsePublicRoom("PUBLIC-1-1")).toBeNull();
+    expect(parsePublicRoom("PUBLIC-3-2")).toBeNull();
     expect(parsePublicRoom("PUBLIC-4-10")).toEqual({ min: 4, max: 10 });
+    expect(parsePublicRoom("PUBLIC-1-2")).toEqual({ min: 1, max: 2 });
     for (const bad of [
-      "PUBLIC-1-2",
+      "PUBLIC-0-2",
       "PUBLIC-5-4",
       "PUBLIC-2-99",
       "PUBLIC-02-4",

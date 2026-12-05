@@ -1,6 +1,7 @@
 /**
- * "Build a room": pick where shots start, what they aim at, how many rounds and which compasses,
- * see the address that makes, then open a fresh room there or copy the link.
+ * "Build a room": pick where shots start, what they aim at, how many rounds, which compasses and
+ * whether the room is private or public (with its player limits), see the address that makes, then
+ * open a fresh room there or copy the link.
  */
 import { useId, useRef, useState } from "react";
 import { ChoiceStrip } from "./ChoiceStrip";
@@ -16,6 +17,8 @@ import {
 } from "./games";
 import { targetsFor } from "./GameStrips";
 import { newCode } from "./peer";
+import { publicRoomCode, type PublicRules } from "./publicLobby";
+import { roomCapacity } from "./roomCostumes";
 import { roomAddress } from "./roomRouting";
 import "./roomBuilder.css";
 
@@ -58,46 +61,102 @@ function RoundsPicker({ game, onGame }: { game: Game; onGame: (game: Game) => vo
   if (game.origins === "each") {
     return <p className="muted">Rounds: one for each player who shares a location.</p>;
   }
-  return <RoundsInput id={id} game={game} onGame={onGame} />;
+  return (
+    <NumberField
+      id={id}
+      label="Rounds"
+      value={game.rounds ?? 5}
+      min={minRounds}
+      max={maxRounds}
+      onValue={(rounds) => {
+        onGame({ ...game, rounds });
+      }}
+    />
+  );
 }
 
-/** A typed count: partial entries are allowed while typing, and a bad one snaps back on leaving. */
-function RoundsInput({
+/** A typed whole number: partial entries are allowed while typing, and a bad one snaps back on leaving. */
+function NumberField({
   id,
-  game,
-  onGame,
+  label,
+  value,
+  min,
+  max,
+  onValue,
 }: {
   id: string;
-  game: Game;
-  onGame: (game: Game) => void;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  onValue: (value: number) => void;
 }) {
-  const rounds = game.rounds ?? 5;
   const [draft, setDraft] = useState<string | undefined>();
-  const clamp = (value: number): number =>
-    Math.min(maxRounds, Math.max(minRounds, Math.round(value)));
   return (
     <div className="room-builder-field">
-      <label htmlFor={id}>Rounds</label>
+      <label htmlFor={id}>{label}</label>
       <input
         id={id}
         type="number"
         inputMode="numeric"
-        min={minRounds}
-        max={maxRounds}
+        min={min}
+        max={max}
         step={1}
-        value={draft ?? rounds.toString()}
+        value={draft ?? value.toString()}
         onChange={(event) => {
           const text = event.target.value;
           setDraft(text);
-          const value = Number(text);
-          if (text !== "" && Number.isInteger(value) && value >= minRounds && value <= maxRounds)
-            onGame({ ...game, rounds: value });
+          const next = Number(text);
+          if (text !== "" && Number.isInteger(next) && next >= min && next <= max) onValue(next);
         }}
         onBlur={() => {
-          const value = Number(draft);
-          if (draft !== undefined && draft !== "" && Number.isFinite(value))
-            onGame({ ...game, rounds: clamp(value) });
+          const next = Number(draft);
+          if (draft !== undefined && draft !== "" && Number.isFinite(next))
+            onValue(Math.min(max, Math.max(min, Math.round(next))));
           setDraft(undefined);
+        }}
+      />
+    </div>
+  );
+}
+
+/** Private rooms get a random code; public ones are the shared lobby for their player limits. */
+const visibilityChoices = [
+  { id: "private", label: "Private (random code)" },
+  { id: "public", label: "Public" },
+] as const;
+type Visibility = (typeof visibilityChoices)[number]["id"];
+const defaultPlayers: PublicRules = { min: 1, max: 5 };
+
+function PlayerLimits({
+  players,
+  onPlayers,
+}: {
+  players: PublicRules;
+  onPlayers: (players: PublicRules) => void;
+}) {
+  const minId = useId();
+  const maxId = useId();
+  return (
+    <div className="room-builder-pair">
+      <NumberField
+        id={minId}
+        label="Min players"
+        value={players.min}
+        min={1}
+        max={roomCapacity}
+        onValue={(min) => {
+          onPlayers({ min, max: Math.max(min, players.max, 2) });
+        }}
+      />
+      <NumberField
+        id={maxId}
+        label="Max players"
+        value={players.max}
+        min={2}
+        max={roomCapacity}
+        onValue={(max) => {
+          onPlayers({ min: Math.min(players.min, max), max });
         }}
       />
     </div>
@@ -114,8 +173,12 @@ export function RoomBuilder({ base }: { base: string }): React.JSX.Element {
     compass: defaultCompassCode,
   });
   const [code, setCode] = useState(newCode);
+  const [visibility, setVisibility] = useState<Visibility>("private");
+  const [players, setPlayers] = useState(defaultPlayers);
   const [copied, setCopied] = useState(false);
-  const path = roomAddress(base, code, withDefaults(game));
+  const isPublic = visibility === "public";
+  const roomCode = isPublic ? publicRoomCode(players) : code;
+  const path = roomAddress(base, roomCode, withDefaults(game));
   const link = new URL(path, window.location.origin).href;
   const change = (next: Game): void => {
     setGame(next);
@@ -173,6 +236,24 @@ export function RoomBuilder({ base }: { base: string }): React.JSX.Element {
             change({ ...game, compass });
           }}
         />
+        <ChoiceStrip
+          label="Who can join"
+          value={visibility}
+          options={visibilityChoices}
+          onChange={(next) => {
+            setVisibility(next);
+            setCopied(false);
+          }}
+        />
+        {isPublic && (
+          <PlayerLimits
+            players={players}
+            onPlayers={(next) => {
+              setPlayers(next);
+              setCopied(false);
+            }}
+          />
+        )}
         <code className="room-builder-path">{path}</code>
         <div className="calibration-actions">
           <button
@@ -194,16 +275,18 @@ export function RoomBuilder({ base }: { base: string }): React.JSX.Element {
           >
             {copied ? "Copied" : "Copy link"}
           </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              setCode(newCode());
-              setCopied(false);
-            }}
-          >
-            New code
-          </button>
+          {!isPublic && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setCode(newCode());
+                setCopied(false);
+              }}
+            >
+              New code
+            </button>
+          )}
         </div>
       </dialog>
     </>
