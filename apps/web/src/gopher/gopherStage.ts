@@ -29,7 +29,11 @@ import { createSeatChoreography } from "./gopherStageSeat";
 import type { GopherModel } from "./gopherModel";
 import { stageRider } from "./stageRider";
 import type { LaunchSceneId } from "./launchScenes";
-import { createReplayArrivalPhoto, type ReplayPhotoCredit } from "./replayArrivalPhoto";
+import {
+  createReplayArrivalPhoto,
+  reportArrivalCredit,
+  type ReplayPhotoCredit,
+} from "./replayArrivalPhoto";
 import type { StagePhotoRequest } from "./photoGround";
 import type { StageAsset } from "./stageAssets";
 import { debris } from "./stageEnvironment";
@@ -108,8 +112,8 @@ export function mountStage(
     initial.reducedMotion ? undefined : initial.presentation?.arrival,
     initial.presentation?.arrivalRadius,
   );
-  let lastArrival: ReplayPhotoCredit | undefined,
-    hasPainted = false;
+  const showArrival = reportArrivalCredit(canvas);
+  let hasPainted = false;
   const particles = debris(props);
   const launcher = createLauncher(initial.launcher);
   const cue = launchCue(initial.launcher);
@@ -199,15 +203,6 @@ export function mountStage(
     }
     return film;
   }
-  function drawArrival(scene: Scene, amount: number, show: StageInput["onArrivalPhoto"]): void {
-    const credit = arrival.paint(scene, camera, amount);
-    if (credit !== lastArrival) {
-      lastArrival = credit;
-      if (credit) canvas.dataset.arrivalPhoto = credit.photo.id;
-      else delete canvas.dataset.arrivalPhoto;
-      show?.(credit);
-    }
-  }
   function drawJourney(
     gopher: GopherModel,
     opts: StageInput,
@@ -218,7 +213,10 @@ export function mountStage(
     journey ??= beginJourney(gopher, opts, shot, splice);
     if (shot.mode === "flight") launcher.update(shot.power, elapsed, shot.elevation);
     const frame = journey.update(Math.min(elapsed, duration) - splice, view?.angle?.() ?? "Auto");
-    drawArrival(frame.scene, frame.arrivalMix, opts.onArrivalPhoto);
+    showArrival(
+      arrival.paint(frame.scene, camera, frame.arrival, gopher.root.position),
+      opts.onArrivalPhoto,
+    );
     view?.guide?.(frame.title, frame.opacity, frame.veil);
     focus.copy(gopher.root.position);
     focus.y += 0.38;

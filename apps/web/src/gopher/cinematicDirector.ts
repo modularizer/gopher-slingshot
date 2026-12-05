@@ -6,11 +6,18 @@ import {
   fade,
   flightChapter,
   type CinematicAngle,
+  type CinematicRoute,
 } from "./cinematicFlight";
 import { createCinematicReplay, type CinematicHandoff } from "./cinematicReplay";
 import { cinematicTunnelSeconds, createCinematicTunnel, tunnelChapter } from "./cinematicTunnel";
 import { tunnelPopSeconds } from "./cinematicTunnelPath";
-import { replayPhotoBlend } from "./replayArrivalPhoto";
+import {
+  flightPhotoContact,
+  flightPhotoFrame,
+  landingPhotoAnchor,
+  tunnelPhotoFrame,
+  type LandingPhotoFrame,
+} from "./landingPhotoFrame";
 import { scoredFilmSeconds } from "./scoredCinematicRoute";
 import { closeupDuration } from "./gopherFlight";
 import type { GopherModel } from "./gopherModel";
@@ -43,7 +50,7 @@ interface JourneyFrame {
   title: string;
   opacity: number;
   veil: string;
-  arrivalMix: number;
+  arrival: LandingPhotoFrame;
 }
 
 /** Fade only around the scene splice; never hide contact, weather or the pop-out. */
@@ -103,6 +110,7 @@ export function mountJourney(
         launcherRoot,
       );
   const replay = flight ?? createCinematicTunnel(gopher, handoff);
+  const arrivalFrame = journeyArrivalFrame(flight?.route, shot);
   return {
     route: flight?.route,
     update(seconds: number, angle: CinematicAngle): JourneyFrame {
@@ -113,11 +121,7 @@ export function mountJourney(
         title: flight && frame ? flightChapter(flight.route, frame) : tunnelChapter(seconds),
         opacity: tunnel ? journeyVeil(seconds, true) : 0,
         veil: tunnel ? "#554232" : "#e4e5db",
-        arrivalMix: replayPhotoBlend(
-          shot.mode,
-          frame?.time ?? seconds,
-          tunnel ? tunnelPopSeconds + 0.14 : cinematicContactSeconds,
-        ),
+        arrival: arrivalFrame(seconds),
       };
     },
     dispose(): void {
@@ -129,6 +133,20 @@ export function mountJourney(
       camera.updateProjectionMatrix();
     },
   };
+}
+
+function journeyArrivalFrame(route: CinematicRoute | undefined, shot: LaunchPresentation) {
+  if (!route) return (seconds: number) => tunnelPhotoFrame(seconds, tunnelPopSeconds + 0.14);
+  if (!shot.arrival) return () => ({ amount: 0, mayBegin: false });
+  const approach = new Vector3();
+  route.sample(cinematicContactSeconds, new Vector3(), approach);
+  const anchor = landingPhotoAnchor(
+    route,
+    approach,
+    shot.cinematic?.track?.points.at(-1)?.surface?.azimuthDeg ?? 0,
+  );
+  const contact = flightPhotoContact(route);
+  return (seconds: number) => flightPhotoFrame(seconds, contact, anchor);
 }
 
 /** Wrapped externally to run the full replay at a slower rate or hold an inspection frame. */

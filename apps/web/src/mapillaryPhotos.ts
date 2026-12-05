@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { GeoPoint } from "@gopher/engine";
 import { featuredOrigin } from "./featuredOrigins";
 import { coordinateOrigin } from "./launchOrigins";
+import { photoNorthU } from "./panoramaNorth";
 
 export interface PhotoPoint {
   latitude: number;
@@ -99,7 +100,11 @@ async function findGamePhoto(
     service.readFeatured(),
     service.readFavorites().catch(() => []),
   ]);
-  const local = service.nearestPhoto([...featured, ...saved], point, radius);
+  const known = [...featured, ...saved];
+  const candidates = compareLive
+    ? known.filter((photo) => photoNorthU(photo) !== undefined)
+    : known;
+  const local = service.nearestPhoto(candidates, point, radius);
   if (!token || (local && (!compareLive || service.separation(local, point) < 0.5))) return local;
   const live = await lookupMapillary(point, AbortSignal.timeout(6400), radius).catch(() => null);
   return service.nearestPhoto([...(local ? [local] : []), ...(live ? [live] : [])], point, radius);

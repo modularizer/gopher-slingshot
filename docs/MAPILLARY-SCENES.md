@@ -97,3 +97,12 @@ Attribution for the featured assets is also listed in
 [ATTRIBUTION.md](../apps/web/public/mapillary-scenes/ATTRIBUTION.md). See
 [Mapillary image licensing](https://help.mapillary.com/hc/en-us/articles/115001770409-CC-BY-SA-license-for-open-data)
 and [Mapillary radius lookup](https://forum.mapillary.com/t/new-radius-api-to-find-the-best-images-near-a-lat-long/10424).
+
+In a scored flight replay, the closest usable arrival panorama within the
+shot's search tolerance is projected around the landing area, including its
+ground. It fades in on the final approach and is already in place at impact;
+if a photo isn't ready in time, the replay stays with its built-in landing
+rather than switching after the crash. Photography is scenery only. Its
+position, projected floor and pictured objects never affect the simulated
+impact, and pictured buildings are not collision geometry. The attribution
+includes the photo's distance from the scored landing.

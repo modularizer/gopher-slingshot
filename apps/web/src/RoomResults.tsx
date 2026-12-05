@@ -7,6 +7,7 @@ import { ResultsPodium } from "./ResultsPodium";
 import { roomPodium } from "./podiumResults";
 import { ReviewRoundLabel, ShotScoreCard } from "./ShotScoreCard";
 import { LandingPhoto } from "./MapillarySettings";
+import { gamePhoto, photoPoint } from "./mapillaryPhotos";
 import { resultFacts } from "./shotFacts";
 import { LaunchPreview } from "./gopher/LaunchPreview";
 import type { RoomRoundProps } from "./RoomRound";
@@ -90,6 +91,15 @@ function useReviewFlow({ state, onReviewReady }: RoomRoundProps, hasReplay: bool
   };
 }
 
+function useArrivalSearch(replay: ReturnType<typeof useRoomReplay>): void {
+  useEffect(() => {
+    if (!replay?.arrival || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Start looking as soon as the scored shot is known, while the replay canvas loads.
+    // The canvas will share this lookup, not make a second provider request.
+    void gamePhoto(photoPoint(replay.arrival), true, replay.arrivalRadius ?? 50);
+  }, [replay]);
+}
+
 function roomReplayOrigin(props: RoomReviewProps) {
   return props.revealed?.adjusted.start ?? props.origin.point;
 }
@@ -97,6 +107,7 @@ function roomReplayOrigin(props: RoomReviewProps) {
 function RoomReview(props: RoomReviewProps): React.JSX.Element {
   const { state } = props;
   const replay = useRoomReplay(props);
+  useArrivalSearch(replay);
   const flow = useReviewFlow(props, Boolean(replay));
   const { phase, panel } = flow;
   const showGlobe = phase === "globe";
