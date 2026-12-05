@@ -10,15 +10,15 @@ import { roomView, type RoomView } from "./roomView";
 import { launchers } from "./locations";
 import { startingLauncher } from "./roundAim";
 import { pullAfterLauncherSwitch } from "./launcherSuggestion";
-import { launchElevationFromTilt } from "./rangeIntent";
 import { turnHasEnded } from "./turnTiming";
 import { useFlightPlanner } from "./useFlightPlanner";
 import type { Game } from "./games";
 import { useRoomGame } from "./useRoomGame";
 import { useShareLocation } from "./useShareLocation";
-import { useDeviceAim } from "./useDeviceAim";
+import { useRoomAimDirection } from "./useRoomAimDirection";
 import { useCourseSeed } from "./useCourseSeed";
 import { useLobbyDevices } from "./useLobbyDevices";
+import { useLobbyReadiness } from "./useLobbyReadiness";
 import { useRoomAimResume, useSaveRoomAim, type RoomAimResume } from "./roomAimResume";
 import { localPeerId } from "./peer";
 import { canContinueEarly, type RoomState } from "./room";
@@ -193,8 +193,8 @@ export function Multiplayer({
   useShareLocation(state, id, personalOrigin, (body) => connectionRef.current?.send(body));
   const [chosenLauncher, setLauncherId] = useState<string | undefined>(resume.launcherId);
   const launcherId = chosenLauncher ?? startingLauncher(state?.modeId);
-  const [heading, setHeading] = useState(resume.heading);
-  const [elevation, setElevation] = useState(resume.elevation);
+  const { aim, heading, elevation, automaticLoft, onHeading, onElevation, receive } =
+    useRoomAimDirection(resume);
   const [power, setPower] = useRoomPull(state, resume);
   useSaveRoomAim(code, id, state, {
     launcherId: chosenLauncher,
@@ -204,10 +204,6 @@ export function Multiplayer({
     personalOrigin,
   });
   const planner = useFlightPlanner();
-  const aim = useDeviceAim((reading) => {
-    setHeading(reading.heading);
-    setElevation((previous) => launchElevationFromTilt(previous, reading.elevation));
-  }, false);
   const [submittedRound, setSubmittedRound] = useState<number | null>(null);
   const view = useMemo(
     () => (state ? roomView(state, id, submittedRound, personalOrigin) : null),
@@ -215,8 +211,13 @@ export function Multiplayer({
   );
   usePlayedRoomCostume(state?.phase, view?.me?.costumeId);
   const lobbyDevices = useLobbyDevices(state, view, personalOrigin, setPersonalOrigin, aim.enable);
+  useLobbyReadiness(state, view, personalOrigin, lobbyDevices.preparing, connectionRef, attempt);
   const previewCostumeWhileConnecting = usePendingWardrobe(state, view, connectionRef);
-  async function fire(pullPower = power, direction = { heading, elevation }): Promise<void> {
+  async function fire(
+    pullPower: number,
+    direction: { heading: number; elevation: number },
+    preferManualElevation: boolean,
+  ): Promise<void> {
     if (!state || !view?.origin || !canFireRoom(state, view, submittedRound)) return;
     const launcher = launchers.find(({ id }) => id === launcherId);
     if (!launcher) return;
@@ -225,6 +226,7 @@ export function Multiplayer({
         { origin: view.origin.point, launcher, heading: direction.heading },
         direction.elevation,
         pullPower,
+        preferManualElevation,
       ),
       loadScoring(setConnection),
     ]);
@@ -251,11 +253,9 @@ export function Multiplayer({
       power: nextPower,
       fire: shouldFire,
     } = input;
-    aim.disable();
-    setHeading(nextHeading);
-    setElevation(nextElevation);
+    receive({ heading: nextHeading, elevation: nextElevation });
     setPower(nextPower);
-    if (shouldFire) void fire(nextPower, { heading: nextHeading, elevation: nextElevation });
+    if (shouldFire) void fire(nextPower, { heading: nextHeading, elevation: nextElevation }, false);
   });
   if (finished)
     return (
@@ -322,6 +322,7 @@ export function Multiplayer({
           planningMessage={planner.message}
           motionEnabled={aim.enabled}
           motionTracking={aim.tracking}
+          automaticLoft={automaticLoft}
           motionMessage={aim.status}
           reference={aim.reference}
           onReference={aim.setReference}
@@ -343,9 +344,6 @@ export function Multiplayer({
             }
             connectionRef.current?.send({ kind: "observer", observing });
           }}
-          onReady={(ready) => {
-            connectionRef.current?.send({ kind: "ready", ready });
-          }}
           onStart={() => {
             const publicLobby = Boolean(parsePublicRoom(state.code));
             connectionRef.current?.start(publicLobby, publicLobby ? undefined : takeSeed());
@@ -356,20 +354,14 @@ export function Multiplayer({
               setPower((previous) => pullAfterLauncherSwitch(launcherId, value, previous));
             setLauncherId(value);
           }}
-          onHeading={(value) => {
-            aim.disable();
-            setHeading(value);
-          }}
-          onElevation={(value) => {
-            aim.disable();
-            setElevation(value);
-          }}
+          onHeading={onHeading}
+          onElevation={onElevation}
           onPower={(value) => {
             planner.clear();
             setPower(value);
           }}
           onFire={(value) => {
-            void fire(value);
+            void fire(value, { heading, elevation }, !automaticLoft);
           }}
           onMotion={() => void aim.enable()}
           onMotionOff={aim.turnOff}

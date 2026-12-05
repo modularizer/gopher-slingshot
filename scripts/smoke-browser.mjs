@@ -209,8 +209,80 @@ try {
     await checkControls(read);
   }
 
+  // Observe actual planner requests/results from the running Web Workers, not render state.
+  const traceAimWorker = `(() => {
+    const original = Worker.prototype.postMessage;
+    window.__desktopAimTrace = [];
+    Worker.prototype.postMessage = function (input, ...rest) {
+      if (typeof input?.heading === "number" && typeof input.meters === "number") {
+        const item = { heading: input.heading, pitch: input.preferredElevation, guide: Boolean(input.wantGuide) };
+        window.__desktopAimTrace.push(item);
+        this.addEventListener("message", ({data}) => {
+          const resolved = data.plan ?? data.nearest;
+          if (resolved) Object.assign(item, { loft: resolved.elevation, power: resolved.power });
+        }, {once:true});
+      }
+      return original.call(this, input, ...rest);
+    };
+  })()`;
+  const trace = (expression) => `window.__desktopAimTrace?.filter(item => ${expression}).at(-1)`;
+  async function orbitDesktopAim() {
+    await waitFor(trace("item.guide && item.loft !== undefined"));
+    const before = await evaluate(trace("item.guide && item.loft !== undefined"));
+    const point = await evaluate(`(() => {
+      const {x,y,width,height} = document.querySelector(".aim-scene canvas").getBoundingClientRect();
+      return {x: x + width * 0.20, y: y + height * 0.24};
+    })()`);
+    for (const [type, dx, dy, buttons] of [
+      ["mousePressed", 0, 0, 2],
+      ["mouseMoved", 96, -31, 2],
+      ["mouseReleased", 96, -31, 0],
+    ]) {
+      await command("Input.dispatchMouseEvent", {
+        type,
+        x: point.x + dx,
+        y: point.y + dy,
+        button: "right",
+        buttons,
+        clickCount: 1,
+      });
+    }
+    const expected = (((before.heading + 96 * 0.42) % 360) + 360) % 360;
+    const moved = trace(
+      `item.guide && item.loft !== undefined && Math.abs(item.heading - ${expected}) < 0.001`,
+    );
+    await waitFor(moved);
+    const after = await evaluate(moved);
+    if (Math.abs(after.pitch - before.pitch - 31 * 0.38) > 0.001)
+      throw new Error("Desktop orbit moved the camera but did not send the tilt to the planner");
+    console.log("Desktop orbit preview: " + JSON.stringify({ before, after }));
+    return after;
+  }
+  async function assertDesktopFire(aim) {
+    const chosen = trace("!item.guide && item.loft !== undefined");
+    await waitFor(chosen);
+    const sent = await evaluate(chosen);
+    for (const field of ["heading", "pitch", "loft", "power"]) {
+      if (Math.abs(aim[field] - sent[field]) > 0.001)
+        throw new Error("Actual desktop fire plan disagrees with preview: " + field);
+    }
+    const storedShot = `(() => {
+      const key = Object.keys(sessionStorage).find(value => value.startsWith("gopher-match-shots:"));
+      return key ? JSON.parse(sessionStorage.getItem(key)).shots[0]?.launch : undefined;
+    })()`;
+    await waitFor(storedShot);
+    const fired = await evaluate(storedShot);
+    if (
+      Math.abs(fired.azimuthDeg - aim.heading) > 0.001 ||
+      Math.abs(fired.elevationDeg - aim.loft) > 0.001
+    )
+      throw new Error("The committed shot disagrees with desktop aim: " + JSON.stringify(fired));
+    console.log("Desktop committed shot: " + JSON.stringify({ sent, fired }));
+  }
+
   await command("Page.enable");
   await command("Runtime.enable");
+  await command("Page.addScriptToEvaluateOnNewDocument", { source: traceAimWorker });
   await command("Emulation.setDeviceMetricsOverride", {
     width: 1100,
     height: 760,
@@ -229,11 +301,13 @@ try {
     // Round 2 digs through the Earth; every other round flies.
     const dig = round === 2;
     await loadShot({ dig, aimDown: dig });
+    const desktopAim = round === 1 ? await orbitDesktopAim() : undefined;
     await waitFor(
       `Boolean(document.querySelector('.aim-scene [data-scenery="${scenery[(round - 1) % scenery.length]}"]'))`,
     );
     await click(dig ? "Dig" : "Launch");
     await waitFor(hasButton("Skip to results"));
+    if (desktopAim) await assertDesktopFire(desktopAim);
     await waitFor(reviewPhase("replay"));
     if (await evaluate(reviewPhase("scores")))
       throw new Error("Scores shown before the replay or skip");

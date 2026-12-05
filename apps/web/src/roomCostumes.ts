@@ -83,3 +83,21 @@ export function roomClaims(players: readonly RoomPlayer[]): ReadonlyMap<string, 
   }
   return new Map([...claims].map(([id, names]) => [id, names.join(", ")]));
 }
+
+/** Use one allocation for the roster, the occupied seats, and their visible nameplates. */
+export function lobbyWardrobeAllocation(players: readonly RoomPlayer[], localId?: string) {
+  const wearing = fillCostumes([...players]);
+  const shared = canShareCostumes(wearing);
+  const occupied = new Set<string>();
+  if (!shared) {
+    for (const player of wearing) {
+      if (!player.spectator && player.id !== localId && player.costumeId)
+        occupied.add(player.costumeId);
+    }
+  }
+  return {
+    assigned: wearing.find((member) => member.id === localId && !member.spectator)?.costumeId,
+    owners: roomClaims(wearing),
+    occupied,
+  };
+}

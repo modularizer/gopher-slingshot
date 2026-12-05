@@ -15,6 +15,7 @@ import { gameOf } from "./games";
 import { LobbyCameraContext } from "./useCameraFeed";
 import type { useLobbyDevices } from "./useLobbyDevices";
 import { usesDeviceOrigin } from "./lobbyDevicePolicy";
+import { validOriginId } from "./launchOrigins";
 import { RoomInvite } from "./RoomInvite";
 import { lazy, Suspense } from "react";
 
@@ -33,13 +34,14 @@ interface Props {
   planningMessage: string;
   motionEnabled: boolean;
   motionTracking: boolean;
+  /** Preserve automatic loft when a phone or paired controller supplies the aim. */
+  automaticLoft?: boolean | undefined;
   motionMessage: string;
   reference: number;
   onReference: (bearing: number) => void;
   onCalibrate: () => void;
   calibrator: AimCalibrator;
   onSettings: (state: RoomState) => void;
-  onReady: (ready: boolean) => void;
   onObserve: (observing: boolean) => void;
   onCostume: (id: string) => void;
   onPreviewCostume: (preferences: string[]) => void;
@@ -146,14 +148,13 @@ export function RoomPanel(props: Props): React.JSX.Element {
               onName={props.onName}
               me={view.me}
               onSettings={props.onSettings}
-              onReady={props.onReady}
               onCostume={props.onCostume}
               onPreviewCostume={props.onPreviewCostume}
               onObserve={props.onObserve}
               onStart={props.onStart}
               personalOrigin={props.personalOrigin}
               personalCamera={personalCamera}
-              deviceSetup={<LobbyDeviceAction {...props.lobbyDevices} />}
+              deviceSetup={<LobbyDeviceAction {...props} />}
             />
           </>
         )}
@@ -173,6 +174,7 @@ export function RoomPanel(props: Props): React.JSX.Element {
               planningMessage={props.planningMessage}
               motionEnabled={props.motionEnabled}
               motionTracking={props.motionTracking}
+              automaticLoft={props.automaticLoft}
               motionMessage={props.motionMessage}
               calibrator={props.calibrator}
               personalOrigin={props.personalOrigin}
@@ -197,18 +199,45 @@ export function RoomPanel(props: Props): React.JSX.Element {
   );
 }
 
-function LobbyDeviceAction({ label, status, prepare }: ReturnType<typeof useLobbyDevices>) {
+function manualOriginFallback({ state, view, personalOrigin }: Props) {
+  const origins = gameOf(state).origins;
+  if (view.me?.spectator !== false || !usesDeviceOrigin(origins) || validOriginId(personalOrigin))
+    return;
+  if (origins === "each" && validOriginId(view.me.locationId)) return;
+  return view.origin;
+}
+
+function LobbyDeviceAction(props: Props) {
+  const { label, status, preparing, prepare } = props.lobbyDevices;
+  const fallback = manualOriginFallback(props);
   return (
     <>
       {label && (
-        <button type="button" className="secondary room-lobby-setup" onClick={prepare}>
-          {label}
+        <button
+          type="button"
+          className="secondary room-lobby-setup"
+          disabled={preparing}
+          onClick={prepare}
+        >
+          {preparing ? "Setting up…" : label}
         </button>
       )}
       {status && (
         <p className="muted" role="status">
           {status}
         </p>
+      )}
+      {fallback && (
+        <button
+          type="button"
+          className="secondary"
+          disabled={preparing}
+          onClick={() => {
+            props.onPersonalOrigin(fallback.id);
+          }}
+        >
+          Use {fallback.name} instead
+        </button>
       )}
     </>
   );

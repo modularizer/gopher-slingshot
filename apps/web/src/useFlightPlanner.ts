@@ -69,6 +69,7 @@ export function useFlightPlanner() {
     search: Omit<RangeSearch, "meters">,
     elevation: number,
     pull: number,
+    preferManualElevation = false,
   ): Promise<{ elevation: number; power: number } | undefined> {
     if (busy.current) return;
     if (elevation < 0) return { elevation, power: 100 };
@@ -76,6 +77,7 @@ export function useFlightPlanner() {
     return run({
       ...search,
       meters: requestedRange(search.launcher.range, pull),
+      preferredElevation: preferManualElevation ? elevation : undefined,
     });
   }
   return {

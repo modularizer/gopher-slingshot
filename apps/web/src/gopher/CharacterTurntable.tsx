@@ -1,7 +1,7 @@
 /** Spotlighted wardrobe for the room lobby and the standalone picker. */
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { costumes } from "./costumes";
-import { urlCostume, writeUrlCostume } from "./costumeUrl";
+import { writeUrlCostume } from "./costumeUrl";
 import { WardrobeCheckmark, WardrobeName, WardrobeOwner } from "./WardrobeCaption";
 import { randomStop, wrapStop } from "./turntableMotion";
 import type { TurntableView } from "./turntableScene";
@@ -12,13 +12,14 @@ import { WardrobeStageFrame } from "./WardrobeStageFrame";
 interface Props {
   value: string | undefined;
   stageControl?: ReactNode;
-  stageEnabled?: boolean;
+  stageEnabled?: boolean | undefined;
   preferred?: readonly string[] | undefined;
   onPreview?: ((id: string) => void) | undefined;
   claims?: ReadonlyMap<string, string>;
-  allowShared?: boolean;
+  assigned?: string | undefined;
+  occupied?: ReadonlySet<string> | undefined;
   onChoose: (id: string) => void;
-  onClose?: () => void;
+  onClose?: (() => void) | undefined;
   onSettled?: ((full: boolean) => void) | undefined;
 }
 
@@ -54,13 +55,12 @@ function keyStop(key: string, current: number, count: number): number | undefine
 
 function initialStop(
   value: string | undefined,
-  claims: ReadonlyMap<string, string> | undefined,
-  allowShared: boolean,
+  occupied: ReadonlySet<string> | undefined,
   preferred: readonly string[] | undefined,
 ): number {
   const selected = costumes.findIndex(({ id }) => id === value);
   if (selected >= 0) return selected;
-  const usable = (id: string): boolean => allowShared || !claims?.has(id);
+  const usable = (id: string): boolean => !occupied?.has(id);
   const recommended = preferred?.find(usable);
   const match = costumes.findIndex(({ id }) => id === recommended);
   if (match >= 0) return match;
@@ -68,18 +68,6 @@ function initialStop(
     0,
     costumes.findIndex(({ id }) => usable(id)),
   );
-}
-
-/** A character linked in the address wins over any remembered or recommended stop. */
-function startStop(
-  modal: boolean,
-  value: string | undefined,
-  claims: ReadonlyMap<string, string> | undefined,
-  allowShared: boolean,
-  preferred: readonly string[] | undefined,
-): number {
-  const linked = modal ? -1 : costumes.findIndex(({ id }) => id === urlCostume());
-  return linked >= 0 ? linked : initialStop(value, claims, allowShared, preferred);
 }
 
 /** Plus, minus, and zero move the camera; returns whether the key was one of them. */
@@ -95,14 +83,10 @@ function zoomStage(
   return true;
 }
 
-function shuffleIndex(
-  index: number,
-  claims: ReadonlyMap<string, string> | undefined,
-  allowShared: boolean,
-): number {
-  if (!claims || allowShared) return randomStop(index, costumes.length, Math.random());
+function shuffleIndex(index: number, occupied: ReadonlySet<string> | undefined): number {
+  if (!occupied?.size) return randomStop(index, costumes.length, Math.random());
   const available = costumes.flatMap(({ id }, number) =>
-    number === index || claims.has(id) ? [] : [number],
+    number === index || occupied.has(id) ? [] : [number],
   );
   return available[Math.floor(Math.random() * available.length)] ?? index;
 }
@@ -110,13 +94,12 @@ function shuffleIndex(
 function selectionState(
   id: string | undefined,
   value: string | undefined,
-  owner: string | undefined,
-  sharing: boolean,
+  occupied: ReadonlySet<string> | undefined,
   modal: boolean,
 ): "selected" | "taken" | "available" {
   if (modal) return "available";
   if (id === value) return "selected";
-  return owner && !sharing ? "taken" : "available";
+  return id && occupied?.has(id) ? "taken" : "available";
 }
 
 function WardrobeFallback({
@@ -174,6 +157,30 @@ function showPosterShuffle(
   return enabled === false || preview === "unavailable";
 }
 
+/** Follow reconciled room state until the player deliberately browses another seat. */
+function useWardrobeSpotlight({
+  value,
+  assigned,
+  occupied,
+  preferred,
+  stageEnabled,
+  onClose,
+}: Pick<Props, "value" | "assigned" | "occupied" | "preferred" | "stageEnabled" | "onClose">) {
+  const [browsed, setIndex] = useState<number>();
+  const defaultIndex = initialStop(value ?? assigned, occupied, preferred);
+  const index = browsed ?? defaultIndex;
+  // The connecting poster has no roster; don't turn its default into a linked preference.
+  useUrlSpotlight(index, !onClose && (stageEnabled !== false || browsed !== undefined));
+  function step(direction: number): void {
+    setIndex((current) => wrapStop((current ?? defaultIndex) + direction, costumes.length));
+  }
+  return { index, setIndex, step };
+}
+
+function publishableSpotlight(stageEnabled: boolean | undefined, selection: string): boolean {
+  return stageEnabled !== false && selection === "available";
+}
+
 export default function CharacterTurntable({
   value,
   stageControl,
@@ -181,14 +188,20 @@ export default function CharacterTurntable({
   preferred,
   onPreview,
   claims,
-  allowShared = false,
+  assigned,
+  occupied,
   onChoose,
   onClose,
   onSettled,
 }: Props): React.JSX.Element {
-  const [index, setIndex] = useState(() =>
-    startStop(Boolean(onClose), value, claims, allowShared, preferred),
-  );
+  const { index, setIndex, step } = useWardrobeSpotlight({
+    value,
+    assigned,
+    preferred,
+    occupied,
+    stageEnabled,
+    onClose,
+  });
   const [preview, setPreview] = useState<"loading" | "ready" | "unavailable">("loading");
   const [hasRendered, setHasRendered] = useState(false);
   const onLever = useRef(shuffle);
@@ -200,7 +213,7 @@ export default function CharacterTurntable({
   const option = costumes[index];
   const count = costumes.length;
   const owner = option ? claims?.get(option.id) : undefined;
-  const selection = selectionState(option?.id, value, owner, allowShared, Boolean(onClose));
+  const selection = selectionState(option?.id, value, occupied, Boolean(onClose));
 
   useEffect(() => {
     const element = dialog.current;
@@ -229,13 +242,11 @@ export default function CharacterTurntable({
     view.current?.aim(index);
   }, [index]);
 
-  useUrlSpotlight(index, !onClose);
-
   useEffect(() => {
     view.current?.setClaims(claims);
   }, [claims]);
 
-  useSpotlightPreview(option?.id, selection === "available", onPreview);
+  useSpotlightPreview(option?.id, publishableSpotlight(stageEnabled, selection), onPreview);
 
   function apply(): void {
     if (selection !== "available" || !option) return;
@@ -263,7 +274,7 @@ export default function CharacterTurntable({
   }
 
   function shuffle(): void {
-    const next = shuffleIndex(index, claims, allowShared);
+    const next = shuffleIndex(index, occupied);
     if (next === index) return;
     view.current?.spinTo(next);
     setIndex(next);
@@ -319,7 +330,7 @@ export default function CharacterTurntable({
             aria-label="Previous character"
             title="Previous character"
             onClick={() => {
-              setIndex((current) => wrapStop(current - 1, count));
+              step(-1);
             }}
           >
             <WardrobeIcon kind="left" />
@@ -334,7 +345,7 @@ export default function CharacterTurntable({
             aria-label="Next character"
             title="Next character"
             onClick={() => {
-              setIndex((current) => wrapStop(current + 1, count));
+              step(1);
             }}
           >
             <WardrobeIcon kind="right" />

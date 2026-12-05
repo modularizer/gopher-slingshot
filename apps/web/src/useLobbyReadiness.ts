@@ -1,0 +1,28 @@
+/** Publish only changes from the room's current readiness, scoped to the active connection. */
+import { useEffect, useRef } from "react";
+import { lobbyReadyUpdate } from "./lobbyReadiness";
+import type { RoomState } from "./room";
+import type { RoomConnection } from "./roomConnection";
+import type { RoomView } from "./roomView";
+
+export function useLobbyReadiness(
+  state: RoomState | null,
+  view: RoomView | null,
+  personalOrigin: string | undefined,
+  setupPending: boolean,
+  connection: React.RefObject<RoomConnection | null>,
+  attempt: number,
+): void {
+  const ready = lobbyReadyUpdate(state, view?.me, personalOrigin, setupPending);
+  const sent = useRef<{ room: RoomConnection; ready: boolean } | undefined>(undefined);
+  useEffect(() => {
+    const room = connection.current;
+    if (ready === undefined || !room) {
+      sent.current = undefined;
+      return;
+    }
+    if (sent.current?.room === room && sent.current.ready === ready) return;
+    sent.current = { room, ready };
+    room.send({ kind: "ready", ready });
+  }, [ready, connection, attempt]);
+}

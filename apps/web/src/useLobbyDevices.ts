@@ -1,5 +1,5 @@
 /** One lobby gesture prepares the eligible device inputs and their fallback scenery. */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motionAccess, readOrientation } from "./controls";
 import { gameOf } from "./games";
 import { mobileCameraDevice, usesDeviceOrigin } from "./lobbyDevicePolicy";
@@ -18,6 +18,8 @@ export function useLobbyDevices(
   const { usesLocation, inLobby, canUseSensors, cameraEligible } = eligibility(state, view);
   const camera = useLobbyCamera(cameraEligible);
   const location = useDetectedOrigin(chooseOrigin);
+  const waiting = useRef(false);
+  const [preparing, setPreparing] = useState(false);
   const canRequestCamera = useRef(false);
   canRequestCamera.current = inLobby && cameraEligible;
 
@@ -38,19 +40,27 @@ export function useLobbyDevices(
   }, [inLobby, usesLocation, personalOrigin]);
 
   function prepare(): void {
-    if (!inLobby) return;
-    // Start the sensor permission under the button's user activation, before awaiting anything.
-    if (canUseSensors) void prepareMotion();
-    if (usesLocation && !personalOrigin?.startsWith("geo:gps:")) void location.locate();
+    if (!inLobby || waiting.current) return;
+    waiting.current = true;
+    setPreparing(true);
+    // Start both permissions under the button's user activation, before awaiting anything.
+    const motion = canUseSensors ? prepareMotion() : undefined;
+    const locate =
+      usesLocation && !personalOrigin?.startsWith("geo:gps:") ? location.locate() : undefined;
+    void Promise.allSettled([motion, locate]).then(() => {
+      waiting.current = false;
+      setPreparing(false);
+    });
   }
 
   async function prepareMotion(): Promise<void> {
     if (!(await enableMotion()) || !usesLocation) return;
-    if ((await waitForMotion()) && canRequestCamera.current) void camera.request();
+    if ((await waitForMotion()) && canRequestCamera.current) await camera.request();
   }
 
   return {
     camera: camera.camera,
+    preparing,
     label: inLobby ? setupLabel(canUseSensors, usesLocation, personalOrigin) : undefined,
     status: usesLocation ? location.status : "",
     prepare,

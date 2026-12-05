@@ -23,6 +23,8 @@ export interface RoomRoundProps {
   planningMessage: string;
   motionEnabled: boolean;
   motionTracking: boolean;
+  /** Preserve automatic loft when a phone or paired controller supplies the aim. */
+  automaticLoft?: boolean | undefined;
   motionMessage: string;
   calibrator: AimCalibrator;
   showResults: boolean;

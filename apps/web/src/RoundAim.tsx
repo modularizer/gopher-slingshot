@@ -39,6 +39,8 @@ export interface RoundAimProps {
   planningMessage: string;
   motionEnabled: boolean;
   motionTracking: boolean;
+  /** Preserve automatic loft when a phone or paired controller supplies the aim. */
+  automaticLoft?: boolean | undefined;
   motionMessage: string;
   calibrator?: AimCalibrator | undefined;
   onLauncher: (id: string) => void;
@@ -110,6 +112,7 @@ function flightSearch(props: RoundAimProps, launcher: (typeof launchers)[number]
     launcher,
     heading: props.heading,
     meters,
+    preferredElevation: props.motionTracking || props.automaticLoft ? undefined : props.elevation,
   };
 }
 
@@ -117,6 +120,16 @@ function slingElevation(props: RoundAimProps, guide: AimTrajectory | undefined):
   // With the phone driving the aim, the launcher points exactly where the phone points.
   if (props.motionTracking) return props.elevation;
   return guide ? guide.elevation : props.elevation;
+}
+
+function adjustedLoft(
+  search: ReturnType<typeof flightSearch>,
+  guide: AimTrajectory | undefined,
+): string {
+  const pitch = search?.preferredElevation;
+  if (!guide || pitch === undefined || guide.key !== aimRequestKey(search)) return "";
+  if (Math.abs(guide.elevation - pitch) < 0.5) return "";
+  return `This pull needs a ${guide.elevation.toFixed(0)}° arc. Pull less to keep your tilt.`;
 }
 
 /**
@@ -285,7 +298,8 @@ export function RoundAim(raw: RoundAimProps): React.JSX.Element {
   const { digging } = load;
   const { rest, setCalibrating, cameraStream, cameraBacked } = useRestWhileCalibrating(props);
   const meters = requestedRange(launcher.range, props.power);
-  const { aimArc, landing } = useAimLanding(flightSearch(props, launcher, meters));
+  const search = flightSearch(props, launcher, meters);
+  const { aimArc, landing } = useAimLanding(search);
   const distance = displayRange(landing?.meters ?? meters);
   const screen = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -295,7 +309,8 @@ export function RoundAim(raw: RoundAimProps): React.JSX.Element {
     props.onHeading(heading);
     props.onElevation(elevation);
   };
-  const status = props.planningMessage || motionError(props.motionMessage);
+  const status =
+    props.planningMessage || motionError(props.motionMessage) || adjustedLoft(search, aimArc);
   return (
     <section
       className="round-aim"

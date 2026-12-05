@@ -1,4 +1,4 @@
-/** Invert the game’s landing distance using only origin, heading, launcher and requested range. */
+/** Invert landing range without reading the target, preferring the chosen desktop pitch. */
 import type { GeoPoint } from "@gopher/engine";
 import { previewAim, type PreviewLauncher } from "./aimPreview";
 
@@ -7,6 +7,8 @@ export interface RangeSearch {
   launcher: PreviewLauncher;
   heading: number;
   meters: number;
+  /** Player-selected manual pitch; absent for the automatic phone loft. */
+  preferredElevation?: number | undefined;
 }
 
 export interface PlannedFlight {
@@ -93,13 +95,12 @@ function searchPowers(read: (power: number) => number | null, meters: number): v
   }
 }
 
-/** No access to the round's target. Failed searches return an actual sampled landing. */
-export function planFlight(search: RangeSearch): RangeResult {
+function searchElevations(search: RangeSearch, elevations: readonly number[]): RangeResult {
   const { origin, launcher, heading, meters } = search;
   if (!(meters > 0) || !Number.isFinite(meters)) return { nearest: undefined };
   let nearest: PlannedFlight | undefined;
   const error = (distance: number): number => Math.abs(distance - meters);
-  for (const elevation of angles) {
+  for (const elevation of elevations) {
     function read(fraction: number): number | null {
       const power = fraction * 100;
       const { rangeMeters: distance } = previewAim(origin, launcher, heading, elevation, power);
@@ -114,4 +115,19 @@ export function planFlight(search: RangeSearch): RangeResult {
     }
   }
   return { nearest };
+}
+
+/** Use the selected elevation when possible; re-loft only when it cannot reach the pull. */
+export function planFlight(search: RangeSearch): RangeResult {
+  const preferred = search.preferredElevation;
+  if (preferred === undefined || !Number.isFinite(preferred) || preferred < 0 || preferred > 90)
+    return searchElevations(search, angles);
+  const directed = searchElevations(search, [preferred]);
+  if (directed.plan) return directed;
+  const adjusted = searchElevations(search, angles);
+  if (adjusted.plan || !directed.nearest) return adjusted;
+  if (!adjusted.nearest) return directed;
+  const directedError = Math.abs(directed.nearest.meters - search.meters);
+  const adjustedError = Math.abs(adjusted.nearest.meters - search.meters);
+  return directedError <= adjustedError ? directed : adjusted;
 }

@@ -33,6 +33,32 @@ describe("distance-directed launch", () => {
     expect(plan.elevation).toBeGreaterThan(0);
   });
 
+  it("respects a reachable desktop pitch while keeping pull in meters", () => {
+    const launcher = launchers[0];
+    const preferredElevation = 27.4;
+    const pulled = previewAim(origin, launcher, 129, preferredElevation, 70).rangeMeters;
+    if (!pulled) throw new Error("Fixture did not produce a landing");
+    const { plan } = planFlight({
+      origin,
+      launcher,
+      heading: 129,
+      meters: pulled,
+      preferredElevation,
+    });
+    expect(plan?.elevation).toBe(preferredElevation);
+    expect(plan?.meters).toBeCloseTo(pulled, 0);
+  });
+
+  it("keeps automatic air loft only as a fallback for an unreachable angle", () => {
+    const launcher = launchers[0];
+    const preferredElevation = 89.9;
+    const meters = 150;
+    const result = planFlight({ origin, launcher, heading, meters, preferredElevation });
+    expect(result.plan).toBeDefined();
+    expect(result.plan?.elevation).not.toBe(preferredElevation);
+    expect(result.plan?.meters).toBeCloseTo(meters, 0);
+  });
+
   it("returns an honest nearest landing rather than firing a weak shot out of range", () => {
     const launcher = launchers[0];
     const result = planFlight({ origin, launcher, heading, meters: 50_000 });

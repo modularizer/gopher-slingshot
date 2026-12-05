@@ -31,7 +31,6 @@ export function ConnectingLobby({
         me={me}
         connecting
         onSettings={noop}
-        onReady={noop}
         onObserve={noop}
         onCostume={(id) => {
           select(id);

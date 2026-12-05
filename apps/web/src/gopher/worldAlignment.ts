@@ -30,7 +30,12 @@ export function createWorldAlignment(props: Group, camera: PerspectiveCamera, fo
    * compass should stay fixed in the world.
    */
   function align(opts: StageInput, manual: boolean): boolean {
-    const sensor = !manual && !opts.presentation && opts.worldHeading !== undefined;
+    // Manual framing has already turned this same rig (including its trajectory beam).
+    if (manual) {
+      worldTurn = props.rotation.y;
+      return true;
+    }
+    const sensor = !opts.presentation && opts.worldHeading !== undefined;
     const turn = sensor ? (-(opts.worldHeading ?? 0) * Math.PI) / 180 : 0;
     props.rotation.y = turn;
     worldTurn = turn;
@@ -40,7 +45,7 @@ export function createWorldAlignment(props: Group, camera: PerspectiveCamera, fo
       camera.rotateOnWorldAxis(upAxis, turn);
       camera.updateMatrixWorld();
     }
-    return manual || sensor;
+    return sensor;
   }
   return {
     arrange(scene: Scene, opts: StageInput, manual: boolean): boolean {

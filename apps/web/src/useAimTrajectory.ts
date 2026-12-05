@@ -19,7 +19,7 @@ export function aimRequestKey(search: RangeSearch | undefined): string | undefin
 
 function requestFor(search: RangeSearch | undefined): Request | undefined {
   if (!search) return;
-  const { origin, launcher, heading, meters } = search;
+  const { origin, launcher, heading, meters, preferredElevation } = search;
   const basis = [
     origin.latitudeDeg,
     origin.longitudeDeg,
@@ -28,14 +28,18 @@ function requestFor(search: RangeSearch | undefined): Request | undefined {
     launcher.range,
     launcher.ballisticCoefficient,
   ].join("/");
-  return { search, basis, key: [basis, heading, meters].join("/") };
+  return { search, basis, key: [basis, heading, meters, preferredElevation].join("/") };
 }
 
 function comparable(a: Request, b: Request): boolean {
   const delta = ((a.search.heading - b.search.heading) * Math.PI) / 180;
   const closeHeading = Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) < Math.PI / 90;
   const closeDistance = Math.abs(a.search.meters - b.search.meters) <= b.search.meters * 0.08;
-  return a.basis === b.basis && closeHeading && closeDistance;
+  const from = a.search.preferredElevation;
+  const to = b.search.preferredElevation;
+  const closeElevation =
+    from === to || (from !== undefined && to !== undefined && Math.abs(from - to) < 1);
+  return a.basis === b.basis && closeHeading && closeDistance && closeElevation;
 }
 
 export function useAimTrajectory(search: RangeSearch | undefined): AimTrajectory | undefined {

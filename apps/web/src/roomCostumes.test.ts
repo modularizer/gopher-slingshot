@@ -1,7 +1,12 @@
 /** Room authority must agree with the visual picker on ownership and overflow. */
 import { describe, expect, it } from "vitest";
 import { decodePeerMessage } from "./peerValidation";
-import { canShareCostumes, effectiveCostume, roomClaims } from "./roomCostumes";
+import {
+  canShareCostumes,
+  effectiveCostume,
+  lobbyWardrobeAllocation,
+  roomClaims,
+} from "./roomCostumes";
 import {
   claimRoomCostume,
   createRoom,
@@ -79,6 +84,30 @@ describe("room costume claims", () => {
     }
     const update = { kind: "state", value: startRoom(state, 0) };
     expect(decodePeerMessage("GS1:" + JSON.stringify(update))).toEqual(update);
+  });
+});
+
+describe("wardrobe allocation for a joining player", () => {
+  it.each([false, true])(
+    "puts the guest on Pilot and labels the host's Classic (locked=%s)",
+    (locked) => {
+      const state = locked ? claimRoomCostume(room(), host, "classic") : room();
+      const wardrobe = lobbyWardrobeAllocation(state.players, guest);
+      expect(wardrobe.assigned).toBe("pilot");
+      expect(wardrobe.owners.get("classic")).toBe("Bramble");
+      expect(wardrobe.owners.get("pilot")).toBe("Moss");
+      expect(wardrobe.occupied.has("classic")).toBe(true);
+      expect(wardrobe.occupied.has("pilot")).toBe(false);
+    },
+  );
+
+  it("uses different owner labels when two peers preview the same costume", () => {
+    let state = previewRoomCostume(room(), host, ["medic", "pilot"]);
+    state = previewRoomCostume(state, guest, ["medic", "wizard"]);
+    const wardrobe = lobbyWardrobeAllocation(state.players, guest);
+    expect(wardrobe.assigned).toBe("wizard");
+    expect(wardrobe.owners.get("medic")).toBe("Bramble");
+    expect(wardrobe.owners.get("wizard")).toBe("Moss");
   });
 });
 
