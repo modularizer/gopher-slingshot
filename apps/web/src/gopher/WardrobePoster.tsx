@@ -5,12 +5,21 @@ import { gameStageAsset } from "./stageAssets";
 import { compactWardrobeQuery, wrapStop } from "./turntableMotion";
 
 // Exported from the five real seat anchors with the 360 × 230 mobile camera at rest.
-const anchors = [
-  [139, 178],
-  [208, 187],
-  [322, 191],
-  [441, 188],
-  [522, 179],
+const mobileAnchors = [
+  [69, 89],
+  [104, 93],
+  [161, 95],
+  [221, 94],
+  [261, 89],
+] as const;
+const desktopAnchors = [
+  [124, 175],
+  [165, 184],
+  [248, 190],
+  [360, 193],
+  [475, 190],
+  [566, 184],
+  [618, 175],
 ] as const;
 
 function subscribe(change: () => void): () => void {
@@ -39,22 +48,24 @@ export function WardrobePoster({
   index: number;
   claims?: ReadonlyMap<string, string> | undefined;
 }): React.JSX.Element | null {
+  const compact = useCompactWardrobe();
+  const anchors = compact ? mobileAnchors : desktopAnchors;
+  const width = compact ? 360 : 820;
+  const height = compact ? 230 : 450;
+  const path = "wardrobe-posters/" + (compact ? "" : "desktop/");
   const costume = costumes[index];
   if (!costume) return null;
   return (
     <svg
       className="wardrobe-poster"
-      viewBox="0 0 720 460"
+      viewBox={`0 0 ${width.toString()} ${height.toString()}`}
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
     >
-      <image
-        href={gameStageAsset("wardrobe-posters/" + costume.id + ".webp")}
-        width="720"
-        height="460"
-      />
+      <image href={gameStageAsset(path + costume.id + ".webp")} width={width} height={height} />
       {anchors.map(([x, y], slot) => {
-        const neighbor = costumes[wrapStop(index + slot - 2, costumes.length)];
+        const neighbor =
+          costumes[wrapStop(index + slot - Math.floor(anchors.length / 2), costumes.length)];
         const owner = neighbor && claims?.get(neighbor.id);
         if (!owner) return null;
         return (
@@ -63,14 +74,22 @@ export function WardrobePoster({
             data-claimed-costume={neighbor.id}
             transform={`translate(${x.toString()} ${y.toString()})`}
           >
-            <rect x="-54" y="-11" width="108" height="22" rx="6" fill="#132526" stroke="#ffd998" />
+            <rect
+              x={compact ? -26 : -41}
+              y={compact ? -5.5 : -9}
+              width={compact ? 52 : 82}
+              height={compact ? 11 : 18}
+              rx={compact ? 4 : 6}
+              fill="#132526"
+              stroke="#ffd998"
+            />
             <text
               x="0"
               y="0"
               fill="#fff2ca"
               textAnchor="middle"
               dominantBaseline="central"
-              fontSize="11"
+              fontSize={compact ? 6 : 10}
               fontWeight="700"
             >
               {displayName(owner)}

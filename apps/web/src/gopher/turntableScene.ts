@@ -132,15 +132,13 @@ export function mountTurntable(
     () => {
       dirty = true;
     },
-    () =>
-      layout.isCompact()
-        ? cast.ready(requested) || cast.failed(requested)
-          ? compactSeatRadius
-          : 0
-        : undefined,
+    () => {
+      if (!cast.ready(requested) && !cast.failed(requested)) return 0;
+      return layout.isCompact() ? compactSeatRadius : undefined;
+    },
   );
   const starter = turntableStarter(
-    layout.isCompact(),
+    true,
     initial,
     () => {
       dirty = true;
@@ -224,6 +222,14 @@ export function mountTurntable(
     loadCast();
   });
 
+  function recordLoadPhase(phase: string): void {
+    if (phase === "starter" && !canvas.dataset.starterMs)
+      canvas.dataset.starterMs = Math.round(performance.now()).toString();
+    if (phase === "detailed" && !canvas.dataset.detailMs)
+      canvas.dataset.detailMs = Math.round(performance.now()).toString();
+    if (starter.deferred()) canvas.dataset.detailDeferred = "true";
+  }
+
   function publishCast(): void {
     const phase = cast.ready(requested)
       ? "detailed"
@@ -232,6 +238,7 @@ export function mountTurntable(
         : "silhouettes";
     report(phase !== "silhouettes" ? "ready" : cast.failed(requested) ? "unavailable" : "loading");
     if (canvas.dataset.wardrobePhase !== phase) canvas.dataset.wardrobePhase = phase;
+    recordLoadPhase(phase);
     const loaded = String(cast.count());
     if (canvas.dataset.loaded !== loaded) canvas.dataset.loaded = loaded;
   }
@@ -239,6 +246,7 @@ export function mountTurntable(
   function showVisibleSeats(moving: boolean): void {
     // Keep the real rigs near the viewer; use silhouettes behind the spotlight.
     const front = Math.round(position);
+    let detailedCount = 0;
     for (const [i, silhouette] of art.shadows.entries()) {
       const distance = Math.abs(closestStop(front, i, count) - front);
       const detail = layout.isCompact()
@@ -247,7 +255,10 @@ export function mountTurntable(
       cast.detail(i, detail);
       plaques.show(i, detail);
       silhouette.visible = !detail || !cast.ready(i);
+      if (!silhouette.visible) detailedCount++;
     }
+    const detailed = String(detailedCount);
+    if (canvas.dataset.detailedSeats !== detailed) canvas.dataset.detailedSeats = detailed;
   }
 
   function frameSeconds(now: number): number {
@@ -273,7 +284,7 @@ export function mountTurntable(
       const countText = String(art.slots.filter((slot) => slot.visible).length);
       if (canvas.dataset.seats !== countText) canvas.dataset.seats = countText;
       showVisibleSeats(moving);
-      const previewIndex = starter.place(art.slots, cast.ready(requested), layout.isCompact());
+      const previewIndex = starter.place(art.slots, cast.ready(requested));
       const shadow = previewIndex === undefined ? undefined : art.shadows[previewIndex];
       if (shadow) shadow.visible = false;
       dirty = true;

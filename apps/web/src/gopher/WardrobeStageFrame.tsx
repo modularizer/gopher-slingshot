@@ -1,6 +1,6 @@
 /** Room status and role controls layered over either 3D wardrobe stage. */
 import type { ReactNode } from "react";
-import { WardrobePoster, useCompactWardrobe } from "./WardrobePoster";
+import { WardrobePoster } from "./WardrobePoster";
 import "./turntable.css";
 
 export function WardrobeStageFrame({
@@ -16,8 +16,7 @@ export function WardrobeStageFrame({
   posterIndex?: number | undefined;
   claims?: ReadonlyMap<string, string> | undefined;
 }): React.JSX.Element {
-  const compact = useCompactWardrobe();
-  const hasPoster = compact && posterIndex !== undefined;
+  const hasPoster = posterIndex !== undefined;
   return (
     <div
       className="wardrobe-view"

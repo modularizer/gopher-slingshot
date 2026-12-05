@@ -38,3 +38,4 @@ apps/web/public/characters/room-portraits.webp -filter -diff -merge -text
 # Small first-paint wardrobe assets; full-detail costume models remain in LFS.
 apps/web/public/wardrobe-posters/*.webp -filter -diff -merge -text
 apps/web/public/wardrobe-starter/*.glb -filter -diff -merge -text
+apps/web/public/wardrobe-posters/desktop/*.webp -filter -diff -merge -text

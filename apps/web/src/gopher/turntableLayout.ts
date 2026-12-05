@@ -40,6 +40,7 @@ export function turntableLayout(art: ReturnType<typeof buildTurntable>, operator
     isCompact: (): boolean => media.matches,
     resize(width: number, height: number): void {
       const compact = media.matches;
+      art.rear.visible = compact;
       if (compact) {
         const scale = compactRadius / turntableRadius;
         deck.scale.set(scale, 1, scale);

@@ -4,8 +4,7 @@ import { costumes } from "./costumes";
 import { loadGopher, type GopherModel } from "./gopherModel";
 import { gameStageAsset } from "./stageAssets";
 import { podiumHeight } from "./turntableArt";
-
-const budgetMs = 3200;
+import { shouldDeferWardrobeDetail, starterWaitMs, wardrobeTransfer } from "./wardrobeLoadPolicy";
 const starterAsset = (path: string) =>
   gameStageAsset(path.replace(/^gopher\//, "wardrobe-starter/"));
 
@@ -19,12 +18,13 @@ export function turntableStarter(
   let requested = initial;
   let pending = false;
   let released = !enabled;
+  let deferred = false;
   let finished = !enabled;
   let showing = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function release(): void {
-    if (released) return;
+    if (released || deferred) return;
     released = true;
     clearTimeout(timer);
     loadFull();
@@ -44,24 +44,45 @@ export function turntableStarter(
 
   const stale = (index: number): boolean => finished || requested !== index;
 
+  function considerFullDetail(paths: readonly string[], started: number): void {
+    if (!released) {
+      const transfer = wardrobeTransfer(paths, started);
+      deferred ||= shouldDeferWardrobeDetail(
+        performance.now() - started,
+        transfer.bytes,
+        transfer.millis,
+      );
+    }
+  }
+
   async function load(): Promise<void> {
     const index = requested;
     const costume = costumes[index];
     if (finished || pending || !costume || preview?.index === index) return;
     pending = true;
+    const started = performance.now();
+    const paths: string[] = [];
     try {
-      const gopher = await loadGopher(costume.id, starterAsset);
+      const gopher = await loadGopher(costume.id, (path) => {
+        const url = starterAsset(path);
+        paths.push(url);
+        return url;
+      });
       if (stale(index)) {
         gopher.dispose();
         return;
       }
+      considerFullDetail(paths, started);
       removePreview();
       gopher.pose("Idle", 0.15);
       gopher.root.position.y = podiumHeight;
       preview = { index, gopher };
       repaint();
     } catch {
-      release();
+      if (!showing) {
+        deferred = false;
+        release();
+      }
     } finally {
       pending = false;
       if (requested !== index) void load();
@@ -69,19 +90,23 @@ export function turntableStarter(
   }
 
   if (enabled) {
-    timer = setTimeout(release, budgetMs);
+    timer = setTimeout(() => {
+      deferred = true;
+      repaint();
+    }, starterWaitMs);
     void load();
   }
 
   return {
     canLoadFull: (): boolean => released,
     showing: (): boolean => showing,
+    deferred: (): boolean => deferred,
     aim(index: number): void {
       requested = index;
       void load();
     },
-    place(slots: readonly Group[], detailReady: boolean, compact: boolean): number | undefined {
-      if (detailReady || !compact) finish();
+    place(slots: readonly Group[], detailReady: boolean): number | undefined {
+      if (detailReady) finish();
       const slot = preview && slots[preview.index];
       showing = Boolean(slot?.visible && !finished);
       if (!preview || !slot || !showing) return undefined;

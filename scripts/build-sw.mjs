@@ -25,14 +25,21 @@ if (!assets.includes("index.html")) throw new Error("Vite index.html missing");
 const roster = JSON.parse(await readFile(join(output, "characters", "index.json"), "utf8"));
 async function validateWardrobePreview(id, model) {
   const mesh = await readFile(join(output, "wardrobe-starter", model));
-  const poster = await readFile(join(output, "wardrobe-posters", id + ".webp"));
+  const posters = await Promise.all(
+    ["", "desktop"].map((folder) =>
+      readFile(join(output, "wardrobe-posters", folder, id + ".webp")),
+    ),
+  );
   if (
     mesh.length > 350_000 ||
     mesh.toString("ascii", 0, 4) !== "glTF" ||
     mesh.readUInt32LE(8) !== mesh.length ||
-    poster.length > 40_000 ||
-    poster.toString("ascii", 0, 4) !== "RIFF" ||
-    poster.toString("ascii", 8, 12) !== "WEBP"
+    posters.some(
+      (poster) =>
+        poster.length > 45_000 ||
+        poster.toString("ascii", 0, 4) !== "RIFF" ||
+        poster.toString("ascii", 8, 12) !== "WEBP",
+    )
   ) {
     throw new Error("Invalid or over-budget first-paint wardrobe asset: " + id);
   }
@@ -63,12 +70,19 @@ for (const scene of ["forest", "street", "empire", "summit"]) {
   if (image.toString("ascii", 0, 4) !== "RIFF" || image.toString("ascii", 8, 12) !== "WEBP")
     throw new Error("Launch-scene sky is invalid or exceeds 256 KiB: " + scene + ".");
 }
-const previewAsset = (name) =>
-  name.startsWith("wardrobe-posters/") || name.startsWith("wardrobe-starter/");
-const keepPreview = new Set(["wardrobe-posters/classic.webp", "wardrobe-starter/classic.glb"]);
+// The install must not bypass the turntable's network budget.
+const deferredArt = (name) =>
+  name.startsWith("wardrobe-posters/") ||
+  name.startsWith("wardrobe-starter/") ||
+  (name.startsWith("gopher/") && name.endsWith(".glb"));
+const keepPreview = new Set([
+  "wardrobe-posters/classic.webp",
+  "wardrobe-posters/desktop/classic.webp",
+  "wardrobe-starter/classic.glb",
+]);
 const files = assets
   .sort()
-  .filter((name) => !previewAsset(name) || keepPreview.has(name))
+  .filter((name) => !deferredArt(name) || keepPreview.has(name))
   .map((name) => "./" + name);
 const hash = createHash("sha256");
 for (const name of assets.sort()) {
@@ -118,9 +132,10 @@ self.addEventListener("fetch", (event) => {
     const installed = await cache.match(lookup, { ignoreVary: true });
     if (installed) return installed;
     const response = await fetch(request);
-    const preview = ["./wardrobe-posters/", "./wardrobe-starter/"].some((folder) =>
-      url.pathname.startsWith(new URL(folder, self.registration.scope).pathname));
-    if (preview && response.ok) await cache.put(request, response.clone()).catch(() => {});
+    const inFolder = (folder) => url.pathname.startsWith(new URL(folder, self.registration.scope).pathname);
+    const deferredArt = inFolder("./wardrobe-posters/") || inFolder("./wardrobe-starter/") ||
+      (inFolder("./gopher/") && url.pathname.endsWith(".glb"));
+    if (deferredArt && response.ok) await cache.put(request, response.clone()).catch(() => {});
     return response;
   })());
 });

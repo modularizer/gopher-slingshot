@@ -173,6 +173,23 @@ function silhouette(geometry: SphereGeometry, material: MeshStandardMaterial): G
   return figure;
 }
 
+/** Decorative rear figures stay on the compact deck without extra selectable stops. */
+function rearAudience(geometry: SphereGeometry, material: MeshStandardMaterial): Group {
+  const audience = new Group();
+  audience.name = "Rear turntable silhouettes";
+  audience.visible = false;
+  for (let i = -2; i <= 2; i++) {
+    const angle = Math.PI + 0.62 * i;
+    const seat = pedestal();
+    seat.position.set(Math.sin(angle) * 2.5, 0, Math.cos(angle) * 2.5);
+    seat.rotation.y = angle;
+    seat.scale.setScalar(0.91);
+    seat.add(silhouette(geometry, material));
+    audience.add(seat);
+  }
+  return audience;
+}
+
 /** The light and camera are world-fixed; the table, seats and cast rotate together. */
 export function buildTurntable(count: number) {
   const scene = new Scene();
@@ -199,6 +216,8 @@ export function buildTurntable(count: number) {
   scene.add(pool);
   const silhouetteGeometry = new SphereGeometry(1, 10, 8);
   const silhouettePaint = surface(0x1b3039, 0, 0.92);
+  const rear = rearAudience(silhouetteGeometry, silhouettePaint);
+  table.add(rear);
   const shadows: Group[] = [];
   const slots = Array.from({ length: count }, (_, index) => {
     const angle = (index * Math.PI * 2) / count;
@@ -211,5 +230,5 @@ export function buildTurntable(count: number) {
     table.add(slot);
     return slot;
   });
-  return { scene, camera, table, deck, slots, shadows };
+  return { scene, camera, table, deck, slots, shadows, rear };
 }
