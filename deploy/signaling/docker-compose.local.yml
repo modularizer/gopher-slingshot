@@ -1,0 +1,7 @@
+# Try the broker on this machine without a tunnel:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up mosquitto
+# then build the site with VITE_MQTT_BROKER=ws://localhost:9001
+services:
+  mosquitto:
+    ports:
+      - "127.0.0.1:9001:9001"

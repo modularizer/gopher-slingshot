@@ -16,6 +16,10 @@ Before running the static build, use `git lfs pull` to hydrate illustrations and
 
 Run `./install.sh` once, then `pnpm dev`. Run `pnpm build` for the default root-relative build, or `GITHUB_PAGES=true pnpm build` for Pages-compatible output.
 
+## Self-hosted signalling
+
+By default multiplayer uses a free public MQTT broker and Google STUN servers. To run your own, so that a public service banning or throttling the site can't stop multiplayer, see [deploy/signaling](../deploy/signaling/README.md): a Docker Compose stack with a login-protected broker behind a Cloudflare tunnel, and an optional TURN relay. The site picks it up from the `VITE_MQTT_BROKER`, `VITE_MQTT_USERNAME`, `VITE_MQTT_PASSWORD` and `VITE_ICE_SERVERS` build settings, which the Pages workflow reads from repository variables. Unset, they change nothing.
+
 ## Constraints
 
 GitHub Pages is static hosting only. The initial solo prototype does not require an application server. Future WebRTC multiplayer can use public MQTT signaling, but those services are not offline and are not provided by Pages. If adding client-side routes, implement hash routing or a Pages-compatible fallback before linking to nested paths. Device motion permissions and PWA/offline caching need separate testing and implementation; static hosting by itself does not guarantee offline functionality.

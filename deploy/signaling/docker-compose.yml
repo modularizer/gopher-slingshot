@@ -1,0 +1,84 @@
+# Self-hosted signalling for Gopher Slingshot: an MQTT broker reachable only through a Cloudflare
+# tunnel, plus an optional TURN relay. See README.md for setup.
+#
+#   cp .env.example .env     # then fill it in
+#   docker compose up -d
+#   docker compose --profile turn up -d    # also run the TURN relay (needs open ports)
+
+name: gopher-signaling
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    # Builds the password file and the topic rules from the environment at start, so no secret
+    # lives in an image or in git, then hands over to the broker. The one user may use only the
+    # game's topics (RTChat's base is "mrtchat"), and nothing else.
+    entrypoint:
+      - sh
+      - -c
+      - >
+        mosquitto_passwd -b -c /tmp/passwd "$$MQTT_USERNAME" "$$MQTT_PASSWORD"
+        && printf 'user %s\ntopic readwrite mrtchat/#\n' "$$MQTT_USERNAME" > /tmp/acl
+        && chown mosquitto:mosquitto /tmp/passwd /tmp/acl && chmod 600 /tmp/passwd /tmp/acl
+        && exec mosquitto -c /mosquitto/config/mosquitto.conf
+    environment:
+      MQTT_USERNAME: ${MQTT_USERNAME:?set MQTT_USERNAME in .env}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?set MQTT_PASSWORD in .env}
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    healthcheck:
+      test: [CMD-SHELL, "nc -z 127.0.0.1 9001"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [internal]
+
+  # Dials out to Cloudflare, so no inbound port, public IP or certificate is needed. In the
+  # Cloudflare dashboard, point your tunnel's public hostname at http://mosquitto:9001.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      mosquitto:
+        condition: service_started
+    networks: [internal]
+
+  # Optional. A Cloudflare tunnel carries only HTTP and TCP, and TURN needs UDP, so this one is
+  # exposed directly on the host (host networking, Linux only). Forward UDP and TCP 3478 and UDP
+  # 49160-49200 to this machine. Without it, players on strict NATs cannot connect.
+  coturn:
+    profiles: [turn]
+    image: coturn/coturn:latest
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - --lt-cred-mech
+      - --user=${TURN_USERNAME:-gopher}:${TURN_PASSWORD:-}
+      - --realm=${TURN_REALM:-gopher-slingshot}
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49200
+      - --external-ip=${TURN_EXTERNAL_IP:-}
+      - --fingerprint
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --no-multicast-peers
+      # Never relay into this machine's network, only out to the internet.
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --total-quota=100
+      - --bps-capacity=0
+      - --stale-nonce
+
+networks:
+  internal: {}
