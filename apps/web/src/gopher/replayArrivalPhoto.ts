@@ -89,12 +89,14 @@ async function loadPhoto(point: GeoPoint, radius: number, signal: AbortSignal) {
   );
 }
 
-async function loadWildScene(point: GeoPoint, terrain: WildTerrain, signal: AbortSignal) {
-  const backdrop = wildLandingBackdrop(terrain, point);
+async function loadWildScene(terrain: WildTerrain, signal: AbortSignal) {
+  const backdrop = wildLandingBackdrop(terrain);
   const response = await fetch(backdrop.href, { signal, priority: "low" });
   if (!response.ok) throw new Error("Terrain panorama unavailable.");
   const image = await checkedImage(await response.blob(), signal);
-  return image ? prepareSurface(image, { kind: "terrain", backdrop }, 0.25) : undefined;
+  return image
+    ? prepareSurface(image, { kind: "terrain", backdrop }, backdrop.northU ?? 0.25)
+    : undefined;
 }
 
 type Prepared = ReturnType<typeof prepareSurface>;
@@ -123,7 +125,7 @@ function prepareArrival(
   }
 
   if (point && terrain)
-    void loadWildScene(point, terrain, signal).then((value) => {
+    void loadWildScene(terrain, signal).then((value) => {
       keep(value, "fallback");
     }, quiet);
   if (point && lookingForPhoto)

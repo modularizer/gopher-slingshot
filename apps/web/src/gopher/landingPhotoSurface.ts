@@ -87,16 +87,18 @@ export function landingPhotoSurface(
     ): void {
       if (dome.parent !== scene) scene.add(dome);
       dome.material.opacity = amount;
-      dome.rotation.y = northRotation + (anchor?.rotationY ?? 0);
+      dome.rotation.y = northRotation + (water ? 0 : (anchor?.rotationY ?? 0));
       dome.scale.setScalar(Math.min(104, camera.far * 0.79));
       if (anchor) {
         dome.position.copy(anchor.point);
         dome.position.y += height;
-        floor.mesh.position.copy(anchor.point);
-        floor.mesh.rotation.y = dome.rotation.y;
-        floor.uniforms.opacity.value = amount;
-        if (floor.mesh.parent !== scene) scene.add(floor.mesh);
-        if (!water) paintShadow(scene, rider, anchor, amount);
+        if (!water) {
+          floor.mesh.position.copy(anchor.point);
+          floor.mesh.rotation.y = dome.rotation.y;
+          floor.uniforms.opacity.value = amount;
+          if (floor.mesh.parent !== scene) scene.add(floor.mesh);
+          paintShadow(scene, rider, anchor, amount);
+        }
       } else dome.position.copy(camera.position);
     },
     remove(): void {

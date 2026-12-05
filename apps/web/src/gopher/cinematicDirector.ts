@@ -18,6 +18,7 @@ import {
   tunnelPhotoFrame,
   type LandingPhotoFrame,
 } from "./landingPhotoFrame";
+import { oceanRescueSeconds, scoredOceanRescue } from "./oceanRescue";
 import { scoredFilmSeconds } from "./scoredCinematicRoute";
 import { closeupDuration } from "./gopherFlight";
 import type { GopherModel } from "./gopherModel";
@@ -42,7 +43,9 @@ function filmSeconds(
 export function presentationSeconds(cue: LaunchCue, shot: LaunchPresentation): number {
   if (!shot.cinematic) return spliceSeconds(cue, shot);
   const film = filmSeconds(shot.mode, { ...shot, ...shot.cinematic });
-  return spliceSeconds(cue, shot) + film;
+  const rescue =
+    shot.mode === "flight" && scoredOceanRescue(Boolean(shot.cinematic.track), shot.arrivalTerrain);
+  return spliceSeconds(cue, shot) + film + (rescue ? oceanRescueSeconds : 0);
 }
 
 interface JourneyFrame {
@@ -118,7 +121,13 @@ export function mountJourney(
       const frame = flight?.route.frame(seconds);
       return {
         scene: replay.scene,
-        title: flight && frame ? flightChapter(flight.route, frame) : tunnelChapter(seconds),
+        title:
+          flight && frame
+            ? scoredOceanRescue(Boolean(flight.route.scored), shot.arrivalTerrain) &&
+              seconds >= flightPhotoContact(flight.route) + 0.72
+              ? "Ocean rescue"
+              : flightChapter(flight.route, frame)
+            : tunnelChapter(seconds),
         opacity: tunnel ? journeyVeil(seconds, true) : 0,
         veil: tunnel ? "#554232" : "#e4e5db",
         arrival: arrivalFrame(seconds),

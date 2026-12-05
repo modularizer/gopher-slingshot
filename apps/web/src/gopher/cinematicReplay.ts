@@ -5,6 +5,7 @@ import {
   DirectionalLight,
   Euler,
   HemisphereLight,
+  InstancedMesh,
   LineSegments,
   Mesh,
   Points,
@@ -28,6 +29,7 @@ import {
   type FlightFrame,
   heightBands,
 } from "./cinematicFlight";
+import { createOceanRescue, scoredOceanRescue } from "./oceanRescue";
 import { createNeonTrail } from "./cinematicTrail";
 import { cinematicEarth, type GeographicFlight } from "./cinematicEarth";
 import { cinematicWeather } from "./cinematicWeather";
@@ -166,6 +168,7 @@ function disposableScene(scene: Scene): void {
         coat.dispose();
       });
     else node.material.dispose();
+    if (node instanceof InstancedMesh) node.dispose();
   });
 }
 
@@ -203,6 +206,10 @@ export function createCinematicReplay(
   const earth = route.apexHeight >= 4.5 ? cinematicEarth(scene, input) : undefined;
   const weather = cinematicWeather(scene, route);
   const water = input.arrivalTerrain === "ocean";
+  const rescue = scoredOceanRescue(Boolean(route.scored), input.arrivalTerrain)
+    ? createOceanRescue(scene, route.touchdown)
+    : undefined;
+  const splashAt = route.playbackTime(cinematicContactSeconds);
   const approach = cinematicApproach(scene, route, input.arrivalTerrain);
   const shoot = cinematographer(handoff, cameraFov);
   const tangent = new Vector3();
@@ -256,6 +263,7 @@ export function createCinematicReplay(
         fade(heightBands.storm, 25, height) * (1 - fade(33, heightBands.atmosphere, height));
       ambient.intensity = 0.4 - storm * 0.17 + flash * 0.55;
       key.intensity = 2.3 - storm * 0.95 + flash * 0.6;
+      rescue?.update(seconds - splashAt, gopher, camera);
       approach(pathTime, gopher.root.position, camera);
       trail.update(
         pathTime,

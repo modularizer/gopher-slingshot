@@ -113,5 +113,7 @@ For land, a real photo still takes priority within the shot's error bound
 and at most 850 m from the landing. Ocean landings do not query street
 imagery. They use an open-water panorama with a splash at the original
 impact point. Terrain panoramas are labeled as representative, not as the
-exact photographed place. None of these choices changes the result,
-trajectory, or replay duration.
+exact photographed place. The rough-water view comes from a real coastal
+panorama framed seaward. An ocean-only helicopter rescue plays after
+splashdown; it adds a short epilogue without changing the flight before
+impact, the trajectory, or the score.

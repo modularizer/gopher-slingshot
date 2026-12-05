@@ -12,15 +12,12 @@ describe("remote landing fallback", () => {
     expect(nearbyLandingRadius(4_000)).toBe(4_000);
   });
 
-  it("uses deterministic distinct open-water looks and the selected land biome", () => {
-    const start = { latitudeDeg: -28, longitudeDeg: -133, heightMeters: 0 };
-    const first = wildLandingBackdrop("ocean", start);
-    expect(wildLandingBackdrop("ocean", start)).toEqual(first);
-    expect(wildLandingBackdrop("ocean", { ...start, longitudeDeg: -125 }).href).not.toBe(
-      first.href,
-    );
-    expect(wildLandingBackdrop("dry", start).href).toContain("landing-scenes/dry.webp");
-    expect(first.href).toContain("landing-scenes/ocean");
+  it("uses the photographed rough surf for water and retains the selected land biome", () => {
+    const sea = wildLandingBackdrop("ocean");
+    expect(sea.href).toContain("landing-scenes/ocean-rough.webp");
+    expect(sea.northU).toBeCloseTo(0.94);
+    expect(wildLandingBackdrop("dry").href).toContain("landing-scenes/dry.webp");
+    expect(wildLandingBackdrop("dry").northU).toBeUndefined();
   });
 
   it("plays the splash at the unchanged contact point, never during descent", () => {

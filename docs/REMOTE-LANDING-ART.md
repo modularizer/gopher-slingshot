@@ -13,7 +13,14 @@ WebP with no cropping or seam changes. All sources are [CC0](https://polyhaven.c
 | `mountain.webp` | [Klippad Dawn 1](https://polyhaven.com/a/klippad_dawn_1)           | Greg Zaal       |
 | `snow.webp`     | [Snowy Field](https://polyhaven.com/a/snowy_field)                 | Andreas Mischok |
 
-The clear-water and overcast **open-water** panoramas are original procedural
-art for this game. They show no coastline or vessel, so open-ocean shots are
-never shown on a beach. Regenerate them with
-`python3 scripts/generate-open-ocean.py` (NumPy and Pillow).
+The rough-water fallback is [Seal Point (Aerial)](https://polyhaven.com/a/seal_point_aerial),
+a real CC0 offshore-facing aerial panorama from the South African coast,
+photographed by Anonymous Bob and processed by Jenelle van Heerden. The
+landing and rescue cameras are framed toward the breaking surf, not onto the
+shore. The full panorama is preserved; the provider's tonemapped JPEG was
+downsampled to 1536×768 WebP. The water is a representative photographed
+location, not the exact impact coordinates.
+
+Scored ocean flights splash on contact, then a rescue helicopter lowers a
+life ring and winches the gopher out. This happens after the scored flight
+and does not change the shot or its score.
