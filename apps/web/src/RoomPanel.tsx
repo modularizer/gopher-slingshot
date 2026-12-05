@@ -1,4 +1,5 @@
 /** Room lobby, active rounds, spectator view and completed score. */
+import { useRoundAssetWarmup } from "./useRoundAssetWarmup";
 import type { AimCalibrator } from "./aimCalibrator";
 import type { RoomState } from "./room";
 import type { RoomView } from "./roomView";
@@ -100,6 +101,9 @@ function RoomMembers({
 
 export function RoomPanel(props: Props): React.JSX.Element {
   const { state, view } = props;
+  const personalCamera = props.motionTracking || (props.phoneManual && motionAccess() !== "none");
+  useRoundAssetWarmup(state, view.me, props.personalOrigin, undefined, personalCamera);
+
   const playing = state.phase === "aim" || state.phase === "reveal";
   return (
     <section className="panel">
@@ -129,6 +133,8 @@ export function RoomPanel(props: Props): React.JSX.Element {
             onPreviewCostume={props.onPreviewCostume}
             onObserve={props.onObserve}
             onStart={props.onStart}
+            personalOrigin={props.personalOrigin}
+            personalCamera={personalCamera}
           />
         </>
       )}

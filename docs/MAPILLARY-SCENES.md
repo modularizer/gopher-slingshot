@@ -7,6 +7,18 @@ the bundled panorama's viewpoint. They are separate from the target list and
 work without a Mapillary account or a Google key. Regular shots still work
 with bundled dioramas when an appropriate real panorama is unavailable.
 
+## Preparing upcoming rounds
+
+After the lobby scene settles, the game warms the upcoming launch scenes
+in round order. It reuses the selected costume and launch renderer, and warms
+bundled or saved photos before a fallback sky. The queue never searches for a
+future landing or sends any location to an imagery provider. Unknown future
+origins use their numbered fallback scene and the small bundled photo pool;
+once a match starts, the host's actual launch origins take priority. Rounds
+that use the player's own camera don't warm a background they won't show.
+The default scene is included in the offline install; the other backgrounds
+are cached as they are warmed or used.
+
 ## Online lookup
 
 Live lookup is on by default when the build has a `VITE_MAPILLARY_TOKEN`

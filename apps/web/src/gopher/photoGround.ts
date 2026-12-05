@@ -1,7 +1,7 @@
 /** Project a licensed street panorama onto the ground instead of painting grass over it. */
 import { EquirectangularReflectionMapping, SRGBColorSpace, Texture, type Scene } from "three";
 import { GroundedSkybox } from "three/addons/objects/GroundedSkybox.js";
-import { panoramaApi, type ScenePhoto } from "../mapillaryPhotos";
+import { stagePhotoBytes, type ScenePhoto } from "../mapillaryPhotos";
 import { photoNorthU, rotationForNorthU } from "../panoramaNorth";
 import { contactShadow } from "./dioramaFloor";
 
@@ -23,10 +23,10 @@ function panoramaImage(photo: ScenePhoto): Promise<ImageBitmap> {
     decoded.set(photo.id, found);
     return found;
   }
-  const request = panoramaApi()
-    // Shared by every stage that wants this photo, so one stage leaving must not cancel it.
-    .then((api) => api.photoBytes(photo, AbortSignal.timeout(decodeTimeoutMs)))
-    .then((blob) => createImageBitmap(blob, { imageOrientation: "flipY" }));
+  // Shared by every stage that wants this photo, so one stage leaving must not cancel it.
+  const request = stagePhotoBytes(photo, AbortSignal.timeout(decodeTimeoutMs)).then((blob) =>
+    createImageBitmap(blob, { imageOrientation: "flipY" }),
+  );
   // A failed or canceled load must not poison later attempts.
   request.catch(() => decoded.delete(photo.id));
   decoded.set(photo.id, request);

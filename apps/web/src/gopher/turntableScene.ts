@@ -84,6 +84,7 @@ interface TurntableActions {
   select: (index: number) => void;
   status: (preview: Preview) => void;
   spinRandomly: () => void;
+  settled?: ((full: boolean) => void) | undefined;
 }
 
 /** Mount a rotating 20-stop stage; browsing never commits a player's character. */
@@ -118,6 +119,7 @@ export function mountTurntable(
   let previous = 0;
   let animation = 0;
   let reported: Preview | undefined;
+  let settledReport = false;
   let contextLost = false;
 
   function report(value: Preview): void {
@@ -222,12 +224,20 @@ export function mountTurntable(
     loadCast();
   });
 
+  function reportSettled(phase: string): void {
+    if (!settledReport && (phase === "detailed" || (phase === "starter" && starter.deferred()))) {
+      settledReport = true;
+      actions.settled?.(phase === "detailed");
+    }
+  }
+
   function recordLoadPhase(phase: string): void {
     if (phase === "starter" && !canvas.dataset.starterMs)
       canvas.dataset.starterMs = Math.round(performance.now()).toString();
     if (phase === "detailed" && !canvas.dataset.detailMs)
       canvas.dataset.detailMs = Math.round(performance.now()).toString();
     if (starter.deferred()) canvas.dataset.detailDeferred = "true";
+    reportSettled(phase);
   }
 
   function publishCast(): void {
@@ -324,6 +334,7 @@ export function mountTurntable(
   const lost = (): void => {
     contextLost = true;
     report("unavailable");
+    if (!settledReport) actions.settled?.(false);
   };
   canvas.addEventListener("webglcontextlost", lost);
   loadCast();

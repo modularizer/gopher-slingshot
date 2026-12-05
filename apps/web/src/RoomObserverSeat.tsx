@@ -4,9 +4,19 @@ import { mountObserverStage } from "./gopher/observerStage";
 import "./roomObserver.css";
 import { WardrobeStageFrame } from "./gopher/WardrobeStageFrame";
 
-export function RoomObserverSeat({ control }: { control: ReactNode }): React.JSX.Element {
+export function RoomObserverSeat({
+  control,
+  onSettled,
+}: {
+  control: ReactNode;
+  onSettled?: ((full: boolean) => void) | undefined;
+}): React.JSX.Element {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "unavailable">("loading");
+
+  useEffect(() => {
+    if (status !== "loading") onSettled?.(false);
+  }, [status, onSettled]);
 
   useEffect(() => {
     const element = canvas.current;

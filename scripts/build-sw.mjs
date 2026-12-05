@@ -74,11 +74,15 @@ for (const scene of ["forest", "street", "empire", "summit"]) {
 const deferredArt = (name) =>
   name.startsWith("wardrobe-posters/") ||
   name.startsWith("wardrobe-starter/") ||
-  (name.startsWith("gopher/") && name.endsWith(".glb"));
+  (name.startsWith("gopher/") && name.endsWith(".glb")) ||
+  (name.startsWith("mapillary-scenes/") && name.endsWith(".webp")) ||
+  (name.startsWith("launch-scenes/") && name.endsWith("-360.webp"));
 const keepPreview = new Set([
   "wardrobe-posters/classic.webp",
   "wardrobe-posters/desktop/classic.webp",
   "wardrobe-starter/classic.glb",
+  "mapillary-scenes/times-square.webp",
+  "launch-scenes/street-360.webp",
 ]);
 const files = assets
   .sort()
@@ -134,7 +138,9 @@ self.addEventListener("fetch", (event) => {
     const response = await fetch(request);
     const inFolder = (folder) => url.pathname.startsWith(new URL(folder, self.registration.scope).pathname);
     const deferredArt = inFolder("./wardrobe-posters/") || inFolder("./wardrobe-starter/") ||
-      (inFolder("./gopher/") && url.pathname.endsWith(".glb"));
+      (inFolder("./gopher/") && url.pathname.endsWith(".glb")) ||
+      (inFolder("./mapillary-scenes/") && url.pathname.endsWith(".webp")) ||
+      (inFolder("./launch-scenes/") && url.pathname.endsWith("-360.webp"));
     if (deferredArt && response.ok) await cache.put(request, response.clone()).catch(() => {});
     return response;
   })());

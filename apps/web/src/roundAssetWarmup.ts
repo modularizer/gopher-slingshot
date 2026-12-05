@@ -1,0 +1,55 @@
+/** Warm only launch assets, in reusable loader caches, without playing or looking up a landing. */
+import { gameStageAsset } from "./gopher/stageAssets";
+import { resolveOrigin } from "./launchOrigins";
+import { localStagePhoto, photoPoint, stagePhotoBytes } from "./mapillaryPhotos";
+import { photoNorthU } from "./panoramaNorth";
+import { runWarmPlan, type RoundWarmStep } from "./roundWarmPlan";
+
+async function warmOrigin(origin: string | undefined, signal: AbortSignal): Promise<boolean> {
+  if (!origin || signal.aborted) return false;
+  const point = resolveOrigin(origin)?.point;
+  if (!point) return false;
+  const photo = await localStagePhoto(photoPoint(point)).catch(() => null);
+  signal.throwIfAborted();
+  if (!photo || photoNorthU(photo) === undefined) return false;
+  return Boolean(await stagePhotoBytes(photo, signal).catch(() => null));
+}
+
+async function warmScene(
+  { scene, origin }: RoundWarmStep,
+  signal: AbortSignal,
+  photos: Map<string, boolean>,
+): Promise<void> {
+  if (origin) {
+    const loaded = photos.get(origin) ?? (await warmOrigin(origin, signal));
+    photos.set(origin, loaded);
+    if (loaded) return;
+  }
+  if (!scene || signal.aborted) return;
+  // This matches the default WebGL backdrop URL and the same-origin service-worker cache.
+  const response = await fetch(gameStageAsset("launch-scenes/" + scene + "-360.webp"), {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(6_000)]),
+    priority: "low",
+  });
+  if (response.ok) await response.blob();
+}
+
+export async function warmRoundAssets(
+  steps: readonly RoundWarmStep[],
+  costume: string | undefined,
+  signal: AbortSignal,
+): Promise<void> {
+  if (signal.aborted) return;
+  const chunks = import("./gopher/GopherScene");
+  const shared = costume
+    ? import("./gopher/gopherModel").then(({ warmGopherAssets }) =>
+        signal.aborted ? undefined : warmGopherAssets(costume),
+      )
+    : Promise.resolve();
+  const photos = new Map<string, boolean>();
+  await Promise.allSettled([
+    chunks,
+    shared,
+    runWarmPlan(steps, signal, (step, active) => warmScene(step, active, photos)),
+  ]);
+}

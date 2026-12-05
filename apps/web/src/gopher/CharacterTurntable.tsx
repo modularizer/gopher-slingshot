@@ -16,6 +16,7 @@ interface Props {
   allowShared?: boolean;
   onChoose: (id: string) => void;
   onClose?: () => void;
+  onSettled?: ((full: boolean) => void) | undefined;
 }
 
 const glyphs = {
@@ -159,14 +160,15 @@ export default function CharacterTurntable({
   allowShared = false,
   onChoose,
   onClose,
+  onSettled,
 }: Props): React.JSX.Element {
   const [index, setIndex] = useState(() =>
     startStop(Boolean(onClose), value, claims, allowShared, preferred),
   );
   const [preview, setPreview] = useState<"loading" | "ready" | "unavailable">("loading");
   const [hasRendered, setHasRendered] = useState(false);
-  const latest = useRef({ index, claims });
-  latest.current = { index, claims };
+  const latest = useRef({ index, claims, onSettled });
+  latest.current = { index, claims, onSettled };
   const onLever = useRef(shuffle);
   onLever.current = shuffle;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -202,6 +204,7 @@ export default function CharacterTurntable({
             setPreview(next);
             if (next === "ready") setHasRendered(true);
           },
+          settled: (full) => latest.current.onSettled?.(full),
           spinRandomly: () => {
             onLever.current();
           },
@@ -213,6 +216,7 @@ export default function CharacterTurntable({
         if (!active) return;
         console.warn("3D costume turntable unavailable", error);
         setPreview("unavailable");
+        latest.current.onSettled?.(false);
       });
     return () => {
       active = false;

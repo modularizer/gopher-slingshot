@@ -11,6 +11,7 @@ import { canShareCostumes, roomClaims } from "./roomCostumes";
 import { costumeHistory, savedRoomPick, storeRoomPick } from "./gopher/costumeHistory";
 import { costumes } from "./gopher/costumes";
 import { urlCostume } from "./gopher/costumeUrl";
+import { useRoundAssetWarmup } from "./useRoundAssetWarmup";
 import "./roomLobby.css";
 
 const CharacterTurntable = lazy(() => import("./gopher/CharacterTurntable"));
@@ -30,6 +31,9 @@ interface Props {
   onCostume: (id: string) => void;
   onPreviewCostume: (preferences: string[]) => void;
   onStart: () => void;
+  personalOrigin?: string | undefined;
+  personalCamera?: boolean | undefined;
+  onWardrobeSettled?: ((full: boolean) => void) | undefined;
 }
 function PublicProgress({ state }: { state: RoomState }): React.JSX.Element | null {
   const rules = parsePublicRoom(state.code);
@@ -88,6 +92,7 @@ function LobbyWardrobe({
   onCostume,
   onObserve,
   onPreviewCostume,
+  onWardrobeSettled,
 }: Props): React.JSX.Element {
   const sharing = canShareCostumes(state.players);
   const claims = roomClaims(state.players);
@@ -130,6 +135,7 @@ function LobbyWardrobe({
     >
       <CharacterTurntable
         value={selected}
+        onSettled={onWardrobeSettled}
         preferred={preferred}
         stageControl={<RoomObserverToggle player={me} onChange={onObserve} />}
         onChoose={onCostume}
@@ -150,13 +156,15 @@ function RoomWardrobeStage(props: Props): React.JSX.Element | null {
   const control = <RoomObserverToggle player={me} onChange={onObserve} />;
   return (
     <Suspense fallback={<div className="room-wardrobe-loading">{control}</div>}>
-      <RoomObserverSeat control={control} />
+      <RoomObserverSeat control={control} onSettled={props.onWardrobeSettled} />
     </Suspense>
   );
 }
 
 export function RoomLobby(props: Props): React.JSX.Element {
   const { state, me } = props;
+  const [settled, setSettled] = useState<boolean>();
+  useRoundAssetWarmup(state, me, props.personalOrigin, settled, props.personalCamera);
   const sharing = canShareCostumes(state.players);
   return (
     <div className="room-lobby-landing" data-has-stage={Boolean(me)}>
@@ -167,7 +175,7 @@ export function RoomLobby(props: Props): React.JSX.Element {
         <LobbyActions {...props} />
         <RoomBuilder base={import.meta.env.BASE_URL} />
       </aside>
-      <RoomWardrobeStage {...props} />
+      <RoomWardrobeStage {...props} onWardrobeSettled={setSettled} />
     </div>
   );
 }

@@ -229,17 +229,25 @@ function animationController(
     },
   };
 }
-export async function loadGopher(
-  costume: string,
-  asset: StageAsset = gameStageAsset,
-): Promise<GopherModel> {
+function gopherAssets(costume: string, asset: StageAsset) {
   const item = costumes.find((entry) => entry.id === costume);
   const file = item?.src.split("/").at(-1)?.replace(".png", ".glb");
-  const [source, outfit] = await Promise.all([
+  return Promise.all([
     base(asset("gopher/classic.glb")),
     // Costume files are cached like the base rig; each mount wears its own clone.
     costume !== "classic" && file ? base(asset("gopher/" + file)) : undefined,
   ]);
+}
+
+export async function warmGopherAssets(costume: string): Promise<void> {
+  await gopherAssets(costume, gameStageAsset);
+}
+
+export async function loadGopher(
+  costume: string,
+  asset: StageAsset = gameStageAsset,
+): Promise<GopherModel> {
+  const [source, outfit] = await gopherAssets(costume, asset);
   const overlay = outfit && { scene: clone(outfit.scene) };
   const model = clone(source.scene);
   const body = skinPrimitives(model);

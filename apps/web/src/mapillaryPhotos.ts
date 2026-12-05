@@ -122,6 +122,43 @@ export function gamePhoto(
   return request;
 }
 
+const stageBytes = new Map<string, Promise<Blob>>();
+
+/** Reuse the exact launch photo warmed in the lobby without writing it to persistent storage. */
+export async function stagePhotoBytes(photo: ScenePhoto, signal?: AbortSignal): Promise<Blob> {
+  if (photo.blob) return photo.blob;
+  const api = await panoramaApi();
+  if (!photo.src || new URL(photo.src, location.href).origin !== location.origin)
+    return api.photoBytes(photo, signal);
+  const key = photo.src;
+  const cached = stageBytes.get(key);
+  if (cached) {
+    stageBytes.delete(key);
+    stageBytes.set(key, cached);
+    return cached;
+  }
+  // The short-lived local request is shared with an aim screen already opening.
+  const request = api.photoBytes(photo, AbortSignal.timeout(8_000)).catch((error: unknown) => {
+    if (stageBytes.get(key) === request) stageBytes.delete(key);
+    throw error;
+  });
+  stageBytes.set(key, request);
+  if (stageBytes.size > 5) {
+    const old = stageBytes.keys().next().value;
+    if (old) stageBytes.delete(old);
+  }
+  return request;
+}
+
+export async function localStagePhoto(point: PhotoPoint): Promise<ScenePhoto | null> {
+  const api = await panoramaApi();
+  const [bundled, favorites] = await Promise.all([
+    api.readFeatured(),
+    api.readFavorites().catch(() => []),
+  ]);
+  return api.nearestPhoto([...bundled, ...favorites], point);
+}
+
 export function launchPhotoOrigin(photo: ScenePhoto): string | undefined {
   const featured = featuredOrigin("photo-" + photo.id);
   if (featured) return featured.id;
