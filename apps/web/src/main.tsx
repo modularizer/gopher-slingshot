@@ -17,6 +17,7 @@ import { parsePublicRoom, publicRoomId } from "./publicLobby";
 import { takeLaunch } from "./matchLaunch";
 import { PublicRooms } from "./PublicRooms";
 import { RoomBuilderPanel } from "./RoomBuilder";
+import { guessRoom } from "./roomGuess";
 import { GuideHost, GuidePage } from "./onboarding/GuideEntry";
 import { HomeButton } from "./HomeButton";
 import { DesktopCorners } from "./DesktopCorners";
@@ -31,6 +32,7 @@ const RecapPage = lazy(() => import("./RecapPage"));
 const base = import.meta.env.BASE_URL;
 const initialURL = new URL(location.href);
 const route = readRoute(initialURL, base, newCode);
+const guess = route.screen === "invalid" ? guessRoom(initialURL, base) : undefined;
 const launch =
   route.screen === "room"
     ? (takeLaunch(sessionStorage, route.code, Date.now()) ?? undefined)
@@ -150,10 +152,12 @@ function App(): React.JSX.Element {
       <main>
         <h1>That room link isn’t valid</h1>
         <p className="muted">
-          Room codes are 1–40 letters, digits or hyphens, starting with a letter or number. Set up a
-          room here instead.
+          Room codes are 1–40 letters, digits or hyphens, starting with a letter or number.{" "}
+          {guess
+            ? "We filled in the settings we could read from the link; check them and create the room."
+            : "Set up a room here instead."}
         </p>
-        <RoomBuilderPanel base={base} />
+        <RoomBuilderPanel base={base} guess={guess} />
       </main>
     );
   return <PublicRooms base={base} />;

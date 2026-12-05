@@ -14,6 +14,7 @@ import { newCode } from "./peer";
 import { publicRoomCode, type PublicRules } from "./publicLobby";
 import { roomCapacity } from "./roomCostumes";
 import { parseSeed } from "./courseSeed";
+import type { RoomGuess } from "./roomGuess";
 import { roomAddress, roomQuery } from "./roomRouting";
 import "./roomBuilder.css";
 
@@ -163,19 +164,31 @@ function PlayerLimits({
   );
 }
 
+/** The builder's starting choices: the defaults, with whatever a broken link already named. */
+function builderStart(guess: RoomGuess | undefined) {
+  return {
+    game: withDefaults(guess?.game ?? { origins: "me", targets: "world" }),
+    visibility: guess?.visibility ?? "private",
+    players: guess?.players ?? defaultPlayers,
+    seed: guess?.seed ?? "",
+  };
+}
+
 /** Every choice that makes up a room, with the address it produces and the buttons to open it. */
-function RoomBuilderFields({ base }: { base: string }): React.JSX.Element {
-  const [game, setGame] = useState<Game>({
-    origins: "me",
-    targets: "world",
-    rounds: 5,
-    compass: defaultCompassCode,
-  });
+function RoomBuilderFields({
+  base,
+  guess,
+}: {
+  base: string;
+  guess?: RoomGuess | undefined;
+}): React.JSX.Element {
+  const [start] = useState(() => builderStart(guess));
+  const [game, setGame] = useState<Game>(start.game);
   const [code, setCode] = useState(newCode);
-  const [visibility, setVisibility] = useState<Visibility>("private");
-  const [players, setPlayers] = useState(defaultPlayers);
+  const [visibility, setVisibility] = useState<Visibility>(start.visibility);
+  const [players, setPlayers] = useState(start.players);
   const [copied, setCopied] = useState(false);
-  const [seedText, setSeedText] = useState("");
+  const [seedText, setSeedText] = useState(start.seed);
   const isPublic = visibility === "public";
   const roomCode = isPublic ? publicRoomCode(players) : code;
   const seed = parseSeed(seedText.trim());
@@ -329,12 +342,18 @@ export function RoomBuilder({ base }: { base: string }): React.JSX.Element {
 }
 
 /** The same builder laid out on the page itself, for pages whose whole purpose is to make a room. */
-export function RoomBuilderPanel({ base }: { base: string }): React.JSX.Element {
+export function RoomBuilderPanel({
+  base,
+  guess,
+}: {
+  base: string;
+  guess?: RoomGuess | undefined;
+}): React.JSX.Element {
   const title = useId();
   return (
     <section className="room-builder room-builder-panel" aria-labelledby={title}>
       <h2 id={title}>Build a room</h2>
-      <RoomBuilderFields base={base} />
+      <RoomBuilderFields base={base} guess={guess} />
     </section>
   );
 }
