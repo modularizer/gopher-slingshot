@@ -2,6 +2,7 @@
 import { decodeRoomMessage, encodeRoomMessage, type RoomMessage } from "./roomEventWire";
 import { validRoomCode } from "./roomRouting";
 import { roomTopic } from "./roomTopic";
+import { buildSignaling, type SignalingConfig } from "./signalingConfig";
 export type { RoomMessage } from "./roomEventWire";
 
 interface Client {
@@ -10,12 +11,14 @@ interface Client {
   on(event: string, handler: (data: unknown, sender: unknown) => void): void;
 }
 interface Constructor {
-  new (config: {
-    name: string;
-    topic: { room: string };
-    assignToWindow: boolean;
-    compression: { enabled: boolean };
-  }): Client;
+  new (
+    config: {
+      name: string;
+      topic: { room: string };
+      assignToWindow: boolean;
+      compression: { enabled: boolean };
+    } & SignalingConfig,
+  ): Client;
 }
 function validSdk(value: unknown): value is { MQTTRTCClient: Constructor } {
   return (
@@ -74,6 +77,7 @@ export class PeerRoom {
       // RTChat sends messages under 100 chars uncompressed but always lz-decompresses on receive,
       // dropping them as "Invalid payload" (this includes the handshake). Plain JSON both ways.
       compression: { enabled: false },
+      ...buildSignaling,
     });
     client.on("mqttconnected", () => {
       onConnection("online");

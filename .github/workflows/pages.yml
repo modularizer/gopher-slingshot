@@ -29,6 +29,13 @@ jobs:
         run: pnpm --filter @gopher/web build
         env:
           GITHUB_PAGES: "true"
+          # Optional: point multiplayer at your own signalling (see deploy/signaling). Unset keeps
+          # the public broker and STUN servers. Set these under Settings > Secrets and variables >
+          # Actions > Variables; they are shipped to every visitor, so they are not secret.
+          VITE_MQTT_BROKER: ${{ vars.VITE_MQTT_BROKER }}
+          VITE_MQTT_USERNAME: ${{ vars.VITE_MQTT_USERNAME }}
+          VITE_MQTT_PASSWORD: ${{ vars.VITE_MQTT_PASSWORD }}
+          VITE_ICE_SERVERS: ${{ vars.VITE_ICE_SERVERS }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

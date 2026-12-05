@@ -8,6 +8,7 @@ import {
   type ControllerMessage,
   type ControllerRole,
 } from "./phoneControllerWire";
+import { buildSignaling, type SignalingConfig } from "./signalingConfig";
 
 interface RTCClient {
   on(event: string, receive: (data: unknown, sender: unknown) => void): void;
@@ -15,12 +16,14 @@ interface RTCClient {
   disconnect(): void;
 }
 interface RTCSdk {
-  MQTTRTCClient: new (options: {
-    name: string;
-    topic: { room: string };
-    assignToWindow: false;
-    compression: { enabled: false };
-  }) => RTCClient;
+  MQTTRTCClient: new (
+    options: {
+      name: string;
+      topic: { room: string };
+      assignToWindow: false;
+      compression: { enabled: false };
+    } & SignalingConfig,
+  ) => RTCClient;
 }
 function validSdk(sdk: unknown): sdk is RTCSdk {
   return Boolean(
@@ -68,6 +71,7 @@ export async function connectPhoneController({
     assignToWindow: false,
     // RTChat drops uncompressed sub-100-char messages when compression is on; send plain JSON.
     compression: { enabled: false },
+    ...buildSignaling,
   });
   const remote = role === "screen" ? "phone" : "screen";
   const lastSeen = new Map<string, number>();
