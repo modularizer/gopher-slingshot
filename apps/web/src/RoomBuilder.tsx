@@ -20,10 +20,9 @@ import { roomAddress } from "./roomRouting";
 import "./roomBuilder.css";
 
 const compassChoices: readonly { id: CompassCode; label: string }[] = [
-  { id: "nc", label: "No compass" },
-  { id: "hc", label: "Heading" },
-  { id: "hmc", label: "Heading + map" },
-  { id: "mc", label: "Map first" },
+  { id: "nc", label: "No compass allowed" },
+  { id: "hc", label: "Heading compass allowed" },
+  { id: "hmc", label: "Heading + map compass allowed" },
 ];
 
 const originHints: Record<string, string> = {
@@ -59,18 +58,46 @@ function RoundsPicker({ game, onGame }: { game: Game; onGame: (game: Game) => vo
   if (game.origins === "each") {
     return <p className="muted">Rounds: one for each player who shares a location.</p>;
   }
+  return <RoundsInput id={id} game={game} onGame={onGame} />;
+}
+
+/** A typed count: partial entries are allowed while typing, and a bad one snaps back on leaving. */
+function RoundsInput({
+  id,
+  game,
+  onGame,
+}: {
+  id: string;
+  game: Game;
+  onGame: (game: Game) => void;
+}) {
   const rounds = game.rounds ?? 5;
+  const [draft, setDraft] = useState<string | undefined>();
+  const clamp = (value: number): number =>
+    Math.min(maxRounds, Math.max(minRounds, Math.round(value)));
   return (
     <div className="room-builder-field">
-      <label htmlFor={id}>Rounds: {rounds.toString()}</label>
+      <label htmlFor={id}>Rounds</label>
       <input
         id={id}
-        type="range"
+        type="number"
+        inputMode="numeric"
         min={minRounds}
         max={maxRounds}
-        value={rounds}
+        step={1}
+        value={draft ?? rounds.toString()}
         onChange={(event) => {
-          onGame({ ...game, rounds: Number(event.target.value) });
+          const text = event.target.value;
+          setDraft(text);
+          const value = Number(text);
+          if (text !== "" && Number.isInteger(value) && value >= minRounds && value <= maxRounds)
+            onGame({ ...game, rounds: value });
+        }}
+        onBlur={() => {
+          const value = Number(draft);
+          if (draft !== undefined && draft !== "" && Number.isFinite(value))
+            onGame({ ...game, rounds: clamp(value) });
+          setDraft(undefined);
         }}
       />
     </div>

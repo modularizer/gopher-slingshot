@@ -8,6 +8,7 @@
   gap: 0.3rem;
 }
 .room-builder-field select,
+.room-builder-field input[type="number"],
 .room-builder-field input[type="range"] {
   width: 100%;
   min-height: 44px;
