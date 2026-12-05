@@ -289,6 +289,10 @@ try {
     deviceScaleFactor: 1,
     mobile: false,
   });
+  await command("Page.navigate", { url: base + "/street-view-lab/guide.html" });
+  await waitFor(
+    'document.querySelector(".guide-lesson h2")?.textContent === "Land as close as you can"',
+  );
   // An old /solo link opens a fresh room of one, which waits in its lobby for "Start game".
   await command("Page.navigate", { url: base + "/solo" });
   await waitFor(hasButton("Start game"));

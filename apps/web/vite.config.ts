@@ -45,7 +45,17 @@ function buildVersion(): { revision: string | null; updatedAt: string } {
 export default defineConfig({
   base: process.env.GITHUB_PAGES === "true" ? "/gopher-slingshot/" : "/",
   define: { __GOPHER_BUILD__: JSON.stringify(buildVersion()) },
-  build: { outDir: "dist", emptyOutDir: true },
+  build: {
+    outDir: "dist",
+    emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        app: fileURLToPath(new URL("./index.html", import.meta.url)),
+        // Every shipped worker lets this prefix load directly from the network.
+        guide: fileURLToPath(new URL("./street-view-lab/guide.html", import.meta.url)),
+      },
+    },
+  },
   server: { allowedHosts, ...(https && { https }) },
   preview: { allowedHosts, ...(https && { https }) },
 });

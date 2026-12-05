@@ -135,6 +135,16 @@ self.addEventListener("fetch", (event) => {
       : new URL(request.url).pathname === viewer.pathname
         ? viewer
         : new URL("./index.html", self.registration.scope);
+    // New README links already bypass the worker. Older guide links need the latest app
+    // shell before a cached build without the guide can interpret them as a room.
+    if (request.mode === "navigate" && url.searchParams.get("guide") === "1") {
+      try {
+        const fresh = await fetch(request, { cache: "no-cache" });
+        if (fresh.ok) return fresh;
+      } catch {
+        // An installed guide remains readable offline.
+      }
+    }
     // This cache serves this install's static files, including the matching hashed JS and GLBs.
     const installed = await cache.match(lookup, { ignoreVary: true });
     if (installed) return installed;

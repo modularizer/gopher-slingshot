@@ -15,7 +15,7 @@
 
 ## How the game works
 
-Open **How to play** in any lobby, or try the [illustrated guide](https://modularizer.github.io/gopher-slingshot/?guide=1). It explains loading your first shot and why a long same-latitude shot starts north of east or west in the Northern Hemisphere.
+Open **How to play** in any lobby, or try the [illustrated guide](https://modularizer.github.io/gopher-slingshot/street-view-lab/guide.html). It explains loading your first shot and why a long same-latitude shot starts north of east or west in the Northern Hemisphere.
 
 A round names a destination, such as the Sydney Opera House. You stand at a launch origin, such as Times Square, and you have to work out which way the destination lies. No map or arrow helps you. You point the slingshot that way, choose how hard to pull, and fire.
 
