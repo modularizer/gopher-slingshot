@@ -77,3 +77,7 @@
 .room-code-form input[aria-invalid="true"] {
   outline: 2px solid #ff8f8f;
 }
+/* Each compass rule reads as one line; the choices wrap between buttons, never inside one. */
+.room-builder .choice-strip span {
+  white-space: nowrap;
+}
