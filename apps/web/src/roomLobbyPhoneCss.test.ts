@@ -36,8 +36,8 @@ describe("phone lobby header", () => {
   });
 
   it("hides the redundant Players heading visually without removing it", () => {
-    const [rule] = declarationsFor(".room-lobby-roster > h3");
-    expect(rule).toMatch(/clip-path/);
-    expect(rule).not.toMatch(/display:\s*none/);
+    const rules = declarationsFor(".room-lobby-roster > h3");
+    expect(rules.some((body) => /clip-path/.test(body))).toBe(true);
+    for (const body of rules) expect(body).not.toMatch(/display:\s*none/);
   });
 });
