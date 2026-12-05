@@ -126,7 +126,7 @@ export function RoomInvite({
   return (
     <header className="room-invite">
       <h2>
-        Room <RoomCodeEditor code={code} />{" "}
+        <span className="room-invite-label">Room</span> <RoomCodeEditor code={code} />{" "}
         <button
           type="button"
           className="secondary room-code-copy"

@@ -35,3 +35,24 @@
 .settings-dialog h4 {
   margin: 1.2rem 0 0.5rem;
 }
+
+/* On a phone the settings dialog is a full-height sheet whose title and close button stay put. */
+@media (max-width: 500px) {
+  .settings-dialog {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+    border-inline: 0;
+  }
+  .settings-dialog > header {
+    position: sticky;
+    top: -1rem;
+    z-index: 2;
+    margin: -1rem -1.1rem 0;
+    padding: 0.5rem 1.1rem;
+    background: #1c3a2f;
+  }
+}

@@ -12,9 +12,42 @@
   width: 100%;
   min-height: 44px;
 }
-.room-builder-summary {
+.room-builder-hint {
+  margin: -0.3rem 0 0;
+  font-size: 0.85rem;
+}
+/* Where shots land and how many rounds share a row: both are one short control. */
+.room-builder-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: start;
+}
+.room-builder-pair > .muted {
+  grid-column: 1 / -1;
   margin: 0;
-  font-weight: 600;
+}
+.room-builder .calibration-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+}
+.room-builder .calibration-actions > :first-child {
+  grid-column: 1 / -1;
+}
+.room-builder > header button {
+  flex: none;
+  width: 44px;
+}
+@media (max-width: 500px) {
+  .room-builder[open] {
+    align-content: start;
+    gap: 0.55rem;
+  }
+  .room-builder .choice-strip span {
+    min-height: 2.3rem;
+    padding-inline: 0.5rem;
+  }
 }
 .room-builder-path {
   display: block;

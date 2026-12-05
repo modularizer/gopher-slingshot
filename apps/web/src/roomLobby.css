@@ -307,27 +307,90 @@
     gap: 6px;
   }
   .room-invite h2 {
-    display: block;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 6px;
     min-width: 0;
-    font-size: 0;
+    font-size: 1.1rem;
   }
-  .room-invite .room-code-copy {
-    width: 100%;
-    justify-content: space-between;
-    gap: 5px;
-    font-size: 0.96rem;
+  /* Hidden visually, still announced: the code button's own label names the room. */
+  .room-invite-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
-  .room-code-copy span {
+  .room-invite .room-code-edit {
     min-width: 0;
+    min-height: 44px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-family: ui-monospace, monospace;
+    font-size: 1.1rem;
+    letter-spacing: 0.08em;
   }
-  .room-invite .room-code-copy svg {
-    flex-shrink: 0;
+  .room-invite .room-code-form {
+    grid-column: 1 / -1;
   }
   .room-qr-panel {
     grid-column: 1 / -1;
+  }
+}
+
+/* A phone gets a roomy stage and a clear action row. */
+@media (max-width: 660px) {
+  .room-lobby-landing .wardrobe-inline .wardrobe-view {
+    height: auto;
+    aspect-ratio: 1.3;
+    min-height: 215px;
+    max-height: 40dvh;
+  }
+  .room-lobby-landing {
+    gap: 10px;
+    margin-block: 10px;
+  }
+  .room-lobby-roster {
+    padding: 11px;
+  }
+  .room-lobby-roster {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .room-lobby-roster > * {
+    grid-column: 1 / -1;
+    margin-block: 0;
+  }
+  /* The member list is labelled for assistive tech; the visible heading only costs a row. */
+  .room-lobby-roster > h3 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .room-lobby-roster > button {
+    min-height: 48px;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+  .room-lobby-roster > button:nth-of-type(n + 2) {
+    grid-column: auto;
+  }
+  .room-lobby-role {
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    background: #294d3e;
+  }
+  .room-lobby-role[data-ready="true"] {
+    color: #142819;
+    background: #b4ed84;
   }
 }
 
@@ -351,4 +414,9 @@ main:has(.room-lobby-landing) {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* The lobby is where "Back home" leads, so it offers no Home button of its own. */
+body:has(.room-lobby-landing, .room-connecting) .home-button {
+  display: none;
 }

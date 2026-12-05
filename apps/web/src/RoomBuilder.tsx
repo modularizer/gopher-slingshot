@@ -7,7 +7,6 @@ import { ChoiceStrip } from "./ChoiceStrip";
 import { type CompassCode, defaultCompassCode } from "./compassPolicy";
 import {
   destinations,
-  gameName,
   maxRounds,
   minRounds,
   originSets,
@@ -22,9 +21,9 @@ import "./roomBuilder.css";
 
 const compassChoices: readonly { id: CompassCode; label: string }[] = [
   { id: "nc", label: "No compass" },
-  { id: "hc", label: "Heading compass" },
+  { id: "hc", label: "Heading" },
   { id: "hmc", label: "Heading + map" },
-  { id: "mc", label: "Map first (heading allowed)" },
+  { id: "mc", label: "Map first" },
 ];
 
 const originHints: Record<string, string> = {
@@ -133,9 +132,11 @@ export function RoomBuilder({ base }: { base: string }): React.JSX.Element {
             change({ ...game, origins, targets: targetsFor(origins, game.targets) });
           }}
         />
-        <p className="muted">{originHints[game.origins]}</p>
-        <TargetPicker game={game} onGame={change} />
-        <RoundsPicker game={game} onGame={change} />
+        <p className="muted room-builder-hint">{originHints[game.origins]}</p>
+        <div className="room-builder-pair">
+          <TargetPicker game={game} onGame={change} />
+          <RoundsPicker game={game} onGame={change} />
+        </div>
         <ChoiceStrip
           label="Compass"
           value={game.compass ?? defaultCompassCode}
@@ -144,11 +145,6 @@ export function RoomBuilder({ base }: { base: string }): React.JSX.Element {
             change({ ...game, compass });
           }}
         />
-        <p className="room-builder-summary">
-          {gameName(game)}
-          {game.origins === "each" ? "" : ` · ${(game.rounds ?? 5).toString()} rounds`} ·{" "}
-          {compassChoices.find(({ id }) => id === game.compass)?.label}
-        </p>
         <code className="room-builder-path">{path}</code>
         <div className="calibration-actions">
           <button
