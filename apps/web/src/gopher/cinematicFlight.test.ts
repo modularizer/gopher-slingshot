@@ -2,6 +2,9 @@
 import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { advanceReplay, journeyVeil } from "./cinematicDirector";
+import { createScoredCinematicRoute, scoredFilmSeconds } from "./scoredCinematicRoute";
+import type { EngineFlightTrack } from "./engineFlightTrack";
+import { flightClock } from "./cinematicPacing";
 import {
   apexOrbit,
   cinematicContactSeconds,
@@ -81,7 +84,7 @@ describe("ballistic Studio flight", () => {
         route.frame((flightRuntime(input) * i) / 199),
       );
       const pause = frames.filter((frame) => frame.hovering);
-      expect(pause.length).toBeGreaterThan(15);
+      expect(pause.length).toBeGreaterThan(8);
       expect(pause.every((frame) => frame.time === route.apex)).toBe(true);
       expect(pause.every((frame) => flightChapter(route, frame) === "Apex · weightless")).toBe(
         true,
@@ -95,5 +98,99 @@ describe("ballistic Studio flight", () => {
     expect(apexOrbit(pos, base, 1).distanceTo(base)).toBeCloseTo(0);
     expect(journeyVeil(-1, true)).toBe(0);
     expect(advanceReplay(1.3, 0.02, 0)).toBe(1.3);
+  });
+});
+
+function required(time: number | undefined): number {
+  if (time === undefined) throw new Error("Expected the flight layer");
+  return time;
+}
+
+function verifyPacing(
+  route: ReturnType<typeof createCinematicRoute>,
+  total: number,
+  oldHold: number,
+): void {
+  const tail = cinematicFlightSeconds - cinematicContactSeconds;
+  const movingBefore = total - oldHold - tail;
+  const apex = route.playbackTime(route.apex);
+  const ascent = required(route.crossing("atmosphere"));
+  const descent = required(route.crossing("atmosphere", true));
+  const oldAscent = (ascent / cinematicContactSeconds) * movingBefore;
+  const oldInSpace = ((descent - ascent) / cinematicContactSeconds) * movingBefore + oldHold;
+  expect(route.playbackTime(ascent)).toBeGreaterThan(oldAscent);
+  expect(route.playbackTime(descent) - route.playbackTime(ascent)).toBeLessThan(oldInSpace);
+  expect(route.frame(apex + 0.25).hovering).toBe(true);
+  expect(route.frame(apex + oldHold).hovering).toBe(false);
+  expect(route.playbackTime(cinematicContactSeconds)).toBeCloseTo(total - tail, 9);
+  expect(route.frame(total).time).toBeCloseTo(cinematicFlightSeconds, 9);
+  const times = Array.from({ length: 241 }, (_, i) => route.frame((i * total) / 240).time);
+  expect(times.every((time, i) => time >= (times[i - 1] ?? 0))).toBe(true);
+  for (const layer of ["cloud", "storm", "atmosphere"] as const) {
+    const crossing = required(route.crossing(layer));
+    expect(route.frame(route.playbackTime(crossing)).time).toBeCloseTo(crossing, 7);
+  }
+}
+
+describe("flight film pacing", () => {
+  it("spends more time climbing and less time high in the Studio, with the same runtime", () => {
+    const route = createCinematicRoute(start, high);
+    verifyPacing(route, flightRuntime(high), 1.4);
+    expect(required(route.passes.treetops)).toBeLessThan(required(route.passes.birds));
+    expect(required(route.passes.birds)).toBeLessThan(required(route.passes.plane));
+    expect(required(route.passes.plane)).toBeLessThan(route.apex);
+  });
+
+  it("retimes an engine track without changing its path, landing or end time", () => {
+    const track: EngineFlightTrack = {
+      durationSeconds: 480,
+      points: Array.from({ length: 49 }, (_, index) => ({
+        seconds: index * 10,
+        forwardMeters: index * 12500,
+        eastMeters: index * -110,
+        heightMeters: index * (48 - index) * 200,
+      })),
+    };
+    const route = createScoredCinematicRoute(start, track);
+    verifyPacing(route, scoredFilmSeconds(track), 1);
+    route.sample(cinematicContactSeconds, pos, tangent);
+    expect(pos.distanceTo(route.touchdown)).toBeLessThan(1e-8);
+    expect(track.points[24]?.heightMeters).toBe(115200);
+    expect(required(route.passes.plane)).toBeLessThan(route.apex);
+  });
+
+  it("keeps the climb readable even when an extreme arc spends most of its path above weather", () => {
+    const contact = cinematicContactSeconds;
+    const peak = 1800;
+    const apex = contact / 2;
+    const upperAir = 54;
+    const crossing = (contact / 2) * (1 - Math.sqrt(1 - upperAir / peak));
+    const clock = flightClock({
+      contact,
+      apex,
+      upperAir,
+      movement: 9.5,
+      originalHold: 1.4,
+      total: 12.35,
+      altitude: (time) => peak * (1 - ((time - apex) / apex) ** 2),
+    });
+    expect(clock.playbackTime(crossing)).toBeGreaterThan(2.8);
+    expect(clock.playbackTime(contact - crossing) - clock.playbackTime(crossing)).toBeLessThan(7);
+  });
+
+  it("does not add unvisited terrain, bird, airplane or weather beats to a weak shot", () => {
+    const weak = createCinematicRoute(start, { ...short, power: 0.03, elevation: 20 });
+    expect(weak.passes).toEqual({ treetops: undefined, plane: undefined, birds: undefined });
+    expect(weak.crossing("cloud")).toBeUndefined();
+    const track: EngineFlightTrack = {
+      durationSeconds: 5,
+      points: [0, 2.5, 5].map((seconds, index) => ({
+        seconds,
+        forwardMeters: 320 * index,
+        eastMeters: 0,
+        heightMeters: index === 1 ? 18 : 0,
+      })),
+    };
+    expect(createScoredCinematicRoute(start, track).passes).toEqual(weak.passes);
   });
 });

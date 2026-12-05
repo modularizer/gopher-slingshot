@@ -56,6 +56,7 @@ function backdrop(scene: Scene) {
     below: { value: below },
     orbital: { value: 0 },
     reveal: { value: 0 },
+    geographic: { value: 0 },
   };
   const sky = new Mesh(
     new SphereGeometry(104, 36, 18),
@@ -72,7 +73,7 @@ function backdrop(scene: Scene) {
         }`,
       fragmentShader: `
         uniform vec3 top, horizon, below;
-        uniform float orbital, reveal;
+        uniform float orbital, reveal, geographic;
         varying vec3 ray;
         void main() {
           vec3 d = normalize(ray);
@@ -83,7 +84,7 @@ function backdrop(scene: Scene) {
           float limb = exp(-abs(d.y-curvature)*48.);
           vec3 highSky = mix(top, below, earth);
           highSky += vec3(.12, .36, .76) * limb * .65;
-          c = mix(c, highSky, orbital);
+          c = mix(c, mix(highSky, top, geographic), orbital);
           gl_FragColor = vec4(c, reveal);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -95,16 +96,18 @@ function backdrop(scene: Scene) {
   scene.add(sky);
   const fog = new Fog(0xb9ccd4, 2, 34);
   scene.fog = fog;
-  return (height: number, camera: PerspectiveCamera, pulse: number): number => {
+  return (height: number, camera: PerspectiveCamera, pulse: number, globe: number): number => {
     const cloud = fade(heightBands.cloud, 9, height);
     const storm = fade(heightBands.storm, 25, height) * (1 - fade(32, 54, height));
     const orbital = fade(heightBands.atmosphere, 67, height);
     mood(1.9 * cloud + 1.62 * storm + 4.65 * orbital, colors);
     horizon?.multiplyScalar(1 + pulse * 0.24);
-    sky.visible = cloud > 0;
+    const reveal = Math.max(cloud, globe);
+    sky.visible = reveal > 0;
     sky.position.copy(camera.position);
     uniforms.orbital.value = orbital;
-    uniforms.reveal.value = cloud;
+    uniforms.reveal.value = reveal;
+    uniforms.geographic.value = globe;
     fog.near = 5.8 - cloud * 3.5 + orbital * 20;
     fog.far = 39 + orbital * 65 - storm * 18;
     fog.color.copy(colors[3] ?? new Color());
@@ -340,13 +343,13 @@ export function cinematicWeather(scene: Scene, route: CinematicRoute) {
   const rain = stormRain(scene);
   const charge = lightning(scene);
   return {
-    update(seconds: number, subject: Vector3, camera: PerspectiveCamera): number {
+    update(seconds: number, subject: Vector3, camera: PerspectiveCamera, globe = 0): number {
       const height = route.altitude(seconds);
       const storm =
         fade(heightBands.storm, 25, height) * (1 - fade(31, heightBands.atmosphere, height));
       const hit = route.crossing("storm") ?? Infinity;
       const pulse = Math.exp(-(((seconds - hit - 0.31) / 0.16) ** 2)) * storm;
-      const orbital = sky(height, camera, pulse);
+      const orbital = sky(height, camera, pulse, globe);
       stars(camera, orbital);
       rain(seconds, subject, storm);
       charge(subject, camera, pulse);

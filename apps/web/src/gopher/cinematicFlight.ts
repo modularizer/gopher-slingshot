@@ -2,6 +2,7 @@
 import { Vector3 } from "three";
 import { launcherId, type LauncherId } from "./launcherMotion";
 import type { EngineFlightTrack } from "./engineFlightTrack";
+import { flightClock } from "./cinematicPacing";
 
 export const cinematicFlightSeconds = 15.2;
 export const cinematicContactSeconds = 13.75;
@@ -72,6 +73,7 @@ export function fade(from: number, to: number, value: number): number {
 }
 
 interface Passes {
+  treetops: number | undefined;
   plane: number | undefined;
   birds: number | undefined;
 }
@@ -86,31 +88,12 @@ export interface CinematicRoute {
   crossing(layer: FlightLayer, descent?: boolean): number | undefined;
   altitude(seconds: number): number;
   frame(replaySeconds: number): FlightFrame;
+  playbackTime(pathSeconds: number): number;
   sample(seconds: number, position: Vector3, tangent: Vector3): void;
 }
 
 function canonicalTime(physical: number, duration: number): number {
   return (physical / duration) * cinematicContactSeconds;
-}
-
-function playbackFrame(replay: number, travel: number, apex: number): FlightFrame {
-  const holdStart = (apex / cinematicContactSeconds) * travel;
-  if (replay >= holdStart && replay < holdStart + apexHold)
-    return {
-      time: apex,
-      hold: (replay - holdStart) / apexHold,
-      hovering: true,
-    };
-  const moving = replay >= holdStart ? replay - apexHold : replay;
-  const time =
-    moving <= travel
-      ? (moving / travel) * cinematicContactSeconds
-      : cinematicContactSeconds + moving - travel;
-  return {
-    time: Math.max(0, Math.min(cinematicFlightSeconds, time)),
-    hold: 0,
-    hovering: false,
-  };
 }
 
 /** A single constant-gravity ballistic arc from actual detachment to first contact. */
@@ -133,21 +116,32 @@ export function createCinematicRoute(origin: Vector3, input: CinematicLaunch): C
     const t = (vertical + (descent ? discriminant : -discriminant)) / gravity;
     return canonicalTime(Math.max(0, t), duration);
   }
+  const altitude = (seconds: number): number => {
+    const t = physical(seconds);
+    return start.y + vertical * t - 0.5 * gravity * t ** 2;
+  };
+  const clock = flightClock({
+    contact: cinematicContactSeconds,
+    movement: travelSeconds(input),
+    originalHold: apexHold,
+    total: flightRuntime(input),
+    apex,
+    upperAir: heightBands.atmosphere,
+    altitude,
+  });
   return {
+    ...clock,
     impact,
     touchdown: new Vector3(start.x, surface, start.z - horizontal * duration),
     apex,
     apexHeight,
     passes: {
-      plane: apexHeight >= heightBands.storm ? timeAt(11, true) : undefined,
-      birds: apexHeight >= heightBands.cloud ? timeAt(4.6, true) : undefined,
+      treetops: start.y < 2.6 ? timeAt(2.6, false) : undefined,
+      plane: timeAt(11, false),
+      birds: timeAt(4.6, false),
     },
     crossing: (layer, descent = false) => timeAt(heightBands[layer], descent),
-    altitude(seconds) {
-      const t = physical(seconds);
-      return start.y + vertical * t - 0.5 * gravity * t ** 2;
-    },
-    frame: (seconds) => playbackFrame(seconds, travelSeconds(input), apex),
+    altitude,
     sample(seconds, position, tangent) {
       const t = physical(seconds);
       const altitude =
@@ -172,9 +166,13 @@ export function flightChapter(route: CinematicRoute, frame: FlightFrame): string
   const h = route.altitude(t);
   if (h >= heightBands.atmosphere) return "Upper atmosphere";
   if (h >= heightBands.storm) return "Storm";
-  const { plane, birds } = route.passes;
-  if (nearPass(plane, t, 0.6)) return "Past the plane";
-  if (nearPass(birds, t, 0.65)) return "Birds and treetops";
+  const { plane, birds, treetops } = route.passes;
+  const playback = route.playbackTime(t);
+  const near = (pass: number | undefined, radius: number): boolean =>
+    pass !== undefined && nearPass(route.playbackTime(pass), playback, radius);
+  if (near(plane, 0.34)) return "Past the plane";
+  if (near(birds, 0.28)) return "Past the birds";
+  if (near(treetops, 0.23)) return "Over the treetops";
   if (h >= heightBands.cloud) return "Cloud deck";
   return t <= route.apex ? "Climb" : "Descent";
 }

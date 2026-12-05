@@ -25,11 +25,11 @@ import {
   createCinematicRoute,
   fade,
   type CinematicAngle,
-  type CinematicLaunch,
   type FlightFrame,
   heightBands,
 } from "./cinematicFlight";
 import { createNeonTrail } from "./cinematicTrail";
+import { cinematicEarth, type GeographicFlight } from "./cinematicEarth";
 import { cinematicWeather } from "./cinematicWeather";
 import type { GopherModel } from "./gopherModel";
 
@@ -99,9 +99,11 @@ function cinematographer(handoff: CinematicHandoff, fov: number) {
     subject: Vector3,
     tangent: Vector3,
     angle: CinematicAngle,
+    earth: number,
   ): void => {
     const seconds = frame.time;
     cinematicOffset(desired, seconds, angle);
+    desired.y += earth * 5.8;
     if (replayTime < 0.06 && !holding) offset.copy(handoff.cameraPosition).sub(handoff.position);
     const dt = Math.max(1 / 120, Math.min(0.08, replayTime - last));
     last = replayTime;
@@ -139,7 +141,7 @@ function cinematographer(handoff: CinematicHandoff, fov: number) {
     target.y += intro * 0.26;
     camera.position.copy(eye);
     camera.lookAt(target);
-    const lens = angle === "Wide" ? 48 : 39 - contact * 4.5;
+    const lens = (angle === "Wide" ? 48 : 39 - contact * 4.5) + earth * 5;
     camera.fov += (fov + (lens - fov) * intro - camera.fov) * damping;
     camera.far = 174;
     camera.updateProjectionMatrix();
@@ -170,7 +172,7 @@ function disposableScene(scene: Scene): void {
 export function createCinematicReplay(
   gopher: GopherModel,
   handoff: CinematicHandoff,
-  input: CinematicLaunch,
+  input: GeographicFlight,
   cameraFov: number,
   launchScene: Scene,
   launcherRoot: Object3D,
@@ -197,6 +199,7 @@ export function createCinematicReplay(
   const rim = new DirectionalLight(0xb7ddff, 1.5);
   rim.position.set(4, 4, -5);
   scene.add(ambient, sky, key, rim);
+  const earth = route.apexHeight >= 4.5 ? cinematicEarth(scene, input) : undefined;
   const weather = cinematicWeather(scene, route);
   const approach = cinematicApproach(scene, route);
   const shoot = cinematographer(handoff, cameraFov);
@@ -240,9 +243,10 @@ export function createCinematicReplay(
           .slerp(rotation.setFromEuler(attitude), fade(0, 0.32, seconds));
         gopher.aimHeadAlong(tangent, sample.gaze * (1 - hover) * fade(0.06, 0.42, seconds));
       }
-      shoot(camera, frame, seconds, gopher.root.position, tangent, angle);
-      const flash = weather.update(pathTime, gopher.root.position, camera);
       const height = route.altitude(pathTime);
+      const globe = earth?.update(pathTime, height, gopher.root.position) ?? 0;
+      shoot(camera, frame, seconds, gopher.root.position, tangent, angle, globe);
+      const flash = weather.update(pathTime, gopher.root.position, camera, globe);
       const storm =
         fade(heightBands.storm, 25, height) * (1 - fade(33, heightBands.atmosphere, height));
       ambient.intensity = 0.4 - storm * 0.17 + flash * 0.55;
@@ -257,6 +261,7 @@ export function createCinematicReplay(
     dispose(): void {
       scene.remove(gopher.root, borrowed);
       launcherParent?.add(launcherRoot);
+      earth?.dispose();
       weather.dispose();
       trail.dispose();
       disposableScene(scene);

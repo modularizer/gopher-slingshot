@@ -32,7 +32,13 @@ describe("flight overview", () => {
     });
     const layout = createFlightOverviewLayout(route);
     expect(layout.launchArc).toEqual([]);
-    expect(layout.markers.map((marker) => marker.id)).toEqual(["launch", "apex", "impact"]);
+    // The elevated handoff is already at bird height, even with this small launcher.
+    expect(layout.markers.map((marker) => marker.id)).toEqual([
+      "launch",
+      "birds",
+      "apex",
+      "impact",
+    ]);
     for (const seconds of [0, 2.12, 6.4, 9.2, cinematicContactSeconds]) {
       const raw = new Vector3();
       route.sample(seconds, raw, new Vector3());

@@ -207,3 +207,12 @@ browse and the same checkmark to lock the choice.
 Backlog: rare, playful interactions between adjacent gophers, such as pulling
 faces, squabbling, or tossing an acorn. Keep them idle-only and interruptible
 so they never get in the way of choosing a character.
+
+The airborne replay uses a spherical Earth beneath the camera, textured with
+land relief and bathymetry from the bundled public-domain NOAA ETOPO1 grid.
+Scored replays align the globe with the flight's latitude, longitude, and
+bearing. Animation Studio uses an illustrative route for its chosen set.
+Local launch scenery and the landing view stay in place at low altitude.
+The visual clock gives the low-altitude climb and flybys more time without
+changing the shot, total replay length, or landing. Regenerate the 63 KB
+texture with `python3 scripts/generate-flight-earth.py` (NumPy and Pillow).

@@ -1,3 +1,4 @@
+/** Environment overrides for multiplayer signalling and ICE configuration. */
 import { describe, expect, it, vi } from "vitest";
 import { signalingConfig } from "./signalingConfig";
 

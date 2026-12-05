@@ -39,3 +39,6 @@ apps/web/public/characters/room-portraits.webp -filter -diff -merge -text
 apps/web/public/wardrobe-posters/*.webp -filter -diff -merge -text
 apps/web/public/wardrobe-starter/*.glb -filter -diff -merge -text
 apps/web/public/wardrobe-posters/desktop/*.webp -filter -diff -merge -text
+
+# Compact NOAA relief texture used by the airborne replay.
+apps/web/public/launch-scenes/flight-earth.webp -filter -diff -merge -text

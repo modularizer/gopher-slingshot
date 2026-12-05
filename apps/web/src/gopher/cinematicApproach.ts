@@ -20,7 +20,7 @@ import {
   type BufferGeometry as Geometry,
   type Material,
 } from "three";
-import { cinemaRandom, type CinematicRoute } from "./cinematicFlight";
+import { cinemaRandom, fade, type CinematicRoute } from "./cinematicFlight";
 import { districtName } from "./replayArrivalPhoto";
 import { impactDust } from "./cinematicImpactDust";
 
@@ -193,44 +193,76 @@ function destination(scene: Scene, route: CinematicRoute): Group {
   return root;
 }
 
-/** Populate descent with close passes and model the selected contact surface. */
+function climbGrove(scene: Scene, route: CinematicRoute): Group | undefined {
+  if (route.passes.treetops === undefined) return;
+  const root = new Group();
+  root.name = "Launch treetops";
+  const start = new Vector3();
+  const tangent = new Vector3();
+  route.sample(0, start, tangent);
+  const random = cinemaRandom(4211);
+  const bark = material(0x524530);
+  const foliage = material(0x426545);
+  const trunk = new CylinderGeometry(0.13, 0.22, 1.9, 6);
+  const crown = new ConeGeometry(0.93, 2.15, 7);
+  for (let i = 0; i < 9; i++) {
+    const side = i % 2 ? -1 : 1;
+    const x = start.x + side * (2.9 + random() * 7);
+    const z = start.z + 0.6 - random() * 13;
+    const size = 0.68 + random() * 0.55;
+    piece(root, trunk, bark, x, 0.92 * size, z).scale.setScalar(size);
+    piece(root, crown, foliage, x, 2.46 * size, z).scale.setScalar(size);
+  }
+  scene.add(root);
+  return root;
+}
+
+function passSeconds(route: CinematicRoute, pathTime: number | undefined): number {
+  return pathTime === undefined ? Infinity : route.playbackTime(pathTime);
+}
+
+/** Keep close passes readable in film time even when the physical source crosses a layer quickly. */
 export function cinematicApproach(scene: Scene, route: CinematicRoute) {
   const district = destination(scene, route);
   district.name = districtName;
-  const commuter = plane(scene);
-  const flock = birds(scene);
+  const commuter = route.passes.plane === undefined ? undefined : plane(scene);
+  const flock = route.passes.birds === undefined ? [] : birds(scene);
+  const grove = climbGrove(scene, route);
   const dust = impactDust(scene, route.touchdown);
+  const planeAt = passSeconds(route, route.passes.plane);
+  const birdsAt = passSeconds(route, route.passes.birds);
+  const treesAt = passSeconds(route, route.passes.treetops);
   const forward = new Vector3();
   const across = new Vector3();
   const up = new Vector3();
   const travel = new Vector3();
-  return (seconds: number, subject: Vector3, camera: PerspectiveCamera): void => {
-    district.visible = seconds > route.apex && route.altitude(seconds) < 18;
-    const planes = route.passes.plane ?? Infinity;
-    const birdPass = route.passes.birds ?? Infinity;
+
+  function passes(seconds: number, subject: Vector3, camera: PerspectiveCamera): void {
     camera.getWorldDirection(forward);
     across.set(1, 0, 0).applyQuaternion(camera.quaternion);
     up.set(0, 1, 0).applyQuaternion(camera.quaternion);
-    commuter.visible = Math.abs(seconds - planes) < 0.8;
-    if (commuter.visible) {
-      const t = seconds - planes;
-      commuter.position
-        .copy(subject)
-        .addScaledVector(forward, 4.5 + t * 0.9)
-        .addScaledVector(across, 2.55 - t * 6.2)
-        .addScaledVector(up, 0.95 - t * 0.19);
-      travel.copy(across).multiplyScalar(-1).addScaledVector(forward, 0.45);
-      commuter.rotation.set(0.07, Math.atan2(-travel.x, -travel.z), 0.08);
+    if (commuter) {
+      const t = seconds - planeAt;
+      commuter.visible = Math.abs(t) < 0.58;
+      if (commuter.visible) {
+        commuter.position
+          .copy(subject)
+          .addScaledVector(forward, 5.2 + t * 1.3)
+          .addScaledVector(across, 0.32 - t * 6.7)
+          .addScaledVector(up, 0.78 - t * 0.19);
+        travel.copy(across).multiplyScalar(-1).addScaledVector(forward, 0.45);
+        commuter.rotation.set(0.07, Math.atan2(-travel.x, -travel.z), 0.08);
+      }
     }
     flock.forEach(({ bird, l, r, index }) => {
-      const t = seconds - birdPass;
-      bird.visible = t > -0.74 && t < 1.26;
+      const t = seconds - birdsAt;
+      bird.visible = t > -0.34 && t < 0.62;
       if (!bird.visible) return;
       const order = index - 3;
       bird.position
         .copy(subject)
         .addScaledVector(forward, 3.5 + Math.abs(order) * 0.42)
-        .addScaledVector(across, -2.1 + t * 1.6 + order * 0.43)
+        .addScaledVector(across, -0.8 + t * 3.1 + order * 0.43)
         .addScaledVector(up, 0.58 + 0.24 * order + 0.13 * Math.sin(t * 6 + index));
       travel.copy(across).addScaledVector(forward, 0.52);
       bird.rotation.y = Math.atan2(-travel.x, -travel.z);
@@ -238,6 +270,22 @@ export function cinematicApproach(scene: Scene, route: CinematicRoute) {
       l.rotation.z = flap;
       r.rotation.z = -flap;
     });
+  }
+
+  return (seconds: number, subject: Vector3, camera: PerspectiveCamera): void => {
+    district.visible = seconds > route.apex && route.altitude(seconds) < 18;
+    const playback = route.playbackTime(seconds);
+    if (grove) {
+      const t = playback - treesAt;
+      const blend = 1 - fade(0.15, 0.9, t);
+      grove.visible = t < 0.9 && seconds <= route.apex;
+      grove.scale.y = 0.12 + blend * 0.88;
+    }
+    if (seconds <= route.apex) passes(playback, subject, camera);
+    else {
+      if (commuter) commuter.visible = false;
+      for (const { bird } of flock) bird.visible = false;
+    }
     dust(seconds);
   };
 }

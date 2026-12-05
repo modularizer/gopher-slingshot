@@ -5,9 +5,9 @@ import {
   cinematicFlightSeconds,
   heightBands,
   type CinematicRoute,
-  type FlightFrame,
 } from "./cinematicFlight";
 import type { EngineFlightPoint, EngineFlightTrack } from "./engineFlightTrack";
+import { flightClock } from "./cinematicPacing";
 
 const ground = 0.19;
 const apexHold = 1;
@@ -34,19 +34,6 @@ function segment(
   const b = points[high];
   if (!a || !b) throw new Error("Missing engine replay samples");
   return [a, b];
-}
-
-function filmFrame(seconds: number, travel: number, apex: number): FlightFrame {
-  const hold = (apex / cinematicContactSeconds) * travel;
-  if (seconds >= hold && seconds < hold + apexHold) {
-    return { time: apex, hold: (seconds - hold) / apexHold, hovering: true };
-  }
-  const elapsed = seconds >= hold ? seconds - apexHold : seconds;
-  const time =
-    elapsed <= travel
-      ? clamp01(elapsed / travel) * cinematicContactSeconds
-      : Math.min(cinematicFlightSeconds, cinematicContactSeconds + elapsed - travel);
-  return { time, hold: 0, hovering: false };
 }
 
 function crossingTime(
@@ -116,16 +103,32 @@ export function createScoredCinematicRoute(
   }
   const touchdown = new Vector3();
   get(cinematicContactSeconds, touchdown);
+  const altitude = (seconds: number): number => get(seconds, point);
+  const clock = flightClock({
+    contact: cinematicContactSeconds,
+    movement: travel,
+    originalHold: apexHold,
+    total: scoredFilmSeconds(track),
+    apex,
+    upperAir: heightBands.atmosphere,
+    altitude,
+  });
+  const nearLaunch = (clearanceKm: number): number | undefined =>
+    crossingTime(track, first.heightMeters / 1000 + clearanceKm, false);
   return {
+    ...clock,
     impact: "ground",
     scored: true,
     touchdown,
     apex,
     apexHeight: peak.heightMeters / 1000,
-    passes: { plane: undefined, birds: undefined },
+    passes: {
+      treetops: nearLaunch(0.055),
+      birds: nearLaunch(0.35),
+      plane: first.heightMeters < 9000 ? crossingTime(track, 9, false) : undefined,
+    },
     crossing: (layer, descent = false) => crossingTime(track, heightBands[layer], descent),
-    altitude: (seconds) => get(seconds, point),
-    frame: (seconds) => filmFrame(seconds, travel, apex),
+    altitude,
     sample(seconds, position, tangent) {
       get(seconds, position);
       const from = Math.max(0, Math.min(cinematicContactSeconds - 0.025, seconds - 0.0125));
