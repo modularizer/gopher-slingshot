@@ -6,6 +6,15 @@ const lockedKey = (room: string, peer: string): string => "gopher-room-pick:" + 
 const isCostume = (id: unknown): id is string =>
   typeof id === "string" && costumes.some((look) => look.id === id);
 
+export function hasPlayedBefore(storage: Pick<Storage, "getItem">): boolean {
+  try {
+    const raw: unknown = JSON.parse(storage.getItem(recentKey) ?? "[]");
+    return Array.isArray(raw) && raw.some(isCostume);
+  } catch {
+    return false;
+  }
+}
+
 export function costumeHistory(): string[] {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(recentKey) ?? "[]");

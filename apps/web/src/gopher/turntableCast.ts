@@ -114,6 +114,23 @@ export function castTurntable(
     if (!reduced) begin(front, "celebrate", now);
   }
 
+  function poseReaction(
+    model: GopherModel,
+    gesture: ReturnType<typeof turntableFrame>,
+    blend: number,
+    blink: number | undefined,
+  ): void {
+    // Compact bodies contain Idle/Blink only. The pivot still performs the reaction.
+    if (compact) model.pose("Idle", 0.15, undefined, blink);
+    else
+      model.pose(
+        gesture.clip,
+        gesture.frame,
+        { clip: "Idle", progress: 0.15, weight: blend },
+        blink,
+      );
+  }
+
   function paint(actor: Performer, index: number, now: number, reduced: boolean): boolean {
     const { act, model, pivot } = actor;
     const wobbleNow = wobble * Math.sin(now / 126 + index * 0.83);
@@ -134,16 +151,7 @@ export function castTurntable(
     }
     const gesture = turntableFrame(act.kind, phase);
     const blend = Math.max(0, 1 - phase / 0.11, (phase - 0.85) / 0.15);
-    model.pose(
-      gesture.clip,
-      gesture.frame,
-      {
-        clip: "Idle",
-        progress: 0.15,
-        weight: blend,
-      },
-      blink,
-    );
+    poseReaction(model, gesture, blend, blink);
     if (gesture.slump > 0) model.expressSulk(gesture.slump);
     pivot.position.y += gesture.hop;
     pivot.rotation.y = gesture.yaw;

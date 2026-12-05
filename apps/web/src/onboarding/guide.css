@@ -20,21 +20,6 @@
   text-align: start;
 }
 
-.guide-entry[data-new] .guide-trigger {
-  padding-inline-end: 2.75rem;
-  border-color: #59836d;
-  background: #21453a;
-  color: #ecf9eb;
-}
-
-.guide-trigger small {
-  display: block;
-  margin-top: 0.18rem;
-  color: #b6d7c8;
-  font-size: 0.72rem;
-  font-weight: 450;
-}
-
 .guide-trigger-icon {
   display: grid;
   flex: 0 0 1.48rem;
@@ -49,32 +34,8 @@
   background: #285345;
 }
 
-.guide-entry button.guide-dismiss,
-.guide-entry button.guide-close {
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  padding: 0;
-  border-radius: 0.65rem;
-  background: transparent;
-  color: #d8ebe1;
-  font-size: 1.35rem;
-}
-
-.guide-entry button.guide-dismiss {
-  position: absolute;
-  top: 50%;
-  inset-inline-end: 0.12rem;
-  translate: 0 -50%;
-}
-
-.guide-entry button.guide-dismiss:hover,
-.guide-entry button.guide-close:hover {
-  background: #325547;
-}
-
 .guide-page,
-.guide-entry .guide-dialog {
+.guide-dialog {
   --guide-paper: #142e2c;
   --guide-line: #527d71;
   --guide-mint: #a6e7b6;
@@ -174,30 +135,30 @@
   font-size: 0.81rem;
 }
 
-.guide-hemispheres,
+button.guide-compare {
+  margin-top: 0.52rem;
+  min-height: 38px;
+  padding: 0.34rem 0.62rem;
+  border: 1px solid var(--guide-line);
+  font-size: 0.8rem;
+}
+
+button.guide-compare[aria-pressed="true"] {
+  background: var(--guide-mint);
+  color: #153125;
+}
+
+button.guide-skip {
+  min-height: 44px;
+  padding: 0.42rem 0.72rem;
+  border: 1px solid var(--guide-line);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
 .guide-actions {
   display: flex;
   gap: 0.45rem;
-}
-
-.guide-hemispheres {
-  margin-bottom: 0.58rem;
-}
-
-.guide-hemispheres button {
-  flex: 1;
-  min-height: 42px;
-  padding: 0.34rem 0.4rem;
-  border: 1px solid var(--guide-line);
-  background: #213f3c;
-  color: #e6f1ec;
-  font-size: 0.77rem;
-}
-
-.guide-hemispheres button[aria-pressed="true"] {
-  border-color: var(--guide-mint);
-  background: var(--guide-mint);
-  color: #153125;
 }
 
 .guide-actions {
@@ -210,14 +171,19 @@
   min-height: 44px;
 }
 
-.guide-entry .guide-actions button {
-  width: auto;
-}
-
 @media (max-width: 480px) {
   .guide-page,
-  .guide-entry .guide-dialog {
+  .guide-dialog {
     padding: 0.82rem;
     border-radius: 0.9rem;
   }
+}
+
+.guide-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

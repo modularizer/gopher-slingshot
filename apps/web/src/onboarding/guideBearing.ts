@@ -1,9 +1,11 @@
-/** Compute the tutorial's true heading with the same Earth geometry as the game. */
-import { aimAt } from "@gopher/engine";
+/** Verify the transpacific tutorial example using the game's own Earth geometry. */
+import { aimAt, type GeoPoint } from "@gopher/engine";
 
-export function exampleHeading(south: boolean, west = false): number {
-  const latitudeDeg = south ? -45 : 45;
-  const from = { latitudeDeg, longitudeDeg: west ? -60 : -120, heightMeters: 0 };
-  const to = { latitudeDeg, longitudeDeg: west ? -120 : -60, heightMeters: 0 };
-  return Math.round(aimAt(from, to).azimuthDeg);
-}
+export const sanFrancisco: GeoPoint = {
+  latitudeDeg: 37.7749,
+  longitudeDeg: -122.4194,
+  heightMeters: 0,
+};
+export const tokyo: GeoPoint = { latitudeDeg: 35.6762, longitudeDeg: 139.6503, heightMeters: 0 };
+
+export const tokyoHeading = Math.round(aimAt(sanFrancisco, tokyo).azimuthDeg);

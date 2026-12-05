@@ -218,3 +218,11 @@ Local launch scenery and the landing view stay in place at low altitude.
 The visual clock gives the low-altitude climb and flybys more time without
 changing the shot, total replay length, or landing. Regenerate the 63 KB
 texture with `python3 scripts/generate-flight-earth.py` (NumPy and Pillow).
+
+## First-run guide
+
+The lobby opens the guide for new players. **I’ve got it** dismisses it without
+requiring a match, and **How to play** reopens it. The welcome poster uses the
+Classic rig on the same stage as its optional live wave. The orthographic
+Pacific globe uses the game's public-domain NOAA ETOPO1 relief texture; its
+solid arc and the optional dashed due-west comparison are computed on a sphere.

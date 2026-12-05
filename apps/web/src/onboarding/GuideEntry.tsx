@@ -1,112 +1,140 @@
-/** Keep the optional tutorial in the lobby and load its diagrams only when someone opens it. */
-import { lazy, Suspense, useId, useRef, useState } from "react";
+/** The guide survives the connecting lobby being replaced by the live room. */
+import {
+  createContext,
+  lazy,
+  Suspense,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { markGuideComplete, needsFirstRunGuide } from "./guideProgress";
 import "./guide.css";
 
 const GuideSteps = lazy(() => import("./GuideSteps"));
-const dismissalKey = "gopher-guide-offered-v1";
+const OpenGuide = createContext<((trigger: HTMLElement) => void) | null>(null);
 
-function introDismissed(): boolean {
+function firstRun(): boolean {
   try {
-    return localStorage.getItem(dismissalKey) === "yes";
+    return needsFirstRunGuide(window.localStorage);
   } catch {
-    return false;
+    return true;
   }
 }
 
 function rememberGuide(): void {
   try {
-    localStorage.setItem(dismissalKey, "yes");
+    markGuideComplete(window.localStorage);
   } catch {
-    // Private storage is optional; the guide still works without it.
+    // Access to window.localStorage itself may be denied.
   }
 }
 
-export function GuideEntry(): React.JSX.Element {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const id = useId();
-  const [intro, setIntro] = useState(() => !introDismissed());
-  const [open, setOpen] = useState(false);
-
-  function dismiss(): void {
-    setIntro(false);
-    rememberGuide();
-  }
-
+export function GuideEntry(): React.JSX.Element | null {
+  const openGuide = useContext(OpenGuide);
+  if (!openGuide) return null;
   return (
-    <div className="guide-entry" data-new={intro || undefined}>
+    <div className="guide-entry">
       <button
         className="guide-trigger"
         type="button"
-        ref={trigger}
         aria-haspopup="dialog"
-        onClick={() => {
-          setOpen(true);
-          dialog.current?.showModal();
+        onClick={(event) => {
+          openGuide(event.currentTarget);
         }}
       >
         <span className="guide-trigger-icon" aria-hidden="true">
           ?
         </span>
-        <span>
-          How to play
-          {intro && <small>A quick first-shot tour</small>}
-        </span>
+        How to play
       </button>
-      {intro && (
-        <button
-          className="guide-dismiss"
-          type="button"
-          aria-label="Dismiss tutorial hint"
-          onClick={dismiss}
-        >
-          ×
-        </button>
-      )}
+    </div>
+  );
+}
+
+export function GuideHost({
+  autoOpen,
+  children,
+}: {
+  autoOpen: boolean;
+  children: ReactNode;
+}): React.JSX.Element {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLElement>(null);
+  const id = useId();
+  const [open, setOpen] = useState(() => autoOpen && firstRun());
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (open && element && !element.open) element.showModal();
+  }, [open]);
+
+  function close(): void {
+    rememberGuide();
+    dialog.current?.close();
+  }
+
+  function openFrom(button: HTMLElement): void {
+    trigger.current = button;
+    setOpen(true);
+  }
+
+  return (
+    <OpenGuide.Provider value={openFrom}>
+      {children}
       <dialog
         ref={dialog}
         className="guide-dialog"
         aria-labelledby={id}
         onClose={() => {
-          dismiss();
+          rememberGuide();
           setOpen(false);
           trigger.current?.focus();
+          trigger.current = null;
         }}
       >
         <header className="guide-banner">
           <h2 id={id}>How to play</h2>
-          <button
-            type="button"
-            className="guide-close"
-            aria-label="Close how to play"
-            onClick={() => dialog.current?.close()}
-          >
-            ×
+          <button type="button" className="secondary guide-skip" onClick={close}>
+            I’ve got it
           </button>
         </header>
         {open && (
           <Suspense fallback={<p role="status">Opening the guide…</p>}>
-            <GuideSteps doneLabel="Back to lobby" onDone={() => dialog.current?.close()} />
+            <GuideSteps doneLabel="Back to lobby" onDone={close} />
           </Suspense>
         )}
       </dialog>
-    </div>
+    </OpenGuide.Provider>
   );
 }
 
 export function GuidePage({ home }: { home: string }): React.JSX.Element {
+  function visit(solo: boolean): void {
+    rememberGuide();
+    location.assign(solo ? home + "solo" : home);
+  }
   return (
     <main className="guide-page">
       <div className="guide-banner">
         <h1>How to play</h1>
-        <a href={home}>Back to game</a>
+        <button
+          type="button"
+          className="secondary guide-skip"
+          onClick={() => {
+            visit(false);
+          }}
+        >
+          I’ve got it
+        </button>
       </div>
       <Suspense fallback={<p role="status">Opening the guide…</p>}>
         <GuideSteps
           doneLabel="Play solo"
           onDone={() => {
-            rememberGuide();
-            location.assign(home + "solo");
+            visit(true);
           }}
         />
       </Suspense>

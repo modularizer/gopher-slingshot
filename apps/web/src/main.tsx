@@ -17,7 +17,7 @@ import { parsePublicRoom, publicRoomId } from "./publicLobby";
 import { takeLaunch } from "./matchLaunch";
 import { PublicRooms } from "./PublicRooms";
 import { RoomBuilderPanel } from "./RoomBuilder";
-import { GuidePage } from "./onboarding/GuideEntry";
+import { GuideHost, GuidePage } from "./onboarding/GuideEntry";
 import { HomeButton } from "./HomeButton";
 import { DesktopCorners } from "./DesktopCorners";
 import "./styles.css";
@@ -209,7 +209,9 @@ createRoot(root).render(
   <CostumeProvider>
     <LaunchSceneProvider>
       {route.screen !== "controller" && <DesktopCorners home={base} />}
-      <App />
+      <GuideHost autoOpen={route.screen === "room"}>
+        <App />
+      </GuideHost>
     </LaunchSceneProvider>
   </CostumeProvider>,
 );

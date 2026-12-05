@@ -291,10 +291,13 @@ try {
   });
   await command("Page.navigate", { url: base + "/street-view-lab/guide.html" });
   await waitFor(
-    'document.querySelector(".guide-lesson h2")?.textContent === "Land as close as you can"',
+    'document.querySelector(".guide-lesson h2")?.textContent === "Meet Jerry, your flying gopher"',
   );
   // An old /solo link opens a fresh room of one, which waits in its lobby for "Start game".
   await command("Page.navigate", { url: base + "/solo" });
+  await waitFor('Boolean(document.querySelector(".guide-dialog[open]"))');
+  await click("I’ve got it");
+  await waitFor('!document.querySelector(".guide-dialog[open]")');
   await waitFor(hasButton("Start game"));
   await click("Start game");
   const scenery = ["street", "forest", "empire", "summit"];
