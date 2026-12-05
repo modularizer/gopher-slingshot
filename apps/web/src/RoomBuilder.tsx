@@ -163,9 +163,8 @@ function PlayerLimits({
   );
 }
 
-export function RoomBuilder({ base }: { base: string }): React.JSX.Element {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const title = useId();
+/** Every choice that makes up a room, with the address it produces and the buttons to open it. */
+function RoomBuilderFields({ base }: { base: string }): React.JSX.Element {
   const [game, setGame] = useState<Game>({
     origins: "me",
     targets: "world",
@@ -188,6 +187,112 @@ export function RoomBuilder({ base }: { base: string }): React.JSX.Element {
     setGame(next);
     setCopied(false);
   };
+  return (
+    <>
+      <ChoiceStrip
+        label="Launch from"
+        value={game.origins}
+        options={originSets.map(({ id, name }) => ({ id, label: name }))}
+        onChange={(origins) => {
+          change({ ...game, origins, targets: targetsFor(origins, game.targets) });
+        }}
+      />
+      {originHints[game.origins] && (
+        <p className="muted room-builder-hint">{originHints[game.origins]}</p>
+      )}
+      <div className="room-builder-pair">
+        <TargetPicker game={game} onGame={change} />
+        <RoundsPicker game={game} onGame={change} />
+      </div>
+      <ChoiceStrip
+        label="Compass"
+        value={game.compass ?? defaultCompassCode}
+        options={compassChoices}
+        onChange={(compass) => {
+          change({ ...game, compass });
+        }}
+      />
+      <ChoiceStrip
+        label="Who can join"
+        value={visibility}
+        options={visibilityChoices}
+        onChange={(next) => {
+          setVisibility(next);
+          setCopied(false);
+        }}
+      />
+      {isPublic && (
+        <PlayerLimits
+          players={players}
+          onPlayers={(next) => {
+            setPlayers(next);
+            setCopied(false);
+          }}
+        />
+      )}
+      <label className="room-destination">
+        <strong>Course seed (optional, hex)</strong>
+        <input
+          value={seedText}
+          maxLength={8}
+          inputMode="text"
+          autoComplete="off"
+          spellCheck={false}
+          aria-invalid={seedText.trim() !== "" && seed === undefined}
+          placeholder="1a2b3c4d"
+          onChange={(event) => {
+            setSeedText(event.target.value);
+            setCopied(false);
+          }}
+        />
+      </label>
+      {seedText.trim() !== "" && seed === undefined && (
+        <p className="muted room-builder-hint" role="status">
+          A seed is one to eight hex digits (0-9, a-f).
+        </p>
+      )}
+      <code className="room-builder-path">{path}</code>
+      <div className="calibration-actions">
+        <button
+          type="button"
+          onClick={() => {
+            location.assign(path);
+          }}
+        >
+          Create room
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => {
+            void navigator.clipboard.writeText(link).then(() => {
+              setCopied(true);
+            });
+          }}
+        >
+          {copied ? "Copied" : "Copy link"}
+        </button>
+        {!isPublic && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setCode(newCode());
+              setCopied(false);
+            }}
+          >
+            New code
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** "Build a room…": the builder in a dialog, for pages that have something else to show. */
+export function RoomBuilder({ base }: { base: string }): React.JSX.Element {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
   return (
     <>
       <button
@@ -217,103 +322,19 @@ export function RoomBuilder({ base }: { base: string }): React.JSX.Element {
             ×
           </button>
         </header>
-        <ChoiceStrip
-          label="Launch from"
-          value={game.origins}
-          options={originSets.map(({ id, name }) => ({ id, label: name }))}
-          onChange={(origins) => {
-            change({ ...game, origins, targets: targetsFor(origins, game.targets) });
-          }}
-        />
-        {originHints[game.origins] && (
-          <p className="muted room-builder-hint">{originHints[game.origins]}</p>
-        )}
-        <div className="room-builder-pair">
-          <TargetPicker game={game} onGame={change} />
-          <RoundsPicker game={game} onGame={change} />
-        </div>
-        <ChoiceStrip
-          label="Compass"
-          value={game.compass ?? defaultCompassCode}
-          options={compassChoices}
-          onChange={(compass) => {
-            change({ ...game, compass });
-          }}
-        />
-        <ChoiceStrip
-          label="Who can join"
-          value={visibility}
-          options={visibilityChoices}
-          onChange={(next) => {
-            setVisibility(next);
-            setCopied(false);
-          }}
-        />
-        {isPublic && (
-          <PlayerLimits
-            players={players}
-            onPlayers={(next) => {
-              setPlayers(next);
-              setCopied(false);
-            }}
-          />
-        )}
-        <label className="room-destination">
-          <strong>Course seed (optional, hex)</strong>
-          <input
-            value={seedText}
-            maxLength={8}
-            inputMode="text"
-            autoComplete="off"
-            spellCheck={false}
-            aria-invalid={seedText.trim() !== "" && seed === undefined}
-            placeholder="1a2b3c4d"
-            onChange={(event) => {
-              setSeedText(event.target.value);
-              setCopied(false);
-            }}
-          />
-        </label>
-        {seedText.trim() !== "" && seed === undefined && (
-          <p className="muted room-builder-hint" role="status">
-            A seed is one to eight hex digits (0-9, a-f).
-          </p>
-        )}
-        <code className="room-builder-path">{path}</code>
-        <div className="calibration-actions">
-          <button
-            type="button"
-            onClick={() => {
-              location.assign(path);
-            }}
-          >
-            Create room
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              void navigator.clipboard.writeText(link).then(() => {
-                setCopied(true);
-              });
-            }}
-          >
-            {copied ? "Copied" : "Copy link"}
-          </button>
-          {!isPublic && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => {
-                setCode(newCode());
-                setCopied(false);
-              }}
-            >
-              New code
-            </button>
-          )}
-        </div>
+        <RoomBuilderFields base={base} />
       </dialog>
     </>
+  );
+}
+
+/** The same builder laid out on the page itself, for pages whose whole purpose is to make a room. */
+export function RoomBuilderPanel({ base }: { base: string }): React.JSX.Element {
+  const title = useId();
+  return (
+    <section className="room-builder room-builder-panel" aria-labelledby={title}>
+      <h2 id={title}>Build a room</h2>
+      <RoomBuilderFields base={base} />
+    </section>
   );
 }

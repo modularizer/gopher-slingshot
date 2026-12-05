@@ -16,6 +16,7 @@ import { defaultGame, withDefaults, type Game } from "./games";
 import { parsePublicRoom, publicRoomId } from "./publicLobby";
 import { takeLaunch } from "./matchLaunch";
 import { PublicRooms } from "./PublicRooms";
+import { RoomBuilderPanel } from "./RoomBuilder";
 import { HomeButton } from "./HomeButton";
 import { DesktopCorners } from "./DesktopCorners";
 import "./styles.css";
@@ -145,9 +146,12 @@ function App(): React.JSX.Element {
   if (route.screen === "invalid")
     return (
       <main>
-        <h1>Invalid room link</h1>
-        <p>Use 1–40 letters, digits, or hyphens, starting with a letter or number.</p>
-        <a href={base}>Create a new room</a>
+        <h1>That room link isn’t valid</h1>
+        <p className="muted">
+          Room codes are 1–40 letters, digits or hyphens, starting with a letter or number. Set up a
+          room here instead.
+        </p>
+        <RoomBuilderPanel base={base} />
       </main>
     );
   return <PublicRooms base={base} />;

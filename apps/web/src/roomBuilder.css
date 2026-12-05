@@ -1,7 +1,11 @@
 /* The "Build a room" dialog. */
-.room-builder[open] {
+.room-builder[open],
+.room-builder-panel {
   display: grid;
   gap: 0.7rem;
+}
+.room-builder-panel {
+  max-width: 32rem;
 }
 .room-builder-field {
   display: grid;
