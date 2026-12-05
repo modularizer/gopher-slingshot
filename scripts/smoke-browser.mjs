@@ -128,7 +128,7 @@ try {
     const literal = JSON.stringify(label);
     const expression = `(() => {
       const button = [...document.querySelectorAll("button")].find(
-        (candidate) => candidate.textContent?.trim() === ${literal});
+        (candidate) => candidate.textContent?.trim().startsWith(${literal}));
       if (!button) return false;
       button.click();
       return true;
@@ -140,20 +140,14 @@ try {
     'Boolean(document.querySelector("select, input[type=range], [role=slider]"))';
   const hasStage = (selector) =>
     `Boolean(document.querySelector(${JSON.stringify(selector + ' [data-scene="ready"]')}))`;
+  // A button matches by its start: fire buttons carry the distance ("Launch7,020 mi") and the
+  // advance buttons a countdown ("Next round15s").
   const hasButton = (label) =>
-    `[...document.querySelectorAll("button")].some(button => button.textContent?.trim() === ${JSON.stringify(label)})`;
+    `[...document.querySelectorAll("button")].some(button => button.textContent?.trim().startsWith(${JSON.stringify(label)}))`;
+  const reviewPhase = (phase) =>
+    `Boolean(document.querySelector('[data-review-phase="${phase}"]'))`;
   async function checkControls(read = evaluate) {
     if (await read(hasDropdownOrSlider)) throw new Error("Found a dropdown or slider in the game");
-  }
-  async function pickUnitedStates() {
-    const picked = await evaluate(`(() => {
-      document.querySelector(".settings-button").click();
-      const label = [...document.querySelectorAll(".choice-strip label")]
-        .find((item) => item.textContent === "United States");
-      label?.click();
-      return Boolean(label);
-    })()`);
-    if (!picked) throw new Error("United States choice not found");
   }
   async function drag(send, x, y, dy) {
     await send("Input.dispatchMouseEvent", {
@@ -164,13 +158,17 @@ try {
       buttons: 1,
       clickCount: 1,
     });
-    await send("Input.dispatchMouseEvent", {
-      type: "mouseMoved",
-      x,
-      y: y + dy,
-      button: "left",
-      buttons: 1,
-    });
+    // A pull is a gradual drag, not a jump: the gesture reads the pointer's path.
+    for (let step = 1; step <= 8; step++) {
+      await send("Input.dispatchMouseEvent", {
+        type: "mouseMoved",
+        x,
+        y: y + (dy * step) / 8,
+        button: "left",
+        buttons: 1,
+      });
+      await delay(40);
+    }
     await send("Input.dispatchMouseEvent", {
       type: "mouseReleased",
       x,
@@ -219,46 +217,46 @@ try {
     deviceScaleFactor: 1,
     mobile: false,
   });
+  // An old /solo link opens a fresh room of one, which waits in its lobby for "Start game".
   await command("Page.navigate", { url: base + "/solo" });
-  await waitFor('document.body?.innerText.includes("New solo game")');
-  await checkControls();
-  await pickUnitedStates();
+  await waitFor(hasButton("Start game"));
   await click("Start game");
   const scenery = ["street", "forest", "empire", "summit"];
   for (let round = 1; round <= 5; round++) {
     await waitFor(
       `document.querySelector(".round-aim-target")?.innerText.includes("Round ${round}/5")`,
     );
-    await loadShot({ dig: round > 1, aimDown: round === 2 });
+    // Round 2 digs through the Earth; every other round flies.
+    const dig = round === 2;
+    await loadShot({ dig, aimDown: dig });
     await waitFor(
       `Boolean(document.querySelector('.aim-scene [data-scenery="${scenery[(round - 1) % scenery.length]}"]'))`,
     );
-    await click(round === 1 ? "Launch" : "Dig");
+    await click(dig ? "Dig" : "Launch");
     await waitFor(hasButton("Skip to results"));
-    if (await evaluate('Boolean(document.querySelector(".shot-result"))'))
-      throw new Error("Score spoiled before the replay or skip");
+    await waitFor(reviewPhase("replay"));
+    if (await evaluate(reviewPhase("scores")))
+      throw new Error("Scores shown before the replay or skip");
     if (round <= 2) {
       await waitFor(hasStage(".launch-preview"));
-      const mode = round === 1 ? "flight" : "tunnel";
+      const mode = dig ? "tunnel" : "flight";
       await waitFor(`Boolean(document.querySelector('.launch-preview [data-mode="${mode}"]'))`);
     }
     await click("Skip to results");
     await waitFor('!document.querySelector(".launch-preview canvas")');
-    if (round === 1) {
-      await click("Show coordinate map");
-      await waitFor('Boolean(document.querySelector("[aria-label^=World]"))');
-      await click("Show 3D globe");
-      await click("Watch replay");
-      await waitFor(hasStage(".launch-preview"));
-    }
+    // The globe reveal can be skipped on to the standings.
+    await waitFor(hasButton("Skip to standings") + " || " + reviewPhase("scores"));
+    if (await evaluate(hasButton("Skip to standings"))) await click("Skip to standings");
+    await waitFor(reviewPhase("scores"));
     await checkControls();
+    // Each advance button counts down and then moves the room on by itself.
     await click(round === 5 ? "Finish game" : "Next round");
   }
-  await waitFor('document.body?.innerText.includes("Game complete")');
+  await waitFor('document.body?.innerText.includes("Final standings")');
   const saved = await evaluate(
-    'JSON.parse(localStorage.getItem("gopher-game-results-v2") ?? "[]").length',
+    `Object.keys(sessionStorage).some((key) => key.startsWith("gopher-room-log-v1:"))`,
   );
-  if (saved < 1) throw new Error("Game history was not persisted");
+  if (!saved) throw new Error("The room was not persisted for a reload");
   console.log("Five solo rounds complete with tunnel release replay");
   await waitFor("Boolean(navigator.serviceWorker?.controller)");
   const cache = await evaluate(
@@ -273,9 +271,9 @@ try {
     downloadThroughput: 0,
     uploadThroughput: 0,
   });
-  await command("Page.reload", { ignoreCache: false });
-  await waitFor('document.body?.innerText.includes("New solo game")');
-  await pickUnitedStates();
+  // The finished room would reopen on its results, so go to a new solo room instead.
+  await command("Page.navigate", { url: base + "/solo" });
+  await waitFor(hasButton("Start game"));
   await click("Start game");
   await loadShot();
   await click("Launch");

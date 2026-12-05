@@ -197,7 +197,9 @@ through a jump, a twist, and a roll. Each costume blinks on its own schedule.
 Tap the clockwork attendant or its **SPIN** lever to start a full turn and land
 on a different available costume. With keyboard focus on the turntable, press
 **R** to pull the lever. Reduced motion chooses immediately without the full
-turn. The checkmark locks the spotlighted costume. Without a lock, the
+turn. Scroll, pinch, or press **+** / **-** to zoom the stage, pan with
+shift-drag, right-drag, or two fingers, and double-click or press **0** to
+reset the view. The checkmark locks the spotlighted costume. Without a lock, the
 room uses the last available costume you brought into the spotlight. If it is
 taken, the room uses your next available preference. Returning to the room
 restores your lock if available; new rooms prioritize your recently played

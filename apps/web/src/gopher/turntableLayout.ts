@@ -1,7 +1,8 @@
 /** Project the full costume roster onto a five-seat front arc on small screens. */
-import type { Group } from "three";
+import { Matrix4, type Group } from "three";
 import { turntableRadius, type buildTurntable } from "./turntableArt";
 import { compactSeatOffset, compactWardrobeQuery } from "./turntableMotion";
+import { idleView, type TurntableViewState } from "./turntableView";
 
 const compactRadius = 2.6;
 const compactStep = 0.425;
@@ -10,6 +11,16 @@ const twoPi = 2 * Math.PI;
 export function turntableLayout(art: ReturnType<typeof buildTurntable>, operator: Group) {
   const media = matchMedia(compactWardrobeQuery);
   const { camera, deck, slots, table } = art;
+  let view: TurntableViewState = idleView;
+
+  /** Zoom and pan are applied after the projection so hit tests see the same picture. */
+  function applyView(): void {
+    camera.updateProjectionMatrix();
+    camera.projectionMatrix.premultiply(
+      new Matrix4().set(view.zoom, 0, 0, view.x, 0, view.zoom, 0, view.y, 0, 0, 1, 0, 0, 0, 0, 1),
+    );
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  }
 
   function placeDesktop(): void {
     deck.scale.set(1, 1, 1);
@@ -54,7 +65,11 @@ export function turntableLayout(art: ReturnType<typeof buildTurntable>, operator
         Math.max(Math.tan((39 * Math.PI) / 360), (compact ? 0.52 : 0.61) / camera.aspect),
       );
       camera.fov = (half * 360) / Math.PI;
-      camera.updateProjectionMatrix();
+      applyView();
+    },
+    setView: (next: TurntableViewState): void => {
+      view = next;
+      applyView();
     },
     place(position: number): void {
       if (media.matches) placeCompact(position);

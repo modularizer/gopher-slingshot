@@ -59,5 +59,7 @@ describe("distance-directed launch", () => {
     expect(plan?.meters).toBeLessThanOrEqual(goal);
     expect(goal - (plan?.meters ?? 0)).toBeLessThanOrEqual(goal * 0.003);
     expect(plan?.meters).toBeGreaterThan(20_003_931);
-  });
+    // A full-range power search over every angle: about 3 s here, well over 5 s on a shared CI
+    // runner. The app runs it in a worker, so the time is the test's, not the player's.
+  }, 30_000);
 });

@@ -27,6 +27,7 @@ import {
 } from "./turntableMotion";
 import { connectTurntablePointer } from "./turntablePointer";
 import { turntableStarter } from "./turntableStarter";
+import { createViewControl } from "./turntableViewControl";
 
 type Preview = "loading" | "ready" | "unavailable";
 export interface TurntableView {
@@ -35,6 +36,8 @@ export interface TurntableView {
   operate(): void;
   setClaims(names: ReadonlyMap<string, string> | undefined): void;
   trick(): void;
+  zoomBy(factor: number): void;
+  resetView(): void;
   dispose(): void;
 }
 
@@ -181,9 +184,7 @@ export function mountTurntable(
     repaint();
   }
 
-  function hitsOperator(x: number, y: number): boolean {
-    return operator.hit(art.camera, canvas, x, y);
-  }
+  const hitsOperator = (x: number, y: number): boolean => operator.hit(art.camera, canvas, x, y);
 
   const hoverLever = (event: PointerEvent): void => {
     const lever = hitsOperator(event.clientX, event.clientY);
@@ -193,7 +194,10 @@ export function mountTurntable(
   };
   canvas.addEventListener("pointermove", hoverLever);
 
+  const zoomView = createViewControl(canvas, layout.setView, repaint);
+
   const clearPointer = connectTurntablePointer(canvas, count, {
+    ...zoomView,
     angle: () => position,
     preview(value) {
       spin = undefined;
@@ -296,8 +300,7 @@ export function mountTurntable(
   function updateSeats(moving: boolean): void {
     if (dirty || moving || moving !== wasMoving) {
       layout.place(position);
-      const countText = String(art.slots.filter((slot) => slot.visible).length);
-      if (canvas.dataset.seats !== countText) canvas.dataset.seats = countText;
+      canvas.dataset.seats = String(art.slots.filter((slot) => slot.visible).length);
       showVisibleSeats(moving);
       const previewIndex = starter.place(art.slots, cast.ready(requested));
       const shadow = previewIndex === undefined ? undefined : art.shadows[previewIndex];
@@ -372,6 +375,8 @@ export function mountTurntable(
       if (names) plaques.setNames(names);
       repaint();
     },
+    zoomBy: zoomView.zoomBy,
+    resetView: zoomView.reset,
     trick() {
       cast.trick(requested);
       repaint();

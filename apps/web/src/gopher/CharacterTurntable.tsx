@@ -4,6 +4,8 @@ import { costumes } from "./costumes";
 import { urlCostume, writeUrlCostume } from "./costumeUrl";
 import { WardrobeCheckmark, WardrobeName, WardrobeOwner } from "./WardrobeCaption";
 import { randomStop, wrapStop } from "./turntableMotion";
+import type { TurntableView } from "./turntableScene";
+import { zoomKeyFactor } from "./turntableView";
 import { useWardrobeStage } from "./useWardrobeStage";
 import { WardrobeStageFrame } from "./WardrobeStageFrame";
 
@@ -78,6 +80,19 @@ function startStop(
 ): number {
   const linked = modal ? -1 : costumes.findIndex(({ id }) => id === urlCostume());
   return linked >= 0 ? linked : initialStop(value, claims, allowShared, preferred);
+}
+
+/** Plus, minus, and zero move the camera; returns whether the key was one of them. */
+function zoomStage(
+  event: KeyboardEvent<HTMLCanvasElement>,
+  stage: TurntableView | undefined,
+): boolean {
+  const zoom = zoomKeyFactor(event.key);
+  if (zoom === undefined) return false;
+  event.preventDefault();
+  if (zoom === "reset") stage?.resetView();
+  else stage?.zoomBy(zoom);
+  return true;
 }
 
 function shuffleIndex(
@@ -240,6 +255,7 @@ export default function CharacterTurntable({
       else view.current?.operate();
       return;
     }
+    if (zoomStage(event, view.current)) return;
     const next = keyStop(event.key, index, count);
     if (next === undefined) return;
     event.preventDefault();
@@ -259,8 +275,10 @@ export default function CharacterTurntable({
         Choose your character
       </h2>
       <p id={help} className="wardrobe-sr-only">
-        Drag or use the arrow keys to spin. Tap a figure to bring it forward. The checkmark locks
-        your highlighted costume. Use Space for a trick or R to pull the spin lever.
+        Drag or use the arrow keys to spin. Tap a figure to bring it forward. Scroll, pinch, or
+        press plus and minus to zoom; shift-drag or drag with two fingers to pan; double-click or
+        press 0 to reset the view. The checkmark locks your highlighted costume. Use Space for a
+        trick or R to pull the spin lever.
       </p>
       <WardrobeStageFrame
         preview={preview}
