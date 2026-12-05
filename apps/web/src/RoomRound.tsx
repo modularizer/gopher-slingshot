@@ -1,5 +1,5 @@
 /** Casual multiplayer shot controls, early reveal and visual result summary. */
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import type { AimCalibrator } from "./aimCalibrator";
 import type { Place } from "./locations";
 import type { RoomPlayer, RoomState } from "./room";
@@ -35,6 +35,7 @@ export interface RoomRoundProps {
   phoneManual: boolean;
   /** The round starts from this player's own position, so the camera may show behind it. */
   ownLocation: boolean;
+  personalOrigin?: string | undefined;
   onReveal: () => void;
   onNextRound: () => void;
   onReviewReady: (ready: boolean) => void;
@@ -42,6 +43,7 @@ export interface RoomRoundProps {
 export function RoomRound(props: RoomRoundProps): React.JSX.Element {
   const { state } = props;
   const aiming = state.phase === "aim";
+  const [reviewedRound, setReviewedRound] = useState<number>();
   const expired = useTurnExpired(aiming ? state.turnEndsAt : null);
   const showSummary = showRoundSummary(props, aiming, expired);
   return (
@@ -58,10 +60,17 @@ export function RoomRound(props: RoomRoundProps): React.JSX.Element {
         </p>
       )}
       {expired && <p role="status">Time’s up. Unfired shots score zero.</p>}
-      {!expired && <RoomAimControls {...props} />}
+      <RoomAimControls {...props} expired={expired} reviewSettled={reviewedRound === state.round} />
       {!aiming && props.showResults && (
         <Suspense fallback={<p role="status">Opening round results…</p>}>
-          <RoomResults key={state.round} {...props} />
+          <RoomResults
+            key={state.round}
+            {...props}
+            onReviewReady={(ready) => {
+              setReviewedRound(ready ? state.round : undefined);
+              props.onReviewReady(ready);
+            }}
+          />
         </Suspense>
       )}
     </>

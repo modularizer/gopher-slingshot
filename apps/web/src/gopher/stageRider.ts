@@ -1,0 +1,109 @@
+/** Own the lightweight launch rider and swap it in place once detail is ready. */
+import type { Group } from "three";
+import { backgroundAssetPolicy } from "../backgroundAssetPolicy";
+import { loadGopher, loadStageGopher, loadStarterGopher, type GopherModel } from "./gopherModel";
+import type { StageInput, StageView } from "./gopherStage";
+
+interface Options {
+  initial: Pick<StageInput, "costume" | "presentation">;
+  view: Pick<StageView, "asset"> | undefined;
+  props: Group;
+  canvas: Pick<HTMLCanvasElement, "dataset">;
+  scenery: Promise<unknown>;
+  wake: () => void;
+  unavailable: () => void;
+}
+
+/** Aim does not wait for scenery or high detail. Authored replay/studio animations still do. */
+export function stageRider({ initial, view, props, canvas, scenery, wake, unavailable }: Options) {
+  const progressive = !view && !initial.presentation;
+  let active: GopherModel | undefined;
+  let pending: GopherModel | undefined;
+  let disposed = false;
+  let upgrading = false;
+  let tier: "starter" | "detailed" = progressive ? "starter" : "detailed";
+
+  function mount(next: GopherModel): void {
+    if (active) {
+      next.root.position.copy(active.root.position);
+      next.root.quaternion.copy(active.root.quaternion);
+      next.root.scale.copy(active.root.scale);
+      active.root.removeFromParent();
+      active.dispose();
+    }
+    active = next;
+    props.add(next.root);
+    canvas.dataset.riderTier = tier;
+  }
+
+  function receive(model: GopherModel): void {
+    if (disposed) model.dispose();
+    else {
+      mount(model);
+      wake();
+    }
+  }
+
+  const start = progressive
+    ? loadStarterGopher(initial.costume).catch((error: unknown) => {
+        if (initial.costume === "classic") throw error;
+        return loadStarterGopher("classic");
+      })
+    : Promise.all([loadStageGopher(initial.costume, view?.asset), scenery]).then(
+        ([model]) => model,
+      );
+  void start.then(receive).catch((error: unknown) => {
+    if (disposed) return;
+    console.warn("3D scene unavailable", error);
+    unavailable();
+  });
+
+  function canUpgrade(): boolean {
+    return progressive && !upgrading && !disposed && !document.hidden && canUpgradeRider();
+  }
+
+  return {
+    current(holding = true): GopherModel | undefined {
+      if (pending && !holding) {
+        tier = "detailed";
+        mount(pending);
+        pending = undefined;
+      }
+      return active;
+    },
+    afterPaint(holding: boolean): void {
+      if (holding || !canUpgrade()) return;
+      upgrading = true;
+      void loadGopher(initial.costume)
+        .then((model) => {
+          if (disposed) model.dispose();
+          else {
+            pending = model;
+            wake();
+          }
+        })
+        .catch((error: unknown) => {
+          if (!disposed) console.debug("Keeping the launch starter rig.", error);
+        });
+    },
+    dispose(): void {
+      disposed = true;
+      pending?.dispose();
+      pending = undefined;
+      active?.root.removeFromParent();
+      active?.dispose();
+      active = undefined;
+      delete canvas.dataset.riderTier;
+    },
+  };
+}
+
+function canUpgradeRider(): boolean {
+  const hints: Navigator & { deviceMemory?: number } = navigator;
+  return (
+    hints.onLine &&
+    hints.hardwareConcurrency >= 4 &&
+    (hints.deviceMemory ?? 4) >= 4 &&
+    backgroundAssetPolicy() === "full"
+  );
+}

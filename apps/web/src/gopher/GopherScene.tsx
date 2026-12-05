@@ -126,13 +126,23 @@ function useStageInvalidation(
   canvas: RefObject<HTMLCanvasElement | null>,
   props: GopherSceneProps,
 ): () => void {
-  const { power, elevation, holding, worldHeading, manualAim, compass, aimArc, cameraStream } =
-    props;
+  const {
+    power,
+    elevation,
+    holding,
+    worldHeading,
+    manualAim,
+    compass,
+    aimArc,
+    cameraStream,
+    preparing,
+  } = props;
   function invalidate(): void {
     canvas.current?.dispatchEvent(new Event(stageInvalidateEvent));
   }
   useEffect(invalidate, [
     power,
+    preparing,
     elevation,
     holding,
     worldHeading,

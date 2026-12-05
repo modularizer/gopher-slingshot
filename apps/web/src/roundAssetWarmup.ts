@@ -1,6 +1,5 @@
 /** Warm only launch assets, in reusable loader caches, without playing or looking up a landing. */
 import { gameStageAsset } from "./gopher/stageAssets";
-import { compactWardrobeQuery } from "./gopher/turntableMotion";
 import { resolveOrigin } from "./launchOrigins";
 import { localStagePhoto, photoPoint, stagePhotoBytes } from "./mapillaryPhotos";
 import { photoNorthU } from "./panoramaNorth";
@@ -64,8 +63,6 @@ export async function warmRoundAssets(
 }
 
 async function warmCostume(outfit: string, signal: AbortSignal): Promise<void> {
-  // The full body is 14 MB. It is never a speculative transfer for a compact device.
-  if (matchMedia(compactWardrobeQuery).matches) return;
-  const { warmGopherAssets } = await import("./gopher/gopherModel");
-  if (!signal.aborted) await warmGopherAssets(outfit);
+  const { warmStarterGopher } = await import("./gopher/gopherModel");
+  if (!signal.aborted) await warmStarterGopher(outfit);
 }

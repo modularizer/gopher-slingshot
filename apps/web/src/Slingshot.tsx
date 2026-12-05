@@ -31,6 +31,7 @@ interface Props {
   /** Surface distance to the target; hides slingshots far too short or long for it. */
   targetMeters?: number | undefined;
   disabled?: boolean;
+  preparing?: boolean | undefined;
   pullLabel?: string | undefined;
   aimArc?: AimTrajectory | undefined;
   /** Drag-on-the-pedestal heading trim; takes the press before the sling gesture does. */
@@ -91,6 +92,7 @@ function stageInteraction(
 
 export function Slingshot({
   launcherId,
+  preparing,
   costumeId,
   sceneryId: scenery,
   origin,
@@ -270,6 +272,7 @@ export function Slingshot({
           <GopherScene
             key={launcherId + ":" + costume + ":" + scenery}
             scenery={scenery}
+            preparing={preparing}
             origin={origin}
             launcher={launcherId}
             elevation={elevation}

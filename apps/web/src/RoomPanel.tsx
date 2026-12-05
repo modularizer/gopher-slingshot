@@ -167,6 +167,7 @@ export function RoomPanel(props: Props): React.JSX.Element {
               motionTracking={props.motionTracking}
               motionMessage={props.motionMessage}
               calibrator={props.calibrator}
+              personalOrigin={props.personalOrigin}
               ownLocation={ownsLocation(view.origin.id, props.personalOrigin)}
               showResults={view.showResults}
               onLauncher={props.onLauncher}

@@ -478,6 +478,13 @@ main:has(.round-aim) > [role="status"] {
   isolation: isolate;
 }
 
+.round-aim[data-preparing] {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .round-aim .slingshot-control,
 .round-aim .aim-scene {
   position: absolute;

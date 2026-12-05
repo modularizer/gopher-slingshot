@@ -2,11 +2,9 @@
 import type { Group } from "three";
 import { costumes } from "./costumes";
 import { loadGopher, type GopherModel } from "./gopherModel";
-import { gameStageAsset } from "./stageAssets";
+import { starterStageAsset } from "./stageAssets";
 import { podiumHeight } from "./turntableArt";
 import { shouldDeferWardrobeDetail, starterWaitMs, wardrobeTransfer } from "./wardrobeLoadPolicy";
-const starterAsset = (path: string) =>
-  gameStageAsset(path.replace(/^gopher\//, "wardrobe-starter/"));
 
 export function turntableStarter(
   enabled: boolean,
@@ -66,15 +64,11 @@ export function turntableStarter(
     const started = performance.now();
     const paths: string[] = [];
     try {
-      const gopher = await loadGopher(
-        costume.id,
-        (path) => {
-          const url = starterAsset(path);
-          paths.push(url);
-          return url;
-        },
-        true,
-      );
+      const gopher = await loadGopher(costume.id, (path) => {
+        const url = starterStageAsset(path);
+        paths.push(url);
+        return url;
+      });
       if (stale(index)) {
         gopher.dispose();
         return;

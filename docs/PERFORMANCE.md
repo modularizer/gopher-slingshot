@@ -16,14 +16,28 @@ and measured staging time can keep the picker lightweight.
 
 The round queue warms the known first-round scenery before later rounds,
 pauses for wardrobe input and hidden tabs, and never runs during aim. On 3G it
-only warms the first round. Low-bandwidth or compact profiles do not prefetch
-the full-detail Classic model. That model is still used on the launch and
-replay screens.
+only warms the first round. The lobby warms the small starter rig, not the
+full-detail Classic body.
+
+The first aiming frame reuses the lobby's parsed starter body and costume
+when present. It doesn't wait for the full rig or for imagery to settle.
+On a fast connection the full rig starts loading after that frame and swaps
+into the same stage after an active drag ends, without resetting the shot.
+Replay continues to use the full authored animations when available.
 
 A high-density compact screen is capped at 1.25 device pixels per CSS pixel
 for the main aim view, with a smaller independent GPU buffer for the inset. The
 quality budget falls under sustained frame pressure. Idle and offscreen views
 stop drawing until motion, animation or an explicit update needs a new frame.
+
+Between rounds there is no document navigation. After the current review
+settles, capable desktop devices keep one prepared, inert canvas for the next
+committed origin, launcher and costume. It paints on demand, does not run an
+idle animation loop, and only begins a full-detail upgrade once visible. The
+same canvas becomes interactive on round advance. Compact, low-memory, and
+slow-link devices warm asset bytes instead of allocating a second canvas.
+The first round warms shared assets in the lobby; its exact target and
+launcher are not committed until the match starts.
 
 ## Reproduce the cold-room benchmark
 
@@ -57,12 +71,24 @@ and start the round as soon as the 3D lobby appears.
 | Start click → first 3D aim view |  6.54 s |  6.64 s |
 | Room link → first 3D aim view   | 10.68 s | 11.10 s |
 
-The fast lobby does not make round one faster. The first launch still has to
-load the full-detail Classic body (about 14 MB); the new wardrobe never pulls
-that body ahead of a compact player's first round. Offline, if the full mesh
-isn't cached, the launch scene can use the installed starter rig instead.
+These are the original staged-lobby results, before starter-first aim. That
+pass didn't materially speed up round one because aiming still waited for the
+full-detail Classic body (about 14 MB). In starter-first aim a test can hold
+that asset's response and confirm that a shot can still be submitted. Offline,
+the installed starter rig remains usable without a full-model download.
 
 In a separate Chromium rendering check at 3× device density the inset used
 a 160×107 GPU buffer for its 195×130 CSS area, with no multisampling.
 The settled view drew no frames during an 800 ms sample and redrew when it
 returned onscreen.
+
+### Starter-first aim follow-up
+
+With the same emulated mobile profile and three cold visits, the median
+**Start → usable aim** fell from 6.64 s to 1.98 s. **Room link → usable aim**
+fell from 11.10 s to 6.19 s. The controlled request test held the full Classic
+response: the installed starter rig was used without another download and a
+shot could be pulled back and submitted before the full response arrived.
+On a capable desktop Chromium profile, round two displayed the same canvas
+that had rendered its hidden preview; the document navigation count stayed
+at one.

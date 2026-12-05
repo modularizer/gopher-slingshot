@@ -22,7 +22,7 @@ import { disposeGopherSkeletons, disposeGopherSource } from "./gopherModelResour
 import { gopherSulk } from "./gopherSulk";
 import { createSeatSupport } from "./gopherSeatSupport";
 
-import { gameStageAsset, type StageAsset } from "./stageAssets";
+import { gameStageAsset, starterStageAsset, type StageAsset } from "./stageAssets";
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const assets = gopherAssetPool((url) => loader.loadAsync(url), disposeGopherSource, 8);
 function isSkinned(node: Object3D): node is SkinnedMesh {
@@ -236,8 +236,9 @@ function gopherAssets(costume: string, asset: StageAsset, keep: boolean) {
   };
 }
 
-export async function warmGopherAssets(costume: string): Promise<void> {
-  const selection = gopherAssets(costume, gameStageAsset, true);
+/** Keep only the small, shared first-frame rig ready for launch. */
+export async function warmStarterGopher(costume: string): Promise<void> {
+  const selection = gopherAssets(costume, starterStageAsset, true);
   try {
     await selection.value;
   } finally {
@@ -306,15 +307,17 @@ export async function loadStageGopher(
     return await loadGopher(costume, viewAsset);
   } catch (error) {
     if (viewAsset || navigator.onLine) throw error;
-    const starter = await loadGopher("classic", (path) =>
-      gameStageAsset(path.replace(/^gopher\//, "wardrobe-starter/")),
-    );
-    // The starter includes Idle and Blink, not the full rig's action clips.
-    return {
-      ...starter,
-      pose(_clip, progress, _from, blink, saddle) {
-        starter.pose("Idle", progress, undefined, blink, saddle);
-      },
-    };
+    return loadStarterGopher("classic");
   }
+}
+
+/** Seat and blink the light rig; full action clips only exist on the detailed rig. */
+export async function loadStarterGopher(costume: string): Promise<GopherModel> {
+  const starter = await loadGopher(costume, starterStageAsset);
+  return {
+    ...starter,
+    pose(clip, progress, _from, blink, saddle) {
+      starter.pose("Idle", clip === "Idle" ? progress : 0, undefined, blink, saddle);
+    },
+  };
 }

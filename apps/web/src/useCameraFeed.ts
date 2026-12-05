@@ -15,6 +15,7 @@ export function useCameraFeed(enabled: boolean): MediaStream | undefined {
 export function useCameraAttempt(enabled: boolean): {
   stream: MediaStream | undefined;
   failed: boolean;
+  available: boolean;
 } {
   const camera = useContext(LobbyCameraContext);
   const stream = enabled ? camera?.stream : undefined;
@@ -22,5 +23,5 @@ export function useCameraAttempt(enabled: boolean): {
     if (!camera?.stream || !enabled) return;
     return camera.acquire();
   }, [camera, enabled]);
-  return { stream, failed: enabled && !stream };
+  return { stream, failed: enabled && !stream, available: Boolean(camera?.stream) };
 }

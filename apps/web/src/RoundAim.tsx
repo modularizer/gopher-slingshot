@@ -24,6 +24,8 @@ export interface RoundAimProps {
   origin: Place;
   target: Place;
   round: number;
+  /** Prepared with the real next setup, but not visible or interactive yet. */
+  preparing?: boolean | undefined;
   rounds: number;
   launcherId: string;
   costumeId: string | undefined;
@@ -68,7 +70,8 @@ function RoundAimActions({
   digging: boolean;
   load: { power: number; needsLoad: boolean };
   onAim: (heading: number, elevation: number) => void;
-}): React.JSX.Element {
+}): React.JSX.Element | null {
+  if (props.preparing) return null;
   return (
     <div className="round-aim-actions">
       <AimCompass heading={props.heading} elevation={props.elevation} compactMotion onAim={onAim} />
@@ -137,10 +140,11 @@ function useAutoLauncher(props: RoundAimProps, targetMeters: number): string {
   const best = bestLauncherFor(targetMeters).id;
   const settled = useRef(false);
   useEffect(() => {
+    if (props.preparing) return;
     if (best !== chosen.current) choose.current(best);
     settled.current = true;
-  }, [best, props.round]);
-  return settled.current ? props.launcherId : best;
+  }, [best, props.round, props.preparing]);
+  return settled.current && !props.preparing ? props.launcherId : best;
 }
 
 function compassFor(
@@ -232,10 +236,12 @@ function wantsCamera(props: RoundAimProps): boolean {
 function useRestWhileCalibrating(props: RoundAimProps) {
   const [calibrating, setCalibrating] = useState(false);
   const wanted = wantsCamera(props);
-  const { stream: cameraStream, failed } = useCameraAttempt(wanted && !calibrating);
+  const { stream: cameraStream, available } = useCameraAttempt(
+    wanted && !calibrating && !props.preparing,
+  );
   const rest = calibrating ? { "data-calibrating": "" } : {};
   // The feed fills the screen, so the stage skips its scenery rather than load what is hidden.
-  return { rest, setCalibrating, cameraStream, cameraBacked: wanted && !failed };
+  return { rest, setCalibrating, cameraStream, cameraBacked: wanted && available };
 }
 
 function useHeadingTrim(raw: RoundAimProps, compassMode: CompassMode) {
@@ -279,26 +285,23 @@ export function RoundAim(raw: RoundAimProps): React.JSX.Element {
   const distance = displayRange(landing?.meters ?? meters);
   const screen = useRef<HTMLElement>(null);
   useEffect(() => {
-    screen.current?.scrollIntoView({ block: "start" });
-  }, [props.round]);
+    if (!props.preparing) screen.current?.scrollIntoView({ block: "start" });
+  }, [props.round, props.preparing]);
   const aim = (heading: number, elevation: number): void => {
     props.onHeading(heading);
     props.onElevation(elevation);
   };
   const status = props.planningMessage || motionError(props.motionMessage);
   return (
-    <section className="round-aim" aria-label="Aim the shot" ref={screen} {...rest}>
-      <header className="round-aim-target">
-        <p>
-          From {props.origin.name}
-          {props.origin.locale && <small className="place-locale"> · {props.origin.locale}</small>}
-        </p>
-        <h2>{props.target.name}</h2>
-        {props.target.locale && <p className="place-locale">{props.target.locale}</p>}
-        <span>
-          Round {props.round + 1}/{props.rounds}
-        </span>
-      </header>
+    <section
+      className="round-aim"
+      aria-label="Aim the shot"
+      ref={screen}
+      {...rest}
+      inert={props.preparing}
+      data-preparing={props.preparing || undefined}
+    >
+      <AimTarget {...props} />
       <Slingshot
         launcherId={launcherId}
         costumeId={props.costumeId}
@@ -308,13 +311,11 @@ export function RoundAim(raw: RoundAimProps): React.JSX.Element {
         power={load.power}
         pullLabel={distance}
         aimArc={aimArc}
-        disabled={props.planning}
-        manualDirection={
-          props.motionTracking ? undefined : { heading: props.heading, elevation: props.elevation }
-        }
+        disabled={props.planning || props.preparing === true}
+        preparing={props.preparing}
+        {...launchOrientation(props)}
         nudge={nudge}
         compass={compassFor(props, compassMode, landing, pending)}
-        worldHeading={props.motionTracking ? props.heading : undefined}
         cameraStream={cameraStream}
         cameraBacked={cameraBacked}
         onAim={aim}
@@ -346,4 +347,25 @@ export function RoundAim(raw: RoundAimProps): React.JSX.Element {
       )}
     </section>
   );
+}
+
+function AimTarget(props: RoundAimProps): React.JSX.Element | null {
+  if (props.preparing) return null;
+  return (
+    <header className="round-aim-target">
+      <p>
+        From {props.origin.name}
+        {props.origin.locale && <small className="place-locale"> · {props.origin.locale}</small>}
+      </p>
+      <h2>{props.target.name}</h2>
+      {props.target.locale && <p className="place-locale">{props.target.locale}</p>}
+      <span>
+        Round {props.round + 1}/{props.rounds}
+      </span>
+    </header>
+  );
+}
+
+function launchOrientation({ motionTracking, heading, elevation }: RoundAimProps) {
+  return motionTracking ? { worldHeading: heading } : { manualDirection: { heading, elevation } };
 }

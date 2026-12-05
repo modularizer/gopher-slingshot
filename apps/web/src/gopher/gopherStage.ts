@@ -26,7 +26,8 @@ import { launchCue } from "./launcherMotion";
 import { createLauncher } from "./launcherArt";
 import type { LaunchPresentation } from "./launchPresentation";
 import { createSeatChoreography } from "./gopherStageSeat";
-import { loadStageGopher, type GopherModel } from "./gopherModel";
+import type { GopherModel } from "./gopherModel";
+import { stageRider } from "./stageRider";
 import type { LaunchSceneId } from "./launchScenes";
 import { createReplayArrivalPhoto, type ReplayPhotoCredit } from "./replayArrivalPhoto";
 import type { StagePhotoRequest } from "./photoGround";
@@ -46,6 +47,7 @@ export interface StageInput {
   power: number;
   elevation: number;
   holding: boolean;
+  preparing?: boolean | undefined;
   presentation: LaunchPresentation | undefined;
   reducedMotion: boolean;
   launchViewing?: LaunchViewing | undefined;
@@ -114,11 +116,6 @@ export function mountStage(
   const follow = new Vector3();
   const seatMotion = createSeatChoreography(launcher);
   props.add(launcher.root);
-  let gopher: GopherModel | undefined;
-  const orbit = view?.connect(camera, canvas, () => ({
-    pouch: launcher.seat,
-    rider: gopher?.root.position,
-  }));
   let canceled = false,
     elapsed = 0;
   let last = -Infinity,
@@ -315,17 +312,20 @@ export function mountStage(
     }
   }
   function draw(now: number): number | undefined {
-    if (!gopher || canceled) return;
+    if (canceled) return;
     const gap = now - last;
     if (gap < frameBudget) return 0;
     const opts = input();
+    const gopher = rider.current(opts.holding);
+    if (!gopher) return;
     if (!completed) updateClock(gopher, opts, now);
     viewTime = last = now;
     try {
       renderPose(gopher, opts);
+      rider.afterPaint(opts.holding || opts.preparing === true);
       const delay = nextFrame(opts, now, continuous ? gap : Infinity);
       continuous = delay === 0;
-      return delay;
+      return opts.preparing ? undefined : delay;
     } catch (error) {
       console.warn("3D animation unavailable", error);
       unavailable();
@@ -353,7 +353,8 @@ export function mountStage(
     return viewing !== undefined && dual.changed(viewing);
   }
   const orient = (): void => {
-    if (viewIsMoving(input().launchViewing)) loop.wake();
+    const opts = input();
+    if (!opts.preparing && viewIsMoving(opts.launchViewing)) loop.wake();
   };
   window.addEventListener("deviceorientation", orient);
   void scenes.ready.then(loop.wake);
@@ -362,20 +363,19 @@ export function mountStage(
     grace = setTimeout(resolve, sceneryGraceMs);
   });
   const sceneryGrace = Promise.race([scenes.ready, waitForScenery]);
-  void Promise.all([loadStageGopher(initial.costume, view?.asset), sceneryGrace])
-    .then(([model]) => {
-      if (canceled) {
-        model.dispose();
-        return;
-      }
-      gopher = model;
-      props.add(model.root);
-      loop.wake();
-    })
-    .catch((error: unknown) => {
-      console.warn("3D scene unavailable", error);
-      unavailable();
-    });
+  const rider = stageRider({
+    initial,
+    view,
+    props,
+    canvas,
+    scenery: sceneryGrace,
+    wake: loop.wake,
+    unavailable,
+  });
+  const orbit = view?.connect(camera, canvas, () => ({
+    pouch: launcher.seat,
+    rider: rider.current()?.root.position,
+  }));
   return () => {
     canceled = true;
     clearTimeout(grace);
@@ -388,10 +388,7 @@ export function mountStage(
     arrival.dispose();
     journey?.dispose();
     orbit?.dispose();
-    if (gopher) {
-      props.remove(gopher.root);
-      gopher.dispose();
-    }
+    rider.dispose();
     groundCompass.dispose();
     scenes.dispose();
     renderer.dispose();

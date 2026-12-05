@@ -1,30 +1,83 @@
-/** Show the shared aim screen only for active players who have not shot. */
+/** Keep a prepared launch canvas mounted when its round becomes active. */
 import { defaultCompassRules } from "./compassPolicy";
+import { backgroundAssetPolicy } from "./backgroundAssetPolicy";
+import { compactWardrobeQuery } from "./gopher/turntableMotion";
+import { canStageNextRound, nextRoundStage } from "./nextRoundStage";
+import { ownsLocation } from "./roomEach";
 import { RoundAim } from "./RoundAim";
 import type { RoomRoundProps } from "./RoomRound";
 import { WaitingRoster, ContinueEarly } from "./RoomWaiting";
 
-export function RoomAimControls(props: RoomRoundProps): React.JSX.Element | null {
-  if (props.state.phase !== "aim") return null;
-  if (props.me?.spectator || props.myShotSent) {
-    return (
-      <>
-        <p className="muted">
-          {props.myShotSent ? "Shot launched. Waiting for the others…" : "Watching this round."}
-        </p>
-        <WaitingRoster state={props.state} />
-        <ContinueEarly {...props} />
-      </>
-    );
-  }
+interface Props extends RoomRoundProps {
+  expired: boolean;
+  reviewSettled: boolean;
+}
+
+function canPrepare(props: Props): boolean {
+  if (props.state.phase !== "reveal" || !props.reviewSettled || !props.me || props.me.watchOnly)
+    return false;
+  const hints: Navigator & { deviceMemory?: number } = navigator;
+  return canStageNextRound(
+    matchMedia(compactWardrobeQuery).matches,
+    hints.hardwareConcurrency,
+    hints.deviceMemory,
+    backgroundAssetPolicy() === "full" && !document.hidden,
+  );
+}
+
+export function RoomAimControls(props: Props): React.JSX.Element {
+  const { state, expired, personalOrigin } = props;
+  const aiming = state.phase === "aim";
+  const active = canAimNow(props, aiming);
+  const next = canPrepare(props) ? nextRoundStage(state, personalOrigin) : undefined;
+  const round = next?.round ?? state.round;
+  return (
+    <>
+      {(active || next) && <RoundLauncher key={round} props={props} round={round} next={next} />}
+      {aiming && !expired && <WaitingForOthers {...props} />}
+    </>
+  );
+}
+
+function canAimNow({ expired, me, myShotSent }: Props, aiming: boolean): boolean {
+  return aiming && !expired && !myShotSent && !me?.spectator;
+}
+
+function RoundLauncher({
+  props,
+  round,
+  next,
+}: {
+  props: Props;
+  round: number;
+  next: ReturnType<typeof nextRoundStage>;
+}): React.JSX.Element {
+  const { state, me, personalOrigin } = props;
+  const pose = next ? { heading: 0, elevation: 18, power: 0 } : {};
   return (
     <RoundAim
-      key={props.state.round}
       {...props}
-      round={props.state.round}
-      rounds={props.state.rounds}
-      costumeId={props.me?.costumeId}
-      compassRules={props.state.compassRules ?? defaultCompassRules}
+      {...next}
+      {...pose}
+      preparing={Boolean(next)}
+      round={round}
+      rounds={state.rounds}
+      costumeId={me?.costumeId}
+      ownLocation={next ? ownsLocation(next.origin.id, personalOrigin) : props.ownLocation}
+      compassRules={state.compassRules ?? defaultCompassRules}
     />
+  );
+}
+
+function WaitingForOthers(props: Props): React.JSX.Element | null {
+  if (!props.me?.spectator && !props.myShotSent) return null;
+  return (
+    <>
+      <p className="muted">
+        {props.myShotSent ? "Shot launched. Waiting for the others…" : "Watching this round."}
+      </p>
+      <WaitingRoster state={props.state} />
+      <ContinueEarly {...props} />
+    </>
   );
 }
