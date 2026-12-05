@@ -1,0 +1,223 @@
+/* Readable field guide, built to fit a phone without covering the round itself. */
+.guide-entry {
+  position: relative;
+  margin-block: 0.12rem;
+}
+
+.guide-entry button.guide-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.55rem;
+  min-height: 44px;
+  padding: 0.42rem 0.62rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: #c8e8da;
+  font-size: 0.86rem;
+  line-height: 1.15;
+  text-align: start;
+}
+
+.guide-entry[data-new] .guide-trigger {
+  padding-inline-end: 2.75rem;
+  border-color: #59836d;
+  background: #21453a;
+  color: #ecf9eb;
+}
+
+.guide-trigger small {
+  display: block;
+  margin-top: 0.18rem;
+  color: #b6d7c8;
+  font-size: 0.72rem;
+  font-weight: 450;
+}
+
+.guide-trigger-icon {
+  display: grid;
+  flex: 0 0 1.48rem;
+  height: 1.48rem;
+  place-items: center;
+  border: 1px solid #88ba9c;
+  border-radius: 50%;
+  color: #b8eda2;
+}
+
+.guide-entry button.guide-trigger:hover {
+  background: #285345;
+}
+
+.guide-entry button.guide-dismiss,
+.guide-entry button.guide-close {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 0.65rem;
+  background: transparent;
+  color: #d8ebe1;
+  font-size: 1.35rem;
+}
+
+.guide-entry button.guide-dismiss {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 0.12rem;
+  translate: 0 -50%;
+}
+
+.guide-entry button.guide-dismiss:hover,
+.guide-entry button.guide-close:hover {
+  background: #325547;
+}
+
+.guide-page,
+.guide-entry .guide-dialog {
+  --guide-paper: #142e2c;
+  --guide-line: #527d71;
+  --guide-mint: #a6e7b6;
+  --guide-soft: #bfd9d1;
+  width: min(35rem, calc(100% - 1rem));
+  padding: 1.25rem;
+  border: 1px solid var(--guide-line);
+  border-radius: 1.2rem;
+  background: var(--guide-paper);
+  color: #f2f7ed;
+  box-shadow: 0 1.6rem 5rem #0007;
+}
+
+.guide-page {
+  margin: 1rem auto;
+}
+
+.guide-dialog {
+  max-width: 35rem;
+  max-height: calc(100dvh - 1rem);
+}
+
+.guide-dialog::backdrop {
+  background: #071719c9;
+}
+
+.guide-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.55rem;
+}
+
+.guide-banner h1,
+.guide-banner h2 {
+  margin: 0;
+  color: var(--guide-mint);
+  font-size: 0.86rem;
+  font-weight: 760;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.guide-banner a {
+  color: var(--guide-soft);
+  font-size: 0.82rem;
+}
+
+.guide-progress {
+  margin: 0 0 0.34rem;
+  color: var(--guide-soft);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.guide-lesson h2 {
+  margin: 0 0 0.72rem;
+  font-size: clamp(1.45rem, 4.8vw, 2.05rem);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+
+.guide-lesson h2:focus {
+  outline: none;
+}
+
+.guide-art {
+  width: 100%;
+  overflow: hidden;
+  margin: 0;
+  border: 1px solid #486f68;
+  border-radius: 0.88rem;
+  background: #11292b;
+}
+
+.guide-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.guide-copy {
+  display: grid;
+  gap: 0.58rem;
+  margin: 0.8rem 0 0.95rem;
+  font-size: 0.94rem;
+}
+
+.guide-copy p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.guide-note {
+  color: var(--guide-soft);
+  font-size: 0.81rem;
+}
+
+.guide-hemispheres,
+.guide-actions {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.guide-hemispheres {
+  margin-bottom: 0.58rem;
+}
+
+.guide-hemispheres button {
+  flex: 1;
+  min-height: 42px;
+  padding: 0.34rem 0.4rem;
+  border: 1px solid var(--guide-line);
+  background: #213f3c;
+  color: #e6f1ec;
+  font-size: 0.77rem;
+}
+
+.guide-hemispheres button[aria-pressed="true"] {
+  border-color: var(--guide-mint);
+  background: var(--guide-mint);
+  color: #153125;
+}
+
+.guide-actions {
+  justify-content: flex-end;
+}
+
+.guide-actions button {
+  width: auto;
+  min-width: 5rem;
+  min-height: 44px;
+}
+
+.guide-entry .guide-actions button {
+  width: auto;
+}
+
+@media (max-width: 480px) {
+  .guide-page,
+  .guide-entry .guide-dialog {
+    padding: 0.82rem;
+    border-radius: 0.9rem;
+  }
+}

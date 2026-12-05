@@ -56,6 +56,14 @@ describe("room paths", () => {
     expect(validRoomCode("STUDIO")).toBe(false);
     expect(validRoomCode("A".repeat(41))).toBe(false);
   });
+  it("opens the shareable guide under the Pages subpath without creating a room", () => {
+    const unexpectedRoom = (): string => {
+      throw new Error("Guide requested a room");
+    };
+    expect(
+      readRoute(url("/gopher-slingshot/?guide=1"), "/gopher-slingshot/", unexpectedRoom),
+    ).toEqual({ screen: "guide" });
+  });
   it("routes a phone token separately from a normal player invitation", () => {
     const token = "a1".repeat(16);
     expect(

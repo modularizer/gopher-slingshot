@@ -17,6 +17,7 @@ import { parsePublicRoom, publicRoomId } from "./publicLobby";
 import { takeLaunch } from "./matchLaunch";
 import { PublicRooms } from "./PublicRooms";
 import { RoomBuilderPanel } from "./RoomBuilder";
+import { GuidePage } from "./onboarding/GuideEntry";
 import { HomeButton } from "./HomeButton";
 import { DesktopCorners } from "./DesktopCorners";
 import "./styles.css";
@@ -143,6 +144,7 @@ function App(): React.JSX.Element {
       </Suspense>
     );
   if (route.screen === "studio") return <StudioPage />;
+  if (route.screen === "guide") return <GuidePage home={base} />;
   if (route.screen === "invalid")
     return (
       <main>

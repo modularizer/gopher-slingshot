@@ -1,4 +1,5 @@
 /** Casual room lobby: every player can start, set up and mark themselves ready. */
+import { GuideEntry } from "./onboarding/GuideEntry";
 import { RoomBuilder } from "./RoomBuilder";
 import { canStartLobby, lobbyPlayers, parsePublicRoom } from "./publicLobby";
 import type { RoomPlayer, RoomState } from "./room";
@@ -181,6 +182,7 @@ export function RoomLobby(props: Props): React.JSX.Element {
         {sharing && <p className="muted room-lobby-wait">Costumes can be shared in this room.</p>}
         {props.deviceSetup}
         <LobbyActions {...props} />
+        <GuideEntry />
         <RoomBuilder base={import.meta.env.BASE_URL} />
       </aside>
       <RoomWardrobeStage {...props} onWardrobeSettled={setSettled} />

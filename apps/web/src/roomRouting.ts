@@ -22,7 +22,7 @@ export type AppRoute =
     }
   | { screen: "controller"; code: string; token: string; originSet?: string }
   | { screen: "recap"; recap: Recap }
-  | { screen: "studio" | "public" | "invalid" };
+  | { screen: "studio" | "public" | "invalid" | "guide" };
 
 const roomIdPattern = /^[A-Z0-9][A-Z0-9-]{0,39}$/;
 const reserved = new Set(["STUDIO", "PUBLIC", "RECAP", "DAILY"]);
@@ -69,7 +69,8 @@ export function roomQuery({ seed, solo }: { seed?: number | undefined; solo?: bo
 function utilityRoute(
   slug: string,
   searchParams: URLSearchParams,
-): "studio" | "public" | undefined {
+): "studio" | "public" | "guide" | undefined {
+  if (searchParams.get("guide") === "1") return "guide";
   if (slug === "PUBLIC") return "public";
   if (slug === "STUDIO" || searchParams.get("studio") === "1") return "studio";
   return undefined;
