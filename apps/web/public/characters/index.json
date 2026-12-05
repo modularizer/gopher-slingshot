@@ -1,0 +1,102 @@
+[
+  {
+    "id": "classic",
+    "label": "Classic",
+    "src": "characters/01-classic.png"
+  },
+  {
+    "id": "pilot",
+    "label": "Pilot",
+    "src": "characters/02-pilot.png"
+  },
+  {
+    "id": "engineer",
+    "label": "Engineer",
+    "src": "characters/03-engineer.png"
+  },
+  {
+    "id": "scientist",
+    "label": "Scientist",
+    "src": "characters/04-scientist.png"
+  },
+  {
+    "id": "cowboy",
+    "label": "Cowboy",
+    "src": "characters/05-cowboy.png"
+  },
+  {
+    "id": "viking",
+    "label": "Viking",
+    "src": "characters/06-viking.png"
+  },
+  {
+    "id": "ninja",
+    "label": "Ninja",
+    "src": "characters/07-ninja.png"
+  },
+  {
+    "id": "astronaut",
+    "label": "Astronaut",
+    "src": "characters/08-astronaut.png"
+  },
+  {
+    "id": "wizard",
+    "label": "Wizard",
+    "src": "characters/09-wizard.png"
+  },
+  {
+    "id": "robot",
+    "label": "Robot",
+    "src": "characters/10-robot.png"
+  },
+  {
+    "id": "plumber",
+    "label": "Plumber",
+    "src": "characters/11-plumber.png"
+  },
+  {
+    "id": "ballerina",
+    "label": "Ballerina",
+    "src": "characters/12-ballerina.png"
+  },
+  {
+    "id": "football-player",
+    "label": "Football Player",
+    "src": "characters/13-football-player.png"
+  },
+  {
+    "id": "explorer",
+    "label": "Explorer",
+    "src": "characters/14-explorer.png"
+  },
+  {
+    "id": "chef",
+    "label": "Chef",
+    "src": "characters/15-chef.png"
+  },
+  {
+    "id": "artist",
+    "label": "Artist",
+    "src": "characters/16-artist.png"
+  },
+  {
+    "id": "gamer",
+    "label": "Gamer",
+    "src": "characters/17-gamer.png"
+  },
+  {
+    "id": "medic",
+    "label": "Medic",
+    "src": "characters/18-medic.png"
+  },
+  {
+    "id": "pirate",
+    "label": "Pirate",
+    "src": "characters/19-pirate.png"
+  },
+  {
+    "id": "athlete",
+    "label": "Athlete",
+    "src": "characters/20-athlete.png"
+  }
+]

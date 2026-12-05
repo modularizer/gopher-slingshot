@@ -1,0 +1,354 @@
+/* The pregame room is one responsive surface: social roster and 3D wardrobe. */
+.room-lobby-landing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 27%);
+  grid-template-areas: "wardrobe roster";
+  align-items: start;
+  gap: 14px;
+  margin: 14px 0;
+}
+.room-lobby-landing[data-has-stage="false"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "roster";
+}
+.room-lobby-roster {
+  grid-area: roster;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid #456d5c;
+  border-radius: 15px;
+  background: #173329;
+}
+.room-lobby-roster h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.room-lobby-count {
+  min-width: 1.6rem;
+  padding: 2px 4px;
+  border-radius: 12px;
+  text-align: center;
+  font-size: 0.8rem;
+  background: #294d3e;
+}
+.room-lobby-members {
+  display: grid;
+  gap: 4px;
+  max-height: 15rem;
+  overflow-y: auto;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 10px;
+}
+.room-lobby-members li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #335747;
+}
+.room-lobby-name {
+  overflow-wrap: anywhere;
+}
+.room-lobby-costume {
+  display: block;
+  margin-top: 2px;
+  color: #d8c39f;
+}
+.room-lobby-role {
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 0.75rem;
+  color: #c0d6cd;
+}
+.room-lobby-role[data-ready="true"] {
+  color: #c5efaa;
+}
+.room-lobby-roster button {
+  width: 100%;
+}
+.room-lobby-wait {
+  margin: 0 0 10px;
+  font-size: 0.83rem;
+}
+.room-lobby-settings > summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 700;
+}
+.room-settings-rows {
+  --setting-label: 10rem;
+  margin-block-start: 0.6rem;
+}
+.room-settings-rows > .choice-strip,
+.room-origin-row {
+  position: relative;
+  padding: 0.55rem 0;
+  border-block-start: 1px solid #64a38a42;
+}
+.room-settings-rows > .choice-strip > legend,
+.room-origin-row > strong {
+  font-weight: 650;
+  color: #d6e7dd;
+}
+.room-settings-rows > .choice-strip span {
+  min-height: 2.35rem;
+}
+.room-origin-row .launch-origin-presets {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.4rem 0.65rem;
+  overflow-wrap: anywhere;
+}
+.room-origin-row .launch-origin-presets[open] {
+  width: auto;
+}
+.room-origin-row .launch-origin-presets > summary {
+  cursor: pointer;
+}
+.room-origin-row .controls {
+  margin-top: 0.35rem;
+}
+@media (min-width: 641px) {
+  .room-settings-rows > .choice-strip {
+    padding-inline-start: var(--setting-label);
+  }
+  .room-settings-rows > .choice-strip > legend {
+    position: absolute;
+    inset-block-start: 1.1rem;
+    inset-inline-start: 0;
+    max-width: calc(var(--setting-label) - 0.65rem);
+  }
+  .room-origin-row {
+    display: grid;
+    grid-template-columns: var(--setting-label) minmax(0, 1fr);
+  }
+  .room-origin-row > strong {
+    padding-block-start: 0.55rem;
+  }
+  .room-origin-row .launch-origin-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.6rem;
+  }
+  .room-origin-row .controls,
+  .room-origin-row .launch-origin-picker > small {
+    margin: 0;
+  }
+  .room-origin-row .launch-origin-presets[open],
+  .room-origin-row .launch-origin-picker > small,
+  .room-origin-row .launch-origin-fields {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 640px) {
+  .room-settings-rows > .choice-strip > legend {
+    position: absolute;
+    inset-block-start: 0.6rem;
+    inset-inline-start: 0;
+  }
+  .room-settings-rows > .choice-strip {
+    padding-block-start: 2.15rem;
+  }
+  .room-origin-row > strong {
+    display: block;
+    margin-block-end: 0.35rem;
+  }
+}
+.room-wardrobe-loading {
+  grid-area: wardrobe;
+  display: grid;
+  min-height: 235px;
+  place-items: center;
+  border-radius: 15px;
+  background: #17292f;
+}
+@media (max-width: 660px) {
+  .room-lobby-landing {
+    grid-template-columns: minmax(0, 1fr);
+    /* On a phone the costume picker leads; the name, roster and Ready button follow it. */
+    grid-template-areas: "wardrobe" "roster";
+  }
+  .room-lobby-members {
+    max-height: 11.5rem;
+  }
+}
+
+.room-invite {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.room-invite h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: clamp(1.05rem, 4vw, 1.35rem);
+}
+.room-invite .room-code-copy,
+.room-invite .room-invite-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 5px 8px;
+}
+.room-invite svg {
+  width: 19px;
+  height: 19px;
+  color: #ddf0e5;
+}
+.room-code-copy span {
+  font-family: ui-monospace, monospace;
+  letter-spacing: 0.04em;
+}
+/* Copy feedback floats over the page so the room bar never grows a second row. */
+.room-copy-status,
+.room-copy-fallback {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 4px);
+  z-index: 5;
+  margin: 0;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid #557566;
+  border-radius: 0.6rem;
+  background: #102a2b;
+  box-shadow: 0 6px 18px #0008;
+}
+.room-copy-status {
+  font-size: 0.82rem;
+  color: #c5efaa;
+}
+.room-copy-status:empty {
+  display: none;
+}
+.room-copy-fallback {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.room-copy-fallback code {
+  user-select: all;
+}
+.room-player-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.room-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border: 1px solid #557566;
+  border-radius: 11px;
+  background: #203e34;
+}
+.room-avatar img {
+  position: absolute;
+  width: 500%;
+  height: 400%;
+  max-width: none;
+}
+.room-avatar img[hidden] {
+  display: none;
+}
+.room-standings li {
+  margin-bottom: 8px;
+}
+.room-standings li > small {
+  margin-left: 52px;
+}
+.room-lobby-members li[data-observer="true"],
+.room-standings li[data-observer="true"] {
+  padding-inline: 7px;
+  border-bottom-color: transparent;
+  border-radius: 8px;
+  outline: 1px dashed #87a99b;
+  outline-offset: -1px;
+}
+
+.room-nav {
+  justify-content: start;
+}
+.room-name-editor {
+  margin: 8px 0 13px;
+}
+.room-name-editor label {
+  font-size: 0.84rem;
+  margin-bottom: 4px;
+}
+.room-name-editor input {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 7px;
+}
+/* Code, copy-link, QR and Settings share one row on a phone; the rest live in Settings. */
+@media (max-width: 500px) {
+  .room-invite {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, 44px);
+    gap: 6px;
+  }
+  .room-invite h2 {
+    display: block;
+    min-width: 0;
+    font-size: 0;
+  }
+  .room-invite .room-code-copy {
+    width: 100%;
+    justify-content: space-between;
+    gap: 5px;
+    font-size: 0.96rem;
+  }
+  .room-code-copy span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .room-invite .room-code-copy svg {
+    flex-shrink: 0;
+  }
+  .room-qr-panel {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The room landing uses the whole viewport instead of the 920px page column. */
+main:has(.room-lobby-landing) {
+  max-width: min(1600px, 100%);
+}
+.room-connecting {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.room-lobby-landing .wardrobe-view {
+  height: clamp(280px, 68dvh, 820px);
+}
+.room-status-quiet {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

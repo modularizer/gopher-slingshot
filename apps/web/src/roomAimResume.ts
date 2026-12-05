@@ -1,0 +1,66 @@
+/** Remember a player's unsent aim for the current room round across reloads. */
+import { useEffect, useState } from "react";
+import { isRecord, readSnapshot, writeSnapshot } from "./sessionSnapshot";
+
+export interface RoomAimResume {
+  round: number;
+  launcherId: string | undefined;
+  heading: number;
+  elevation: number;
+  power: number;
+  personalOrigin: string | undefined;
+}
+
+const maxAgeMs = 12 * 60 * 60 * 1000;
+const keyFor = (code: string, id: string): string => "gopher-room-aim:" + code + ":" + id;
+const optionalText = (value: unknown): boolean => value === undefined || typeof value === "string";
+
+function validAim(value: unknown): value is RoomAimResume {
+  return (
+    isRecord(value) &&
+    Number.isInteger(value.round) &&
+    typeof value.heading === "number" &&
+    typeof value.elevation === "number" &&
+    typeof value.power === "number" &&
+    optionalText(value.launcherId) &&
+    optionalText(value.personalOrigin)
+  );
+}
+
+const fresh: RoomAimResume = {
+  round: -1,
+  launcherId: undefined,
+  heading: 0,
+  elevation: 12,
+  power: 0,
+  personalOrigin: undefined,
+};
+
+/** The saved aim for this room, or neutral defaults that match no round. */
+export function useRoomAimResume(code: string, id: string): RoomAimResume {
+  const [saved] = useState(
+    () => readSnapshot(sessionStorage, keyFor(code, id), maxAgeMs, validAim) ?? fresh,
+  );
+  return saved;
+}
+
+export function useSaveRoomAim(
+  code: string,
+  id: string,
+  state: { round: number } | null,
+  aim: Omit<RoomAimResume, "round">,
+): void {
+  const round = state?.round;
+  const { launcherId, heading, elevation, power, personalOrigin } = aim;
+  useEffect(() => {
+    if (round === undefined) return;
+    writeSnapshot(sessionStorage, keyFor(code, id), {
+      round,
+      launcherId,
+      heading,
+      elevation,
+      power,
+      personalOrigin,
+    });
+  }, [code, id, round, launcherId, heading, elevation, power, personalOrigin]);
+}

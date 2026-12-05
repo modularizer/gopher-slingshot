@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc"><title id="title">Orbital</title><desc id="desc">A gold-halo orbital launcher with charged teal rails.</desc><style>:root{
+  --navy: #172B40;
+  --wood: #B77A3F;
+  --wood-dark: #88512D;
+  --wood-light: #E7B778;
+  --leaf: #567D3D;
+  --band: #F7DDA9;
+  --leather: #83512F;
+  --metal: #99B6C3;
+  --metal-light: #E1EAE6;
+  --metal-dark: #4F7487;
+  --gold: #EDB954;
+  --orange: #EA7545;
+  --flame: #FFD07A;
+  --cyan: #43D5C2;
+  --cyan-light: #D3FFF4;
+}</style><path d="M45 82 Q128 15 211 82" fill="none" stroke="var(--navy)" stroke-width="21" stroke-linejoin="round" stroke-linecap="round" /><path d="M45 82 Q128 15 211 82" fill="none" stroke="var(--gold)" stroke-width="11" stroke-linejoin="round" stroke-linecap="round" /><circle cx="46" cy="82" r="11" fill="var(--cyan)" stroke="var(--navy)" stroke-width="5"/><circle cx="210" cy="82" r="11" fill="var(--cyan)" stroke="var(--navy)" stroke-width="5"/><path d="M106 231 L101 153 L64 96 L51 49 L78 38 L94 89 L128 122 L162 89 L178 38 L205 49 L191 96 L155 153 L150 231Z" fill="var(--navy)" stroke="var(--navy)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" /><path d="M118 221 L116 146 L81 91 L69 53 L77 49 L90 89 L128 137 L166 89 L179 49 L187 53 L175 91 L140 146 L138 221Z" fill="var(--metal-dark)" stroke="var(--metal-light)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" /><path d="M72 66 Q86 101 106 115 M184 66 Q170 101 150 115" fill="none" stroke="var(--navy)" stroke-width="17" stroke-linejoin="round" stroke-linecap="round" /><path d="M72 66 Q86 101 106 115 M184 66 Q170 101 150 115" fill="none" stroke="var(--cyan)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" /><path d="M106 174 L150 174 L145 226 Q129 236 111 226Z" fill="var(--metal-dark)" stroke="var(--navy)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" /><path d="M118 185 V214 M137 185 V214" fill="none" stroke="var(--cyan)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" /><circle cx="68" cy="51" r="15" fill="var(--gold)" stroke="var(--navy)" stroke-width="6"/><circle cx="188" cy="51" r="15" fill="var(--gold)" stroke="var(--navy)" stroke-width="6"/><circle cx="68" cy="51" r="5" fill="var(--cyan)" stroke="var(--navy)" stroke-width="0"/><circle cx="188" cy="51" r="5" fill="var(--cyan)" stroke="var(--navy)" stroke-width="0"/><path d="M107 111 Q128 104 149 111 L151 137 Q127 148 105 137Z" fill="var(--navy)" stroke="var(--metal)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /><circle cx="128" cy="122" r="13" fill="var(--gold)" stroke="var(--navy)" stroke-width="5"/><circle cx="128" cy="122" r="5" fill="var(--cyan-light)" stroke="var(--navy)" stroke-width="0"/></svg>

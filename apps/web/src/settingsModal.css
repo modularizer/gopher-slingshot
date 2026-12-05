@@ -1,0 +1,37 @@
+.settings-button {
+  margin-inline-start: auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.settings-dialog {
+  width: min(calc(100% - 1.5rem), 46rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 1rem 1.1rem;
+  color: inherit;
+  background: #1c3a2f;
+  border: 1px solid #669480;
+  border-radius: 1rem;
+}
+.settings-dialog::backdrop {
+  background: #06181acc;
+}
+.settings-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.settings-dialog > header h3 {
+  margin: 0;
+}
+.settings-dialog > header button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.6rem;
+}
+.settings-dialog h4 {
+  margin: 1.2rem 0 0.5rem;
+}

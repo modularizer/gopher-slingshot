@@ -1,0 +1,48 @@
+/* Keep virtual and live origin input usable on a small phone without a map dependency. */
+.launch-origin-picker {
+  min-width: 0;
+}
+.launch-origin-picker select {
+  margin-bottom: 8px;
+}
+.launch-origin-picker small {
+  display: block;
+  margin-top: 6px;
+}
+.launch-origin-picker button {
+  padding: 7px 10px;
+}
+.launch-origin-fields {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 10px 0;
+}
+.launch-origin-fields input {
+  display: block;
+  width: 100%;
+  padding: 7px;
+}
+.launch-origin-fields button {
+  align-self: end;
+}
+.launch-origin-fields [role="alert"] {
+  grid-column: 1 / -1;
+  color: #ffd7ba;
+  margin: 0;
+}
+
+.launch-origin-map-panel {
+  grid-column: 1 / -1;
+}
+.launch-origin-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 5px;
+  border-radius: 8px;
+  cursor: crosshair;
+}
+.aim-calibration {
+  margin-top: 8px;
+}

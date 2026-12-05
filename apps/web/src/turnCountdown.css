@@ -1,0 +1,36 @@
+.turn-countdown {
+  --turn-bar-color: #8ce792;
+  position: fixed;
+  inset: env(safe-area-inset-top, 0px) 0 auto;
+  z-index: 24;
+  height: 5px;
+  pointer-events: none;
+  background: #132720a0;
+}
+.turn-countdown[data-urgency="low"] {
+  --turn-bar-color: #ffd47b;
+}
+.turn-countdown[data-urgency="critical"] {
+  --turn-bar-color: #ff826d;
+}
+.turn-countdown::before,
+.turn-countdown-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--turn-bar-color);
+}
+.turn-countdown::before {
+  content: "";
+  width: 5px;
+}
+.turn-countdown-fill {
+  transform-origin: left center;
+  transition:
+    transform 0.12s linear,
+    background-color 0.2s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-countdown-fill {
+    transition: none;
+  }
+}

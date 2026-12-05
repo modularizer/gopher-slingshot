@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc"><title id="title">Toothpick</title><desc id="desc">Two pale toothpicks tied into a tiny slingshot.</desc><style>:root{
+  --navy: #172B40;
+  --wood: #B77A3F;
+  --wood-dark: #88512D;
+  --wood-light: #E7B778;
+  --leaf: #567D3D;
+  --band: #F7DDA9;
+  --leather: #83512F;
+  --metal: #99B6C3;
+  --metal-light: #E1EAE6;
+  --metal-dark: #4F7487;
+  --gold: #EDB954;
+  --orange: #EA7545;
+  --flame: #FFD07A;
+  --cyan: #43D5C2;
+  --cyan-light: #D3FFF4;
+}</style><path d="M128 231 L128 144 L77 56 M128 144 L179 56" fill="none" stroke="var(--navy)" stroke-width="25" stroke-linejoin="round" stroke-linecap="round" /><path d="M128 231 L128 144 L77 56 M128 144 L179 56" fill="none" stroke="var(--wood-light)" stroke-width="16" stroke-linejoin="round" stroke-linecap="round" /><path d="M128 217 L128 153 M86 69 L106 103 M170 69 L150 103" fill="none" stroke="var(--band)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" /><path d="M115 205 L140 205 M115 213 L140 213" fill="none" stroke="var(--navy)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" /><path d="M115 205 L140 205 M115 213 L140 213" fill="none" stroke="var(--orange)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" /><path d="M77 56 L69 48 L73 65 M179 56 L187 48 L183 65" fill="none" stroke="var(--navy)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /><path d="M76 57 L108 112 M180 57 L148 112" fill="none" stroke="var(--navy)" stroke-width="14" stroke-linejoin="round" stroke-linecap="round" /><path d="M76 57 L108 112 M180 57 L148 112" fill="none" stroke="var(--band)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" /><path d="M107 108 L149 108 Q157 125 149 139 Q128 146 107 139 Q99 125 107 108Z" fill="var(--leather)" stroke="var(--navy)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" /><path d="M115 120 H142" fill="none" stroke="var(--gold)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" /></svg>

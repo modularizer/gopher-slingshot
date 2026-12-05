@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc"><title id="title">Twig</title><desc id="desc">A simple twig and leaf hand-cut launcher.</desc><style>:root{
+  --navy: #172B40;
+  --wood: #B77A3F;
+  --wood-dark: #88512D;
+  --wood-light: #E7B778;
+  --leaf: #567D3D;
+  --band: #F7DDA9;
+  --leather: #83512F;
+  --metal: #99B6C3;
+  --metal-light: #E1EAE6;
+  --metal-dark: #4F7487;
+  --gold: #EDB954;
+  --orange: #EA7545;
+  --flame: #FFD07A;
+  --cyan: #43D5C2;
+  --cyan-light: #D3FFF4;
+}</style><path d="M128 230 Q124 194 128 146 Q111 120 90 95 L68 47" fill="none" stroke="var(--navy)" stroke-width="29" stroke-linejoin="round" stroke-linecap="round" /><path d="M128 230 Q124 194 128 146 Q111 120 90 95 L68 47" fill="none" stroke="var(--wood)" stroke-width="19" stroke-linejoin="round" stroke-linecap="round" /><path d="M127 147 Q154 113 173 84 L189 47" fill="none" stroke="var(--navy)" stroke-width="28" stroke-linejoin="round" stroke-linecap="round" /><path d="M127 147 Q154 113 173 84 L189 47" fill="none" stroke="var(--wood)" stroke-width="18" stroke-linejoin="round" stroke-linecap="round" /><path d="M117 220 Q122 199 121 180" fill="none" stroke="var(--wood-light)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /><path d="M87 78 Q75 62 49 70 Q62 88 89 84 Z" fill="var(--leaf)" stroke="var(--navy)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" /><path d="M114 201 L141 206 M115 212 L141 216" fill="none" stroke="var(--navy)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" /><path d="M116 201 L139 206 M117 212 L139 216" fill="none" stroke="var(--band)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" /><circle cx="122" cy="174" r="8" fill="var(--wood-dark)" stroke="var(--navy)" stroke-width="3"/><path d="M67 49 Q81 81 108 114 M189 49 Q175 81 148 114" fill="none" stroke="var(--navy)" stroke-width="15" stroke-linejoin="round" stroke-linecap="round" /><path d="M67 49 Q81 81 108 114 M189 49 Q175 81 148 114" fill="none" stroke="var(--band)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" /><path d="M106 110 Q128 102 150 110 L155 136 Q128 147 101 136 Z" fill="var(--leather)" stroke="var(--navy)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" /><path d="M114 120 Q129 116 143 120" fill="none" stroke="var(--wood-light)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" /></svg>

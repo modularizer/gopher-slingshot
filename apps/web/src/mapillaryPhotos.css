@@ -1,0 +1,64 @@
+.photo-settings form {
+  display: flex;
+  gap: 0.6rem;
+  align-items: start;
+  flex-wrap: wrap;
+  margin: 0.6rem 0;
+}
+.photo-settings form small {
+  flex-basis: 100%;
+}
+.photo-settings p {
+  margin: 0.6rem 0;
+}
+.photo-featured {
+  margin: 0.7rem 0;
+}
+.photo-settings li {
+  margin: 0.4rem 0;
+}
+.mapillary-credit {
+  position: absolute;
+  bottom: 0.45rem;
+  left: 0.55rem;
+  z-index: 2;
+  padding: 0.18rem 0.35rem;
+  border-radius: 0.3rem;
+  background: #0e211be8;
+  color: #ddf2e4;
+  font-size: 0.7rem;
+}
+.mapillary-credit a {
+  color: inherit;
+}
+.mapillary-landing-preview {
+  width: min(100%, 700px);
+  height: auto;
+  display: block;
+  margin: 0.65rem 0;
+}
+.google-arrival-credit {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: white;
+}
+.google-arrival-credit img {
+  height: 18px;
+  width: auto;
+  margin-inline: 10px;
+}
+.google-arrival-report {
+  position: absolute;
+  bottom: 0.45rem;
+  right: 0.55rem;
+  z-index: 2;
+  padding: 0.2rem 0.4rem;
+  border-radius: 0.3rem;
+  background: #0e211be8;
+  color: #eef8f1;
+  font-size: 0.7rem;
+}
+.google-arrival-settings {
+  margin: 0.7rem 0;
+}

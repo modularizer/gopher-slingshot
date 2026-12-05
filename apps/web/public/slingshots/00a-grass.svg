@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc"><title id="title">Grass</title><desc id="desc">A tiny living grass-fork with a miniature elastic pouch.</desc><style>:root{
+  --navy: #172B40;
+  --wood: #B77A3F;
+  --wood-dark: #88512D;
+  --wood-light: #E7B778;
+  --leaf: #567D3D;
+  --band: #F7DDA9;
+  --leather: #83512F;
+  --metal: #99B6C3;
+  --metal-light: #E1EAE6;
+  --metal-dark: #4F7487;
+  --gold: #EDB954;
+  --orange: #EA7545;
+  --flame: #FFD07A;
+  --cyan: #43D5C2;
+  --cyan-light: #D3FFF4;
+}</style><path d="M128 230 Q127 194 123 150 Q103 116 90 94 L77 56" fill="none" stroke="var(--navy)" stroke-width="21" stroke-linejoin="round" stroke-linecap="round" /><path d="M128 230 Q127 194 123 150 Q103 116 90 94 L77 56" fill="none" stroke="var(--leaf)" stroke-width="12" stroke-linejoin="round" stroke-linecap="round" /><path d="M123 150 Q148 115 165 94 L181 57" fill="none" stroke="var(--navy)" stroke-width="21" stroke-linejoin="round" stroke-linecap="round" /><path d="M123 150 Q148 115 165 94 L181 57" fill="none" stroke="var(--leaf)" stroke-width="12" stroke-linejoin="round" stroke-linecap="round" /><path d="M119 219 L119 170 M85 85 L78 62" fill="none" stroke="var(--wood-light)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" /><path d="M98 119 Q68 100 64 117 Q78 137 103 126 Z" fill="var(--leaf)" stroke="var(--navy)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" /><path d="M152 119 Q173 98 186 112 Q175 136 150 130 Z" fill="var(--leaf)" stroke="var(--navy)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" /><path d="M78 58 Q85 88 108 114 M180 58 Q170 87 148 114" fill="none" stroke="var(--navy)" stroke-width="13" stroke-linejoin="round" stroke-linecap="round" /><path d="M78 58 Q85 88 108 114 M180 58 Q170 87 148 114" fill="none" stroke="var(--band)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /><path d="M109 112 L147 112 L148 134 Q128 144 108 135 Z" fill="var(--leather)" stroke="var(--navy)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" /><path d="M115 120 H140" fill="none" stroke="var(--wood-light)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" /></svg>

@@ -1,0 +1,152 @@
+/** React entry point: room-first URLs, and Animation Studio. */
+import { lazy, Suspense } from "react";
+import { createRoot } from "react-dom/client";
+import { Multiplayer } from "./Multiplayer";
+import { PhoneControllerProvider } from "./PhoneControllerSession";
+import { newCode } from "./peer";
+import { setRoomStartingMode } from "./CompassToggle";
+import { startingMode } from "./compassPolicy";
+import { urlCalibrationStep } from "./calibrationUrl";
+import { readRoute, roomAddress } from "./roomRouting";
+import { defaultGame, withDefaults, type Game } from "./games";
+import { parsePublicRoom, publicRoomId } from "./publicLobby";
+import { takeLaunch } from "./matchLaunch";
+import { PublicRooms } from "./PublicRooms";
+import { HomeButton } from "./HomeButton";
+import "./styles.css";
+import { LaunchSceneProvider } from "./gopher/LaunchScenePicker";
+import { CostumeProvider } from "./gopher/CostumePicker";
+import { urlCostume } from "./gopher/costumeUrl";
+
+const PhoneController = lazy(() => import("./PhoneController"));
+const AnimationStudio = lazy(() => import("./animation/AnimationStudio"));
+const base = import.meta.env.BASE_URL;
+const initialURL = new URL(location.href);
+const route = readRoute(initialURL, base, newCode);
+const launch =
+  route.screen === "room"
+    ? (takeLaunch(sessionStorage, route.code, Date.now()) ?? undefined)
+    : undefined;
+const watchOnly =
+  route.screen === "room" && !route.fresh && initialURL.searchParams.get("watch") === "1";
+if (route.screen === "room") {
+  setRoomStartingMode(startingMode(route.game?.compass));
+  const params = new URLSearchParams(watchOnly ? { watch: "1" } : {});
+  const costume = urlCostume(location.search);
+  if (costume) params.set("c", costume);
+  const calibration = urlCalibrationStep(location.search);
+  if (calibration) params.set("cal", calibration);
+  const canonical =
+    roomAddress(base, route.code, route.game) + (params.size ? "?" + params.toString() : "");
+  if (location.pathname + location.search !== canonical || location.hash)
+    history.replaceState(null, "", canonical);
+}
+
+/**
+ * What peers meet at. A public room's game is part of its identity; an ordinary room's is not, so
+ * its code is used as written.
+ */
+function roomIdentity(code: string, game: Game | undefined): string {
+  return parsePublicRoom(code) ? publicRoomId(code, withDefaults(game ?? defaultGame)) : code;
+}
+
+function StudioPage(): React.JSX.Element {
+  return (
+    <>
+      <nav className="topbar">
+        <strong>Gopher Slingshot</strong>
+        <div className="screen-nav">
+          <a href={base}>Rooms</a>
+        </div>
+      </nav>
+      <Suspense
+        fallback={
+          <main>
+            <p role="status">Opening Animation Studio…</p>
+          </main>
+        }
+      >
+        <AnimationStudio />
+      </Suspense>
+    </>
+  );
+}
+
+function App(): React.JSX.Element {
+  if (route.screen === "room")
+    return (
+      <PhoneControllerProvider>
+        <HomeButton home={base} />
+        <Multiplayer
+          code={roomIdentity(route.code, route.game)}
+          game={route.game}
+          launch={launch}
+          watchOnly={watchOnly}
+        />
+      </PhoneControllerProvider>
+    );
+  if (route.screen === "controller")
+    return (
+      <Suspense
+        fallback={
+          <main>
+            <p role="status">Opening phone controller…</p>
+          </main>
+        }
+      >
+        <PhoneController token={route.token} code={route.code} />
+      </Suspense>
+    );
+  if (route.screen === "studio") return <StudioPage />;
+  if (route.screen === "invalid")
+    return (
+      <main>
+        <h1>Invalid room link</h1>
+        <p>Use 1–40 letters, digits, or hyphens, starting with a letter or number.</p>
+        <a href={base}>Create a new room</a>
+      </main>
+    );
+  return <PublicRooms base={base} />;
+}
+/**
+ * A new build replaces the cached files this page was loaded from, so an already-open page
+ * must reload onto the new build instead of requesting assets that no longer exist.
+ */
+function keepBuildFresh(registration: ServiceWorkerRegistration): void {
+  const checkForUpdate = (): void => {
+    void registration.update().catch((error: unknown) => {
+      console.warn("Update check failed", error);
+    });
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkForUpdate();
+  });
+  window.addEventListener("online", checkForUpdate);
+}
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  const hadController = navigator.serviceWorker.controller !== null;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    // The first install also claims the page; only a replacement of a running build reloads.
+    if (!hadController || reloading) return;
+    reloading = true;
+    location.reload();
+  });
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker
+      .register(base + "sw.js", { updateViaCache: "none" })
+      .then(keepBuildFresh)
+      .catch((error: unknown) => {
+        console.warn("Offline cache unavailable", error);
+      });
+  });
+}
+const root = document.getElementById("root");
+if (!root) throw new Error("Missing application root");
+createRoot(root).render(
+  <CostumeProvider>
+    <LaunchSceneProvider>
+      <App />
+    </LaunchSceneProvider>
+  </CostumeProvider>,
+);

@@ -1,0 +1,161 @@
+/* Animation Studio is deliberately separate from the scored game layout. */
+.animation-studio {
+  max-width: 1300px;
+}
+.studio-heading {
+  margin-bottom: 20px;
+}
+.studio-heading p {
+  margin-block: 0.35rem;
+}
+.studio-kicker {
+  color: #b4ed84;
+  font-size: 0.76rem;
+  font-weight: 740;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.studio-layout {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 292px);
+  align-items: start;
+}
+.studio-screen {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #162f36;
+  aspect-ratio: 16 / 10;
+  isolation: isolate;
+}
+.studio-screen canvas,
+.studio-veil {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.studio-screen canvas {
+  touch-action: none;
+  cursor: move;
+}
+.studio-screen canvas[data-sling="hover"] {
+  cursor: grab;
+}
+.studio-screen canvas[data-sling="held"] {
+  cursor: grabbing;
+}
+.studio-screen canvas[data-directed] {
+  cursor: default;
+}
+.studio-veil {
+  opacity: 0;
+  pointer-events: none;
+}
+.studio-status {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  right: 1rem;
+  width: fit-content;
+  margin: 0;
+  padding: 0.5rem 0.8rem;
+  border-radius: 10px;
+  background: #102b29dc;
+}
+.studio-timeline {
+  position: absolute;
+  inset: auto 0 0;
+  pointer-events: none;
+  padding: 1.2rem 0.9rem 0.6rem;
+  background: linear-gradient(transparent, #122421cf);
+}
+.studio-timeline output {
+  display: block;
+  font: 700 0.84rem system-ui;
+}
+.studio-timeline progress {
+  width: 100%;
+  height: 0.5rem;
+  accent-color: #b4ed84;
+}
+.studio-transport,
+.studio-presets {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.studio-transport {
+  margin-top: 12px;
+}
+.studio-footnote {
+  font-size: 0.82rem;
+}
+.studio-controls {
+  display: grid;
+  gap: 12px;
+}
+.studio-card {
+  background: #1c3a2f;
+  border-radius: 14px;
+  padding: 13px 15px 3px;
+}
+.studio-card h2 {
+  font-size: 1.02rem;
+  margin-bottom: 13px;
+}
+.studio-card label {
+  font-size: 0.82rem;
+}
+.studio-card select,
+.studio-card input[type="range"] {
+  margin: 4px 0 12px;
+}
+.studio-card select {
+  padding: 7px 9px;
+}
+.studio-card output {
+  float: right;
+  color: #b4ed84;
+  font-variant-numeric: tabular-nums;
+}
+.studio-presets {
+  margin-bottom: 11px;
+}
+.studio-presets button {
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+}
+@media (max-width: 780px) {
+  .studio-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .studio-screen {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+.studio-expand {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  padding: 0.36rem 0.62rem;
+  border-radius: 7px;
+  font-size: 0.75rem;
+  background: #18362bdc;
+}
+.studio-screen:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  border-radius: 0;
+}
+
+.studio-explore {
+  background: #bce6fc;
+  color: #153248;
+}

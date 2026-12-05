@@ -1,0 +1,6 @@
+pnpm-lock.yaml
+node_modules
+dist
+coverage
+apps/web/public/vendor/
+apps/web/src/vendor/qrcode-generator.min.mjs

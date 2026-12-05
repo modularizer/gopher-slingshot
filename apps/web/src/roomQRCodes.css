@@ -1,0 +1,70 @@
+/* The room bar stays compact until a QR is requested. */
+.room-invite .room-qr-toggle {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.room-qr-toggle:focus-visible {
+  outline: 2px solid #fff;
+}
+.room-qr-dialog {
+  width: min(calc(100% - 1.5rem), 22rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 1rem 1.1rem;
+  text-align: center;
+  color: #e6f2e7;
+  background: #1c3a2f;
+  border: 1px solid #669480;
+  border-radius: 1rem;
+}
+.room-qr-dialog::backdrop {
+  background: #06181acc;
+}
+.room-qr-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.room-qr-dialog > header h3 {
+  margin: 0;
+}
+.room-qr-dialog > header button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.6rem;
+}
+.room-qr-dialog img {
+  display: block;
+  width: 172px;
+  height: 172px;
+  margin: 0.75rem auto;
+  image-rendering: pixelated;
+  outline: 4px solid #fff;
+  outline-offset: -4px;
+}
+.room-qr-dialog p {
+  margin: 6px 0;
+}
+
+/* Inside Settings the controller button is a labelled row, not a bar icon. */
+.settings-extras:empty {
+  display: none;
+}
+.settings-extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+.room-invite .settings-extras .room-qr-toggle,
+.room-invite .settings-extras .room-invite-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: auto;
+  padding: 0 0.9rem;
+}

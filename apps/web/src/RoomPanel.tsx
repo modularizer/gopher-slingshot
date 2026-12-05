@@ -1,0 +1,180 @@
+/** Room lobby, active rounds, spectator view and completed score. */
+import type { AimCalibrator } from "./aimCalibrator";
+import type { RoomState } from "./room";
+import type { RoomView } from "./roomView";
+import { AimCalibration } from "./AimCalibration";
+import { LaunchOriginPicker } from "./LaunchOriginPicker";
+import { eachDestination, findMode, places } from "./locations";
+import { ownsLocation } from "./roomEach";
+import { RoomStandingsHUD } from "./RoomStandingsHUD";
+import { RoomLobby } from "./RoomLobby";
+import { RoomLobbySettings } from "./RoomLobbySettings";
+import { motionAccess } from "./controls";
+import { gameOf } from "./games";
+import { RoomInvite } from "./RoomInvite";
+import { RoomRound } from "./RoomRound";
+
+interface Props {
+  state: RoomState;
+  name: string;
+  onName: (name: string) => void;
+  view: RoomView;
+  launcherId: string;
+  heading: number;
+  elevation: number;
+  power: number;
+  planning: boolean;
+  planningMessage: string;
+  motionEnabled: boolean;
+  motionTracking: boolean;
+  motionMessage: string;
+  reference: number;
+  onReference: (bearing: number) => void;
+  onCalibrate: () => void;
+  calibrator: AimCalibrator;
+  onSettings: (state: RoomState) => void;
+  onReady: (ready: boolean) => void;
+  onObserve: (observing: boolean) => void;
+  onCostume: (id: string) => void;
+  onPreviewCostume: (preferences: string[]) => void;
+  onStart: () => void;
+  onLauncher: (launcherId: string) => void;
+  onHeading: (heading: number) => void;
+  onElevation: (elevation: number) => void;
+  onPower: (power: number) => void;
+  onFire: (power: number) => void;
+  onPersonalOrigin: (id: string) => void;
+  /** Where this player is (detected or chosen), if known. */
+  personalOrigin?: string | undefined;
+  onMotion: () => void;
+  onMotionOff: () => void;
+  phoneManual: boolean;
+  onReveal: () => void;
+  onNext: () => void;
+  onReviewReady: (ready: boolean) => void;
+}
+/** Where this player shoots from, or shares from in an everyone's-locations game. */
+function PersonalOrigin(props: Props): React.JSX.Element | null {
+  const shares = props.state.allowPlayerOrigins || eachDestination(props.state.modeId);
+  if (!shares || !props.view.origin) return null;
+  const ids = findMode(props.state.modeId)?.ids ?? [];
+  return (
+    <LaunchOriginPicker
+      id={props.personalOrigin ?? props.view.origin.id}
+      available={places.filter(({ id }) => ids.includes(id))}
+      sharing="shot"
+      onChange={props.onPersonalOrigin}
+    />
+  );
+}
+function LobbyAimSettings(props: Props): React.JSX.Element {
+  const phoneAiming = motionAccess() !== "none";
+  return (
+    <>
+      <h4>{phoneAiming ? "Phone and launch origin" : "Launch origin"}</h4>
+      {phoneAiming && !props.motionEnabled && (
+        <button type="button" className="secondary" onClick={props.onMotion}>
+          Set up phone aiming
+        </button>
+      )}
+      {phoneAiming && <p className="muted">{props.motionMessage}</p>}
+      {props.motionEnabled && (
+        <AimCalibration
+          bearing={props.reference}
+          onBearing={props.onReference}
+          onCalibrate={props.onCalibrate}
+        />
+      )}
+      <PersonalOrigin {...props} />
+    </>
+  );
+}
+
+/** Invite and settings only exist outside a round; a round screen never scrolls. */
+function RoomMembers({
+  state,
+  actions,
+}: Pick<Props, "state"> & { actions?: React.ReactNode }): React.JSX.Element {
+  return <RoomInvite key={state.code} code={state.code} game={gameOf(state)} actions={actions} />;
+}
+
+export function RoomPanel(props: Props): React.JSX.Element {
+  const { state, view } = props;
+  const playing = state.phase === "aim" || state.phase === "reveal";
+  return (
+    <section className="panel">
+      <ActiveRoomStandings state={state} me={view.me} />
+      {!playing && (
+        <RoomMembers
+          state={state}
+          actions={
+            state.phase === "lobby" ? (
+              <RoomLobbySettings state={state} onSettings={props.onSettings}>
+                <LobbyAimSettings {...props} />
+              </RoomLobbySettings>
+            ) : undefined
+          }
+        />
+      )}
+      {state.phase === "lobby" && (
+        <>
+          <RoomLobby
+            state={state}
+            name={props.name}
+            onName={props.onName}
+            me={view.me}
+            onSettings={props.onSettings}
+            onReady={props.onReady}
+            onCostume={props.onCostume}
+            onPreviewCostume={props.onPreviewCostume}
+            onObserve={props.onObserve}
+            onStart={props.onStart}
+          />
+        </>
+      )}
+      {playing && view.target && view.origin && (
+        <RoomRound
+          state={state}
+          origin={view.origin}
+          target={view.target}
+          me={view.me}
+          myShotSent={view.myShotSent}
+          launcherId={props.launcherId}
+          heading={props.heading}
+          elevation={props.elevation}
+          power={props.power}
+          planning={props.planning}
+          planningMessage={props.planningMessage}
+          motionEnabled={props.motionEnabled}
+          motionTracking={props.motionTracking}
+          motionMessage={props.motionMessage}
+          calibrator={props.calibrator}
+          ownLocation={ownsLocation(view.origin.id, props.personalOrigin)}
+          showResults={view.showResults}
+          revealed={view.revealed}
+          onLauncher={props.onLauncher}
+          onHeading={props.onHeading}
+          onElevation={props.onElevation}
+          onPower={props.onPower}
+          onFire={props.onFire}
+          onMotion={props.onMotion}
+          onMotionOff={props.onMotionOff}
+          phoneManual={props.phoneManual}
+          onReveal={props.onReveal}
+          onNextRound={props.onNext}
+          onReviewReady={props.onReviewReady}
+        />
+      )}
+    </section>
+  );
+}
+
+function ActiveRoomStandings({
+  state,
+  me,
+}: {
+  state: RoomState;
+  me: RoomView["me"];
+}): React.JSX.Element | null {
+  return state.phase === "aim" ? <RoomStandingsHUD state={state} localId={me?.id} /> : null;
+}

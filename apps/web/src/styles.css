@@ -1,0 +1,939 @@
+/* Responsive, touch-friendly solo game layout. */
+:root {
+  --page-max: 920px;
+  font-family: system-ui, sans-serif;
+  color: #edf9ee;
+  background: #10251e;
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button,
+input,
+select {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 16px;
+  background: #b4ed84;
+  color: #142819;
+  font-weight: 750;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+button.secondary {
+  background: #2c5546;
+  color: #e8f9ee;
+}
+a.link-button {
+  display: inline-block;
+  border-radius: 12px;
+  padding: 12px 16px;
+  background: #b4ed84;
+  color: #142819;
+  font-weight: 750;
+  text-decoration: none;
+}
+a.link-button.secondary {
+  background: #2c5546;
+  color: #e8f9ee;
+}
+a.link-button:focus-visible {
+  outline: 3px solid #ffe27b;
+  outline-offset: 3px;
+}
+main {
+  max-width: var(--page-max);
+  margin: auto;
+  padding: 18px;
+}
+h1 {
+  margin: 0 0 8px;
+  font-size: clamp(28px, 5vw, 42px);
+}
+h2 {
+  margin-top: 0;
+}
+p {
+  line-height: 1.5;
+}
+label {
+  display: block;
+  font-weight: 600;
+}
+input[type="range"],
+select {
+  display: block;
+  width: 100%;
+  margin: 8px 0 18px;
+}
+select {
+  background: #e6f5e8;
+  color: #12241a;
+  padding: 10px;
+  border-radius: 8px;
+}
+.panel {
+  padding: 18px;
+  border-radius: 18px;
+  background: #1c3a2f;
+  margin: 14px 0;
+}
+.cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+}
+.range-preview {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 18px;
+  padding: 14px 16px;
+  border: 1px solid #4d716c;
+  border-radius: 14px;
+  background: #123126;
+}
+.range-preview dt {
+  color: #b8cfc4;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.range-preview dd {
+  margin: 0;
+}
+.range-preview .range-value {
+  color: #b4ed84;
+  font-size: clamp(30px, 6vw, 44px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 850;
+  line-height: 1.1;
+}
+.range-preview .range-detail {
+  color: #b8cfc4;
+  font-size: 13px;
+}
+.muted {
+  color: #b8cfc4;
+}
+.controls {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.score {
+  font-size: 36px;
+  font-weight: 850;
+  color: #b4ed84;
+}
+.map-reveal {
+  margin: 12px 0;
+}
+.map-reveal svg {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid #4d716c;
+}
+.map-reveal figcaption {
+  color: #c0d6cd;
+  font-size: 13px;
+}
+small {
+  color: #b8cfc4;
+}
+
+.topbar {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.gopher-stage {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  gap: 10px;
+  padding: 20px;
+  min-height: 175px;
+  background: radial-gradient(circle at center, #467849, #14291f);
+  border-radius: 20px;
+  overflow: hidden;
+}
+.gopher-emoji {
+  display: block;
+  font-size: 75px;
+  filter: drop-shadow(0 8px 8px #0b1c13);
+  transition: transform 100ms;
+}
+input[type="text"],
+input:not([type]) {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  margin: 10px 0 20px;
+  border-radius: 8px;
+  border: 1px solid #669480;
+  background: #fff;
+  color: #10251e;
+}
+.checkbox {
+  margin: 14px 0;
+}
+.checkbox input {
+  margin-right: 8px;
+}
+details {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid #669480;
+  border-radius: 8px;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid #ffe27b;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Nine-tier launcher selection keeps the actual SVG legible on phones. */
+.launcher-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px;
+  align-items: start;
+  gap: 12px;
+}
+.launcher-picker-art {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 8px 4px;
+  background: #f0f5ec;
+  border-radius: 12px;
+}
+.launcher-picker-art img {
+  display: block;
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+}
+.launcher-picker-art figcaption {
+  color: #172b40;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.costume-picker {
+  display: inline-grid;
+  gap: 0.3rem;
+  margin-block: 0.7rem;
+}
+
+.scene-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 0.9rem;
+  background: #19373d;
+  isolation: isolate;
+}
+
+.aim-scene {
+  background: #0f241e;
+  width: min(100%, 560px);
+  margin: 0 auto;
+  min-height: 220px;
+}
+
+.aim-fallback {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  pointer-events: none;
+}
+
+/* The 2D drawing is only for devices without WebGL, never a loading flash. */
+.aim-fallback {
+  visibility: hidden;
+}
+
+.aim-scene:has([data-scene="unavailable"]) .aim-fallback {
+  visibility: visible;
+}
+
+.gopher-webgl,
+.gopher-webgl canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.gopher-webgl .camera-feed {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.gopher-webgl:not([data-scene="ready"]) canvas {
+  visibility: hidden;
+}
+
+.scene-status,
+.pull-hud {
+  position: absolute;
+  display: block;
+  color: #f4f9ea;
+  background: #102b2ce8;
+  padding: 0.4rem 0.7rem;
+  border-radius: 0.55rem;
+  left: 0.7rem;
+}
+
+.pull-hud {
+  display: none;
+  bottom: 0.7rem;
+  pointer-events: none;
+}
+
+.aim-scene:has([data-scene="ready"]) .pull-hud {
+  display: block;
+}
+
+.scene-status {
+  top: 0.7rem;
+}
+
+.launch-preview {
+  margin: 0.8rem 0 1rem;
+}
+
+.launch-preview figcaption {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 0.55rem;
+}
+
+.launch-preview figcaption span {
+  flex: 1 1 auto;
+}
+
+.screen-nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+}
+.screen-nav a {
+  color: #e8f9ee;
+  background: #2c5546;
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-weight: 750;
+  text-decoration: none;
+}
+.screen-nav a:focus-visible {
+  outline: 3px solid #ffe27b;
+  outline-offset: 3px;
+}
+
+/* The corner button frames the second viewport; never interrupt pulling elsewhere. */
+.launch-angle-controls {
+  display: none;
+}
+
+canvas[data-launch-primary] + .launch-angle-controls,
+canvas[data-manual-aim][data-launch-inset] + .launch-angle-controls {
+  display: block;
+}
+
+.launch-angle-controls button {
+  position: absolute;
+  z-index: 2;
+  pointer-events: auto;
+  touch-action: manipulation;
+  color: #fff9e8;
+  font:
+    700 0.74rem/1.15 system-ui,
+    sans-serif;
+}
+
+.launch-angle-controls .launch-angle-fixed {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  color: #fff9e8;
+  font:
+    700 0.74rem/1.15 system-ui,
+    sans-serif;
+}
+
+.launch-angle-controls .launch-angle-inset {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  inset: var(--inset-top, 3%) var(--inset-right, 2%) auto auto;
+  /* The stage publishes the exact pixel box of the rounded, bordered corner view it draws. */
+  width: var(--inset-w, min(32%, 168px));
+  aspect-ratio: 1.5;
+  padding: 0.24rem 0.4rem;
+  border-radius: 12px;
+  background: linear-gradient(transparent 50%, #112322dd);
+}
+
+canvas[data-aim-arc] + .launch-angle-controls .launch-angle-inset {
+  width: var(--inset-w, min(32%, 232px));
+}
+
+.launch-angle-controls .launch-tilt-enable,
+.launch-tilt-status {
+  left: 2%;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #fff1c87a;
+  border-radius: 0.43rem;
+  background: #112322e8;
+  color: #fff9e8;
+}
+
+.launch-angle-controls .launch-tilt-enable {
+  top: 3%;
+  min-height: 36px;
+}
+
+.launch-tilt-status {
+  position: absolute;
+  z-index: 2;
+  top: calc(3% + 40px);
+  width: max-content;
+  max-width: 61%;
+  font-size: 0.71rem;
+}
+
+/* The launch set itself is the page. The few controls float above the scene. */
+main:has(.round-aim) {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+}
+
+.panel:has(.round-aim) {
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+main:has(.round-aim) > [role="status"] {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  margin: 0;
+  pointer-events: none;
+}
+
+.round-aim {
+  --round-side: max(1rem, env(safe-area-inset-left));
+  --round-right: max(1rem, env(safe-area-inset-right));
+  --launcher-tile: clamp(72px, 20vw, 112px);
+  --round-bottom: max(1.1rem, env(safe-area-inset-bottom));
+  position: relative;
+  width: 100%;
+  height: 100svh;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.round-aim .slingshot-control,
+.round-aim .aim-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+
+.round-aim::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    #101f24ae 0%,
+    transparent 26%,
+    transparent 70%,
+    #101f24b5 100%
+  );
+  z-index: 1;
+}
+
+.round-aim-target {
+  position: absolute;
+  z-index: 2;
+  top: max(1.1rem, env(safe-area-inset-top));
+  left: var(--round-side);
+  width: min(58%, 30rem);
+  color: #fff9ee;
+  text-shadow:
+    0 1px 6px #122925,
+    0 1px 3px #122925;
+  pointer-events: none;
+}
+
+.round-aim-target p {
+  margin: 0 0 0.2rem;
+  font-size: 0.8rem;
+}
+
+.round-aim-target h2 {
+  font-size: clamp(1.35rem, 5vw, 2.5rem);
+  line-height: 1.08;
+  margin: 0;
+}
+
+.round-aim-target > span {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.round-aim-actions {
+  position: absolute;
+  z-index: 3;
+  inset-inline: calc(var(--round-side) + var(--launcher-tile) + 0.4rem)
+    calc(var(--round-right) + var(--launcher-tile) + 0.4rem);
+  bottom: var(--round-bottom);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 0.4rem;
+  pointer-events: none;
+}
+
+.round-aim-actions > button {
+  pointer-events: auto;
+  min-height: 48px;
+}
+
+.round-aim-actions > button:not(.round-aim-compass-control) {
+  grid-column: 2;
+  min-width: 6.1rem;
+  padding-inline: 0.95rem;
+}
+
+/* Between the two launcher tiles a phone has little room: stack the distance under "Launch". */
+@media (max-width: 700px) {
+  .round-aim-actions > button:not(.round-aim-compass-control) {
+    display: grid;
+    justify-items: center;
+    max-width: 100%;
+    padding: 0.3rem 0.6rem;
+    font-size: 0.9rem;
+    line-height: 1.15;
+  }
+  .round-aim-actions .fire-distance::before {
+    content: none;
+  }
+}
+.fire-distance::before {
+  content: " · ";
+  white-space: pre;
+}
+
+.round-aim .pull-hud {
+  bottom: calc(var(--round-bottom) + var(--launcher-tile) + 0.6rem);
+  left: var(--round-side);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--round-side));
+  white-space: nowrap;
+  padding-inline: 0.55rem;
+  font-size: clamp(0.72rem, 2.8vw, 1rem);
+}
+
+/* While pulling, the mileage reads clearly at the top centre without covering the scene. */
+.round-aim .pull-hud[data-holding="true"] {
+  top: 22%;
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.25rem 0.8rem;
+  border-radius: 0.8rem;
+  font-size: clamp(1.3rem, 4vw, 2rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  text-align: center;
+  background: #102b2ceb;
+  box-shadow:
+    0 0 0 2px #fff1c8aa,
+    0 6px 22px #0009;
+  font-variant-numeric: tabular-nums;
+}
+
+.launcher-nudge {
+  position: absolute;
+  bottom: var(--round-bottom);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: var(--launcher-tile);
+  aspect-ratio: 1;
+  padding: 0.24rem;
+  border-radius: 0.7rem;
+  background: #102a2bb0;
+  box-shadow: inset 0 0 0 1px #fff1c88c;
+}
+
+.launcher-nudge[data-side="smaller"] {
+  left: var(--round-side);
+}
+
+.launcher-nudge[data-side="bigger"] {
+  right: var(--round-right);
+}
+
+.launcher-quiver {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .round-aim:has(.launcher-quiver) {
+    --launcher-tile: 0px;
+    --round-bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 3.6rem);
+  }
+  .round-aim .launcher-nudge {
+    display: none;
+  }
+  .launcher-quiver {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    justify-content: flex-start;
+    gap: 0.2rem;
+    padding: 0.2rem 0.4rem max(0.25rem, env(safe-area-inset-bottom)) 1rem;
+    background: linear-gradient(transparent, #0c1d1ccc 40%);
+  }
+  .launcher-quiver-item {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 0;
+    flex: 0 1 5.2rem;
+    min-width: 0;
+    padding: 0.1rem 0.2rem;
+    line-height: 1.1;
+    border-radius: 0.6rem;
+    background: #102a2bb0;
+    box-shadow: inset 0 0 0 1px #fff1c88c;
+  }
+  .launcher-quiver-item img {
+    width: 2rem;
+    height: 2rem;
+    object-fit: contain;
+  }
+  .launcher-quiver-item strong {
+    color: #fff9e4;
+    white-space: nowrap;
+  }
+  .launcher-quiver-item small {
+    color: #cfe994;
+    font-weight: 700;
+    text-align: center;
+  }
+  .launcher-quiver-item[aria-pressed="true"] {
+    flex: 0 0 auto;
+    min-width: 5.2rem;
+    padding-inline: 0.7rem;
+    background: #2a4a38;
+    box-shadow: inset 0 0 0 2px #ffe27b;
+  }
+}
+
+.launcher-suggestion {
+  position: absolute;
+  bottom: calc(var(--round-bottom) + var(--launcher-tile) + 0.6rem);
+  z-index: 4;
+  padding: 0.7rem 1rem;
+  border-radius: 0.7rem;
+  background: #102a2bee;
+  color: #fff9e4;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow:
+    inset 0 0 0 2px #fff1c8aa,
+    0 6px 22px #0009;
+}
+.launcher-suggestion[data-side="smaller"] {
+  left: var(--round-side);
+}
+.launcher-suggestion[data-side="bigger"] {
+  right: var(--round-right);
+}
+.launcher-suggestion[data-hot="true"] {
+  background: #ffe27b;
+  color: #1b1810;
+}
+
+.launcher-nudge img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.round-aim-compass {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 2.2rem;
+  height: 2.2rem;
+  background: #284d40;
+  color: #d8f6cc;
+  font-size: 1.25rem;
+}
+
+/* The round is one fixed screen: nothing scrolls while aiming. */
+html:has(.round-aim),
+body:has(.round-aim) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.panel:has(.round-aim) > button.secondary {
+  position: fixed;
+  z-index: 6;
+  top: max(1.1rem, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.round-aim-status {
+  position: absolute;
+  z-index: 4;
+  inset-inline: var(--round-side);
+  bottom: calc(var(--round-bottom) + 7rem);
+  width: fit-content;
+  max-width: min(360px, 90%);
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.45rem;
+  background: #122827e8;
+  pointer-events: none;
+}
+
+.round-aim-actions .round-aim-compass-control {
+  justify-self: start;
+  grid-column: 1;
+  padding: 0.32rem 0.4rem;
+  background: #102a2bb0;
+  font-size: 0.82rem;
+}
+
+.round-aim-compass-control[data-motion="on"] .round-aim-compass {
+  background: #3d7649;
+}
+
+.round-aim-compass-control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 0.45rem;
+  min-height: 48px;
+  padding: 0.35rem 0.55rem;
+  background: #234638;
+  color: #eef8ef;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.round-aim-compass-control small {
+  display: block;
+  color: #c0d7cb;
+  font-size: 0.71rem;
+}
+
+.round-aim-compass-control .round-aim-compass {
+  width: 1.85rem;
+  height: 1.85rem;
+}
+
+.phone-play-controls {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.phone-pull-pad {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  border-radius: 0.65rem;
+  cursor: grab;
+  min-height: 7rem;
+  touch-action: none;
+  user-select: none;
+  color: #eef8ef;
+  background: #264e46;
+}
+
+.phone-pull-pad strong,
+.phone-pull-pad small {
+  display: block;
+}
+
+.ground-compass-toggle {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(var(--round-bottom) + 0.31rem);
+  right: var(--round-right);
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  background: #102a2bb0;
+  color: #fff6d8;
+}
+
+.ground-compass-toggle svg {
+  width: 23px;
+  height: 23px;
+}
+
+.ground-compass-options {
+  position: absolute;
+  z-index: 4;
+  bottom: calc(var(--round-bottom) + 0.31rem + 44px);
+  right: var(--round-right);
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.35rem;
+  border: 1px solid #d9e8c466;
+  border-radius: 0.7rem;
+  background: #12261ff2;
+}
+.ground-compass-options button {
+  padding: 0.3rem 0.9rem;
+  text-align: left;
+  font-size: 0.9rem;
+  background: #24443a;
+  color: #eef5e4;
+}
+.ground-compass-options button[aria-checked="true"] {
+  background: #c8e791;
+  color: #11241b;
+}
+.round-aim:has(.launcher-nudge[data-side="bigger"]) .ground-compass-options {
+  bottom: calc(var(--round-bottom) + var(--launcher-tile) + 0.6rem + 44px);
+}
+.ground-compass-options .ground-compass-info {
+  margin-top: 0.15rem;
+  border-top: 1px solid #d9e8c433;
+  background: transparent;
+  color: #ffd36c;
+}
+
+/* The keyboard aim control is invisible until focused; there is no on-screen motion button. */
+.round-aim-actions .round-aim-compass-control[data-compact-motion="true"] {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.round-aim-compass-control[data-compact-motion="true"] svg {
+  width: 23px;
+  height: 23px;
+}
+
+.round-aim-compass-control[data-compact-motion="true"]:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Keep the fire action offscreen until the player's pull is locked. */
+.slingshot-control[data-loading="true"] .round-aim-actions > button:not(.round-aim-compass-control),
+.phone-play-controls:has(.phone-pull-pad[data-loading="true"]) .phone-fire {
+  display: none;
+}
+
+/* The compass sits at the far right, lifted clear of a launcher thumbnail on that side. */
+.round-aim:has(.launcher-nudge[data-side="bigger"]) .ground-compass-toggle {
+  bottom: calc(var(--round-bottom) + var(--launcher-tile) + 0.6rem);
+}
+
+.round-aim:has(.round-aim-compass-control[data-compact-motion="true"]:focus-visible) .pull-hud {
+  left: calc(var(--round-side) + 3.25rem);
+}
+
+/* Desktop: use the screen instead of a phone-width column. */
+@media (min-width: 1000px) {
+  :root {
+    --page-max: min(1500px, 94vw);
+    font-size: clamp(16px, 0.55vw + 10px, 22px);
+  }
+  .aim-scene {
+    width: min(100%, 900px);
+  }
+}
+
+.place-locale {
+  font-size: 0.6em;
+  font-weight: 400;
+  opacity: 0.85;
+}
+.round-aim-target p.place-locale {
+  margin: 0.15rem 0 0;
+  font-size: clamp(0.85rem, 2vw, 1.15rem);
+}
+
+/* Calibrating: the scene is hidden so its render loop sees it is off screen and stops. */
+.round-aim[data-calibrating] > .slingshot-control {
+  display: none;
+}

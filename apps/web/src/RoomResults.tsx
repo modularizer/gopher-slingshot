@@ -1,0 +1,204 @@
+/** Round result reveal, score breakdown and physical trajectory. */
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { ReviewAdvance } from "./ReviewAdvance";
+import { scoredPresentation } from "./gopher/scoredPresentation";
+import { roundScenery } from "./roundAim";
+import { ResultsPodium } from "./ResultsPodium";
+import { roomPodium } from "./podiumResults";
+import { ReviewRoundLabel, ShotScoreCard } from "./ShotScoreCard";
+import { LandingPhoto } from "./MapillarySettings";
+import { resultFacts } from "./shotFacts";
+import { LaunchPreview } from "./gopher/LaunchPreview";
+import type { RoomRoundProps } from "./RoomRound";
+
+const RoundGlobeReveal = lazy(() => import("./RoundGlobeReveal"));
+const RoundResultsGlobe = lazy(() => import("./RoundResultsGlobe"));
+
+function useRoomReplay({ state, me, revealed }: RoomRoundProps) {
+  const launch = state.results.find(({ playerId }) => playerId === me?.id)?.launch;
+  return useMemo(() => {
+    if (!launch || !revealed || revealed.raw.status === "no-shot") return;
+    return scoredPresentation(
+      {
+        launcher: launch.launcherId,
+        power: launch.power,
+        elevation: launch.elevationDeg,
+        mode: revealed.raw.mode,
+        scenery: roundScenery(state.round),
+      },
+      revealed.adjusted,
+    );
+  }, [launch, revealed, state.round]);
+}
+
+export function RoomResults(props: RoomRoundProps): React.JSX.Element | null {
+  if (props.state.phase !== "reveal" || !props.showResults) return null;
+  return <RoomReview {...props} />;
+}
+
+function reviewPhase(replayFinished: boolean, hasShots: boolean, globeFinished: boolean) {
+  if (!replayFinished) return "replay";
+  return hasShots && !globeFinished ? "globe" : "scores";
+}
+
+function useReviewFlow({ state, onReviewReady }: RoomRoundProps, hasReplay: boolean) {
+  const [finishedReplay, setFinishedReplay] = useState(false);
+  const [watching, setWatching] = useState(false);
+  const [globeFinished, setGlobeFinished] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const panel = useRef<HTMLElement>(null);
+  const reported = useRef(false);
+  const phase = reviewPhase(!hasReplay || finishedReplay, state.results.length > 0, globeFinished);
+  useEffect(() => {
+    if (!watching) panel.current?.scrollIntoView({ block: "start" });
+  }, [phase, watching]);
+  useEffect(() => {
+    if (reported.current || phase !== "scores" || !settled || watching) return;
+    reported.current = true;
+    onReviewReady(true);
+  }, [phase, settled, watching, onReviewReady]);
+  return {
+    panel,
+    phase,
+    replayAgain: () => {
+      reported.current = false;
+      onReviewReady(false);
+      setWatching(true);
+    },
+    completeReplay: () => {
+      setFinishedReplay(true);
+      setWatching(false);
+    },
+    completeGlobe: () => {
+      setGlobeFinished(true);
+    },
+    completePodium: () => {
+      setSettled(true);
+    },
+  };
+}
+
+function roomReplayOrigin(props: RoomRoundProps) {
+  return props.revealed?.adjusted.start ?? props.origin.point;
+}
+
+function RoomReview(props: RoomRoundProps): React.JSX.Element {
+  const { state } = props;
+  const replay = useRoomReplay(props);
+  const flow = useReviewFlow(props, Boolean(replay));
+  const { phase, panel } = flow;
+  const showGlobe = phase === "globe";
+  const showScores = phase === "scores";
+  const roundLabel = <ReviewRoundLabel round={state.round} count={state.rounds} />;
+  const advance = showScores ? <ReviewAdvance {...props} /> : null;
+  return (
+    <section
+      ref={panel}
+      className="panel room-shot-review"
+      aria-label={phase === "replay" ? "Flight replay" : "Round results"}
+      data-review-phase={phase}
+    >
+      {state.turnTimedOut && <p role="status">Time’s up. Unfired shots score zero.</p>}
+      {replay ? (
+        <div hidden={showGlobe || showScores}>
+          <LaunchPreview
+            costumeId={props.me?.costumeId}
+            shot={replay}
+            origin={roomReplayOrigin(props)}
+            roundLabel={roundLabel}
+            actions={advance}
+            onReplay={flow.replayAgain}
+            onResult={flow.completeReplay}
+          />
+        </div>
+      ) : (
+        <div className="replay-actions">
+          {roundLabel}
+          {advance}
+        </div>
+      )}
+      {!showScores && <PersonalRoomScore {...props} />}
+      {showGlobe && (
+        <Suspense fallback={<p role="status">Opening the globe…</p>}>
+          <RoundGlobeReveal state={state} target={props.target} onDone={flow.completeGlobe} />
+        </Suspense>
+      )}
+      {showScores && (
+        <RoundScores
+          {...props}
+          header={
+            <div className="replay-actions">
+              {roundLabel}
+              {advance}
+            </div>
+          }
+          onSettled={flow.completePodium}
+        />
+      )}
+    </section>
+  );
+}
+
+function RoundScores({
+  state,
+  revealed,
+  target,
+  me,
+  header,
+  onSettled,
+}: RoomRoundProps & {
+  header: React.ReactNode;
+  onSettled: () => void;
+}): React.JSX.Element {
+  const podium = roomPodium(state);
+  return (
+    <>
+      {header}
+      <div className="round-scores-layout">
+        <div className="round-scores-podium">
+          <ResultsPodium {...podium} localId={me?.id} onSettled={onSettled} />
+        </div>
+        <div className="round-scores-globe">
+          {revealed?.adjusted.landing && <LandingPhoto point={revealed.adjusted.landing} />}
+          <Suspense fallback={<p role="status">Opening the globe…</p>}>
+            <RoundResultsGlobe state={state} target={target} />
+          </Suspense>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function isMissingShot(state: RoomRoundProps["state"], me: RoomRoundProps["me"]): boolean {
+  return state.phase === "reveal" && me?.spectator === false;
+}
+
+function shotStatus(
+  revealed: RoomRoundProps["revealed"],
+  shot: RoomRoundProps["state"]["results"][number] | undefined,
+): string {
+  return revealed?.adjusted.status ?? shot?.status ?? "no-shot";
+}
+
+function PersonalRoomScore({
+  state,
+  origin,
+  target,
+  me,
+  revealed,
+}: Pick<
+  RoomRoundProps,
+  "state" | "origin" | "target" | "me" | "revealed"
+>): React.JSX.Element | null {
+  const shot = state.results.find(({ playerId }) => playerId === me?.id);
+  if (!shot && !isMissingShot(state, me)) return null;
+  return (
+    <ShotScoreCard
+      score={shot?.score ?? 0}
+      status={shotStatus(revealed, shot)}
+      missMeters={shot?.missMeters}
+      {...resultFacts(shot?.launch, origin.point, target.point)}
+      target={target.name}
+    />
+  );
+}

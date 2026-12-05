@@ -1,0 +1,33 @@
+/* The compass lesson dialog, opened from the compass menu. */
+.compass-explainer {
+  max-width: min(30rem, 92vw);
+  padding: 1.1rem 1.3rem;
+  border: 1px solid #d9e8c466;
+  border-radius: 0.9rem;
+  background: #12261f;
+  color: #eef5e4;
+}
+.compass-explainer::backdrop {
+  background: #000a;
+}
+.compass-explainer h3 {
+  margin: 0 0 0.4rem;
+}
+.compass-explainer-diagram {
+  display: block;
+  width: 100%;
+  max-height: 14rem;
+}
+.compass-explainer dt {
+  margin-top: 0.5rem;
+  font-weight: 700;
+}
+.compass-explainer dt.launch {
+  color: #ffd36c;
+}
+.compass-explainer dt.map {
+  color: #7fe3ff;
+}
+.compass-explainer dd {
+  margin: 0.1rem 0 0;
+}

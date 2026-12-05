@@ -1,0 +1,245 @@
+/* Compass calibration dialog and the pedestal trim bar. */
+.calibration-dialog {
+  width: min(94vw, 34rem);
+  max-height: 92dvh;
+  overflow-y: auto;
+  padding: 1rem;
+  border: 1px solid #d9e8c466;
+  border-radius: 0.9rem;
+  background: #12261f;
+  color: #eef5e4;
+}
+.calibration-dialog h2 {
+  margin-right: 2.5rem;
+}
+.calibration-close {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  line-height: 1;
+  font-size: 1.3rem;
+}
+.calibration-dialog::backdrop {
+  background: #000a;
+}
+.calibration-steps {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 0.7rem;
+}
+.calibration-steps button[aria-selected="true"] {
+  background: #c8e791;
+  color: #11241b;
+}
+.calibration-readout {
+  display: block;
+  margin: 0.5rem 0;
+  font-variant-numeric: tabular-nums;
+  color: #ffd36c;
+}
+.calibration-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+.calibration-map-wrap {
+  position: relative;
+  margin: 0.5rem 0;
+}
+.calibration-map {
+  position: relative;
+  height: min(52dvh, 22rem);
+  overflow: hidden;
+  border-radius: 0.6rem;
+  background: #0b1a15;
+  touch-action: none;
+  cursor: crosshair;
+}
+.calibration-map img {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  max-width: none;
+  user-select: none;
+  pointer-events: none;
+}
+.calibration-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-shadow:
+    0 0 3px #000,
+    0 0 3px #000;
+}
+.calibration-marker[data-kind="you"] {
+  pointer-events: auto;
+  padding: 0.7rem;
+  cursor: grab;
+  touch-action: none;
+}
+.calibration-marker b {
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: 0 auto 1px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #7fe3ff;
+}
+.calibration-marker[data-kind="landmark"] b {
+  background: #ffd36c;
+}
+.calibration-marker[data-kind="pending"] b {
+  background: #ff7a6b;
+}
+.calibration-map-zoom {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  display: grid;
+  gap: 0.25rem;
+}
+.calibration-map-zoom button {
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+}
+.calibration-map-credit {
+  position: absolute;
+  left: 0.4rem;
+  bottom: 0.3rem;
+  font-size: 0.65rem;
+  color: #fff;
+  text-shadow: 0 0 3px #000;
+}
+.calibration-sightings {
+  padding-left: 1.2rem;
+  font-size: 0.85rem;
+}
+.nudge-bar {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: calc(var(--round-bottom) + 70px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #d9e8c466;
+  border-radius: 0.7rem;
+  background: #12261ff2;
+  color: #eef5e4;
+}
+
+.calibration-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.4rem;
+  font-size: 0.85rem;
+}
+.calibration-progress progress {
+  flex: 1;
+  height: 0.6rem;
+  accent-color: #c8e791;
+}
+.calibration-wizard h3 {
+  margin: 0.2rem 0 0.4rem;
+}
+.calibration-camera {
+  position: relative;
+  height: min(40dvh, 18rem);
+  overflow: hidden;
+  border-radius: 0.6rem;
+  background: #000;
+}
+.calibration-camera video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.calibration-camera p {
+  position: absolute;
+  inset: auto 0.5rem 0.5rem;
+  margin: 0;
+  font-size: 0.8rem;
+}
+.calibration-crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3.2rem;
+  height: 3.2rem;
+  transform: translate(-50%, -50%);
+  border: 2px solid #ff5fd2;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #000;
+  pointer-events: none;
+}
+.calibration-crosshair::before,
+.calibration-crosshair::after {
+  content: "";
+  position: absolute;
+  background: #ff5fd2;
+}
+.calibration-crosshair::before {
+  left: 50%;
+  top: -0.6rem;
+  bottom: -0.6rem;
+  width: 2px;
+}
+.calibration-crosshair::after {
+  top: 50%;
+  left: -0.6rem;
+  right: -0.6rem;
+  height: 2px;
+}
+.calibration-progress > div {
+  display: grid;
+  flex: 1;
+  gap: 0.15rem;
+}
+.calibration-coverage {
+  width: 3.4rem;
+  height: 3.4rem;
+  flex: none;
+}
+
+/* Tabs: the open one is solid and ticked, the other is an outline. */
+.calibration-steps button {
+  flex: 1;
+  background: transparent;
+  color: #cfe0c8;
+  border: 1px solid #d9e8c466;
+}
+.calibration-steps button[aria-selected="true"] {
+  background: #c8e791;
+  color: #11241b;
+  border-color: #c8e791;
+  font-weight: 800;
+}
+.calibration-figure-eight {
+  display: block;
+  width: min(100%, 18rem);
+  margin: 0.4rem auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .calibration-phone {
+    display: none;
+  }
+}
+
+.calibration-diagram {
+  display: block;
+  width: min(100%, 22rem);
+  margin: 0.4rem auto;
+  border-radius: 0.6rem;
+  background: #16312d;
+}

@@ -1,0 +1,220 @@
+/** Switch between an existing place, a one-shot location fix, and entered coordinates. */
+import { featuredOrigin } from "./featuredOrigins";
+import { ChoiceStrip } from "./ChoiceStrip";
+import { useState } from "react";
+import { readDeviceOrigin } from "./deviceOrigin";
+import { OriginMap } from "./OriginMap";
+import { coordinateOrigin, resolveCoordinateOrigin } from "./launchOrigins";
+import type { Place } from "./locations";
+import "./launchOrigin.css";
+
+interface Props {
+  id: string;
+  available: readonly Place[];
+  onChange: (id: string) => void;
+  sharing?: "room" | "shot" | undefined;
+  compactSummary?: boolean;
+}
+
+function coordinates(id: string): { lat: string; lon: string; height: string } {
+  const point = resolveCoordinateOrigin(id)?.point;
+  return {
+    lat: point?.latitudeDeg.toString() ?? "",
+    lon: point?.longitudeDeg.toString() ?? "",
+    height: point?.heightMeters.toString() ?? "0",
+  };
+}
+
+function VirtualOrigin({
+  id,
+  onApply,
+}: {
+  id: string;
+  onApply: (id: string) => void;
+}): React.JSX.Element {
+  const [draft, setDraft] = useState(() => coordinates(id));
+  const [error, setError] = useState("");
+  const lat = Number(draft.lat);
+  const lon = Number(draft.lon);
+  const pin =
+    draft.lat.trim() && draft.lon.trim() && Math.abs(lat) <= 90 && Math.abs(lon) <= 180
+      ? { lat, lon }
+      : undefined;
+  function apply(): void {
+    if (draft.lat.trim() === "" || draft.lon.trim() === "") {
+      setError("Enter both latitude and longitude.");
+      return;
+    }
+    const place = coordinateOrigin("virtual", {
+      latitudeDeg: Number(draft.lat),
+      longitudeDeg: Number(draft.lon),
+      heightMeters: Number(draft.height),
+    });
+    if (!place) {
+      setError("Use latitude −90 to 90, longitude −180 to 180, and height −500 to 10,000 m.");
+      return;
+    }
+    setError("");
+    onApply(place.id);
+  }
+  return (
+    <div className="launch-origin-fields">
+      <details className="launch-origin-map-panel">
+        <summary>Pick a point on the map</summary>
+        <OriginMap
+          pin={pin}
+          choose={(point) => {
+            setDraft({
+              ...draft,
+              lat: point.lat.toFixed(2),
+              lon: point.lon.toFixed(2),
+            });
+          }}
+        />
+      </details>
+      <label>
+        Latitude
+        <input
+          type="number"
+          min={-90}
+          max={90}
+          step="any"
+          value={draft.lat}
+          onChange={(e) => {
+            setDraft({ ...draft, lat: e.target.value });
+          }}
+        />
+      </label>
+      <label>
+        Longitude
+        <input
+          type="number"
+          min={-180}
+          max={180}
+          step="any"
+          value={draft.lon}
+          onChange={(e) => {
+            setDraft({ ...draft, lon: e.target.value });
+          }}
+        />
+      </label>
+      <label>
+        Height (m, optional)
+        <input
+          type="number"
+          min={-500}
+          max={10000}
+          step="any"
+          value={draft.height}
+          onChange={(e) => {
+            setDraft({ ...draft, height: e.target.value });
+          }}
+        />
+      </label>
+      <button type="button" className="secondary" onClick={apply}>
+        Set virtual origin
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}
+
+function OriginPresetSummary({
+  name,
+  compact,
+}: {
+  name: string;
+  compact: boolean | undefined;
+}): React.JSX.Element {
+  const label = "Launch origin: " + name;
+  return <summary aria-label={label}>{compact ? name : label}</summary>;
+}
+
+function presetName(id: string, measured: Place | undefined, available: readonly Place[]): string {
+  return (
+    featuredOrigin(id)?.name ??
+    measured?.name ??
+    available.find((place) => place.id === id)?.name ??
+    "Choose a starting point"
+  );
+}
+
+export function LaunchOriginPicker({
+  id,
+  available,
+  onChange,
+  sharing,
+  compactSummary,
+}: Props): React.JSX.Element {
+  const measured = resolveCoordinateOrigin(id);
+  const [editing, setEditing] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [status, setStatus] = useState("");
+  async function useDevice(): Promise<void> {
+    setPending(true);
+    setStatus("Getting a location fix…");
+    try {
+      const { place, accuracyMeters } = await readDeviceOrigin();
+      onChange(place.id);
+      setEditing(false);
+      setStatus(`Device estimates accuracy within ${accuracyMeters.toString()} m.`);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not get location.");
+    } finally {
+      setPending(false);
+    }
+  }
+  function changeOrigin(origin: string): void {
+    setEditing(false);
+    setStatus("");
+    onChange(origin);
+  }
+  const originName = presetName(id, measured, available);
+  return (
+    <div className="launch-origin-picker">
+      <details className="launch-origin-presets">
+        <OriginPresetSummary name={originName} compact={compactSummary} />
+        <ChoiceStrip
+          label="Preset locations"
+          value={id}
+          options={available.map(({ id, name }) => ({ id, label: name }))}
+          onChange={changeOrigin}
+        />
+      </details>
+      <div className="controls">
+        <button
+          type="button"
+          className="secondary"
+          disabled={pending}
+          onClick={() => void useDevice()}
+        >
+          Use current location
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          aria-expanded={editing}
+          onClick={() => {
+            setEditing((open) => !open);
+          }}
+        >
+          Coordinates and map
+        </button>
+      </div>
+      {sharing && (
+        <small>
+          {sharing === "room"
+            ? "Room members can see the selected launch origin."
+            : "Your selected location is shared with the room when you fire."}
+        </small>
+      )}
+      {measured && (
+        <small className="launch-origin-point">
+          {measured.point.latitudeDeg.toFixed(5)}°, {measured.point.longitudeDeg.toFixed(5)}°
+        </small>
+      )}
+      {editing && <VirtualOrigin key={id} id={id} onApply={changeOrigin} />}
+      {status && <small role="status">{status}</small>}
+    </div>
+  );
+}

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc"><title id="title">Titanium</title><desc id="desc">Machined gray metal with gold elastic and bolts.</desc><style>:root{
+  --navy: #172B40;
+  --wood: #B77A3F;
+  --wood-dark: #88512D;
+  --wood-light: #E7B778;
+  --leaf: #567D3D;
+  --band: #F7DDA9;
+  --leather: #83512F;
+  --metal: #99B6C3;
+  --metal-light: #E1EAE6;
+  --metal-dark: #4F7487;
+  --gold: #EDB954;
+  --orange: #EA7545;
+  --flame: #FFD07A;
+  --cyan: #43D5C2;
+  --cyan-light: #D3FFF4;
+}</style><path d="M109 230 L106 158 L76 103 L51 48 L78 35 L102 91 L127 126 L153 91 L178 35 L205 48 L180 103 L150 158 L147 230 Q128 242 109 230 Z" fill="var(--metal-dark)" stroke="var(--navy)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" /><path d="M120 220 L116 150 L86 101 L65 47 L76 43 L96 97 L128 139 L160 97 L180 43 L191 47 L170 101 L140 150 L136 220Z" fill="var(--metal)" stroke="var(--navy)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" /><path d="M85 67 L101 103 M171 67 L155 103 M128 153 V184" fill="none" stroke="var(--metal-light)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" /><path d="M107 174 L148 174 L146 227 Q128 234 110 227Z" fill="var(--navy)" stroke="var(--navy)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /><path d="M116 183 H140 M116 194 H140 M116 205 H140 M117 215 H139" fill="none" stroke="var(--metal)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /><circle cx="67" cy="49" r="13" fill="var(--metal-light)" stroke="var(--navy)" stroke-width="6"/><circle cx="189" cy="49" r="13" fill="var(--metal-light)" stroke="var(--navy)" stroke-width="6"/><circle cx="67" cy="49" r="4" fill="var(--metal-dark)" stroke="var(--navy)" stroke-width="1"/><circle cx="189" cy="49" r="4" fill="var(--metal-dark)" stroke="var(--navy)" stroke-width="1"/><path d="M67 49 Q82 79 106 115 M189 49 Q174 79 150 115" fill="none" stroke="var(--navy)" stroke-width="14" stroke-linejoin="round" stroke-linecap="round" /><path d="M67 49 Q82 79 106 115 M189 49 Q174 79 150 115" fill="none" stroke="var(--gold)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" /><path d="M105 109 L151 109 L155 135 Q127 148 101 135 Z" fill="var(--metal-dark)" stroke="var(--navy)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" /><path d="M113 120 H142" fill="none" stroke="var(--metal-light)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /><circle cx="113" cy="148" r="5" fill="var(--metal-light)" stroke="var(--navy)" stroke-width="3"/><circle cx="143" cy="148" r="5" fill="var(--metal-light)" stroke="var(--navy)" stroke-width="3"/></svg>

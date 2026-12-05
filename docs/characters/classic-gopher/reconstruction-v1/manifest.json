@@ -1,0 +1,188 @@
+{
+  "characterId": "classic",
+  "purpose": "2D modeling inputs for silhouette-constrained 3D reconstruction",
+  "approvedVisualReference": "../00-original-approved-character-sheet.png",
+  "calibrated": false,
+  "canvas": {
+    "width": 768,
+    "height": 768,
+    "padding": 128
+  },
+  "coordinateSystem": "Z up, Y points toward face, X points toward right paw",
+  "views": {
+    "front": {
+      "yawDegrees": 0,
+      "sourceBoundingBox": {
+        "left": 62,
+        "top": 28,
+        "right": 447,
+        "bottom": 492
+      },
+      "files": {
+        "front-rgb.png": {
+          "sha256": "a473144a46fa41dde9730e9252f26d8134e413add480bbd1aeada48f07970b30",
+          "sizeBytes": 238003,
+          "width": 768,
+          "height": 768
+        },
+        "front-silhouette.png": {
+          "sha256": "c7520871a014bdd9b90742a6f25c5afb04bb2fb6e79b85a2f17379e0acfbe9e2",
+          "sizeBytes": 2863,
+          "width": 768,
+          "height": 768
+        },
+        "front-core-mask.png": {
+          "sha256": "f5e5b2acd20109fc3976237d9bff8c5782315a023b34578c1464d1951a9ea01d",
+          "sizeBytes": 2515,
+          "width": 768,
+          "height": 768
+        }
+      }
+    },
+    "right": {
+      "yawDegrees": 90,
+      "sourceBoundingBox": {
+        "left": 73,
+        "top": 24,
+        "right": 386,
+        "bottom": 492
+      },
+      "files": {
+        "right-rgb.png": {
+          "sha256": "4074322cc036c529231ca7c620e6a6aad2bde45ef525df3e34c408b34cdf7471",
+          "sizeBytes": 206407,
+          "width": 768,
+          "height": 768
+        },
+        "right-silhouette.png": {
+          "sha256": "1292f9c46a9b5033a1152676322c5baa9101b248e7896912bd3bea78d69d8444",
+          "sizeBytes": 2228,
+          "width": 768,
+          "height": 768
+        },
+        "right-core-mask.png": {
+          "sha256": "41d9336f9b87f5479de647aaa1e2805796c3edd8f7551d8c3929891d840bd73f",
+          "sizeBytes": 2146,
+          "width": 768,
+          "height": 768
+        }
+      }
+    },
+    "back": {
+      "yawDegrees": 180,
+      "sourceBoundingBox": {
+        "left": 63,
+        "top": 29,
+        "right": 449,
+        "bottom": 492
+      },
+      "files": {
+        "back-rgb.png": {
+          "sha256": "e4a691fd5d66148c2e5cd147f8da58925b328fdf9d5a016dfc1abac40db1c838",
+          "sizeBytes": 251291,
+          "width": 768,
+          "height": 768
+        },
+        "back-silhouette.png": {
+          "sha256": "0f3387e05e1a688c080b9ca6e9097c25d9abf3d53ed506e5d45d6f9e9483995d",
+          "sizeBytes": 2902,
+          "width": 768,
+          "height": 768
+        },
+        "back-core-mask.png": {
+          "sha256": "fa7718a224f72a8dccbddfdf68a4a44c96800e11d417667c4f2079580345c18a",
+          "sizeBytes": 2516,
+          "width": 768,
+          "height": 768
+        }
+      }
+    },
+    "left": {
+      "yawDegrees": 270,
+      "sourceBoundingBox": {
+        "left": 136,
+        "top": 26,
+        "right": 443,
+        "bottom": 492
+      },
+      "files": {
+        "left-rgb.png": {
+          "sha256": "fe1836fedd2a7e6fdb1582de9c88cab23f5651019b3cdd35a9cb9165523c8102",
+          "sizeBytes": 204797,
+          "width": 768,
+          "height": 768
+        },
+        "left-silhouette.png": {
+          "sha256": "fa65b70ed80bf50ea298e4b638526617daf7d07ef86897b2f16aa529bc07083d",
+          "sizeBytes": 2198,
+          "width": 768,
+          "height": 768
+        },
+        "left-core-mask.png": {
+          "sha256": "5a5bfae92260b00c51ac0b39a7a789b4de56c543cd0a8ad6e9b0ecb2fd209e81",
+          "sizeBytes": 2096,
+          "width": 768,
+          "height": 768
+        }
+      }
+    },
+    "top": {
+      "yawDegrees": null,
+      "sourceBoundingBox": {
+        "left": 43,
+        "top": 27,
+        "right": 468,
+        "bottom": 437
+      },
+      "files": {
+        "top-rgb.png": {
+          "sha256": "2bb01632433f6b80e0ca09557c1c888a531815079d8db97692c11e20c9ecd9ec",
+          "sizeBytes": 214352,
+          "width": 768,
+          "height": 768
+        },
+        "top-silhouette.png": {
+          "sha256": "2e9d7e4e185c334ebdf31daf75575b08ac44ff373c4ca89fd3332e3bb8645569",
+          "sizeBytes": 2666,
+          "width": 768,
+          "height": 768
+        },
+        "top-core-mask.png": {
+          "sha256": "2b4c5215540d3e91936829f5cc869586f0478b1eaa708f63e9e28983ce32a955",
+          "sizeBytes": 2258,
+          "width": 768,
+          "height": 768
+        }
+      }
+    },
+    "underside": {
+      "yawDegrees": null,
+      "sourceBoundingBox": {
+        "left": 45,
+        "top": 34,
+        "right": 466,
+        "bottom": 487
+      },
+      "files": {
+        "underside-rgb.png": {
+          "sha256": "6de0913bf54902a8ae3769fedfdfdc8e31478a1c4eb58a21fe68e39f3a8f7164",
+          "sizeBytes": 221778,
+          "width": 768,
+          "height": 768
+        },
+        "underside-silhouette.png": {
+          "sha256": "0f5df78da56243d3bd1101144b02fe4a19a1ba3fda33e38514aa0982c6b90296",
+          "sizeBytes": 2860,
+          "width": 768,
+          "height": 768
+        },
+        "underside-core-mask.png": {
+          "sha256": "9a5e63643dd5a53f3f4c2fab6cffd2d2ab7851c150607ade5b9876f0ee19e93b",
+          "sizeBytes": 2239,
+          "width": 768,
+          "height": 768
+        }
+      }
+    }
+  }
+}

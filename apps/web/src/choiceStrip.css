@@ -1,0 +1,48 @@
+.choice-strip {
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+  border: 0;
+}
+.choice-strip legend {
+  padding: 0;
+  margin-bottom: 0.4rem;
+  font-weight: 650;
+}
+.choice-strip > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.choice-strip label {
+  position: relative;
+  cursor: pointer;
+}
+.choice-strip input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+}
+.choice-strip span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.3rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid #3c5866;
+  border-radius: 0.55rem;
+  color: #e1edf1;
+  background: #11242b;
+}
+.choice-strip input:checked + span {
+  color: #15291a;
+  background: #b5ea83;
+  border-color: #b5ea83;
+}
+.choice-strip input:focus-visible + span {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.launch-origin-presets > .choice-strip {
+  margin-block: 0.65rem;
+}

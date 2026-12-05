@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc"><title id="title">Oak</title><desc id="desc">Solid carved oak with bronze mounts and leaf emblem.</desc><style>:root{
+  --navy: #172B40;
+  --wood: #B77A3F;
+  --wood-dark: #88512D;
+  --wood-light: #E7B778;
+  --leaf: #567D3D;
+  --band: #F7DDA9;
+  --leather: #83512F;
+  --metal: #99B6C3;
+  --metal-light: #E1EAE6;
+  --metal-dark: #4F7487;
+  --gold: #EDB954;
+  --orange: #EA7545;
+  --flame: #FFD07A;
+  --cyan: #43D5C2;
+  --cyan-light: #D3FFF4;
+}</style><path d="M128 230 Q127 191 128 150 Q106 123 82 89 L64 45" fill="none" stroke="var(--navy)" stroke-width="47" stroke-linejoin="round" stroke-linecap="round" /><path d="M128 230 Q127 191 128 150 Q106 123 82 89 L64 45" fill="none" stroke="var(--wood-dark)" stroke-width="38" stroke-linejoin="round" stroke-linecap="round" /><path d="M128 230 Q127 191 128 150 Q106 123 82 89 L64 45" fill="none" stroke="var(--wood)" stroke-width="26" stroke-linejoin="round" stroke-linecap="round" /><path d="M128 150 Q154 124 176 87 L192 45" fill="none" stroke="var(--navy)" stroke-width="45" stroke-linejoin="round" stroke-linecap="round" /><path d="M128 150 Q154 124 176 87 L192 45" fill="none" stroke="var(--wood-dark)" stroke-width="36" stroke-linejoin="round" stroke-linecap="round" /><path d="M128 150 Q154 124 176 87 L192 45" fill="none" stroke="var(--wood)" stroke-width="25" stroke-linejoin="round" stroke-linecap="round" /><path d="M120 220 L122 184 M81 63 L95 87 M179 65 L160 101" fill="none" stroke="var(--wood-light)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /><path d="M128 196 Q146 176 133 165 Q111 174 128 196 Z" fill="var(--leaf)" stroke="var(--navy)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" /><path d="M127 192 L132 170" fill="none" stroke="var(--wood-light)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" /><path d="M51 60 L78 61 M178 61 L203 60 M111 218 L144 218" fill="none" stroke="var(--navy)" stroke-width="13" stroke-linejoin="round" stroke-linecap="round" /><path d="M51 60 L78 61 M178 61 L203 60 M111 218 L144 218" fill="none" stroke="var(--gold)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" /><path d="M67 49 Q81 81 108 114 M189 49 Q175 81 148 114" fill="none" stroke="var(--navy)" stroke-width="17" stroke-linejoin="round" stroke-linecap="round" /><path d="M67 49 Q81 81 108 114 M189 49 Q175 81 148 114" fill="none" stroke="var(--band)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" /><path d="M106 110 Q128 102 150 110 L155 136 Q128 147 101 136 Z" fill="var(--leather)" stroke="var(--navy)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" /><path d="M114 120 Q129 116 143 120" fill="none" stroke="var(--wood-light)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" /></svg>

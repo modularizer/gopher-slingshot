@@ -1,0 +1,62 @@
+/* A phone controller has no turntable or room seat; focus on its input surface. */
+.phone-controller {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 26px 16px;
+}
+.phone-controller h1 {
+  margin: 0;
+}
+.phone-controller-code {
+  margin-top: 4px;
+  color: #adc7b7;
+}
+.phone-controller-status {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #142c23;
+}
+.phone-controller-status[data-status="paired"] {
+  color: #b4ed84;
+}
+.phone-controller fieldset {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid #466650;
+  border-radius: 12px;
+  background: #1a382c;
+}
+.phone-controller fieldset:disabled {
+  opacity: 0.6;
+}
+.phone-controller legend {
+  color: #dbe9dc;
+}
+.phone-motion-message {
+  margin: -5px 0 0;
+  color: #b6c8b0;
+}
+.phone-aim-slider {
+  display: grid;
+  gap: 6px;
+}
+.phone-aim-slider span {
+  display: flex;
+  justify-content: space-between;
+}
+.phone-aim-slider input {
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  accent-color: #b4ed84;
+}
+.phone-fire {
+  min-height: 58px;
+  font-size: 1.25rem;
+}
+.phone-room-return {
+  display: inline-block;
+  margin-top: 18px;
+  color: #c0dcad;
+}

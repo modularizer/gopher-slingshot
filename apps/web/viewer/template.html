@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gopher Slingshot · 3D Viewer</title>
+    <style>
+      :root {
+        font-family: system-ui, sans-serif;
+        color: #eaf5e9;
+        background: #12231f;
+        color-scheme: dark;
+        font-synthesis: none;
+        --line: #3b554a;
+        --accent: #bce59b;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        max-width: 1120px;
+        padding: clamp(13px, 3vw, 35px);
+        margin: auto;
+      }
+      h1 {
+        font-size: clamp(24px, 4vw, 42px);
+        margin: 2px 0 3px;
+        letter-spacing: -0.04em;
+      }
+      p {
+        margin: 0;
+        line-height: 1.55;
+        color: #becfc2;
+        font-size: 14px;
+      }
+      .flag {
+        display: block;
+        letter-spacing: 0.16em;
+        color: var(--accent);
+        font-weight: 750;
+        font-size: 11px;
+      }
+      header {
+        margin: 0 0 17px;
+      }
+      .panel {
+        padding: 12px 14px;
+        background: #1b3028;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        margin: 12px 0;
+      }
+      .pickers {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .controls {
+        display: flex;
+        align-items: end;
+        flex-wrap: wrap;
+        gap: 10px 14px;
+      }
+      .pull-hint {
+        grid-column: 1 / -1;
+        margin: 0;
+      }
+      .follow-flight {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .range {
+        flex: 1 1 105px;
+        min-width: 100px;
+      }
+      .quick {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        color: #c9dbce;
+        font-weight: 650;
+        min-width: 0;
+      }
+      select,
+      button {
+        font: inherit;
+        font-size: 14px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        color: #ebf7e9;
+        background: #263d33;
+        min-height: 39px;
+        padding: 6px 10px;
+      }
+      select,
+      input[type="range"] {
+        width: 100%;
+        margin-top: 4px;
+      }
+      input[type="range"] {
+        accent-color: var(--accent);
+        min-height: 26px;
+      }
+      button {
+        cursor: pointer;
+        font-weight: 700;
+      }
+      button:hover {
+        background: #365144;
+      }
+      button.primary {
+        background: var(--accent);
+        color: #182c1d;
+        border-color: var(--accent);
+      }
+      :focus-visible {
+        outline: 2px solid #e2f3bf;
+        outline-offset: 2px;
+      }
+      #view {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16/9;
+        min-height: 235px;
+        max-height: 66vh;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        background: #263845;
+      }
+      #view canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        inset: 0;
+        touch-action: none;
+        cursor: move;
+      }
+      #view canvas[data-sling="hover"] {
+        cursor: grab;
+      }
+      #view canvas:active,
+      #view canvas[data-sling="held"] {
+        cursor: grabbing;
+      }
+      #status {
+        position: absolute;
+        padding: 10px 12px;
+        inset: 12px auto auto 12px;
+        max-width: calc(100% - 24px);
+        background: #152922ee;
+        border-radius: 8px;
+        color: #ecf5df;
+        pointer-events: none;
+        font-size: 14px;
+      }
+      footer {
+        margin-top: 12px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 660px) {
+        .pickers {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        #view {
+          aspect-ratio: 4/3;
+        }
+      }
+    </style>
+  </head>
+  <body data-asset-base="__ASSET_BASE__">
+    <main>
+      <header>
+        <span class="flag">ASSET PREVIEW</span>
+        <h1>Gopher Slingshot · 3D Viewer</h1>
+        <p>
+          Mix any scene, slingshot, and costume. Orbit the whole scene as you aim or replay. Switch
+          to Rig inspector for character animations.
+        </p>
+      </header>
+      <div class="panel pickers">
+        <label
+          >View<select id="mode">
+            <option value="stage">Launch preview</option>
+            <option value="rig">Rig inspector</option>
+          </select></label
+        >
+        <label>Scene<select id="setting"></select></label>
+        <label>Slingshot<select id="launcher"></select></label>
+        <label>Costume<select id="costume"></select></label>
+      </div>
+      <div class="panel" id="open-local" hidden>
+        <label for="asset-folder"
+          >Open local assets: select the <code>apps/web/public</code> folder</label
+        >
+        <input type="file" id="asset-folder" webkitdirectory />
+      </div>
+      <div id="view">
+        <span id="status" role="status" aria-live="polite">Loading assets…</span>
+      </div>
+      <div class="panel controls" aria-label="Camera controls">
+        <button id="zoom-in">Zoom in</button>
+        <button id="zoom-out">Zoom out</button>
+        <button id="reset">Reset camera</button>
+      </div>
+      <div class="panel controls" id="stage-tools">
+        <p class="pull-hint">
+          Grab the gopher or pouch, drag to pull back, and let go to fire. Use the slider and
+          Preview launch if you prefer buttons.
+        </p>
+        <label class="range"
+          >Elevation <output id="elevation-label" for="elevation">0°</output
+          ><input id="elevation" type="range" min="-90" max="90" step="1" value="0"
+        /></label>
+        <label class="range"
+          >Pull power <output id="power-label" for="power">0%</output
+          ><input id="power" type="range" min="0" max="100" step="1" value="0"
+        /></label>
+        <div class="quick" aria-label="Aim presets">
+          <button data-angle="-62">Down</button><button data-angle="0">Level</button
+          ><button data-angle="82">Steep</button>
+        </div>
+        <button id="replay" class="primary">Preview launch</button
+        ><button id="aim">Back to aim</button>
+        <label class="follow-flight"
+          ><input id="follow-flight" type="checkbox" checked /> Follow flight</label
+        >
+        <progress
+          id="launch-progress"
+          aria-label="Launch playback"
+          max="1"
+          value="0"
+          hidden
+        ></progress>
+      </div>
+      <div class="panel controls" id="rig-tools" hidden>
+        <label>Animation<select id="clip"></select></label>
+        <label class="range"
+          >Speed<input id="speed" type="range" min="0.1" max="3" step="0.1" value="1"
+        /></label>
+        <label class="range"
+          >Animation frame<input id="scrub" type="range" min="0" max="1000" value="0"
+        /></label>
+        <button id="play" class="primary">Pause</button>
+      </div>
+      <footer>
+        <p>
+          Drag to orbit. Right-drag or Shift-drag to pan. Scroll or pinch to zoom. On touchscreens,
+          drag with two fingers to pan.
+        </p>
+      </footer>
+    </main>
+    <!-- prettier-ignore -->
+    <!-- VIEWER_BUNDLE -->
+  </body>
+</html>

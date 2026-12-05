@@ -1,0 +1,209 @@
+# UX and animation
+
+## Entry and navigation
+
+Mobile-first, fast, playful and uncluttered. Home offers Create Game, Join Game with friendly code, and Play Solo. Guest identity and gopher choice are lightweight. Room lobby shows share link, code, join QR, player readiness, host settings, spectator option and distinct controller pairing QR. Use canonical route parsing/formatting; refresh, back/forward and shared links restore meaningful places. Never put secrets in route history. Offline state and connectivity failures are visible without blocking local play.
+
+## Device roles
+
+On phone, standalone play shows the slingshot, gopher, launcher selection, pull feedback and release. A target-independent predicted distance may be shown while aiming, computed from the exact raw shot model: surface range for flights, tunnel length for downward shots, and explicit no-landing states. Do not show target bearing or live map during normal competitive aiming. Calibration is a separate map/reference flow. On laptop, offer play here, pair phone as controller, or watch only. Paired phone shows controller UI; desktop shows lobby, gameplay and results. Shared display may show all players; it is not itself a player. Disconnecting a display never cancels a shot. Support pointer/keyboard aiming and accessible non-motion alternatives, labeled appropriately for ranked categories.
+
+## Animation direction
+
+Make gopher characters expressive and launch feel tactile: elastic stretch, release, comedic flight or tunneling, camera transition to globe/cutaway, then landing and reveal. Four or five launcher sizes should feel distinct. Animate along engine-produced trajectory samples on simulated elapsed time, using Hermite state queries; compress duration for presentation but preserve relative motion and never change outcome. Show raw and tolerance-adjusted paths when configured, clearly labeled. Reveal geographic context, target, landing markers, arcs/chords, miss distance, angular error, score breakdown and standings. Offer replay, skip and reduced-motion mode; animation timing must not drive game state. For underground shots use cutaway or transparent Earth rather than fake surface arcs. Handle no-landing outcomes visibly.
+
+## Quality
+
+Test small screens, landscape, desktop, touch drag cancellation, keyboard controls, screen reader labels, focus, contrast and reduced motion. Target smooth 60 fps where possible, degrade gracefully on older phones; profile rather than claim. Lazy-load heavy rendering and imagery; keep controller responsive. Use bundled low-resolution globe and licensed assets offline. Document asset provenance and licenses. No mandatory camera, GPS or motion permission for spectator/desktop/virtual modes. No misleading calibration confidence or fake results.
+
+## Playable 3D stage
+
+The aim view loads the shared Classic rig and the selected optional outfit. The nine original launcher tiers have separate 3D models and release cues. Pulling changes the pouch; releasing locks the pull. Pressing Launch plays a close-up before the existing globe or map replay. Downward shots use the authored digging clips and a soil cutaway. These local shots are choreography only: replay and scoring continue to use the original immutable engine result. Costume selection is local to the viewing device, not a network or scoring property. The last outfit is saved locally; 2D controls still work if WebGL is unavailable.
+
+Git LFS holds the binary source and runtime assets. The production build verifies that all 20 models/portraits were hydrated, and their same-origin runtime files are included in the offline cache. Asset provenance and outfit assembly instructions are in [the wardrobe README](../assets/characters/classic-gopher/wardrobe/README.md). The stage uses the MIT-licensed Three.js renderer and its bundled Meshopt decoder; there are no external model, texture or decoder requests.
+
+### Inspecting the 3D assets
+
+Open `assets/characters/classic-gopher/viewer.html` after running `git lfs pull`.
+If you double-click the HTML, use the folder picker to select `apps/web/public`;
+browsers block automatic reads of neighboring files from a local HTML page.
+Alternatively, serve the repository root with
+`python3 -m http.server 8000 --bind 127.0.0.1` and open
+`http://127.0.0.1:8000/assets/characters/classic-gopher/viewer.html`.
+The hosted copy is `viewer.html` next to the game.
+
+In either preview, drag to orbit, right- or Shift-drag to pan, and scroll to zoom.
+On touchscreens, drag with one finger to orbit and use two fingers to pan or zoom.
+The launch preview has a free camera and replays on the loaded scene from frame zero.
+The pull slider previews elastic travel: low power leaves slack, high power draws
+the pouch substantially farther, and the lighter forks bend with the bands still
+attached. These changes are visual only; geographic physics and scores are unchanged.
+
+Edit the viewer sources in `apps/web/viewer` and regenerate both HTML copies with
+`pnpm --filter @gopher/web build:viewer`.
+
+To fire directly, grab the gopher or the sling pouch and drag. A longer drag pulls
+farther; moving back toward the grab point eases the pull. Let go to fire. A tap
+doesn't fire, and Escape cancels a pull. Drag the background to orbit without
+moving the sling. The pull slider and Preview launch button still work independently.
+
+The Pine Forest, Residential Park, Empire State Building, and Mountain Summit
+environments use separate 360° equirectangular sky maps. They stay fixed in world
+space while the camera orbits. The modeled foreground still feathers into the
+distance. The panoramas are generated game artwork, not survey-accurate photos.
+The four 1536 × 768 runtime WebPs are capped at 256 KiB each and checked in
+directly for offline use. The original backplates and the 3D assets remain in LFS.
+
+The viewer opens with a wider, near-level camera. The themed backdrops keep nearby
+geometry in the diorama, not in the sky map: the trees, houses, far skyline and
+mountain ridges in the panorama read at a distance. On the rooftop and summit
+the foreground surface establishes where the viewer is standing.
+
+Residential Park keeps an open grassy 3D foreground, with the neighborhood in
+the panorama. The Pine Forest backdrop supplies the trees rather than placing
+low-poly pines between the camera and the launcher. Mountain Summit uses
+slightly browned alpine grass around the existing rocks.
+
+Residential Park is the default environment. Legacy Practice Field selections
+and viewer links resolve to the park.
+
+The flight close-up leaves enough time for the launcher's opening pose, a
+tumble and Superman. The muzzle follows the rendered trajectory tangent while
+the torso stretches headfirst. The viewer follows by default; turn off
+**Follow flight** to watch from a stationary camera. The underground cutaway
+and actual shot physics are separate.
+
+## Real-aiming playtest
+
+During a round there are no form controls. The game rotates launch scenes per
+round; the outfit selected before starting is used throughout the match and
+on replay. Pull the sling to set miles, release to lock, then press Launch.
+Point the phone up or down to select the route. The fullscreen launch scene has a compass you can tap to enable phone aim or
+drag sideways to turn and up or down to tilt. A picture in the lower-right
+offers the adjacent launcher at full stretch or below 20% pull.
+Without sensor readings, drag the scenery to aim from behind the gopher.
+A live perpendicular side view stays in the top-right corner.
+The orbit moves the actual heading and pitch; scrolling zooms without
+changing the shot. Drag the gopher itself down to load a launch or up to load
+a dig, then release to lock. Launch appears after the pull is locked; pressing
+Launch or Dig takes the shot.
+For air shots, the guide shows the first metres of the solved trajectory at
+scene scale. Long flights continue out of view rather than landing inside the
+set. The guide is calculated in the background with no target information.
+the dig pull does not change the length of the chord. Arrow keys on the compass and slingshot
+provide the same controls. Calibration and personal origin entry are pregame
+settings. The compass setting is also picked before starting: the ground compass
+can be forced on, optional per player (default), or disabled for the match.
+The ground readout displays the current aim only; it never gives away the
+destination bearing.
+
+In solo setup, use a preset launch location, request a one-time device location,
+or set virtual coordinates. The optional offline world map places a rough pin;
+edit the coordinates directly for precision. In a room, the host chooses a
+shared origin or permits personal origins. Personal locations remain on the
+display until the player fires, then the host uses the committed location for
+physics and replay. A paired phone has a separate **Use this phone’s location**
+control; the display only uses that fix when the room permits personal origins.
+
+Permission for motion is separate. Enable motion, point the phone’s physical top end
+along a known direction, and record the reference bearing. Manual controls
+remain available. The reference is a heading correction, not a certificate of
+compass accuracy.
+
+The in-game slingshot and airborne replay have two synchronized cameras. The
+main camera moves continuously from eye level with an upright phone to overhead
+with a flat phone. The corner inset stays perpendicular; tap it to swap and
+hold the current views. **Use phone tilt** restores automatic tracking or
+requests sensor permission. Camera tilt does not turn on motion aiming or alter
+a shot. The underground sequence keeps its side cutaway so soil does not hide
+the gopher.
+
+For an airborne shot, pick the launcher and heading and pull for a requested
+surface distance. The game searches for a force and arc that match that
+distance using the raw physics, without reading the hidden target. If it
+cannot find a matching landing, the attempt is not submitted. Pull less or
+change launchers. Release to lock the distance, then use the Launch
+button to take the shot. At full stretch the next stronger launcher is offered;
+under 20%, the next smaller launcher offers finer adjustment. Adjustments
+preserve distance across tiers up to the new launcher's limit. Digging follows a straight chord to the far surface with no strength control.
+With motion aiming enabled, point the physical top end of the phone into the
+ground to dig along that line. The camera responds to tilt independently.
+
+For a landed airborne shot, **Scored flight replay** uses the engine trajectory
+used by the scored globe. Its timing and distances are scaled for presentation.
+Underground shots and flights without a modeled landing still show the exact
+engine route in the geographic view; the opening 3D scene is illustrative.
+
+## Animation Studio
+
+Open **Animation Studio** from the game header, or add `?studio=1` to the
+game URL. Choose any installed costume, launcher, and one of the four sets.
+The Studio never starts a round or uses location, trajectories, or scoring:
+its flights are animation previews, using an illustrative constant-gravity arc.
+
+Launcher strength, pull power and elevation determine the peak. Low arcs stay
+near the ground. Higher trajectories reach cloud decks and storms, and only
+the highest flights climb into the upper atmosphere. Depending on the shot,
+the descent passes a plane, birds, or treetops before ground or rooftop impact.
+At the apex the path briefly holds while the gopher floats and the camera makes
+a full turn. Translucent neon streams sample the same path as the gopher. Outside
+the apex move, switch between Auto, Chase, Side, Front, and Wide. Pause, adjust
+speed, or go full screen without changing the shot. A downward launch shows
+surface entry, digging in a soil cutaway, and a pop-out and landing.
+
+After an airborne replay, **Explore flight in 3D** opens the complete authored
+route as a single diorama. Orbit, pan, or zoom to inspect the launch arc,
+weather, high-altitude segment, and landing together. The overview samples
+the same path as the played animation.
+
+## Room links
+
+The home URL opens a new random room. Visit `/ROOM-ID` to find or create that
+room; custom IDs are case-insensitive and use letters, numbers, and hyphens.
+The older `?room=ROOM-ID` invite format still works. Solo and Animation Studio
+remain at `/solo` and `/studio`.
+
+Edit your display name in the room. It saves as you type, appears in the roster
+and on claimed costumes, and stays in this browser for future rooms.
+A named room looks for a reachable host before creating a lobby; its state lives
+in the host's browser, not in a persistent room database.
+
+Use **Observer** in the bottom-left of the lobby stage to watch without a player
+costume or shot controls. The observer seat shows the gopher wearing 3D glasses. Switching
+back during a round puts you back in for the next round. Close the tab to leave.
+The room code can be copied, and the sharing QR opens the room for another
+player. The phone controller QR pairs a separate phone with this display rather
+than adding a player; keep the room open here while you aim and fire on the phone.
+
+## 3D character picker
+
+The multiplayer room landing page shows the turntable and live player roster
+together, including a portrait for each claimed costume. The small portrait
+sheet is rendered from the game models in wardrobe order (five columns). Click the room code to
+copy it, or the link icon to copy the full invite. Spectators see everyone in
+the room and have a separate observing seat. In
+solo setup and Animation Studio, open **3D character picker**.
+
+The room host accepts claims in order. Each claimed gopher shows its owner's
+name near the pedestal; a taken outfit can still be previewed but not claimed.
+If there are more active players than costumes, duplicates become available
+automatically. Spectators do not count. When a round starts, players who
+haven't chosen receive an open costume, and the room's picks carry into the
+launch and replay.
+Drag the turntable, use the arrow buttons or keys, or tap a figure to bring it
+into the spotlight. The incoming gopher celebrates, the outgoing one sulks, and the
+cast wobbles as the table turns. Tap the spotlighted gopher again to cycle
+through a jump, a twist, and a roll. Each costume blinks on its own schedule.
+Tap the clockwork attendant or its **SPIN** lever to start a full turn and land
+on a different available costume. With keyboard focus on the turntable, press
+**R** to pull the lever. Reduced motion chooses immediately without the full
+turn. The checkmark locks the spotlighted costume. Without a lock, the
+room uses the last available costume you brought into the spotlight. If it is
+taken, the room uses your next available preference. Returning to the room
+restores your lock if available; new rooms prioritize your recently played
+costumes. If 3D is unavailable, use the dropdown or **Random character** to
+browse and the same checkmark to lock the choice.
+
+Backlog: rare, playful interactions between adjacent gophers, such as pulling
+faces, squabbling, or tossing an acorn. Keep them idle-only and interruptible
+so they never get in the way of choosing a character.

@@ -1,0 +1,45 @@
+/* The "Build a room" dialog. */
+.room-builder[open] {
+  display: grid;
+  gap: 0.7rem;
+}
+.room-builder-field {
+  display: grid;
+  gap: 0.3rem;
+}
+.room-builder-field select,
+.room-builder-field input[type="range"] {
+  width: 100%;
+  min-height: 44px;
+}
+.room-builder-summary {
+  margin: 0;
+  font-weight: 600;
+}
+.room-builder-path {
+  display: block;
+  padding: 0.5rem 0.7rem;
+  overflow-wrap: anywhere;
+  background: #10251e;
+  border-radius: 0.5rem;
+}
+.room-code-edit {
+  font: inherit;
+  letter-spacing: 0.08em;
+}
+.room-code-form {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+.room-code-form input {
+  width: 11ch;
+  min-height: 44px;
+  font: inherit;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.room-code-form input[aria-invalid="true"] {
+  outline: 2px solid #ff8f8f;
+}

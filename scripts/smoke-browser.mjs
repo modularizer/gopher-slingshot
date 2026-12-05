@@ -1,0 +1,409 @@
+/** Headless Chromium smoke test of production solo gameplay and cached offline reload. */
+import { spawn, spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = new URL("../apps/web/", import.meta.url);
+const resolveWebDependency = createRequire(new URL("package.json", root));
+const { preview } = await import(pathToFileURL(resolveWebDependency.resolve("vite")).href);
+const local = await preview({
+  root: fileURLToPath(root),
+  configFile: false,
+  preview: { host: "127.0.0.1", port: 0, strictPort: true },
+});
+const server = local.httpServer;
+const address = server.address();
+if (!address || typeof address === "string") throw new Error("Static server did not start");
+const delay = (ms) => new Promise((done) => setTimeout(done, ms));
+const base = "http://127.0.0.1:" + address.port.toString();
+const chrome =
+  process.env.CHROME_BIN ||
+  ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"].find(
+    (name) => spawnSync("which", [name]).status === 0,
+  );
+if (!chrome) throw new Error("Chromium/Chrome not installed on test host");
+const browser = spawn(
+  chrome,
+  [
+    "--headless=new",
+    "--no-sandbox",
+    "--incognito",
+    "--disable-dev-shm-usage",
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+    "--no-first-run",
+    "--disable-background-networking",
+    "--remote-allow-origins=*",
+    "--remote-debugging-address=127.0.0.1",
+    "--remote-debugging-port=9222",
+    "--disable-extensions",
+    "--disable-features=UseDBus",
+    "--user-data-dir=/tmp/gopher-browser-" + process.pid.toString(),
+    "about:blank",
+  ],
+  { stdio: ["ignore", "ignore", "pipe"] },
+);
+let browserErrors = "";
+browser.stderr?.on("data", (data) => {
+  browserErrors = (browserErrors + String(data)).slice(-6000);
+});
+browser.on("error", (error) => {
+  browserErrors += String(error);
+});
+let socket;
+let guestSocket;
+try {
+  let page;
+  for (let attempt = 0; attempt < 300; attempt++) {
+    try {
+      const response = await fetch("http://127.0.0.1:9222/json");
+      if (response.ok) page = (await response.json()).find((tab) => tab.type === "page");
+    } catch {
+      /* Chrome not ready yet */
+    }
+    if (page) break;
+    await delay(100);
+  }
+  if (!page?.webSocketDebuggerUrl)
+    throw new Error(
+      "Chrome DevTools unavailable after 30s from " +
+        chrome +
+        ", exit=" +
+        String(browser.exitCode) +
+        ": " +
+        browserErrors,
+    );
+  socket = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((done, reject) => {
+    socket.addEventListener("open", done, { once: true });
+    socket.addEventListener("error", reject, { once: true });
+  });
+  const pending = new Map();
+  let nextId = 0;
+  const exceptions = [];
+  socket.addEventListener("message", (event) => {
+    const packet = JSON.parse(String(event.data));
+    if (packet.method === "Runtime.exceptionThrown") {
+      exceptions.push(packet.params.exceptionDetails.text);
+    }
+    const waiter = pending.get(packet.id);
+    if (waiter) {
+      pending.delete(packet.id);
+      if (packet.error) waiter.reject(new Error(packet.error.message));
+      else waiter.resolve(packet.result);
+    }
+  });
+  function command(method, params = {}) {
+    const id = ++nextId;
+    return new Promise((resolveCommand, reject) => {
+      pending.set(id, { resolve: resolveCommand, reject });
+      socket.send(JSON.stringify({ id, method, params }));
+      setTimeout(() => {
+        if (pending.has(id)) {
+          pending.delete(id);
+          reject(new Error("DevTools timed out: " + method));
+        }
+      }, 30000).unref();
+    });
+  }
+  async function evaluate(expression) {
+    const response = await command("Runtime.evaluate", {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    });
+    if (response.exceptionDetails) {
+      throw new Error(response.exceptionDetails.text);
+    }
+    return response.result.value;
+  }
+  async function waitFor(expression) {
+    for (let i = 0; i < 300; i++) {
+      if (await evaluate(expression)) return;
+      await delay(100);
+    }
+    throw new Error("Timed out waiting for page condition: " + expression);
+  }
+  async function click(label) {
+    const literal = JSON.stringify(label);
+    const expression = `(() => {
+      const button = [...document.querySelectorAll("button")].find(
+        (candidate) => candidate.textContent?.trim() === ${literal});
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`;
+    if (!(await evaluate(expression))) throw new Error("Button missing: " + label);
+  }
+
+  const hasDropdownOrSlider =
+    'Boolean(document.querySelector("select, input[type=range], [role=slider]"))';
+  const hasStage = (selector) =>
+    `Boolean(document.querySelector(${JSON.stringify(selector + ' [data-scene="ready"]')}))`;
+  const hasButton = (label) =>
+    `[...document.querySelectorAll("button")].some(button => button.textContent?.trim() === ${JSON.stringify(label)})`;
+  async function checkControls(read = evaluate) {
+    if (await read(hasDropdownOrSlider)) throw new Error("Found a dropdown or slider in the game");
+  }
+  async function pickUnitedStates() {
+    const picked = await evaluate(`(() => {
+      document.querySelector(".settings-button").click();
+      const label = [...document.querySelectorAll(".choice-strip label")]
+        .find((item) => item.textContent === "United States");
+      label?.click();
+      return Boolean(label);
+    })()`);
+    if (!picked) throw new Error("United States choice not found");
+  }
+  async function drag(send, x, y, dy) {
+    await send("Input.dispatchMouseEvent", {
+      type: "mousePressed",
+      x,
+      y,
+      button: "left",
+      buttons: 1,
+      clickCount: 1,
+    });
+    await send("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x,
+      y: y + dy,
+      button: "left",
+      buttons: 1,
+    });
+    await send("Input.dispatchMouseEvent", {
+      type: "mouseReleased",
+      x,
+      y: y + dy,
+      button: "left",
+      buttons: 0,
+      clickCount: 1,
+    });
+  }
+  async function loadShot({
+    send = command,
+    read = evaluate,
+    wait = waitFor,
+    dig = false,
+    aimDown = dig,
+  } = {}) {
+    await wait(hasStage(".aim-scene"));
+    if (await read(hasButton(dig ? "Dig" : "Launch")))
+      throw new Error("Fire action visible before loading");
+    if (aimDown) {
+      const { x, y } = await read(`(() => {
+        const box = document.querySelector(".aim-scene").getBoundingClientRect();
+        return { x: box.left + box.width * 0.23, y: box.top + box.height * 0.24 };
+      })()`);
+      await drag(send, x, y, 120);
+      await wait('document.querySelector(".pull-hud")?.textContent === "Pull up to load"');
+    }
+    const point = await read(`(() => {
+      const canvas = document.querySelector(".aim-scene canvas[data-pull-x]");
+      const box = canvas.getBoundingClientRect();
+      return {
+        x: box.x + box.width * Number(canvas.dataset.pullX),
+        y: box.y + box.height * Number(canvas.dataset.pullY)
+      };
+    })()`);
+    await drag(send, point.x, point.y, dig ? -85 : 84);
+    await wait(hasButton(dig ? "Dig" : "Launch"));
+    await checkControls(read);
+  }
+
+  await command("Page.enable");
+  await command("Runtime.enable");
+  await command("Emulation.setDeviceMetricsOverride", {
+    width: 1100,
+    height: 760,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await command("Page.navigate", { url: base + "/solo" });
+  await waitFor('document.body?.innerText.includes("New solo game")');
+  await checkControls();
+  await pickUnitedStates();
+  await click("Start game");
+  const scenery = ["street", "forest", "empire", "summit"];
+  for (let round = 1; round <= 5; round++) {
+    await waitFor(
+      `document.querySelector(".round-aim-target")?.innerText.includes("Round ${round}/5")`,
+    );
+    await loadShot({ dig: round > 1, aimDown: round === 2 });
+    await waitFor(
+      `Boolean(document.querySelector('.aim-scene [data-scenery="${scenery[(round - 1) % scenery.length]}"]'))`,
+    );
+    await click(round === 1 ? "Launch" : "Dig");
+    await waitFor(hasButton("Skip to results"));
+    if (await evaluate('Boolean(document.querySelector(".shot-result"))'))
+      throw new Error("Score spoiled before the replay or skip");
+    if (round <= 2) {
+      await waitFor(hasStage(".launch-preview"));
+      const mode = round === 1 ? "flight" : "tunnel";
+      await waitFor(`Boolean(document.querySelector('.launch-preview [data-mode="${mode}"]'))`);
+    }
+    await click("Skip to results");
+    await waitFor('!document.querySelector(".launch-preview canvas")');
+    if (round === 1) {
+      await click("Show coordinate map");
+      await waitFor('Boolean(document.querySelector("[aria-label^=World]"))');
+      await click("Show 3D globe");
+      await click("Watch replay");
+      await waitFor(hasStage(".launch-preview"));
+    }
+    await checkControls();
+    await click(round === 5 ? "Finish game" : "Next round");
+  }
+  await waitFor('document.body?.innerText.includes("Game complete")');
+  const saved = await evaluate(
+    'JSON.parse(localStorage.getItem("gopher-game-results-v2") ?? "[]").length',
+  );
+  if (saved < 1) throw new Error("Game history was not persisted");
+  console.log("Five solo rounds complete with tunnel release replay");
+  await waitFor("Boolean(navigator.serviceWorker?.controller)");
+  const cache = await evaluate(
+    `(async () => (await caches.keys()).some((key) => key.startsWith("gopher-")))()`,
+  );
+  if (!cache) throw new Error("Offline PWA assets did not install");
+  console.log("Offline service-worker cache verified");
+  await command("Network.enable");
+  await command("Network.emulateNetworkConditions", {
+    offline: true,
+    latency: 0,
+    downloadThroughput: 0,
+    uploadThroughput: 0,
+  });
+  await command("Page.reload", { ignoreCache: false });
+  await waitFor('document.body?.innerText.includes("New solo game")');
+  await pickUnitedStates();
+  await click("Start game");
+  await loadShot();
+  await click("Launch");
+  await waitFor(hasStage(".launch-preview"));
+  await checkControls();
+  if (process.env.TEST_PEERS === "1") {
+    await command("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput: -1,
+    });
+    await command("Page.navigate", { url: base + "/" });
+    await waitFor(hasButton("Start game"));
+    await checkControls();
+    await evaluate(`(() => {
+      document.querySelector(".room-lobby-settings").open = true;
+      [...document.querySelectorAll(".choice-strip label")]
+        .find((item) => item.textContent === "United States")?.click();
+    })()`);
+    const code = await evaluate(`(() => {
+      const title = [...document.querySelectorAll("h2")]
+        .find((value) => value.textContent?.startsWith("Room "))?.textContent;
+      return title?.split(" ")[1] ?? "";
+    })()`);
+    if (!/^[A-Z2-9]{9}$/.test(code)) throw new Error("Host did not generate a valid room code");
+    const tabResponse = await fetch(
+      "http://127.0.0.1:9222/json/new?" + encodeURIComponent(base + "/" + code),
+      { method: "PUT" },
+    );
+    if (!tabResponse.ok) throw new Error("Chrome could not create guest tab");
+    const tab = await tabResponse.json();
+    guestSocket = new WebSocket(tab.webSocketDebuggerUrl);
+    await new Promise((done, reject) => {
+      guestSocket.addEventListener("open", done, { once: true });
+      guestSocket.addEventListener("error", reject, { once: true });
+    });
+    const guestPending = new Map();
+    let guestId = 0;
+    guestSocket.addEventListener("message", (event) => {
+      const packet = JSON.parse(String(event.data));
+      const waiter = guestPending.get(packet.id);
+      if (!waiter) return;
+      guestPending.delete(packet.id);
+      if (packet.error) waiter.reject(new Error(packet.error.message));
+      else waiter.resolve(packet.result);
+    });
+    function guestCommand(method, params = {}) {
+      const id = ++guestId;
+      return new Promise((resolveCommand, reject) => {
+        guestPending.set(id, { resolve: resolveCommand, reject });
+        guestSocket.send(JSON.stringify({ id, method, params }));
+        setTimeout(() => {
+          if (guestPending.has(id)) {
+            guestPending.delete(id);
+            reject(new Error("Guest DevTools timed out: " + method));
+          }
+        }, 15000).unref();
+      });
+    }
+    async function guestEvaluate(expression) {
+      const result = await guestCommand("Runtime.evaluate", {
+        expression,
+        returnByValue: true,
+        awaitPromise: true,
+      });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
+      return result.result.value;
+    }
+    async function guestWait(expression) {
+      for (let i = 0; i < 300; i++) {
+        if (await guestEvaluate(expression)) return;
+        await delay(100);
+      }
+      throw new Error("Guest timed out: " + expression);
+    }
+    async function guestClick(label) {
+      const command = `(() => {
+        const button = [...document.querySelectorAll("button")].find(
+          (value) => value.textContent?.trim() === ${JSON.stringify(label)});
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`;
+      if (!(await guestEvaluate(command))) throw new Error("Guest button missing: " + label);
+    }
+    await guestCommand("Runtime.enable");
+    await guestCommand("Page.enable");
+    await guestCommand("Emulation.setDeviceMetricsOverride", {
+      width: 1100,
+      height: 760,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await guestWait('document.body?.innerText.includes("Waiting for the host")');
+    await waitFor('document.querySelector(".room-lobby-members")?.children.length === 2');
+    await click("Start game");
+    await guestWait('document.body?.innerText.includes("Round 1/5")');
+    await loadShot();
+    await click("Launch");
+    await waitFor('document.body?.innerText.includes("Shot submitted")');
+    await delay(400);
+    const leaked = await guestEvaluate(
+      'Boolean(document.querySelector(\x27[aria-label="Round results"]\x27))',
+    );
+    if (leaked) throw new Error("Blind reveal leaked before guest shot");
+    await loadShot({
+      send: guestCommand,
+      read: guestEvaluate,
+      wait: guestWait,
+    });
+    await guestClick("Launch");
+    await waitFor(hasButton("Skip to results"));
+    await guestWait(hasButton("Skip to results"));
+    await click("Skip to results");
+    await guestClick("Skip to results");
+    await checkControls();
+    await checkControls(guestEvaluate);
+    await waitFor('Boolean(document.querySelector(\x27[aria-label="Round results"]\x27))');
+    await guestWait('Boolean(document.querySelector(\x27[aria-label="Round results"]\x27))');
+    console.log("PASS: two-tab WebRTC room, blind reveal and synchronized round");
+    console.log("PASS: live RTChat MQTT broker handshake");
+  }
+  if (exceptions.length) throw new Error("Browser errors: " + exceptions.join("; "));
+  console.log("PASS: five solo rounds, persistence and offline reload in headless Chrome");
+} finally {
+  guestSocket?.close();
+  socket?.close();
+  browser.kill("SIGTERM");
+  await new Promise((done) => server.close(done));
+}

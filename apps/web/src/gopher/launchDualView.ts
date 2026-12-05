@@ -1,0 +1,282 @@
+/** Two synchronized views from one scene, one animation update and one WebGL context. */
+import {
+  Color,
+  HalfFloatType,
+  Mesh,
+  OrthographicCamera,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene as ThreeScene,
+  ShaderMaterial,
+  Vector2,
+  Vector3,
+  WebGLRenderTarget,
+  type Scene,
+  type Texture,
+  type WebGLRenderer,
+} from "three";
+import { launchViewBasis, launchViewLabel } from "./launchViewGeometry";
+import { orthogonalSideDirection } from "./manualAimCamera";
+import type { LaunchViewing } from "./useLaunchView";
+
+const worldUp = new Vector3(0, 1, 0);
+
+function cameras(
+  cam: PerspectiveCamera,
+  focus: Vector3,
+  source: PerspectiveCamera,
+  distance: number,
+  elevation: number,
+  other: boolean,
+  roll: number,
+  aspect: number,
+  yaw: number,
+): void {
+  const { eye, up } = launchViewBasis(elevation, other);
+  cam.position
+    .set(...eye)
+    .applyAxisAngle(worldUp, yaw)
+    .multiplyScalar(distance)
+    .add(focus);
+  cam.up.set(...up).applyAxisAngle(worldUp, yaw);
+  cam.lookAt(focus);
+  cam.rotateZ(roll);
+  cam.aspect = aspect;
+  // Framing is width-limited in a tall phone viewport; keep the loaded sling in view.
+  const fit = Math.max(1, 0.9 / aspect);
+  cam.fov = (360 / Math.PI) * Math.atan(Math.tan((source.fov * Math.PI) / 360) * fit);
+  cam.far = source.far;
+  cam.updateProjectionMatrix();
+}
+
+function setLabel(canvas: HTMLCanvasElement, angle: number, swap: boolean): void {
+  const a = launchViewLabel(angle);
+  const b = launchViewLabel(Math.PI / 2 - angle);
+  const primary = swap ? b : a;
+  const inset = swap ? a : b;
+  if (canvas.dataset.launchPrimary !== primary) canvas.dataset.launchPrimary = primary;
+  if (canvas.dataset.launchInset !== inset) canvas.dataset.launchInset = inset;
+  const label = canvas.parentElement?.querySelector("[data-inset-label]");
+  if (label && label.textContent !== inset) label.textContent = inset;
+}
+
+function angularDelta(from: number, to: number): number {
+  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
+}
+
+/** The readout grows with the window instead of staying a thumbnail on large desktops. */
+function cornerViewport(w: number, h: number, showingGuide: boolean) {
+  const compact = showingGuide ? 232 : 168;
+  // Phones are narrow, so the readout takes a larger share of the width there.
+  const share = w < 700 ? 0.46 : 0.26;
+  const width = Math.min(w * (w < 700 ? 0.5 : 0.32), Math.max(compact, Math.min(560, w * share)));
+  const height = width / 1.5;
+  return { x: w - width - w * 0.02, y: h - height - h * 0.03, width, height };
+}
+
+/** The corner pedestal view is one fixed shot: how far back, and how wide, in scene units. */
+const sideDistance = 5.4;
+const sideFov = 36;
+
+/** Corner radius and border width of the second view, in CSS pixels. */
+const insetRadius = 12;
+const insetBorder = 2;
+
+/** Composites the corner render with a rounded-rectangle mask and a border. */
+function createInsetFrame() {
+  const uniforms = {
+    map: { value: null as Texture | null },
+    size: { value: new Vector2(1, 1) },
+    radius: { value: insetRadius },
+    border: { value: insetBorder },
+    borderColor: { value: new Color("#fff1c8") },
+  };
+  const material = new ShaderMaterial({
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    uniforms,
+    vertexShader:
+      "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: `
+      uniform sampler2D map; uniform vec2 size; uniform float radius; uniform float border;
+      uniform vec3 borderColor; varying vec2 vUv;
+      void main() {
+        vec2 q = abs((vUv - 0.5) * size) - size * 0.5 + radius;
+        float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+        float inside = 1.0 - smoothstep(-0.5, 0.5, d);
+        float edge = smoothstep(-border - 0.5, -border + 0.5, d);
+        gl_FragColor = vec4(mix(texture2D(map, vUv).rgb, borderColor, edge), inside);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const quad = new Mesh(new PlaneGeometry(2, 2), material);
+  quad.frustumCulled = false;
+  const scene = new ThreeScene();
+  scene.add(quad);
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  let target: WebGLRenderTarget | undefined;
+  return {
+    target(width: number, height: number, ratio: number): WebGLRenderTarget {
+      const w = Math.max(1, Math.round(width * ratio));
+      const h = Math.max(1, Math.round(height * ratio));
+      if (target?.width !== w || target.height !== h) {
+        target?.dispose();
+        target = new WebGLRenderTarget(w, h, { type: HalfFloatType, samples: 4 });
+      }
+      uniforms.size.value.set(w, h);
+      uniforms.radius.value = insetRadius * ratio;
+      uniforms.border.value = insetBorder * ratio;
+      uniforms.map.value = target.texture;
+      return target;
+    },
+    draw(renderer: WebGLRenderer): void {
+      const clear = renderer.autoClear;
+      renderer.autoClear = false;
+      try {
+        renderer.render(scene, camera);
+      } finally {
+        renderer.autoClear = clear;
+      }
+    },
+  };
+}
+
+export function createLaunchDualView(renderer: WebGLRenderer, canvas: HTMLCanvasElement) {
+  const main = new PerspectiveCamera(32, 1, 0.08, 38);
+  const inset = new PerspectiveCamera(32, 1, 0.08, 38);
+  const frame = createInsetFrame();
+  const look = new Vector3();
+  const side = new Vector3();
+  let elevation = 0;
+  let roll = 0;
+  let swapped = false;
+  let active = false;
+  let last: number | undefined;
+
+  function renderPair(
+    scene: Scene,
+    primary: PerspectiveCamera,
+    w: number,
+    h: number,
+    corner: ReturnType<typeof cornerViewport>,
+  ): void {
+    renderer.setViewport(0, 0, w, h);
+    renderer.render(scene, primary);
+    const target = frame.target(corner.width, corner.height, renderer.getPixelRatio());
+    renderer.setRenderTarget(target);
+    try {
+      renderer.render(scene, inset);
+    } finally {
+      renderer.setRenderTarget(null);
+    }
+    renderer.setScissorTest(true);
+    renderer.setScissor(corner.x, corner.y, corner.width, corner.height);
+    renderer.setViewport(corner.x, corner.y, corner.width, corner.height);
+    try {
+      frame.draw(renderer);
+    } finally {
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, w, h);
+    }
+    publishBox(w, h, corner);
+  }
+
+  /** Publish the corner view's box so overlays and the pull gesture can match it exactly. */
+  function publishBox(w: number, h: number, corner: ReturnType<typeof cornerViewport>): void {
+    const top = h - corner.y - corner.height;
+    const box = [corner.x / w, top / h, corner.width / w, corner.height / h]
+      .map((value) => value.toFixed(4))
+      .join(",");
+    if (canvas.dataset.insetBox !== box) canvas.dataset.insetBox = box;
+    const holder = canvas.parentElement;
+    if (!holder) return;
+    holder.style.setProperty("--inset-w", corner.width.toFixed(1) + "px");
+    holder.style.setProperty("--inset-top", top.toFixed(1) + "px");
+    holder.style.setProperty("--inset-right", (w - corner.x - corner.width).toFixed(1) + "px");
+  }
+
+  return {
+    changed(view: LaunchViewing): boolean {
+      return (
+        active &&
+        (Math.abs(view.elevation - elevation) > 0.001 ||
+          Math.abs(angularDelta(roll, view.roll)) > 0.001 ||
+          view.swapped !== swapped)
+      );
+    },
+    hide(): void {
+      active = false;
+      last = undefined;
+      delete canvas.dataset.launchPrimary;
+      delete canvas.dataset.launchInset;
+      delete canvas.dataset.insetBox;
+    },
+    drawManual(scene: Scene, primary: PerspectiveCamera, focus: Vector3): void {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      if (w < 1 || h < 1) return;
+      // A fixed size: the view must not resize under a finger that is dragging inside it.
+      const corner = cornerViewport(w, h, true);
+      primary.getWorldDirection(look);
+      orthogonalSideDirection(side, look);
+      // The pedestal never moves or resizes: same focus, same distance, whatever the pull, the
+      // aim arc or the main camera's zoom do.
+      inset.position.copy(focus).addScaledVector(side, sideDistance);
+      inset.up.set(0, 1, 0);
+      inset.lookAt(focus);
+      inset.aspect = corner.width / corner.height;
+      inset.fov = sideFov;
+      inset.far = primary.far;
+      inset.updateProjectionMatrix();
+      // This inset is a readout, not a swap: the primary camera always drives the aim.
+      active = false;
+      last = undefined;
+      delete canvas.dataset.launchPrimary;
+      canvas.dataset.launchInset = "Side";
+      renderPair(scene, primary, w, h, corner);
+    },
+    draw(
+      scene: Scene,
+      source: PerspectiveCamera,
+      focus: Vector3,
+      view: LaunchViewing,
+      now: number,
+      reduced: boolean,
+      showingGuide = false,
+      yaw = 0,
+    ): void {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      if (w < 1 || h < 1) return;
+      const target = view.elevation;
+      const dt = last === undefined ? Infinity : Math.min(80, now - last);
+      last = now;
+      const damping = reduced ? 1 : 1 - Math.exp(-dt / 85);
+      elevation += (target - elevation) * damping;
+      roll += angularDelta(roll, view.roll) * damping;
+      if (Math.abs(target - elevation) < 0.001) elevation = target;
+      swapped = view.swapped;
+      active = true;
+      setLabel(canvas, elevation, swapped);
+
+      const corner = cornerViewport(w, h, showingGuide);
+      const distance = Math.max(4.1, source.position.distanceTo(focus));
+      cameras(main, focus, source, distance * 1.13, elevation, swapped, roll, w / h, yaw);
+      cameras(
+        inset,
+        focus,
+        source,
+        distance,
+        elevation,
+        !swapped,
+        roll,
+        corner.width / corner.height,
+        yaw,
+      );
+
+      renderPair(scene, main, w, h, corner);
+    },
+  };
+}

@@ -1,0 +1,74 @@
+/** Casual multiplayer shot controls, early reveal and visual result summary. */
+import type { TolerantResult } from "@gopher/engine";
+import type { AimCalibrator } from "./aimCalibrator";
+import type { Place } from "./locations";
+import type { RoomPlayer, RoomState } from "./room";
+import { TurnCountdown } from "./TurnCountdown";
+import { useTurnExpired } from "./useTurnDeadline";
+import { RoomAimControls } from "./RoomAimControls";
+import { RoomResults } from "./RoomResults";
+
+export interface RoomRoundProps {
+  state: RoomState;
+  origin: Place;
+  target: Place;
+  me: RoomPlayer | undefined;
+  myShotSent: boolean;
+  launcherId: string;
+  heading: number;
+  elevation: number;
+  power: number;
+  planning: boolean;
+  planningMessage: string;
+  motionEnabled: boolean;
+  motionTracking: boolean;
+  motionMessage: string;
+  calibrator: AimCalibrator;
+  showResults: boolean;
+  revealed: TolerantResult | null;
+  onLauncher: (id: string) => void;
+  onHeading: (heading: number) => void;
+  onElevation: (elevation: number) => void;
+  onPower: (power: number) => void;
+  onFire: (power: number) => void;
+  onMotion: () => void;
+  onMotionOff: () => void;
+  phoneManual: boolean;
+  /** The round starts from this player's own position, so the camera may show behind it. */
+  ownLocation: boolean;
+  onReveal: () => void;
+  onNextRound: () => void;
+  onReviewReady: (ready: boolean) => void;
+}
+export function RoomRound(props: RoomRoundProps): React.JSX.Element {
+  const { state } = props;
+  const aiming = state.phase === "aim";
+  const expired = useTurnExpired(aiming ? state.turnEndsAt : null);
+  const showSummary = showRoundSummary(props, aiming, expired);
+  return (
+    <>
+      {aiming && <TurnCountdown deadline={state.turnEndsAt} seconds={state.turnSeconds} />}
+      {showSummary && (
+        <p>
+          Round {state.round + 1}/{state.rounds} · {props.origin.name}
+          {props.origin.locale && (
+            <small className="place-locale"> ({props.origin.locale})</small>
+          )}{" "}
+          → <strong>{props.target.name}</strong>
+          {props.target.locale && <small className="place-locale"> {props.target.locale}</small>}
+        </p>
+      )}
+      {expired && <p role="status">Time’s up. Unfired shots score zero.</p>}
+      {!expired && <RoomAimControls {...props} />}
+      <RoomResults key={state.round} {...props} />
+    </>
+  );
+}
+
+function showRoundSummary(
+  { me, myShotSent }: RoomRoundProps,
+  aiming: boolean,
+  expired: boolean,
+): boolean {
+  return aiming && (expired || Boolean(me?.spectator) || myShotSent);
+}

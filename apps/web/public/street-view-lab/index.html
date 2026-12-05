@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Street View Lab · Gopher Slingshot</title>
+    <link rel="stylesheet" href="./lab.css" />
+    <script type="module" src="./lab.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <small>GOPHER SLINGSHOT / OPT-IN TEST</small>
+        <h1>Street View Lab</h1>
+        <p>Test a real 360° panorama without changing the game or its offline scenery.</p>
+        <a id="back" href="../">Back to game</a>
+      </header>
+      <section aria-labelledby="source-title">
+        <h2 id="source-title">Imagery access</h2>
+        <fieldset id="modes">
+          <legend class="sr-only">Choose a way to connect</legend>
+          <label><input type="radio" name="mode" value="own" checked /> Own key</label>
+          <label><input type="radio" name="mode" value="unlock" /> Passphrase unlock</label>
+          <label><input type="radio" name="mode" value="proxy" /> Server proxy</label>
+          <label><input type="radio" name="mode" value="mapillary" /> Mapillary</label>
+        </fieldset>
+        <form id="own">
+          <label
+            >Test key
+            <input
+              id="own-secret"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              required
+              maxlength="160"
+          /></label>
+          <button type="submit">Use for this tab</button>
+          <p class="muted">
+            Not saved or sent to your room. The key is visible in this browser’s network requests to
+            Google.
+          </p>
+        </form>
+        <form id="unlock" hidden>
+          <label
+            >Encrypted invite code
+            <textarea id="package" rows="2" spellcheck="false" required maxlength="1800"></textarea>
+          </label>
+          <label
+            >Passphrase
+            <input id="unlock-secret" type="password" autocomplete="off" required maxlength="512"
+          /></label>
+          <button type="submit">Unlock for this tab</button>
+          <p class="muted">
+            Only unlock a bundle from someone you trust. Your browser decrypts it locally.
+          </p>
+        </form>
+        <form id="mapillary" hidden>
+          <label
+            >Mapillary client token (optional for featured or saved scenes)
+            <input
+              id="mapillary-token"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              maxlength="400"
+            />
+          </label>
+          <button type="submit">Use Mapillary</button>
+          <p class="muted">
+            A client token enables nearby searches. Only the selected coordinates go to Mapillary.
+            No token is stored.
+          </p>
+        </form>
+        <form id="proxy" hidden>
+          <label
+            >Proxy base URL
+            <input
+              id="proxy-url"
+              type="text"
+              inputmode="url"
+              autocomplete="off"
+              placeholder="/api/street-view"
+              required
+              maxlength="500"
+          /></label>
+          <button type="submit">Use proxy</button>
+          <p class="muted">
+            No browser key. This requires a deployed proxy that implements the lab’s two endpoints.
+          </p>
+        </form>
+        <div class="connection">
+          <p id="access-status" role="status">No imagery access set.</p>
+          <button type="button" id="lock" hidden>Clear session</button>
+        </div>
+        <details id="share" hidden>
+          <summary>Make an encrypted invite for trusted players</summary>
+          <form id="create">
+            <label
+              >Shared passphrase
+              <input id="share-secret" type="password" autocomplete="off" required maxlength="512"
+            /></label>
+            <p class="muted">
+              Use a randomly generated passphrase. Copy the invite and send the passphrase
+              separately in a private chat. This does not broadcast either one to the game room.
+            </p>
+            <button type="submit">Create invite</button>
+            <button type="button" id="copy-pass">Copy passphrase</button>
+          </form>
+          <div id="invite" hidden>
+            <label>Encrypted invite link <input id="invite-url" type="url" readonly /></label
+            ><button type="button" id="copy-invite">Copy invite link</button>
+          </div>
+          <p class="muted" id="share-status" role="status"></p>
+          <p class="muted">
+            Anyone who unlocks the invite can recover the test key. Rotate the actual Google key to
+            revoke access.
+          </p>
+        </details>
+      </section>
+      <section aria-labelledby="pano-title">
+        <h2 id="pano-title">Preview a location</h2>
+        <div id="photo-picks" hidden>
+          <strong>Featured and saved scenes</strong>
+          <div class="actions" id="photo-list"></div>
+        </div>
+        <form id="point">
+          <div class="coordinates">
+            <label
+              >Latitude
+              <input
+                id="latitude"
+                type="number"
+                step="any"
+                min="-90"
+                max="90"
+                value="44.0589"
+                required
+            /></label>
+            <label
+              >Longitude
+              <input
+                id="longitude"
+                type="number"
+                step="any"
+                min="-180"
+                max="180"
+                value="-121.3208"
+                required
+            /></label>
+          </div>
+          <div class="actions">
+            <button type="button" data-point="44.0589,-121.3208">Drake Park</button>
+            <button type="button" data-point="44.0591,-121.3149">Downtown Bend</button>
+            <button type="button" id="photo-gps" hidden>Use my location</button>
+            <button class="primary" id="load" type="submit" disabled>Load panorama</button>
+          </div>
+        </form>
+        <p id="view-status" role="status">
+          No tile requests are made until you select Load panorama.
+        </p>
+        <div class="viewport">
+          <canvas
+            id="look"
+            tabindex="0"
+            aria-label="Panorama. Drag or use the arrow keys to look around."
+            width="960"
+            height="420"
+          ></canvas>
+          <div id="google-credit" hidden>
+            <div>
+              <img src="./google-maps.svg" alt="Google Maps" />
+              <span id="copyright"></span>
+            </div>
+            <a id="report" target="_blank" rel="noopener noreferrer"
+              >Report a problem with this image</a
+            >
+          </div>
+        </div>
+        <p id="mapillary-credit" hidden>
+          <a id="mapillary-source" target="_blank" rel="noopener noreferrer"></a>
+          ·
+          <a id="mapillary-license" target="_blank" rel="noopener noreferrer">License</a>
+          <button id="favorite" type="button" hidden>Save to favorites</button>
+        </p>
+        <p class="muted">
+          Drag or use arrow keys to look around. The photographed spot can differ from the pin.
+        </p>
+        <small
+          ><a
+            href="https://maps.google.com/help/terms_maps/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Google Maps terms</a
+          >
+          ·
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer"
+            >Google privacy policy</a
+          ></small
+        >
+      </section>
+    </main>
+  </body>
+</html>

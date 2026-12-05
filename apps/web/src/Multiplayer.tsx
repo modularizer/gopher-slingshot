@@ -1,0 +1,399 @@
+/** Casual WebRTC multiplayer room: every player is equal; rounds, scores and spectators come from a shared event log. */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createRoomShotArchive } from "./matchHistory";
+import { FinishedRoomReview, type FinishedMatch } from "./MatchResults";
+import { RoomPanel } from "./RoomPanel";
+import { ConnectingLobby } from "./ConnectingLobby";
+import { useControllerReceiver } from "./PhoneControllerSession";
+import { RoomInvite } from "./RoomInvite";
+import { RoomNameEditor } from "./RoomNameEditor";
+import { roomView, type RoomView } from "./roomView";
+import { launchers } from "./locations";
+import { startingLauncher } from "./roundAim";
+import { pullAfterLauncherSwitch } from "./launcherSuggestion";
+import { launchElevationFromTilt } from "./rangeIntent";
+import { turnHasEnded } from "./turnTiming";
+import { useFlightPlanner } from "./useFlightPlanner";
+import type { Game } from "./games";
+import { useRoomGame } from "./useRoomGame";
+import { useShareLocation } from "./useShareLocation";
+import { useDeviceAim } from "./useDeviceAim";
+import { useDetectedOrigin } from "./useDetectedOrigin";
+import { useRoomAimResume, useSaveRoomAim, type RoomAimResume } from "./roomAimResume";
+import { localPeerId } from "./peer";
+import { canContinueEarly, type RoomState, type ShotCommand } from "./room";
+import { scoreSubmission } from "./roomScoring";
+import { RoomConnection } from "./roomConnection";
+import { roomPlayerName } from "./roomNames";
+import { persistRoomName, storedRoomName, wireRoomName } from "./roomName";
+import { admitsGuest, parsePublicRoom, playAgainFor } from "./publicLobby";
+import type { MatchLaunch } from "./matchLaunch";
+import { useMatchHandoff } from "./useMatchHandoff";
+import { recordPlayedCostume, storeRoomPick } from "./gopher/costumeHistory";
+
+function canFireRoom(
+  state: RoomState,
+  view: RoomView | null,
+  submittedRound: number | null,
+): boolean {
+  return (
+    state.phase === "aim" &&
+    !turnHasEnded(state.turnEndsAt, Date.now()) &&
+    view?.me?.spectator === false &&
+    submittedRound !== state.round
+  );
+}
+function useRoomPull(state: RoomState | null, resume: RoomAimResume) {
+  const [power, setPower] = useState(resume.power);
+  const phase = state?.phase;
+  const round = state?.round;
+  // A reload keeps the pull for the round it was set in; every other round starts unloaded.
+  const resumedRound = useRef(resume.round);
+  useEffect(() => {
+    if (phase !== "aim") return;
+    if (round === resumedRound.current) resumedRound.current = -1;
+    else setPower(0);
+  }, [phase, round]);
+  return [power, setPower] as const;
+}
+
+function playerLaunchOrigin(state: RoomState, id?: string): { originId?: string } {
+  return state.allowPlayerOrigins && id ? { originId: id } : {};
+}
+
+/** Your own device scores the shot; everyone else accepts the result. */
+function sendScoredShot(
+  connection: RoomConnection | null,
+  state: RoomState,
+  id: string,
+  launch: ShotCommand,
+): boolean {
+  const scored = scoreSubmission(state, id, launch);
+  if (scored) connection?.send({ kind: "shot", round: state.round, scored });
+  return scored !== null;
+}
+
+function usePlayedRoomCostume(
+  phase: RoomState["phase"] | undefined,
+  costume: string | undefined,
+): void {
+  useEffect(() => {
+    if (phase === "aim" && costume) recordPlayedCostume(costume);
+  }, [phase, costume]);
+}
+
+function RoomCapacityMessage({
+  state,
+  joined,
+}: {
+  state: RoomState | null;
+  joined: boolean;
+}): React.JSX.Element | null {
+  if (joined || !state || admitsGuest(state, false)) return null;
+  return <p role="status">This room is full.</p>;
+}
+
+/** Progress chatter stays available to screen readers but is not shown. */
+const transientStatus = /^(Finding this room|Connecting to room)/;
+
+function RoomConnectionStatus({
+  code,
+  connection,
+  active,
+  name,
+  current,
+  onName,
+  lobby,
+  watchOnly,
+  canRetry,
+  onRetry,
+}: {
+  lobby: React.ReactNode;
+  watchOnly: boolean;
+  code: string;
+  connection: string;
+  active: boolean;
+  name: string;
+  current: string;
+  onName: (name: string) => void;
+  canRetry: boolean;
+  onRetry: () => void;
+}): React.JSX.Element | null {
+  const status = connection ? (
+    <p role="status" className={transientStatus.test(connection) ? "room-status-quiet" : "muted"}>
+      {connection}
+    </p>
+  ) : null;
+  if (active) return status;
+  return (
+    <section className="panel">
+      <RoomInvite code={code} />
+      {watchOnly ? <RoomNameEditor name={name} current={current} onSave={onName} /> : lobby}
+      {status}
+      {canRetry && (
+        <button type="button" onClick={onRetry}>
+          Retry connection
+        </button>
+      )}
+    </section>
+  );
+}
+
+interface Props {
+  code: string;
+  /** The game named in the address, applied when this player starts the room. */
+  game?: Game | undefined;
+  watchOnly: boolean;
+  launch?: MatchLaunch | undefined;
+}
+export function Multiplayer({ code, game, watchOnly, launch }: Props): React.JSX.Element {
+  const [id] = useState(localPeerId);
+  const [name, setName] = useState(storedRoomName);
+  const nameRef = useRef(name);
+  const archive = useMemo(() => createRoomShotArchive(code, id), [code, id]);
+  const resume = useRoomAimResume(code, id);
+  const [personalOrigin, setPersonalOrigin] = useState<string | undefined>(resume.personalOrigin);
+  const personalOriginRef = useRef(personalOrigin);
+  personalOriginRef.current = personalOrigin;
+  const [state, setState] = useState<RoomState | null>(null);
+  useDetectedOrigin(personalOrigin, setPersonalOrigin);
+  const [finished, setFinished] = useState<FinishedMatch | null>(null);
+  const connectionRef = useRef<RoomConnection | null>(null);
+  const [connection, setConnection] = useState("Connecting to room…");
+  const [canRetry, setCanRetry] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const room = new RoomConnection({
+      code,
+      watchOnly,
+      launch,
+      id,
+      name: wireRoomName(nameRef.current),
+      onState(next) {
+        archive.record(next, personalOriginRef.current);
+        if (next.phase === "complete") {
+          setFinished(
+            (prior) => prior ?? { state: next, shots: archive.shots(), allShots: archive.all() },
+          );
+        }
+        setState(next);
+      },
+      onStatus(message, retry = false) {
+        setConnection(message);
+        setCanRetry(retry);
+      },
+    });
+    connectionRef.current = room;
+    const pagehide = (event: PageTransitionEvent): void => {
+      if (!event.persisted) room.pageHidden();
+    };
+    window.addEventListener("pagehide", pagehide);
+    return () => {
+      window.removeEventListener("pagehide", pagehide);
+      room.close();
+      connectionRef.current = null;
+    };
+  }, [archive, attempt, code, id, launch, watchOnly]);
+  useMatchHandoff(state, id, () => {
+    setState(null);
+    setAttempt((value) => value + 1);
+  });
+
+  function rename(next: string): void {
+    setName(next);
+    nameRef.current = next;
+    persistRoomName(next);
+    connectionRef.current?.rename(wireRoomName(next));
+  }
+  function publish(next: RoomState): void {
+    connectionRef.current?.settings(next);
+  }
+  useRoomGame(state, id, game, publish);
+  useShareLocation(state, id, personalOrigin, (body) => connectionRef.current?.send(body));
+  const [chosenLauncher, setLauncherId] = useState<string | undefined>(resume.launcherId);
+  const launcherId = chosenLauncher ?? startingLauncher(state?.modeId);
+  const [heading, setHeading] = useState(resume.heading);
+  const [elevation, setElevation] = useState(resume.elevation);
+  const [power, setPower] = useRoomPull(state, resume);
+  useSaveRoomAim(code, id, state, {
+    launcherId: chosenLauncher,
+    heading,
+    elevation,
+    power,
+    personalOrigin,
+  });
+  const planner = useFlightPlanner();
+  const aim = useDeviceAim((reading) => {
+    setHeading(reading.heading);
+    setElevation((previous) => launchElevationFromTilt(previous, reading.elevation));
+  });
+  const [submittedRound, setSubmittedRound] = useState<number | null>(null);
+  const view = useMemo(
+    () => (state ? roomView(state, id, submittedRound, personalOrigin) : null),
+    [state, id, submittedRound, personalOrigin],
+  );
+  usePlayedRoomCostume(state?.phase, view?.me?.costumeId);
+
+  async function fire(pullPower = power, direction = { heading, elevation }): Promise<void> {
+    if (!state || !view?.origin || !canFireRoom(state, view, submittedRound)) return;
+    const launcher = launchers.find(({ id }) => id === launcherId);
+    if (!launcher) return;
+    const launchInput = await planner.prepare(
+      { origin: view.origin.point, launcher, heading: direction.heading },
+      direction.elevation,
+      pullPower,
+    );
+    if (!canSendPlannedShot(launchInput, state)) return;
+    const sent = sendScoredShot(connectionRef.current, state, id, {
+      launcherId,
+      azimuthDeg: direction.heading,
+      elevationDeg: launchInput.elevation,
+      power: launchInput.power / 100,
+      ...playerLaunchOrigin(state, personalOrigin),
+    });
+    if (!sent) return;
+    setSubmittedRound(state.round);
+  }
+  useControllerReceiver((input) => {
+    if (view?.me?.spectator !== false) return;
+    if (input.kind === "origin") {
+      setPersonalOrigin(input.originId);
+      return;
+    }
+    const {
+      heading: nextHeading,
+      elevation: nextElevation,
+      power: nextPower,
+      fire: shouldFire,
+    } = input;
+    aim.disable();
+    setHeading(nextHeading);
+    setElevation(nextElevation);
+    setPower(nextPower);
+    if (shouldFire) void fire(nextPower, { heading: nextHeading, elevation: nextElevation });
+  });
+  if (finished)
+    return (
+      <FinishedRoomReview
+        match={finished}
+        live={state}
+        localId={id}
+        playAgain={playAgainFor(state, () => {
+          setFinished(null);
+          setSubmittedRound(null);
+          connectionRef.current?.send({ kind: "reset" });
+          connectionRef.current?.start(false);
+        })}
+        close={() => {
+          setFinished(null);
+          if (state?.phase === "complete") {
+            setSubmittedRound(null);
+            connectionRef.current?.send({ kind: "reset" });
+          }
+        }}
+      />
+    );
+  return (
+    <main>
+      <RoomConnectionStatus
+        code={code}
+        connection={connection}
+        active={Boolean(state)}
+        watchOnly={watchOnly}
+        lobby={<ConnectingLobby id={id} code={code} name={name} onName={rename} />}
+        name={name}
+        current={roomPlayerName(state, id)}
+        onName={rename}
+        canRetry={canRetry}
+        onRetry={() => {
+          setConnection("Connecting to room…");
+          setCanRetry(false);
+          setAttempt((value) => value + 1);
+        }}
+      />
+      <RoomCapacityMessage state={state} joined={Boolean(view?.me)} />
+      {state && view && (
+        <RoomPanel
+          state={state}
+          view={view}
+          onPersonalOrigin={setPersonalOrigin}
+          personalOrigin={personalOrigin}
+          launcherId={launcherId}
+          heading={heading}
+          elevation={elevation}
+          power={power}
+          planning={planner.planning}
+          planningMessage={planner.message}
+          motionEnabled={aim.enabled}
+          motionTracking={aim.tracking}
+          motionMessage={aim.status}
+          reference={aim.reference}
+          onReference={aim.setReference}
+          onCalibrate={aim.calibrate}
+          calibrator={aim.calibrator}
+          name={name}
+          onName={rename}
+          onSettings={publish}
+          onPreviewCostume={(preferences) => {
+            connectionRef.current?.send({ kind: "preview", preferences });
+          }}
+          onCostume={(costumeId) => {
+            connectionRef.current?.send({ kind: "costume", costumeId });
+          }}
+          onObserve={(observing) => {
+            if (observing) {
+              storeRoomPick(code, id);
+              aim.disable();
+            }
+            connectionRef.current?.send({ kind: "observer", observing });
+          }}
+          onReady={(ready) => {
+            connectionRef.current?.send({ kind: "ready", ready });
+          }}
+          onStart={() => {
+            connectionRef.current?.start(Boolean(parsePublicRoom(state.code)));
+          }}
+          onLauncher={(value) => {
+            planner.clear();
+            if (elevation >= 0)
+              setPower((previous) => pullAfterLauncherSwitch(launcherId, value, previous));
+            setLauncherId(value);
+          }}
+          onHeading={(value) => {
+            aim.disable();
+            setHeading(value);
+          }}
+          onElevation={(value) => {
+            aim.disable();
+            setElevation(value);
+          }}
+          onPower={(value) => {
+            planner.clear();
+            setPower(value);
+          }}
+          onFire={(value) => {
+            void fire(value);
+          }}
+          onMotion={() => void aim.enable()}
+          onMotionOff={aim.turnOff}
+          phoneManual={aim.manual}
+          onReveal={() => {
+            if (canContinueEarly(state, Date.now())) {
+              connectionRef.current?.send({ kind: "early", round: state.round });
+            }
+          }}
+          onNext={() => {
+            connectionRef.current?.review(state.round);
+          }}
+          onReviewReady={(ready) => {
+            connectionRef.current?.review(state.round, ready);
+          }}
+        />
+      )}
+    </main>
+  );
+}
+
+function canSendPlannedShot<T>(launch: T | undefined, state: RoomState): launch is T {
+  return launch !== undefined && !turnHasEnded(state.turnEndsAt, Date.now());
+}

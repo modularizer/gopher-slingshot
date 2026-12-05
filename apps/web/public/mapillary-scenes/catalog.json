@@ -1,0 +1,58 @@
+[
+  {
+    "id": "colosseum",
+    "label": "Colosseum, Rome",
+    "latitude": 41.8904,
+    "longitude": 12.4936,
+    "src": "mapillary-scenes/colosseum.webp",
+    "attribution": "Greg Zaal / Poly Haven",
+    "creatorUrl": "https://polyhaven.com/hdris?a=greg_zaal",
+    "sourceUrl": "https://polyhaven.com/a/colosseum",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "license": "CC0 1.0",
+    "changes": "Resized and converted to WebP.",
+    "northU": 0.85
+  },
+  {
+    "id": "times-square",
+    "label": "Times Square, New York",
+    "latitude": 40.75812914282,
+    "longitude": -73.985453109817,
+    "src": "mapillary-scenes/times-square.webp",
+    "attribution": "andreymaznyak / Mapillary",
+    "creatorUrl": "https://www.mapillary.com/app/user/andreymaznyak",
+    "sourceUrl": "https://www.mapillary.com/app/?pKey=1141447184927567",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "license": "CC BY-SA 4.0",
+    "changes": "Resized and converted to WebP.",
+    "northU": 0.61
+  },
+  {
+    "id": "shibuya-crossing",
+    "label": "Shibuya Crossing, Tokyo",
+    "latitude": 35.6595096,
+    "longitude": 139.7001408,
+    "src": "mapillary-scenes/shibuya-crossing.webp",
+    "attribution": "raincandy / Mapillary",
+    "creatorUrl": "https://www.mapillary.com/app/user/raincandy",
+    "sourceUrl": "https://www.mapillary.com/app/?pKey=1161553621481122",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "license": "CC BY-SA 4.0",
+    "changes": "Resized and converted to WebP.",
+    "northU": 0.43
+  },
+  {
+    "id": "paris-hotel-de-ville",
+    "label": "Hôtel de Ville, Paris",
+    "latitude": 48.856919749168,
+    "longitude": 2.3520090121478,
+    "src": "mapillary-scenes/paris-hotel-de-ville.webp",
+    "attribution": "andreymaznyak / Mapillary",
+    "creatorUrl": "https://www.mapillary.com/app/user/andreymaznyak",
+    "sourceUrl": "https://www.mapillary.com/app/?pKey=4434324453546511",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "license": "CC BY-SA 4.0",
+    "changes": "Resized and converted to WebP.",
+    "northU": 0.52
+  }
+]

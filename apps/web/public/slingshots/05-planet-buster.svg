@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc"><title id="title">Planet Buster</title><desc id="desc">A dark cosmic launcher with cyan energy reactors.</desc><style>:root{
+  --navy: #172B40;
+  --wood: #B77A3F;
+  --wood-dark: #88512D;
+  --wood-light: #E7B778;
+  --leaf: #567D3D;
+  --band: #F7DDA9;
+  --leather: #83512F;
+  --metal: #99B6C3;
+  --metal-light: #E1EAE6;
+  --metal-dark: #4F7487;
+  --gold: #EDB954;
+  --orange: #EA7545;
+  --flame: #FFD07A;
+  --cyan: #43D5C2;
+  --cyan-light: #D3FFF4;
+}</style><path d="M128 12 V29 M119 21 H137 M33 72 V86 M26 79 H40 M223 72 V86 M216 79 H230" fill="none" stroke="var(--cyan)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /><path d="M111 232 L109 161 Q77 143 61 120 Q43 95 49 54 L75 43 Q74 83 91 103 Q110 126 128 135 Q146 126 165 103 Q182 83 181 43 L207 54 Q213 95 195 120 Q179 143 147 161 L145 232Z" fill="var(--navy)" stroke="var(--navy)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" /><path d="M125 222 L124 153 Q75 124 67 99 Q56 77 60 54 L68 52 Q65 95 103 121 L128 145 L153 121 Q191 95 188 52 L196 54 Q200 77 189 99 Q181 124 132 153 L131 222Z" fill="var(--metal-dark)" stroke="var(--metal)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" /><path d="M70 67 Q72 112 109 136 M186 67 Q184 112 147 136" fill="none" stroke="var(--cyan)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" /><path d="M112 171 L144 171 L145 228 Q128 236 111 228Z" fill="var(--metal-dark)" stroke="var(--navy)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /><path d="M128 181 V215 M117 194 H139 M117 208 H139" fill="none" stroke="var(--cyan)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /><circle cx="63" cy="51" r="20" fill="var(--navy)" stroke="var(--navy)" stroke-width="1"/><circle cx="193" cy="51" r="20" fill="var(--navy)" stroke="var(--navy)" stroke-width="1"/><circle cx="63" cy="51" r="13" fill="var(--cyan)" stroke="var(--metal-light)" stroke-width="3"/><circle cx="193" cy="51" r="13" fill="var(--cyan)" stroke="var(--metal-light)" stroke-width="3"/><circle cx="63" cy="51" r="5" fill="var(--cyan-light)" stroke="var(--navy)" stroke-width="0"/><circle cx="193" cy="51" r="5" fill="var(--cyan-light)" stroke="var(--navy)" stroke-width="0"/><path d="M65 52 Q85 96 109 114 M191 52 Q171 96 147 114" fill="none" stroke="var(--navy)" stroke-width="16" stroke-linejoin="round" stroke-linecap="round" /><path d="M65 52 Q85 96 109 114 M191 52 Q171 96 147 114" fill="none" stroke="var(--cyan)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" /><path d="M104 109 Q128 100 152 109 L155 135 Q127 146 101 135Z" fill="var(--navy)" stroke="var(--metal-light)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" /><circle cx="128" cy="122" r="15" fill="var(--cyan)" stroke="var(--navy)" stroke-width="5"/><path d="M120 117 Q126 109 136 117" fill="none" stroke="var(--cyan-light)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /><circle cx="129" cy="122" r="4" fill="var(--cyan-light)" stroke="var(--navy)" stroke-width="0"/></svg>

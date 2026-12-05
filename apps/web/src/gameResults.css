@@ -1,0 +1,350 @@
+.shot-score-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem 1.2rem;
+  flex-wrap: wrap;
+  margin: 0.6rem 0 0.95rem;
+  padding: clamp(0.95rem, 3.7vw, 1.65rem);
+  border: 1px solid #5e968453;
+  border-radius: 1rem;
+  background: radial-gradient(ellipse at 100% 0%, #3b685376, transparent 68%), #102521;
+  color: #f8f9e9;
+}
+
+.shot-score-context h3 {
+  margin: 0.2rem 0;
+  font-size: clamp(1.15rem, 4vw, 1.8rem);
+  color: #fff9e4;
+}
+
+.shot-score-context p {
+  margin: 0.15rem 0 0;
+  color: #d0e3d0;
+}
+
+.shot-score-facts {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.shot-score-facts div {
+  display: flex;
+  gap: 0.6rem;
+}
+.shot-score-facts dt {
+  min-width: 5.2rem;
+  color: #a4bcaa;
+}
+.shot-score-facts dd {
+  margin: 0;
+  color: #f8f9e9;
+}
+
+.shot-score-total {
+  color: #cfe994;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.shot-score-total strong {
+  font-size: clamp(2rem, 7vw, 3.75rem);
+  line-height: 1;
+  letter-spacing: -0.055em;
+}
+
+.shot-score-total span {
+  color: #a4bcaa;
+  font-size: 0.85rem;
+}
+
+.results-podium {
+  margin-block: 0.8rem 1.2rem;
+}
+
+.results-podium-loading {
+  aspect-ratio: 16 / 8;
+  border-radius: 0.8rem;
+  background: #172927;
+}
+
+.podium-rows {
+  display: grid;
+  list-style: none;
+  gap: 0.35rem;
+  margin: 0.55rem 0 0;
+  padding: 0;
+}
+
+.podium-rows li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.38rem 0.58rem;
+  background: #182e2a;
+  border: 1px solid transparent;
+  border-radius: 0.55rem;
+}
+
+.podium-rows li[data-you="true"] {
+  border-color: #bfda87a0;
+  background: #2a392d;
+}
+
+.podium-rows li:has(> .podium-row-button) {
+  display: block;
+  padding: 0;
+}
+.podium-row-button {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.38rem 0.58rem;
+  border-radius: 0.55rem;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  font-weight: inherit;
+}
+.podium-rows li[data-selected="true"] {
+  border-color: #ffe27b;
+  background: #2f4a38;
+}
+.podium-row-button:hover {
+  background: #ffffff14;
+}
+
+.podium-rows li strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.podium-rank {
+  display: grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 0.38rem;
+  background: #233932;
+  color: #c7d7c8;
+  font-variant-numeric: tabular-nums;
+}
+
+.podium-rank[data-place="1"] {
+  background: #d8ad50;
+  color: #1b1810;
+}
+.podium-rank[data-place="2"] {
+  background: #bdc6d0;
+  color: #172127;
+}
+.podium-rank[data-place="3"] {
+  background: #bd875e;
+  color: #1b1810;
+}
+.podium-score {
+  font-variant-numeric: tabular-nums;
+}
+.podium-score small {
+  color: #adc6b6;
+}
+
+.round-results-actions {
+  margin-block: 0.9rem 0.6rem;
+}
+
+.match-results-kicker {
+  margin-bottom: 0.2rem;
+  color: #bfd29f;
+  font-size: 0.76rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.match-results h2 {
+  margin-top: 0;
+}
+
+.launch-preview .replay-actions,
+.panel > .replay-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+}
+.launch-preview:has(.scene-frame) .replay-actions {
+  margin-top: 0.55rem;
+}
+.room-shot-review .launch-preview {
+  margin-block: 0 0.45rem;
+}
+.review-next,
+.review-guest-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.replay-actions .review-countdown,
+.round-globe-controls .review-countdown {
+  display: inline-flex;
+  flex: none;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.3rem;
+  color: inherit;
+  background: #112c3029;
+  font-size: 0.78em;
+  font-variant-numeric: tabular-nums;
+}
+.review-guest-clock {
+  color: #cfe994;
+  padding: 0.48rem 0.68rem;
+}
+
+.replay-actions .review-round-label {
+  flex: 0 0 auto;
+  margin-inline-end: auto;
+  color: #bcd7c1;
+  font-size: 0.76rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .launch-preview .replay-actions,
+  .panel > .replay-actions {
+    gap: 0.3rem;
+  }
+  .replay-actions > button {
+    padding: 0.58rem 0.54rem;
+    font-size: 0.78rem;
+  }
+  .replay-actions .review-round-label {
+    font-size: 0.7rem;
+  }
+}
+
+@media (max-width: 400px) {
+  main:has(.room-shot-review) {
+    padding-inline: 10px;
+  }
+  .panel:has(> .room-shot-review) {
+    padding-inline: 8px;
+  }
+  .room-shot-review {
+    padding-inline: 12px;
+  }
+}
+
+/* Round results: podium and globe share one viewport; the page never scrolls. */
+.round-scores-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+  align-items: start;
+}
+.round-scores-layout .shot-score-card {
+  margin: 0 0 0.5rem;
+  padding: 0.7rem 1rem;
+}
+.round-scores-layout .results-podium {
+  margin-block: 0.4rem 0;
+}
+.round-scores-layout .podium-visual {
+  height: clamp(150px, 30vh, 320px);
+}
+.round-scores-layout .podium-rows {
+  max-height: 22vh;
+  overflow-y: auto;
+}
+.results-globe-viewport {
+  height: clamp(240px, 48vh, 500px);
+}
+.results-globe-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  max-height: 5.2rem;
+  overflow-y: auto;
+}
+.results-globe-key li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.2rem 0.55rem;
+  border-inline-start: 4px solid #c8e791;
+  border-radius: 0.4rem;
+  background: #122823e8;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 720px) {
+  .round-scores-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 721px) {
+  main:has(.round-scores-layout) {
+    max-width: min(1400px, 100%);
+    padding-block: 8px;
+  }
+  .panel:has(> .room-shot-review[data-review-phase="scores"]) {
+    margin-block: 0;
+  }
+}
+
+/* Final standings: the podium and your shots share one row on wide screens. */
+.match-results-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  align-items: start;
+}
+.match-results-layout > .results-podium {
+  margin-block: 0;
+}
+.match-results-shots .final-globe .match-globe-viewport {
+  height: clamp(260px, 48vh, 520px);
+}
+@media (max-width: 720px) {
+  .match-results-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 721px) {
+  main:has(.match-results-layout) {
+    max-width: min(1400px, 100%);
+  }
+  .match-results-layout .podium-visual {
+    height: clamp(220px, 40vh, 420px);
+  }
+}
+
+.match-results-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+.match-results-actions p {
+  margin: 0;
+}
+
+/* On a phone the 16:9 replay is a thin strip; give it most of the screen height instead. */
+@media (max-width: 700px) {
+  .launch-preview .scene-frame {
+    aspect-ratio: auto;
+    height: clamp(22rem, 68dvh, 46rem);
+  }
+}

@@ -1,0 +1,221 @@
+/* An exhibition-style map in a native, keyboard-accessible dialog. */
+.flight-overview {
+  width: min(1060px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 26px);
+  margin: auto;
+  border: 1px solid #344a64;
+  border-radius: 20px;
+  color: #e9f2f9;
+  padding: 0;
+  background: #142238;
+  box-shadow: 0 28px 90px #051020aa;
+  overflow: auto;
+}
+
+.flight-overview::backdrop {
+  background: #050d19d4;
+  backdrop-filter: blur(5px);
+}
+
+.flight-overview-inner {
+  padding: clamp(11px, 2vw, 24px);
+}
+
+.flight-overview-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.flight-overview-head h2 {
+  font-size: clamp(1.6rem, 3.3vw, 2.35rem);
+  letter-spacing: -0.035em;
+  line-height: 1.07;
+  margin: 0 0 0.3rem;
+}
+
+.flight-overview-kicker {
+  color: #8dc8d8;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.145em;
+  margin: 0 0 0.4rem;
+  text-transform: uppercase;
+}
+
+.flight-overview-sub {
+  color: #b0bfd1;
+  margin: 0;
+  font-size: 0.81rem;
+}
+
+.flight-overview-sub span {
+  color: #8cf6df;
+  margin: 0 0.2rem;
+}
+
+.flight-overview .flight-overview-close,
+.flight-overview .flight-overview-controls button {
+  color: #e8f2fb;
+  font:
+    650 0.79rem/1.2 system-ui,
+    sans-serif;
+  background: #273a52;
+  border: 1px solid #3c5572;
+  border-radius: 8px;
+  padding: 0.55rem 0.72rem;
+  flex: 0 0 auto;
+}
+
+.flight-overview .flight-overview-close:hover,
+.flight-overview .flight-overview-controls button:hover {
+  background: #385473;
+}
+
+.flight-overview button:focus-visible,
+.flight-overview canvas:focus-visible {
+  outline: 2px solid #a4edb4;
+  outline-offset: -3px;
+}
+
+.flight-overview-map {
+  position: relative;
+  isolation: isolate;
+  min-height: 235px;
+  aspect-ratio: 1.99;
+  background:
+    radial-gradient(ellipse at 29% 36%, #263b55aa, transparent 62%),
+    radial-gradient(ellipse at 79% 66%, #273d4d65, transparent 54%), #111d30;
+  border: 1px solid #364c66;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.flight-overview-map canvas,
+.flight-overview-pins {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.flight-overview-map canvas {
+  cursor: grab;
+  touch-action: none;
+}
+
+.flight-overview-map canvas:active {
+  cursor: grabbing;
+}
+
+.flight-overview-pins {
+  pointer-events: none;
+}
+
+.flight-overview-pin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 19px;
+  border-radius: 5px;
+  border: 1px solid currentColor;
+  background: #102135e9;
+  font:
+    750 0.62rem/1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 7px #0b142980;
+}
+
+.flight-overview-pin[hidden] {
+  display: none;
+}
+
+.flight-overview-controls {
+  position: absolute;
+  display: flex;
+  top: 12px;
+  right: 12px;
+  gap: 5px;
+}
+
+.flight-overview-controls button:disabled {
+  opacity: 0.46;
+}
+
+.flight-overview-status {
+  position: absolute;
+  top: 48%;
+  width: 100%;
+  padding: 0 1.4rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.flight-overview-help {
+  color: #b0bfd1;
+  font:
+    0.75rem/1.45 system-ui,
+    sans-serif;
+  margin: 0.65rem 0 1rem;
+}
+
+.flight-overview-chapters {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+}
+
+.flight-overview-chapters li {
+  color: #dce9f2;
+  font:
+    650 0.77rem/1.35 system-ui,
+    sans-serif;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.54rem;
+  border-radius: 6px;
+  background: #1b2c43;
+}
+
+.flight-overview-chapters li span {
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 670px) {
+  .flight-overview {
+    width: calc(100vw - 14px);
+    border-radius: 13px;
+  }
+
+  .flight-overview-map {
+    aspect-ratio: 1.19;
+  }
+
+  .flight-overview-chapters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .flight-overview-pin {
+    width: 18px;
+    height: 15px;
+    font-size: 0.55rem;
+  }
+}
+
+@media (max-height: 650px) and (min-width: 671px) {
+  .flight-overview-map {
+    aspect-ratio: 2.57;
+  }
+}

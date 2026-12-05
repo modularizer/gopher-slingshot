@@ -1,0 +1,191 @@
+/**
+ * Room state as an ordered log of events that every browser folds the same way, so no single
+ * player's browser is the host. Any set of events merges into one agreed order, and the room is
+ * rebuilt from that order using the same pure rules as before.
+ */
+import type { CompassRules } from "./compassPolicy";
+import {
+  advanceRoom,
+  claimRoomCostume,
+  shareRoomLocation,
+  configureRoom,
+  configureRoomTurnLimit,
+  createRoom,
+  joinRoom,
+  previewRoomCostume,
+  readyRoom,
+  renameRoomPlayer,
+  resetRoom,
+  revealRoom,
+  startRoom,
+  submitScored,
+  canContinueEarly,
+  expireRoomTurn,
+  type RoomState,
+  type RoundScore,
+} from "./room";
+import { departRoomPlayer } from "./roomDeparture";
+import { setRoomObserver } from "./roomObserver";
+import { handOffLobby } from "./publicLobby";
+import { configureResultDelays, type ResultDelays } from "./resultDelays";
+import { refreshRoomReview, setRoomReviewReady } from "./roomReview";
+import { configureRoundGlobe, type RoundGlobeMode } from "./roundGlobeMode";
+import type { TurnLimit } from "./turnTiming";
+
+/** What one player did. The sender is the event's `peer`, never a field inside the body. */
+export type RoomEventBody =
+  | { kind: "hello"; name: string; spectator: boolean }
+  | { kind: "ready"; ready: boolean }
+  | { kind: "costume"; costumeId: string }
+  | { kind: "location"; originId: string }
+  | { kind: "preview"; preferences: string[] }
+  | { kind: "rename"; name: string }
+  | { kind: "observer"; observing: boolean }
+  | {
+      kind: "config";
+      modeId: string;
+      originId: string;
+      rounds: number;
+      blind: boolean;
+      toleranceDegrees: number;
+      allowPlayerOrigins: boolean;
+      compassRules: CompassRules;
+    }
+  | { kind: "turn-limit"; seconds: TurnLimit }
+  | { kind: "result-delays"; delays: ResultDelays }
+  | { kind: "globe-mode"; mode: RoundGlobeMode }
+  | { kind: "start"; seed: number }
+  | { kind: "shot"; round: number; scored: RoundScore }
+  | { kind: "expire"; round: number }
+  | { kind: "early"; round: number }
+  | { kind: "review"; round: number; ready: boolean }
+  | { kind: "advance"; round: number }
+  | { kind: "depart" }
+  | { kind: "reset" }
+  | { kind: "handoff"; code: string };
+
+export interface RoomEvent {
+  /** Lamport clock: higher than every event its sender had seen, so causes sort before effects. */
+  lc: number;
+  peer: string;
+  /** Per-sender counter; with `peer` it identifies the event and drops duplicates. */
+  seq: number;
+  /** Sender's wall-clock time, used only as the "now" for deadlines inside this event. */
+  at: number;
+  body: RoomEventBody;
+}
+
+export const eventKey = (event: RoomEvent): string => `${event.peer}:${event.seq.toString()}`;
+
+/** The one agreed order: by clock, then sender, then that sender's counter. */
+export function compareEvents(a: RoomEvent, b: RoomEvent): number {
+  if (a.lc !== b.lc) return a.lc - b.lc;
+  if (a.peer !== b.peer) return a.peer < b.peer ? -1 : 1;
+  return a.seq - b.seq;
+}
+
+/** Union of two logs, de-duplicated and in the agreed order. Merging is order-independent. */
+export function mergeEvents(
+  log: readonly RoomEvent[],
+  incoming: readonly RoomEvent[],
+): RoomEvent[] {
+  const byKey = new Map<string, RoomEvent>();
+  for (const event of [...log, ...incoming]) byKey.set(eventKey(event), event);
+  return [...byKey.values()].sort(compareEvents);
+}
+
+/** Stamp a new event from `peer`, after everything in `log`. */
+export function nextEvent(
+  log: readonly RoomEvent[],
+  peer: string,
+  body: RoomEventBody,
+  at: number,
+): RoomEvent {
+  let lc = 0;
+  let seq = 0;
+  for (const event of log) {
+    lc = Math.max(lc, event.lc);
+    if (event.peer === peer) seq = Math.max(seq, event.seq);
+  }
+  return { lc: lc + 1, peer, seq: seq + 1, at, body };
+}
+
+/** Make `leaving` no longer the room's first player, so the rules let them go. */
+function releaseFirstPlayer(state: RoomState, leaving: string): RoomState {
+  if (state.hostId !== leaving) return state;
+  const next = state.players.find((player) => player.id !== leaving);
+  return next ? { ...state, hostId: next.id } : state;
+}
+
+type Handler<K extends RoomEventBody["kind"]> = (
+  state: RoomState,
+  peer: string,
+  at: number,
+  body: Extract<RoomEventBody, { kind: K }>,
+) => RoomState;
+type Handlers = { [K in RoomEventBody["kind"]]: Handler<K> };
+
+const handlers: Handlers = {
+  hello: (state, peer, _at, body) => joinRoom(state, peer, body.name, body.spectator),
+  ready: (state, peer, _at, body) => readyRoom(state, peer, body.ready),
+  costume: (state, peer, _at, body) => claimRoomCostume(state, peer, body.costumeId),
+  location: (state, peer, _at, body) => shareRoomLocation(state, peer, body.originId),
+  preview: (state, peer, _at, body) => previewRoomCostume(state, peer, body.preferences),
+  rename: (state, peer, _at, body) => renameRoomPlayer(state, peer, body.name),
+  observer: (state, peer, _at, body) => setRoomObserver(state, peer, body.observing),
+  config: (state, _peer, _at, body) =>
+    configureRoom(
+      state,
+      body.modeId,
+      body.originId,
+      body.rounds,
+      body.blind,
+      body.toleranceDegrees,
+      body.allowPlayerOrigins,
+      body.compassRules,
+    ),
+  "turn-limit": (state, _peer, _at, body) => configureRoomTurnLimit(state, body.seconds),
+  "result-delays": (state, _peer, _at, body) => configureResultDelays(state, body.delays),
+  "globe-mode": (state, _peer, _at, body) => configureRoundGlobe(state, body.mode),
+  start: (state, _peer, at, body) => startRoom(state, body.seed, at),
+  // A shot only counts for its own sender, so one player cannot score for another.
+  shot: (state, peer, at, body) =>
+    body.scored.playerId === peer ? submitScored(state, body.scored, body.round, at) : state,
+  expire: (state, _peer, at, body) =>
+    state.round === body.round ? expireRoomTurn(state, at) : state,
+  early: (state, _peer, at, body) =>
+    state.round === body.round && canContinueEarly(state, at) ? revealRoom(state) : state,
+  review: (state, peer, at, body) => setRoomReviewReady(state, body.round, body.ready, at, peer),
+  advance: (state, _peer, at, body) =>
+    state.phase === "reveal" &&
+    state.round === body.round &&
+    state.revealAdvanceAt != null &&
+    at >= state.revealAdvanceAt
+      ? advanceRoom(state, at)
+      : state,
+  depart: (state, peer) => departRoomPlayer(releaseFirstPlayer(state, peer), peer),
+  reset: (state) => resetRoom(state),
+  handoff: (state, _peer, _at, body) => handOffLobby(state, body.code),
+};
+
+function apply(
+  state: RoomState | undefined,
+  code: string,
+  event: RoomEvent,
+): RoomState | undefined {
+  const { body, peer, at } = event;
+  if (!state) {
+    // The first player to join, in the agreed order, starts the room; spectators cannot.
+    return body.kind === "hello" && !body.spectator ? createRoom(code, peer, body.name) : undefined;
+  }
+  const handler = handlers[body.kind] as Handler<typeof body.kind>;
+  const next = handler(state, peer, at, body);
+  return refreshRoomReview(next, at);
+}
+
+/** Rebuild the room from every event; `undefined` until someone has joined. */
+export function foldRoom(code: string, events: readonly RoomEvent[]): RoomState | undefined {
+  let state: RoomState | undefined;
+  for (const event of [...events].sort(compareEvents)) state = apply(state, code, event);
+  return state;
+}

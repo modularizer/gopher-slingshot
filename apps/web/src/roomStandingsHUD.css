@@ -1,0 +1,167 @@
+/* Keep the middle of the game and the bottom launch controls unobstructed. */
+.standings-hud {
+  --standings-side: max(0.85rem, env(safe-area-inset-left));
+  --standings-ink: #fff8e4;
+  --standings-gold: #ffdb7a;
+}
+
+.standings-hud-rail,
+.standings-hud-dialog {
+  color: var(--standings-ink);
+  background: #101f22f2;
+  border: 1px solid #ebd8ae50;
+  border-radius: 0.8rem;
+  box-shadow: 0 0.3rem 1.25rem #0003;
+}
+
+.standings-hud-rail {
+  display: none;
+  position: fixed;
+  inset-inline-start: var(--standings-side);
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 8;
+  width: clamp(11rem, 16vw, 16rem);
+  max-height: min(27rem, calc(100dvh - 15rem));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.65rem;
+}
+
+.standings-hud h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.standings-hud svg {
+  flex: none;
+  color: var(--standings-gold);
+}
+
+.standings-hud-rows {
+  list-style: none;
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.45rem 0 0;
+  padding: 0;
+}
+
+.standings-hud-rows li {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.32rem 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 0.42rem;
+  font-size: 0.86rem;
+}
+
+.standings-hud-rows li[data-current="true"] {
+  background: #ffda7430;
+  border-color: #ffdb7a61;
+}
+
+.standings-hud-rows li[data-watching="true"] {
+  border-style: dashed;
+  border-color: #d3e7df50;
+  color: #c8dbd4;
+}
+
+.standings-hud-place,
+.standings-hud-score {
+  font-variant-numeric: tabular-nums;
+}
+
+.standings-hud-place {
+  color: var(--standings-gold);
+}
+
+.standings-hud-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.standings-hud-you {
+  opacity: 0.75;
+  font-size: 0.72rem;
+}
+
+.standings-hud-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.22rem;
+  position: fixed;
+  inset-inline-start: var(--standings-side);
+  /* Left edge, mid-height: clear of the slingshot, launcher tiles and action row below. */
+  top: 42%;
+  translate: 0 -50%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.3rem 0.45rem;
+  z-index: 8;
+  background: #122425ee;
+  color: var(--standings-ink);
+  border: 1px solid #ffdb7a80;
+  border-radius: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.standings-hud-dialog {
+  width: min(calc(100% - 2rem), 27rem);
+  max-height: min(30rem, calc(100dvh - 3rem));
+  padding: 0;
+}
+
+.standings-hud-dialog::backdrop {
+  background: #06181acc;
+}
+
+.standings-hud-dialog > section {
+  padding: 0.85rem;
+}
+
+.standings-hud-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+}
+
+.standings-hud-dialog header button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.6rem;
+}
+
+@media (min-width: 1120px) {
+  /* Leave a real gutter beside the rail on replay and waiting screens. */
+  main:has(.standings-hud):not(:has(.round-aim)) {
+    --standings-gutter: calc(clamp(11rem, 16vw, 16rem) + 1rem);
+    max-width: min(var(--page-max), calc(100% - var(--standings-gutter)));
+    margin-inline-start: max(var(--standings-gutter), calc((100% - var(--page-max)) / 2));
+  }
+
+  .standings-hud-rail {
+    display: block;
+  }
+  .standings-hud-trigger {
+    display: none;
+  }
+}
+
+.standings-hud-launch {
+  display: block;
+  font-size: 0.72rem;
+  opacity: 0.8;
+}
+.standings-hud-launch[data-launched="true"] {
+  color: var(--standings-gold);
+  opacity: 1;
+}

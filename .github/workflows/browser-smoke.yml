@@ -1,0 +1,32 @@
+name: Browser and offline smoke
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      test_peers:
+        description: "Run live MQTT/WebRTC peer integration"
+        required: false
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Play a full game and reload offline in headless Chrome
+        run: node scripts/smoke-browser.mjs
+      - name: RTChat live broker handshake (QA only)
+        if: github.event_name == 'workflow_dispatch' && inputs.test_peers
+        run: TEST_PEERS=1 node scripts/smoke-browser.mjs

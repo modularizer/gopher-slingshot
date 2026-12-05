@@ -1,0 +1,36 @@
+/** Wrapped stop math shared by drag, keyboard selection, and the rotating stage. */
+export function wrapStop(index: number, count: number): number {
+  return ((index % count) + count) % count;
+}
+
+/** Move by the shorter arc and retain the exact requested numbered stop. */
+export function closestStop(current: number, index: number, count: number): number {
+  const turn = Math.round((current - index) / count);
+  return index + turn * count;
+}
+
+export function dragStops(start: number, horizontal: number, width: number): number {
+  return start - (horizontal / Math.max(50, width)) * 6.8;
+}
+
+/** Exponential easing uses elapsed seconds so touch and keyboard behave at every refresh rate. */
+export function approachStop(current: number, goal: number, seconds: number): number {
+  if (Math.abs(goal - current) < 0.001) return goal;
+  return current + (goal - current) * (1 - Math.exp(-11 * seconds));
+}
+
+/** Uniform draw from every costume except the currently selected one. */
+export function randomStop(current: number, count: number, sample: number): number {
+  if (count < 2) return current;
+  return wrapStop(current + 1 + Math.floor(sample * (count - 1)), count);
+}
+
+/** A random spin travels a full revolution before its final numbered stop. */
+export function fullSpinGoal(position: number, index: number, count: number): number {
+  return index + (Math.ceil((position - index) / count) + 1) * count;
+}
+
+export function spinPosition(start: number, goal: number, progress: number): number {
+  const t = Math.min(1, Math.max(0, progress));
+  return start + (goal - start) * (1 - (1 - t) ** 3);
+}

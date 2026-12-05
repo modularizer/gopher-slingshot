@@ -1,0 +1,186 @@
+/** Lazy WebGL surface with visible readiness, static fallback, and reduced motion support. */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { mountStage, type StageInput } from "./gopherStage";
+import type { GeoPoint } from "@gopher/engine";
+import { gamePhoto, type ScenePhoto, useMapillaryAccess } from "../mapillaryPhotos";
+import type { ReplayPhotoCredit } from "./replayArrivalPhoto";
+import { PhotoCredit } from "../MapillarySettings";
+import { defaultLaunchScene } from "./launchScenes";
+
+import { useLaunchView } from "./useLaunchView";
+
+export type GopherSceneProps = Omit<
+  StageInput,
+  "reducedMotion" | "launchViewing" | "photo" | "onArrivalPhoto"
+> & { origin?: GeoPoint | undefined; cameraStream?: MediaStream | undefined };
+function useStagePhoto(origin: GeoPoint | undefined) {
+  const { generation } = useMapillaryAccess();
+  const [credit, setCredit] = useState<ScenePhoto>();
+  const latitude = origin?.latitudeDeg;
+  const longitude = origin?.longitudeDeg;
+  const photo = useMemo(() => {
+    if (latitude === undefined || longitude === undefined) return undefined;
+    return { load: () => gamePhoto({ latitude, longitude }), show: setCredit };
+  }, [latitude, longitude, generation]);
+  return { photo, credit, setCredit };
+}
+export default function GopherScene(props: GopherSceneProps): React.JSX.Element {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const viewing = useLaunchView();
+  const viewInput = viewing.input;
+  const [status, setStatus] = useState<"loading" | "ready" | "unavailable">("loading");
+  const current = useRef(props);
+  current.current = props;
+  const { photo, credit, setCredit } = useStagePhoto(props.origin);
+  const [arrival, setArrival] = useState<ReplayPhotoCredit>();
+  const { launcher, costume, presentation, scenery = defaultLaunchScene } = props;
+  useEffect(() => {
+    if (!canvas.current) return;
+    setStatus("loading");
+    setCredit(undefined);
+    setArrival(undefined);
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    try {
+      return mountStage(
+        canvas.current,
+        {
+          ...current.current,
+          photo,
+          onArrivalPhoto: setArrival,
+          launchViewing: viewInput.current,
+          cameraFeed: current.current.cameraStream !== undefined,
+          reducedMotion: media.matches,
+        },
+        () => ({
+          ...current.current,
+          onArrivalPhoto: setArrival,
+          cameraFeed: current.current.cameraStream !== undefined,
+          launchViewing: viewInput.current,
+          reducedMotion: media.matches,
+        }),
+        (next) => {
+          setStatus(next);
+          if (next === "unavailable") current.current.onPlaybackEnd?.();
+        },
+      );
+    } catch (error) {
+      console.warn("WebGL scene unavailable", error);
+      setStatus("unavailable");
+      current.current.onPlaybackEnd?.();
+      return;
+    }
+  }, [costume, launcher, presentation, scenery, viewInput, photo]);
+  return (
+    <div
+      className="gopher-webgl"
+      data-scene={status}
+      data-launcher={launcher}
+      data-costume={costume}
+      data-scenery={scenery}
+      data-mode={presentation?.mode ?? "aim"}
+      data-compass={props.compass ? "ground" : undefined}
+    >
+      <CameraFeed stream={props.cameraStream} />
+      <canvas ref={canvas} aria-hidden="true" />
+      <ReplayCredit arrival={arrival} launch={credit} />
+      {status === "ready" && props.manualAim && (
+        <div className="launch-angle-controls">
+          <span
+            className="launch-angle-inset launch-angle-fixed"
+            role="img"
+            aria-label="Live side view, perpendicular to your aim"
+          >
+            Side
+          </span>
+        </div>
+      )}
+      {status === "ready" && !props.manualAim && (
+        <LaunchAngleControls viewing={viewing} offerTilt={presentation !== undefined} />
+      )}
+      {status === "unavailable" && (
+        <small className="scene-status">3D unavailable on this device</small>
+      )}
+    </div>
+  );
+}
+
+function CameraFeed({ stream }: { stream: MediaStream | undefined }): React.JSX.Element | null {
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const element = video.current;
+    if (!element || !stream) return;
+    element.srcObject = stream;
+    void element.play().catch(() => undefined);
+  }, [stream]);
+  if (!stream) return null;
+  return <video ref={video} className="camera-feed" muted playsInline autoPlay />;
+}
+
+function ReplayCredit({
+  arrival,
+  launch,
+}: {
+  arrival: ReplayPhotoCredit | undefined;
+  launch: ScenePhoto | undefined;
+}): React.JSX.Element {
+  return (
+    <PhotoCredit
+      photo={arrival?.photo ?? launch}
+      distance={arrival?.distance}
+      reportUrl={arrival?.reportUrl}
+    />
+  );
+}
+
+function LaunchAngleControls({
+  viewing,
+  offerTilt,
+}: {
+  viewing: ReturnType<typeof useLaunchView>;
+  offerTilt: boolean;
+}): React.JSX.Element {
+  return (
+    <div
+      className="launch-angle-controls"
+      onPointerDown={(event) => {
+        event.stopPropagation();
+      }}
+      onPointerUp={(event) => {
+        event.stopPropagation();
+      }}
+      onPointerCancel={(event) => {
+        event.stopPropagation();
+      }}
+    >
+      <button
+        type="button"
+        className="launch-angle-inset"
+        aria-label="Swap launch camera views"
+        title="Swap launch camera views"
+        onClick={viewing.swap}
+      >
+        <span data-inset-label aria-hidden="true">
+          Top
+        </span>
+        <span aria-hidden="true">⇄</span>
+      </button>
+      {(viewing.hasTilt || viewing.canEnable) &&
+        (viewing.manual || (offerTilt && !viewing.hasTilt)) && (
+          <button
+            type="button"
+            className="launch-tilt-enable"
+            onClick={() => {
+              void viewing.enable();
+            }}
+          >
+            Use phone tilt
+          </button>
+        )}
+      {viewing.status && (
+        <output className="launch-tilt-status" aria-live="polite">
+          {viewing.status}
+        </output>
+      )}
+    </div>
+  );
+}

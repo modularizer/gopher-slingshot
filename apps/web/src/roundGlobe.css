@@ -1,0 +1,86 @@
+.round-globe {
+  margin: 0.5rem 0 0.8rem;
+}
+.round-globe-viewport {
+  height: clamp(310px, 50vw, 480px);
+}
+.round-globe-viewport[data-stage="fallback"] {
+  min-height: 8rem;
+  height: auto;
+}
+.round-globe-viewport[data-stage="fallback"] canvas {
+  display: none;
+}
+.round-globe-loading {
+  position: absolute;
+  inset: 45% 0 auto;
+  text-align: center;
+  color: #c1dcce;
+}
+.round-globe-shot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 3.4rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #779b7e58;
+  border-inline-start: 4px solid #c8e791;
+  border-radius: 0.68rem;
+  color: #f1f5e8;
+  background: #122823e8;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.round-globe-shot > div {
+  min-width: 0;
+}
+.round-globe-shot > div small {
+  display: block;
+  margin-top: 0.15rem;
+  overflow-wrap: anywhere;
+}
+.round-globe-points {
+  flex: none;
+  font-size: clamp(1.25rem, 4vw, 2rem);
+  font-weight: 800;
+  color: #d0eaa8;
+}
+.round-globe-points small {
+  font-size: 0.65rem;
+}
+.round-globe-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.round-globe-controls button {
+  margin-inline-start: auto;
+}
+
+.round-globe-active {
+  position: absolute;
+  inset: 0.85rem 0.85rem auto;
+  pointer-events: none;
+}
+.round-globe-scores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.4rem;
+  margin-block-start: 0.5rem;
+}
+.round-globe-scores .round-globe-shot {
+  min-height: 2.6rem;
+  overflow-wrap: anywhere;
+}
+.round-globe-scores .round-globe-points {
+  font-size: 1.12rem;
+}
+
+@media (min-width: 1000px) {
+  .round-globe-viewport {
+    height: clamp(480px, 62vh, 820px);
+  }
+}

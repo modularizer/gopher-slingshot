@@ -1,0 +1,88 @@
+.match-globe {
+  margin-block: 1.6rem;
+}
+.match-globe-viewport {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: clamp(300px, 55vw, 550px);
+  border: 1px solid #709b935a;
+  border-radius: 1rem;
+  background: radial-gradient(ellipse at 50% 42%, #244449 0, #142c33 42%, #0c1a24 78%);
+}
+.match-globe-viewport[data-match-globe="unavailable"] {
+  height: 5rem;
+}
+.match-globe-viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.match-globe-viewport canvas:active {
+  cursor: grabbing;
+}
+.match-globe-viewport canvas:focus-visible {
+  outline: 2px solid #ffe27b;
+  outline-offset: -3px;
+}
+.match-globe-status {
+  position: absolute;
+  inset: 50% 1rem auto;
+  transform: translateY(-50%);
+  margin: 0;
+  text-align: center;
+}
+.match-globe-key {
+  color: #b8cfc4;
+  font-size: 0.78rem;
+  margin: 0.46rem 0 0.72rem;
+}
+.match-globe-rounds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.45rem;
+  list-style: none;
+  margin: 0.6rem 0;
+  padding: 0;
+}
+.match-globe-rounds li {
+  background: #122c28;
+  border-inline-start: 3px solid #91cbba;
+  border-radius: 0.55rem;
+  padding: 0.48rem 0.64rem 0.54rem;
+  min-width: 0;
+}
+.match-globe .match-globe-round-button,
+.match-globe-round-title {
+  display: inline-block;
+  padding: 0.28rem 0.56rem;
+  font-size: 0.75rem;
+  line-height: 1.15;
+  border-radius: 0.38rem;
+  margin-bottom: 0.26rem;
+}
+.match-globe .match-globe-round-button[aria-pressed="true"] {
+  background: #ccecae;
+  color: #142819;
+}
+.match-globe-route {
+  display: grid;
+  gap: 0.21rem;
+  font-size: 0.84rem;
+}
+.match-globe-route small {
+  display: inline-block;
+  inline-size: 3.1rem;
+}
+.match-globe-score {
+  color: #ccecae;
+  font-size: 0.75rem;
+}
+
+@media (min-width: 1000px) {
+  .match-globe-viewport {
+    height: clamp(500px, 66vh, 860px);
+  }
+}

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc"><title id="title">Rocket</title><desc id="desc">A metal launcher with two orange rocket boosters.</desc><style>:root{
+  --navy: #172B40;
+  --wood: #B77A3F;
+  --wood-dark: #88512D;
+  --wood-light: #E7B778;
+  --leaf: #567D3D;
+  --band: #F7DDA9;
+  --leather: #83512F;
+  --metal: #99B6C3;
+  --metal-light: #E1EAE6;
+  --metal-dark: #4F7487;
+  --gold: #EDB954;
+  --orange: #EA7545;
+  --flame: #FFD07A;
+  --cyan: #43D5C2;
+  --cyan-light: #D3FFF4;
+}</style><path d="M54 128 Q34 151 54 199 Q71 176 79 149Z" fill="var(--orange)" stroke="var(--navy)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" /><path d="M202 128 Q222 151 202 199 Q185 176 177 149Z" fill="var(--orange)" stroke="var(--navy)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" /><path d="M57 156 Q55 175 60 186 Q71 167 68 152Z" fill="var(--flame)" stroke="var(--orange)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" /><path d="M199 156 Q201 175 196 186 Q185 167 188 152Z" fill="var(--flame)" stroke="var(--orange)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" /><path d="M43 80 L67 60 L85 80 L78 148 L50 150Z" fill="var(--metal-dark)" stroke="var(--navy)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" /><path d="M213 80 L189 60 L171 80 L178 148 L206 150Z" fill="var(--metal-dark)" stroke="var(--navy)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" /><path d="M51 82 L68 71 L77 83 L72 129 L57 133Z" fill="var(--orange)" stroke="var(--navy)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" /><path d="M205 82 L188 71 L179 83 L184 129 L199 133Z" fill="var(--orange)" stroke="var(--navy)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" /><path d="M111 231 L108 157 L70 95 L55 45 L79 34 L96 86 L127 126 L160 86 L177 34 L201 45 L186 95 L148 157 L145 231Z" fill="var(--metal-dark)" stroke="var(--navy)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" /><path d="M120 224 L118 153 L83 96 L68 45 L76 42 L91 94 L128 140 L165 94 L180 42 L188 45 L173 96 L138 153 L136 224Z" fill="var(--metal-light)" stroke="var(--navy)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" /><path d="M108 178 L148 178 L146 225 Q127 233 110 225Z" fill="var(--navy)" stroke="var(--navy)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" /><path d="M115 185 H140 M115 199 H140 M115 214 H140" fill="none" stroke="var(--orange)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" /><path d="M68 49 L106 114 M188 49 L150 114" fill="none" stroke="var(--navy)" stroke-width="15" stroke-linejoin="round" stroke-linecap="round" /><path d="M68 49 L106 114 M188 49 L150 114" fill="none" stroke="var(--gold)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" /><path d="M106 111 L150 111 L155 136 Q128 147 101 136Z" fill="var(--orange)" stroke="var(--navy)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" /><path d="M114 119 H143" fill="none" stroke="var(--flame)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /></svg>
