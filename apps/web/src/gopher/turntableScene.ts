@@ -10,10 +10,18 @@ import {
 } from "three";
 import { costumes } from "./costumes";
 import { buildTurntable } from "./turntableArt";
+import { turntableLayout } from "./turntableLayout";
 import { castTurntable } from "./turntableCast";
 import { buildClaimPlaques } from "./turntableClaims";
 import { buildTurntableOperator } from "./turntableOperator";
-import { approachStop, closestStop, fullSpinGoal, spinPosition, wrapStop } from "./turntableMotion";
+import {
+  approachStop,
+  closestStop,
+  compactSeatRadius,
+  fullSpinGoal,
+  spinPosition,
+  wrapStop,
+} from "./turntableMotion";
 import { connectTurntablePointer } from "./turntablePointer";
 
 type Preview = "loading" | "ready" | "unavailable";
@@ -34,9 +42,12 @@ function disposeArt(root: Object3D): void {
   root.traverse((node) => {
     if (!isMesh(node)) return;
     node.geometry.dispose();
-    const materials = Array.isArray(node.material) ? node.material : [node.material];
+    const materials = Array.isArray(node.material)
+      ? node.material
+      : [node.material];
     for (const material of materials) {
-      if ("map" in material && material.map instanceof Texture) material.map.dispose();
+      if ("map" in material && material.map instanceof Texture)
+        material.map.dispose();
       material.dispose();
     }
   });
@@ -54,6 +65,7 @@ function tapSlot(
   let best = Math.max(30, bounds.height * 0.1);
   let hit: number | undefined;
   for (const [i, slot] of slots.entries()) {
+    if (!slot.visible) continue;
     slot.getWorldPosition(point);
     // Only the forward arc has an actionable silhouette.
     if (point.z < 0.55) continue;
@@ -96,11 +108,13 @@ export function mountTurntable(
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const operator = buildTurntableOperator(actions.spinRandomly);
   art.scene.add(operator.root);
+  const layout = turntableLayout(art, operator.root);
   let requested = initial;
   let position = initial;
   let goal = initial;
   let visibleRotation = initial;
   let dragging = false;
+  let wasMoving = false;
   let spin: { from: number; started: number } | undefined;
   let dirty = true;
   let previous = 0;
@@ -120,6 +134,7 @@ export function mountTurntable(
     () => {
       dirty = true;
     },
+    () => (layout.isCompact() ? compactSeatRadius : undefined),
   );
   function aim(index: number): void {
     if (spin && index === requested) return;
@@ -181,17 +196,24 @@ export function mountTurntable(
     const width = Math.max(1, canvas.clientWidth);
     const height = Math.max(1, canvas.clientHeight);
     renderer.setSize(width, height, false);
-    art.camera.aspect = width / height;
-    // Frame the separate loading station even in a narrow portrait canvas.
-    const halfFov = Math.atan(Math.max(Math.tan((39 * Math.PI) / 360), 0.61 / art.camera.aspect));
-    art.camera.fov = (halfFov * 360) / Math.PI;
-    art.camera.updateProjectionMatrix();
+    layout.resize(width, height);
     dirty = true;
   });
   resize.observe(canvas);
+  const unwatchLayout = layout.watch(() => {
+    layout.resize(canvas.clientWidth, canvas.clientHeight);
+    dirty = true;
+    cast.pump();
+  });
 
   function publishCast(): void {
-    report(cast.ready(requested) ? "ready" : cast.failed(requested) ? "unavailable" : "loading");
+    report(
+      cast.ready(requested)
+        ? "ready"
+        : cast.failed(requested)
+          ? "unavailable"
+          : "loading",
+    );
     const loaded = String(cast.count());
     if (canvas.dataset.loaded !== loaded) canvas.dataset.loaded = loaded;
   }
@@ -201,7 +223,9 @@ export function mountTurntable(
     const front = Math.round(position);
     for (const [i, silhouette] of art.shadows.entries()) {
       const distance = Math.abs(closestStop(front, i, count) - front);
-      const detail = distance <= (moving ? 2 : 3);
+      const detail = layout.isCompact()
+        ? (art.slots[i]?.visible ?? false)
+        : distance <= (moving ? 2 : 3);
       cast.detail(i, detail);
       plaques.show(i, detail);
       silhouette.visible = !detail || !cast.ready(i);
@@ -216,13 +240,25 @@ export function mountTurntable(
   }
 
   function advance(now: number, seconds: number): number {
-    if (!spin) return reduced.matches ? goal : approachStop(position, goal, seconds);
+    if (!spin)
+      return reduced.matches ? goal : approachStop(position, goal, seconds);
     const progress = (now - spin.started) / 2250;
     if (progress >= 1 || reduced.matches) {
       spin = undefined;
       return goal;
     }
     return spinPosition(spin.from, goal, progress);
+  }
+
+  function updateSeats(moving: boolean): void {
+    if (dirty || moving || moving !== wasMoving) {
+      layout.place(position);
+      const countText = String(art.slots.filter((slot) => slot.visible).length);
+      if (canvas.dataset.seats !== countText) canvas.dataset.seats = countText;
+      showVisibleSeats(moving);
+      dirty = true;
+    }
+    wasMoving = moving;
   }
 
   function draw(now: number): void {
@@ -236,7 +272,7 @@ export function mountTurntable(
     const moving = dragging || Math.abs(movement) > 0.00001;
     const settled = !dragging && Math.abs(next - goal) < 0.08;
     visibleRotation = position = next;
-    art.table.rotation.y = (-position * Math.PI * 2) / count;
+    updateSeats(moving);
     const working = operator.animate(now);
     const posing = cast.animate(
       wrapStop(Math.round(position), count),
@@ -249,7 +285,6 @@ export function mountTurntable(
     publishCast();
     if (working) dirty = true;
     if (!(dirty || moving || posing)) return;
-    showVisibleSeats(moving);
     renderer.render(art.scene, art.camera);
     dirty = false;
   }
@@ -281,6 +316,7 @@ export function mountTurntable(
       clearPointer();
       canvas.removeEventListener("pointermove", hoverLever);
       resize.disconnect();
+      unwatchLayout();
       cancelAnimationFrame(animation);
       canvas.removeEventListener("webglcontextlost", lost);
       cast.dispose();

@@ -28,7 +28,11 @@ export const turntableRadius = 3.42;
 export const podiumHeight = 0.176;
 const brass = 0x9d7341;
 
-function surface(color: number, metalness = 0, roughness = 0.52): MeshStandardMaterial {
+function surface(
+  color: number,
+  metalness = 0,
+  roughness = 0.52,
+): MeshStandardMaterial {
   return new MeshStandardMaterial({ color, metalness, roughness });
 }
 
@@ -40,19 +44,34 @@ function round(
   material: MeshStandardMaterial,
   segments = 90,
 ): void {
-  const mesh = new Mesh(new CylinderGeometry(radius, radius, height, segments), material);
+  const mesh = new Mesh(
+    new CylinderGeometry(radius, radius, height, segments),
+    material,
+  );
   mesh.position.y = y;
   parent.add(mesh);
 }
 
-function hoop(parent: Group, radius: number, thickness: number, y: number, color: number): void {
-  const mesh = new Mesh(new TorusGeometry(radius, thickness, 8, 120), surface(color, 0.74));
+function hoop(
+  parent: Group,
+  radius: number,
+  thickness: number,
+  y: number,
+  color: number,
+): void {
+  const mesh = new Mesh(
+    new TorusGeometry(radius, thickness, 8, 120),
+    surface(color, 0.74),
+  );
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = y;
   parent.add(mesh);
 }
 
-function softDisk(radius: number, stops: ReadonlyArray<readonly [number, string]>): Mesh {
+function softDisk(
+  radius: number,
+  stops: ReadonlyArray<readonly [number, string]>,
+): Mesh {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 144;
   const ctx = canvas.getContext("2d");
@@ -109,7 +128,14 @@ function spotlightHaze(light: SpotLight): Mesh {
   const axis = light.position.clone().sub(ground);
   const length = axis.length();
   const beam = new Mesh(
-    new CylinderGeometry(0.018, Math.tan(light.angle) * length, length, 48, 1, true),
+    new CylinderGeometry(
+      0.018,
+      Math.tan(light.angle) * length,
+      length,
+      48,
+      1,
+      true,
+    ),
     new ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -157,7 +183,10 @@ function stageLights(scene: Scene): void {
 }
 
 /** In the dim rear, coarse silhouettes keep every stop occupied at low rendering cost. */
-function silhouette(geometry: SphereGeometry, material: MeshStandardMaterial): Group {
+function silhouette(
+  geometry: SphereGeometry,
+  material: MeshStandardMaterial,
+): Group {
   const figure = new Group();
   for (const [x, y, z, sx, sy, sz] of [
     [0, 0.42, 0, 0.27, 0.24, 0.22],
@@ -181,12 +210,17 @@ export function buildTurntable(count: number) {
   const camera = new PerspectiveCamera(39, 1, 0.08, 28);
   camera.position.set(0.48, 2.2, 9.1);
   camera.lookAt(0.44, 0.66, 1.25);
-  const floor = new Mesh(new PlaneGeometry(60, 60), surface(0x1e3039, 0.21, 0.86));
+  const floor = new Mesh(
+    new PlaneGeometry(60, 60),
+    surface(0x1e3039, 0.21, 0.86),
+  );
   floor.position.y = -0.315;
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
   stageLights(scene);
-  const table = turntable();
+  const table = new Group();
+  const deck = turntable();
+  table.add(deck);
   scene.add(table);
   const pool = softDisk(1.02, [
     [0, "rgba(255,222,164,.35)"],
@@ -201,7 +235,11 @@ export function buildTurntable(count: number) {
   const slots = Array.from({ length: count }, (_, index) => {
     const angle = (index * Math.PI * 2) / count;
     const slot = pedestal();
-    slot.position.set(Math.sin(angle) * turntableRadius, 0, Math.cos(angle) * turntableRadius);
+    slot.position.set(
+      Math.sin(angle) * turntableRadius,
+      0,
+      Math.cos(angle) * turntableRadius,
+    );
     slot.rotation.y = angle;
     const shadow = silhouette(silhouetteGeometry, silhouettePaint);
     slot.add(shadow);
@@ -209,5 +247,5 @@ export function buildTurntable(count: number) {
     table.add(slot);
     return slot;
   });
-  return { scene, camera, table, slots, shadows };
+  return { scene, camera, table, deck, slots, shadows };
 }

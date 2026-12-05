@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   approachStop,
   closestStop,
+  compactSeatOffset,
   dragStops,
   fullSpinGoal,
   randomStop,
@@ -34,7 +35,9 @@ describe("wardrobe turntable", () => {
 
 describe("random wardrobe spin", () => {
   it("chooses every other stop exactly once across equal sample intervals", () => {
-    const picks = Array.from({ length: 19 }, (_, i) => randomStop(6, 20, (i + 0.5) / 19));
+    const picks = Array.from({ length: 19 }, (_, i) =>
+      randomStop(6, 20, (i + 0.5) / 19),
+    );
     expect(new Set(picks).size).toBe(19);
     expect(picks).not.toContain(6);
   });
@@ -46,5 +49,26 @@ describe("random wardrobe spin", () => {
     expect(spinPosition(24.6, goal, 0)).toBe(24.6);
     expect(spinPosition(24.6, goal, 0.5)).toBeLessThan(goal);
     expect(spinPosition(24.6, goal, 1)).toBe(goal);
+  });
+});
+
+describe("compact wardrobe window", () => {
+  it("shows five neighboring costumes, across both ends of the roster", () => {
+    const visible = (position: number) =>
+      Array.from({ length: 20 }, (_, i) =>
+        compactSeatOffset(position, i, 20),
+      ).flatMap((offset, i) => (offset === undefined ? [] : [i]));
+    expect(visible(0)).toEqual([0, 1, 2, 18, 19]);
+    expect(visible(19)).toEqual([0, 1, 17, 18, 19]);
+    expect(visible(20.5)).toEqual([0, 1, 2, 3, 19]);
+    expect(visible(-20)).toEqual(visible(0));
+    expect(
+      new Set(Array.from({ length: 20 }, (_, i) => visible(i)).flat()).size,
+    ).toBe(20);
+  });
+  it("keeps seats moving smoothly across the roster seam", () => {
+    expect(compactSeatOffset(19.9, 0, 20)).toBeCloseTo(0.1);
+    expect(compactSeatOffset(20.1, 0, 20)).toBeCloseTo(-0.1);
+    expect(compactSeatOffset(20.1, 19, 20)).toBeCloseTo(-1.1);
   });
 });

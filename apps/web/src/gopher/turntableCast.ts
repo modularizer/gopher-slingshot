@@ -12,7 +12,12 @@ import {
   type TurntableReaction,
 } from "./turntableReactions";
 
-export function castTurntable(slots: readonly Group[], current: () => number, changed: () => void) {
+export function castTurntable(
+  slots: readonly Group[],
+  current: () => number,
+  changed: () => void,
+  preloadRadius: () => number | undefined = () => undefined,
+) {
   type Performer = {
     model: GopherModel;
     pivot: Group;
@@ -32,10 +37,14 @@ export function castTurntable(slots: readonly Group[], current: () => number, ch
   function nextIndex(): number | undefined {
     const start = current();
     const order = [start];
-    for (let i = 1; i < costumes.length; i++) order.push(start + i, start - i);
+    const radius = preloadRadius() ?? costumes.length - 1;
+    for (let i = 1; i <= radius; i++) order.push(start + i, start - i);
     return order
       .map((index) => wrapStop(index, costumes.length))
-      .find((index) => !models.has(index) && !pending.has(index) && !failures.has(index));
+      .find(
+        (index) =>
+          !models.has(index) && !pending.has(index) && !failures.has(index),
+      );
   }
 
   async function load(index: number): Promise<void> {
@@ -82,7 +91,12 @@ export function castTurntable(slots: readonly Group[], current: () => number, ch
     if (actor) actor.act = { kind, start: now };
   }
 
-  function updateFocus(front: number, settled: boolean, now: number, reduced: boolean): void {
+  function updateFocus(
+    front: number,
+    settled: boolean,
+    now: number,
+    reduced: boolean,
+  ): void {
     if (spotlight === front) return;
     if (spotlight >= 0 && !reduced) begin(spotlight, "sulk", now);
     spotlight = -1;
@@ -151,13 +165,20 @@ export function castTurntable(slots: readonly Group[], current: () => number, ch
     ): boolean {
       started ??= now;
       updateFocus(front, settled, now, reduced);
-      const goal = reduced ? 0 : Math.min(0.19, Math.max(-0.19, turning * 0.026));
+      const goal = reduced
+        ? 0
+        : Math.min(0.19, Math.max(-0.19, turning * 0.026));
       const previous = wobble;
       wobble += (goal - wobble) * (1 - Math.exp(-8 * dt));
       if (Math.abs(wobble) < 0.001 && !goal) wobble = 0;
       let dirty = previous !== wobble;
       for (const [index, actor] of models) {
-        if (paint(actor, index, now) && actor.pivot.visible) dirty = true;
+        if (
+          actor.pivot.visible &&
+          actor.pivot.parent?.visible &&
+          paint(actor, index, now)
+        )
+          dirty = true;
       }
       return dirty;
     },
