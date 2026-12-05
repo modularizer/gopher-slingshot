@@ -1,0 +1,44 @@
+/* The shared results recap page. */
+.recap h1 {
+  margin: 0 0 4px;
+}
+.recap-total {
+  font-size: 1.25rem;
+  margin: 4px 0 12px;
+}
+.recap-notice {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 214, 102, 0.14);
+}
+.recap-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  min-width: 34rem;
+}
+.recap-table caption {
+  text-align: left;
+  padding-bottom: 6px;
+}
+.recap-table th,
+.recap-table td {
+  padding: 8px 6px;
+  text-align: left;
+  border-bottom: 1px solid rgba(237, 249, 238, 0.14);
+  vertical-align: top;
+}
+.recap-table thead th {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.recap-score {
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  text-align: right;
+}
+.recap-scroll {
+  overflow-x: auto;
+}

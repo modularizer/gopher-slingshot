@@ -944,3 +944,87 @@ body:has(.round-aim) {
 .round-aim[data-calibrating] > .slingshot-control {
   display: none;
 }
+
+/* The destination picture shown in place of the destination's name. */
+.dest-view {
+  position: relative;
+  /* About the size of the corner launch view. */
+  width: clamp(160px, 26vw, 400px);
+  aspect-ratio: 1.5;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid #fff1c88c;
+  background: #112322dd;
+  pointer-events: auto;
+  text-shadow: none;
+}
+.dest-view[data-kind="loading"],
+.dest-view[data-kind="none"] {
+  display: grid;
+  place-items: center;
+  padding: 0.5rem;
+  text-align: center;
+  font-size: 0.8rem;
+}
+.dest-view-pano {
+  position: absolute;
+  inset: 0;
+  background-size: 400% auto;
+  background-position-y: 50%;
+  background-repeat: repeat-x;
+}
+.dest-view-aerial {
+  position: absolute;
+  inset: 0;
+}
+.dest-view-mosaic {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 512px;
+  height: 342px;
+  transform: translate(-50%, -50%);
+}
+.dest-view-aerial img {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  max-width: none;
+}
+.dest-view-left,
+.dest-view-right {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 999px;
+  background: #112322b0;
+  color: #fff9e8;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.dest-view-left {
+  left: 0.25rem;
+}
+.dest-view-right {
+  right: 0.25rem;
+}
+.dest-view-credit {
+  position: absolute;
+  left: 0.4rem;
+  bottom: 0.2rem;
+  max-width: 85%;
+  font-size: 0.62rem;
+  color: #fff9e8;
+  text-shadow: 0 1px 3px #000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dest-view-pano {
+    transition: background-position-x 0.25s ease;
+  }
+}

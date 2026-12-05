@@ -1,0 +1,93 @@
+/** A recap link carries raw shots only, validates strictly, and refuses private positions. */
+import { describe, expect, it } from "vitest";
+import type { ArchivedShot } from "./matchHistory";
+import {
+  cleanName,
+  decodeRecap,
+  encodeRecap,
+  recapFromShots,
+  recapPath,
+  type Recap,
+} from "./recapLink";
+
+const shot = (round: number, extra: Partial<ArchivedShot> = {}): ArchivedShot => ({
+  playerId: "me",
+  round,
+  originId: "photo-times-square",
+  targetId: round % 2 ? "paris" : "mt-fuji",
+  tolerance: 1,
+  score: 0,
+  launch: { launcherId: "grass", azimuthDeg: 91.5 + round, elevationDeg: 33.25, power: 0.7 },
+  ...extra,
+});
+const five = [1, 2, 3, 4, 5].map((round) => shot(round));
+const input = { name: "Jerry", tolerance: 1, rounds: 5, shots: five };
+
+describe("recap links", () => {
+  it("round-trips exactly through the address", () => {
+    const recap = recapFromShots({ ...input, daily: { date: "2026-12-05", number: 2 } });
+    expect(recap).toBeDefined();
+    if (!recap) return;
+    const link = new URL(recapPath("/", recap), "https://example.test");
+    expect(link.pathname).toBe("/recap");
+    expect(decodeRecap(link.searchParams)).toEqual(recap);
+    expect(link.href.length).toBeLessThan(900);
+  });
+
+  it("keeps a turn that passed without a shot", () => {
+    const passed = five.map((s) => (s.round === 3 ? { ...s, launch: undefined } : s));
+    const recap = recapFromShots({ ...input, shots: passed });
+    const decoded = recap && decodeRecap(new URLSearchParams(encodeRecap(recap)));
+    expect(decoded?.shots[2]).toEqual({ targetId: "paris", originId: "photo-times-square" });
+    expect(decoded?.shots[1]?.launch?.launcherId).toBe("grass");
+  });
+
+  it("refuses to share a measured position, a custom place or an unfinished match", () => {
+    const home = five.map((s) => (s.round === 2 ? { ...s, originId: "geo:gps:40.1:-75.2:0" } : s));
+    expect(recapFromShots({ ...input, shots: home })).toBeUndefined();
+    const custom = five.map((s) => (s.round === 1 ? { ...s, targetId: "cp:abc" } : s));
+    expect(recapFromShots({ ...input, shots: custom })).toBeUndefined();
+    expect(recapFromShots({ ...input, shots: five.slice(0, 4) })).toBeUndefined();
+    expect(recapFromShots({ ...input, rounds: 4 })).toBeUndefined();
+  });
+
+  it("rejects anything malformed or out of range", () => {
+    const recap = recapFromShots(input);
+    if (!recap) throw new Error("expected a recap");
+    const good = new URLSearchParams(encodeRecap(recap));
+    const alter = (key: string, value: string | null): URLSearchParams => {
+      const next = new URLSearchParams(good);
+      if (value === null) next.delete(key);
+      else next.set(key, value);
+      return next;
+    };
+    const first = good.get("s")?.split("~")[0] ?? "";
+    const bad = [
+      alter("v", "2"),
+      alter("t", "6"),
+      alter("t", "x"),
+      alter("k", "zz"),
+      alter("s", ""),
+      alter("s", first.replace("grass", "nuke")),
+      alter("s", first.replace("0.7", "1.5")),
+      alter("s", first.replace("33.25", "95")),
+      alter("s", first.replace("paris", "nowhere")),
+      alter("s", Array(11).fill(first).join("~")),
+      alter("d", "2026-02-30"),
+      alter("c", "5000"),
+    ];
+    for (const params of bad) expect(decodeRecap(params), params.toString()).toBeUndefined();
+    expect(decodeRecap(good)).toEqual(recap);
+  });
+
+  it("cleans names to one short printable line", () => {
+    expect(cleanName("  Jerry\n\tthe   Gopher  ")).toBe("Jerry the Gopher");
+    expect(cleanName("")).toBe("A gopher");
+    expect(Array.from(cleanName("x".repeat(80))).length).toBe(24);
+  });
+
+  it("carries only the claimed daily as a claim, never a score", () => {
+    const recap: Recap | undefined = recapFromShots(input);
+    expect(recap && encodeRecap(recap)).not.toMatch(/score/i);
+  });
+});

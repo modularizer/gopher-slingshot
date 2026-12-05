@@ -1,6 +1,7 @@
 /** Strict runtime validation of messages from untrusted peer-to-peer connections. */
 import { validTurnLimit, validTurnDeadline } from "./turnTiming";
 import { validResultDelays } from "./resultDelays";
+import { isPlaceDisplay } from "./placeDisplay";
 import { isRoundGlobeMode } from "./roundGlobeMode";
 import { isCompassRules } from "./compassPolicy";
 import type { RoomState, ShotCommand } from "./room";
@@ -102,9 +103,16 @@ function validReplayGate(value: unknown): boolean {
     (value.bypassAt === null || validTurnDeadline(value.bypassAt))
   );
 }
-function validRoundRules(value: RecordValue): boolean {
+/** Optional display settings: absent, or valid. */
+function validDisplayRules(value: RecordValue): boolean {
   return (
     (value.roundGlobeMode === undefined || isRoundGlobeMode(value.roundGlobeMode)) &&
+    (value.placeDisplay === undefined || isPlaceDisplay(value.placeDisplay))
+  );
+}
+function validRoundRules(value: RecordValue): boolean {
+  return (
+    validDisplayRules(value) &&
     (value.resultDelays === undefined || validResultDelays(value.resultDelays)) &&
     (value.turnSeconds === undefined || validTurnLimit(value.turnSeconds)) &&
     (value.turnEndsAt == null || validTurnDeadline(value.turnEndsAt)) &&

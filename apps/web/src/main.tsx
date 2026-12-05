@@ -10,6 +10,7 @@ import { startingMode } from "./compassPolicy";
 import { urlCalibrationStep } from "./calibrationUrl";
 import { formatSeed, seedParam } from "./courseSeed";
 import { readRoute, roomAddress } from "./roomRouting";
+import { DailyContext } from "./dailyContext";
 import { SoloContext } from "./soloContext";
 import { defaultGame, withDefaults, type Game } from "./games";
 import { parsePublicRoom, publicRoomId } from "./publicLobby";
@@ -23,6 +24,7 @@ import { urlCostume } from "./gopher/costumeUrl";
 
 const PhoneController = lazy(() => import("./PhoneController"));
 const AnimationStudio = lazy(() => import("./animation/AnimationStudio"));
+const RecapPage = lazy(() => import("./RecapPage"));
 const base = import.meta.env.BASE_URL;
 const initialURL = new URL(location.href);
 const route = readRoute(initialURL, base, newCode);
@@ -95,17 +97,19 @@ function App(): React.JSX.Element {
   if (route.screen === "room")
     return (
       <SoloContext.Provider value={route.solo === true}>
-        <SessionProvider solo={route.solo === true}>
-          <HomeButton home={base} />
-          <Multiplayer
-            code={roomIdentity(route.code, route.game)}
-            game={route.game}
-            launch={launch}
-            watchOnly={watchOnly}
-            seed={route.seed}
-            solo={route.solo}
-          />
-        </SessionProvider>
+        <DailyContext.Provider value={route.daily}>
+          <SessionProvider solo={route.solo === true}>
+            <HomeButton home={base} />
+            <Multiplayer
+              code={roomIdentity(route.code, route.game)}
+              game={route.game}
+              launch={launch}
+              watchOnly={watchOnly}
+              seed={route.seed}
+              solo={route.solo}
+            />
+          </SessionProvider>
+        </DailyContext.Provider>
       </SoloContext.Provider>
     );
   if (route.screen === "controller")
@@ -122,6 +126,18 @@ function App(): React.JSX.Element {
           code={route.code}
           allowLocation={usesDeviceOrigin(route.originSet ?? "")}
         />
+      </Suspense>
+    );
+  if (route.screen === "recap")
+    return (
+      <Suspense
+        fallback={
+          <main>
+            <p role="status">Scoring the recap…</p>
+          </main>
+        }
+      >
+        <RecapPage recap={route.recap} />
       </Suspense>
     );
   if (route.screen === "studio") return <StudioPage />;

@@ -52,7 +52,12 @@ function LobbyActions({ state, me, onReady, onStart, connecting }: Props): React
   return (
     <>
       <PublicProgress state={state} />
-      <button type="button" onClick={onStart} disabled={connecting || !canStartLobby(state)}>
+      <button
+        type="button"
+        className="room-lobby-start"
+        onClick={onStart}
+        disabled={connecting || !canStartLobby(state)}
+      >
         Start game
       </button>
       {me && !me.spectator && !connecting && (

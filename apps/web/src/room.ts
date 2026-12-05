@@ -9,6 +9,7 @@ import { admitsGuest, parsePublicRoom } from "./publicLobby";
 import { defaultRounds, validRounds } from "./games";
 import { eachDestination, findMode } from "./locations";
 import { eachPlan } from "./roomEach";
+import type { PlaceDisplay } from "./placeDisplay";
 import { seededShuffle } from "./seededRandom";
 import { allowedRoomOrigin, resolveOrigin, roundOriginIds, sharesOrigin } from "./launchOrigins";
 import {
@@ -70,6 +71,8 @@ export interface RoomState extends RoomResultSettings {
   revealAdvanceAt?: number | null;
   replayGate?: ReplayGate | null;
   matchSerial?: number;
+  /** What the aim screen shows of each place; absent means everything. */
+  placeDisplay?: PlaceDisplay;
   /** The 32-bit seed that fixed this match's targets and launch origins; it makes a course link. */
   matchSeed?: number;
   /** Set on a full public lobby: its players move to this private room. */
@@ -260,7 +263,10 @@ function matchPlan(
   const targetIds = Array.from({ length: state.rounds }, (_, i) =>
     required(order[i % order.length], "Missing target"),
   );
-  return { targetIds, originIds: roundOriginIds(state.originId, targetIds, seed) };
+  return {
+    targetIds,
+    originIds: roundOriginIds(state.originId, targetIds, seed, modePlaces(state.modeId)),
+  };
 }
 export function startRoom(state: RoomState, seed: number, now = Date.now()): RoomState {
   if (state.phase !== "lobby" || parsePublicRoom(state.code)) return state;

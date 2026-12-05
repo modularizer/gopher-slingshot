@@ -5,6 +5,7 @@ import { dailyChallenge, utcDate, validDailyNumber, validDate } from "./dailyCha
 import { defaultGame, gamePath, parseGame, withDefaults, type Game } from "./games";
 import { validControllerToken } from "./phoneControllerWire";
 import { parsePublicRoom } from "./publicLobby";
+import { decodeRecap, type Recap } from "./recapLink";
 
 export type AppRoute =
   | {
@@ -20,10 +21,11 @@ export type AppRoute =
       daily?: { date: string; number: number };
     }
   | { screen: "controller"; code: string; token: string; originSet?: string }
+  | { screen: "recap"; recap: Recap }
   | { screen: "studio" | "public" | "invalid" };
 
 const roomIdPattern = /^[A-Z0-9][A-Z0-9-]{0,39}$/;
-const reserved = new Set(["STUDIO", "PUBLIC"]);
+const reserved = new Set(["STUDIO", "PUBLIC", "RECAP", "DAILY"]);
 
 export function validRoomCode(value: unknown): value is string {
   return typeof value === "string" && roomIdPattern.test(value) && !reserved.has(value);
@@ -165,6 +167,13 @@ function plainRoute(url: URL, slug: string, makeCode: () => string): AppRoute {
   return validRoomCode(code) ? { screen: "room", code, fresh: false } : { screen: "invalid" };
 }
 
+/** `/recap?...` shows a shared results recap carried entirely in its query. */
+function recapRoute(segment: string, searchParams: URLSearchParams): AppRoute | undefined {
+  if (segment.replace(/\/$/, "").toLowerCase() !== "recap") return undefined;
+  const recap = decodeRecap(searchParams);
+  return recap ? { screen: "recap", recap } : { screen: "invalid" };
+}
+
 const dailyPattern = /^daily(?:-(\d+))?$/i;
 
 /** `/daily` is `/daily-1`; `?date=YYYY-MM-DD` opens another UTC day's challenge. */
@@ -202,8 +211,23 @@ export function readRoute(
   const { pathname } = url;
   const segment = pathname.startsWith(base) ? pathname.slice(base.length) : pathname.slice(1);
   const route =
+    recapRoute(segment, url.searchParams) ??
     dailyRoute(segment, url.searchParams, makeCode, now) ??
     gameRoute(segment, makeCode, url) ??
     plainRoute(url, segment.replace(/\/$/, "").toUpperCase(), makeCode);
   return withFlags(route, url.searchParams);
+}
+
+/**
+ * The address to open when a full link was typed or pasted where a room code goes, else undefined.
+ * Only `http` and `https` links qualify, so `javascript:` and `data:` text is never navigated to.
+ */
+export function pastedLink(text: string): string | undefined {
+  const trimmed = text.trim();
+  if (!/^https?:\/\//i.test(trimmed)) return undefined;
+  try {
+    return new URL(trimmed).href;
+  } catch {
+    return undefined;
+  }
 }

@@ -15,6 +15,7 @@ import { validResultDelays } from "./resultDelays";
 import { roomCapacity, validCostume } from "./roomCostumes";
 import type { RoomEvent, RoomEventBody } from "./roomLog";
 import { validRoomCode } from "./roomRouting";
+import { isPlaceDisplay } from "./placeDisplay";
 import { isRoundGlobeMode } from "./roundGlobeMode";
 import { validTurnLimit } from "./turnTiming";
 
@@ -58,6 +59,7 @@ const bodyChecks: Record<string, (body: RecordValue) => boolean> = {
   "turn-limit": (b) => validTurnLimit(b.seconds),
   "result-delays": (b) => validResultDelays(b.delays),
   "globe-mode": (b) => isRoundGlobeMode(b.mode),
+  "place-display": (b) => isPlaceDisplay(b.display),
   start: (b) => isNumber(b.seed),
   shot: (b) => isIndex(b.round) && isRecord(b.scored) && validResult(b.scored),
   expire: (b) => isIndex(b.round),

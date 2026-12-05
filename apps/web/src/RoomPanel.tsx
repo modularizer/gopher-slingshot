@@ -201,7 +201,7 @@ function LobbyDeviceAction({ label, status, prepare }: ReturnType<typeof useLobb
   return (
     <>
       {label && (
-        <button type="button" className="secondary" onClick={prepare}>
+        <button type="button" className="secondary room-lobby-setup" onClick={prepare}>
           {label}
         </button>
       )}

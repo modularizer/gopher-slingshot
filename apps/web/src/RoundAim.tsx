@@ -1,4 +1,6 @@
 /** Edge-to-edge aiming scene with only the live shot controls overlaid. */
+import { DestinationView } from "./DestinationView";
+import { defaultPlaceDisplay, shownLocale, type PlaceDisplay } from "./placeDisplay";
 import "./calibrationDialog.css";
 import { useEffect, useRef, useState } from "react";
 import { mapBearingDegrees } from "./bearing";
@@ -50,6 +52,8 @@ export interface RoundAimProps {
   phoneManual: boolean;
   /** The round starts from this player's own position. Anywhere else the scene is a panorama. */
   ownLocation: boolean;
+  /** How much of each place to show; everything when absent. */
+  display?: PlaceDisplay | undefined;
 }
 
 function motionError(message: string): string {
@@ -351,14 +355,21 @@ export function RoundAim(raw: RoundAimProps): React.JSX.Element {
 
 function AimTarget(props: RoundAimProps): React.JSX.Element | null {
   if (props.preparing) return null;
+  const { target: targetDetail, origin: originDetail } = props.display ?? defaultPlaceDisplay;
+  const originLocale = shownLocale(props.origin, originDetail);
+  const targetLocale = shownLocale(props.target, targetDetail);
   return (
     <header className="round-aim-target">
       <p>
         From {props.origin.name}
-        {props.origin.locale && <small className="place-locale"> · {props.origin.locale}</small>}
+        {originLocale && <small className="place-locale"> · {originLocale}</small>}
       </p>
-      <h2>{props.target.name}</h2>
-      {props.target.locale && <p className="place-locale">{props.target.locale}</p>}
+      {targetDetail === "pano" ? (
+        <DestinationView target={props.target} />
+      ) : (
+        <h2>{props.target.name}</h2>
+      )}
+      {targetLocale && <p className="place-locale">{targetLocale}</p>}
       <span>
         Round {props.round + 1}/{props.rounds}
       </span>

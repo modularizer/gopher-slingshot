@@ -185,4 +185,19 @@ describe("seeded courses", () => {
     const room = course(3, "wonders");
     expect(room.targetIds).toHaveLength(5);
   });
+
+  it("launches later rounds from the same collection the targets come from", () => {
+    const mountains = findMode("mountains")?.ids ?? [];
+    const origins = new Set<string>();
+    for (let seed = 0; seed < 30; seed += 1) {
+      const room = course(seed, "mountains");
+      const later = (room.roundOriginIds ?? []).slice(1);
+      for (const id of later) {
+        expect(mountains).toContain(id);
+        origins.add(id);
+      }
+      expect(room.roundOriginIds?.[0]).toBe("photo-times-square");
+    }
+    expect(origins.size).toBeGreaterThan(20);
+  });
 });

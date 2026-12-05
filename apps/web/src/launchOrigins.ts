@@ -8,6 +8,7 @@ import {
   resolveCustomPlace,
 } from "./customPlaces";
 import { placeById, type Place } from "./locations";
+import { hashSeed, seededRandom } from "./seededRandom";
 
 export type CoordinateSource = "gps" | "virtual";
 const coordinateId =
@@ -98,24 +99,24 @@ export function sharesOrigin(originId: string, place: Place): boolean {
 }
 
 /**
- * One launch origin per round: the first as chosen, every later round a different featured
- * spot that never sits on top of that round's target. Deterministic for a given seed.
+ * One launch origin per round: the first as chosen, every later round a different place from the
+ * same pool the targets come from (the featured photo spots when no pool is given), never one on
+ * top of that round's target. Deterministic for a given seed.
  */
 export function roundOriginIds(
   first: string,
   targetIds: readonly string[],
   seed: number,
+  pool: readonly string[] = featuredOrigins().map(({ id }) => id),
 ): string[] {
   if (first.startsWith(customOriginSetPrefix)) return customRoundOrigins(first, targetIds);
+  const next = seededRandom(hashSeed("round-origins:" + (seed >>> 0).toString()));
   const ids = [first];
   for (let round = 1; round < targetIds.length; round += 1) {
     const previous = ids[round - 1] ?? first;
     const target = resolveOrigin(targetIds[round] ?? "");
-    const options = featuredOrigins().filter(
-      (place) => place.id !== previous && !(target && sharesOrigin(place.id, target)),
-    );
-    const pick = options[((seed >>> 0) + round * 31) % Math.max(1, options.length)];
-    ids.push(pick?.id ?? previous);
+    const options = pool.filter((id) => id !== previous && !(target && sharesOrigin(id, target)));
+    ids.push(options[Math.floor(next() * options.length)] ?? previous);
   }
   return ids;
 }

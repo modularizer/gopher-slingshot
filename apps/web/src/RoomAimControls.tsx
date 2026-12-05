@@ -1,4 +1,5 @@
 /** Keep a prepared launch canvas mounted when its round becomes active. */
+import { placeDisplayOf } from "./placeDisplay";
 import { defaultCompassRules } from "./compassPolicy";
 import { backgroundAssetPolicy } from "./backgroundAssetPolicy";
 import { compactWardrobeQuery } from "./gopher/turntableMotion";
@@ -65,6 +66,7 @@ function RoundLauncher({
       costumeId={me?.costumeId}
       ownLocation={next ? ownsLocation(next.origin.id, personalOrigin) : props.ownLocation}
       compassRules={state.compassRules ?? defaultCompassRules}
+      display={placeDisplayOf(state)}
     />
   );
 }

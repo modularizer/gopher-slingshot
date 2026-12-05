@@ -63,12 +63,14 @@
 }
 .room-code-form {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.4rem;
   align-items: center;
 }
 .room-code-form input {
-  width: 11ch;
+  /* Room names are short; a longer one just scrolls inside the field. */
+  width: 9ch;
+  min-width: 0;
   min-height: 44px;
   font: inherit;
   letter-spacing: 0.08em;
@@ -80,4 +82,12 @@
 /* Each compass rule reads as one line; the choices wrap between buttons, never inside one. */
 .room-builder .choice-strip span {
   white-space: nowrap;
+}
+.room-code-action {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
 }

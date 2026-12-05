@@ -1,4 +1,5 @@
 /** Casual multiplayer shot controls, early reveal and visual result summary. */
+import { placeDisplayOf, shownLocale } from "./placeDisplay";
 import { lazy, Suspense, useState } from "react";
 import type { AimCalibrator } from "./aimCalibrator";
 import type { Place } from "./locations";
@@ -46,17 +47,22 @@ export function RoomRound(props: RoomRoundProps): React.JSX.Element {
   const [reviewedRound, setReviewedRound] = useState<number>();
   const expired = useTurnExpired(aiming ? state.turnEndsAt : null);
   const showSummary = showRoundSummary(props, aiming, expired);
+  const display = placeDisplayOf(state);
+  const originLocale = shownLocale(props.origin, display.origin);
+  const targetLocale = shownLocale(props.target, display.target);
   return (
     <>
       {aiming && <TurnCountdown deadline={state.turnEndsAt} seconds={state.turnSeconds} />}
       {showSummary && (
         <p>
           Round {state.round + 1}/{state.rounds} · {props.origin.name}
-          {props.origin.locale && (
-            <small className="place-locale"> ({props.origin.locale})</small>
-          )}{" "}
-          → <strong>{props.target.name}</strong>
-          {props.target.locale && <small className="place-locale"> {props.target.locale}</small>}
+          {originLocale && <small className="place-locale"> ({originLocale})</small>} →{" "}
+          {display.target === "pano" ? (
+            <strong>a mystery destination</strong>
+          ) : (
+            <strong>{props.target.name}</strong>
+          )}
+          {targetLocale && <small className="place-locale"> {targetLocale}</small>}
         </p>
       )}
       {expired && <p role="status">Time’s up. Unfired shots score zero.</p>}

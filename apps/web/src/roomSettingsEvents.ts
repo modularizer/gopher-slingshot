@@ -3,6 +3,7 @@ import { defaultCompassRules } from "./compassPolicy";
 import { resultDelaysFor } from "./resultDelays";
 import type { RoomState } from "./room";
 import type { RoomEventBody } from "./roomLog";
+import { placeDisplayOf } from "./placeDisplay";
 import { defaultRoundGlobeMode, type RoundGlobeMode } from "./roundGlobeMode";
 
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -48,6 +49,10 @@ export function settingsEvents(from: RoomState, to: RoomState): RoomEventBody[] 
       delays: resultDelaysFor(to),
     },
     globeOf(from) !== globeOf(to) && { kind: "globe-mode", mode: globeOf(to) },
+    !sameJson(placeDisplayOf(from), placeDisplayOf(to)) && {
+      kind: "place-display",
+      display: placeDisplayOf(to),
+    },
   ];
   return events.filter((event): event is RoomEventBody => event !== false);
 }

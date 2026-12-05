@@ -1,6 +1,25 @@
 /** The room code in the lobby header: click it to type a different code and go to that room. */
 import { useState } from "react";
-import { roomAddress, validRoomCode } from "./roomRouting";
+import { pastedLink, roomAddress, validRoomCode } from "./roomRouting";
+
+function Icon({ path }: { path: string }): React.JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={path} />
+    </svg>
+  );
+}
 
 export function RoomCodeEditor({ code }: { code: string }): React.JSX.Element {
   const [draft, setDraft] = useState<string | null>(null);
@@ -20,9 +39,11 @@ export function RoomCodeEditor({ code }: { code: string }): React.JSX.Element {
     );
   }
   const next = draft.trim().toUpperCase();
-  const valid = validRoomCode(next);
+  const valid = validRoomCode(next) || pastedLink(draft) !== undefined;
   const go = (): void => {
-    if (next === code) setDraft(null);
+    const link = pastedLink(draft);
+    if (link) location.assign(link);
+    else if (next === code) setDraft(null);
     else if (valid) location.assign(roomAddress(import.meta.env.BASE_URL, next));
   };
   return (
@@ -46,21 +67,35 @@ export function RoomCodeEditor({ code }: { code: string }): React.JSX.Element {
         onChange={(event) => {
           setDraft(event.target.value);
         }}
+        onPaste={(event) => {
+          const link = pastedLink(event.clipboardData.getData("text"));
+          if (!link) return;
+          event.preventDefault();
+          location.assign(link);
+        }}
         onKeyDown={(event) => {
           if (event.key === "Escape") setDraft(null);
         }}
       />
-      <button type="submit" disabled={!valid}>
-        Join
+      <button
+        type="submit"
+        className="room-code-action"
+        disabled={!valid}
+        aria-label="Join room"
+        title="Join room"
+      >
+        <Icon path="m5 12 4 4L19 6" />
       </button>
       <button
         type="button"
-        className="secondary"
+        className="secondary room-code-action"
+        aria-label="Cancel"
+        title="Cancel"
         onClick={() => {
           setDraft(null);
         }}
       >
-        Cancel
+        <Icon path="M6 6l12 12M18 6 6 18" />
       </button>
     </form>
   );

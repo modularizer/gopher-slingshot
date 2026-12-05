@@ -31,6 +31,14 @@ This is a documentation review, not an implementation audit. Networking source/A
 - Optional PostgreSQL deployment, authentication, public directory, ranked anti-cheat and daily scoring/eligibility: deferred. Daily courses themselves are decided: a client-only function of the UTC date and challenge number (`/daily-N`), unranked.
 - Physical controller protocol, first-person locations, full-resolution global terrain, tree/building colliders, active weather, VR: deferred; preserve extension seams.
 
+## Destination pictures (open)
+
+`pano` place display needs an image of any of ~700 destinations, and only four panoramas are bundled (the launch spots). Reversible default: reuse the existing nearby-panorama lookup (bundled, saved, or live Mapillary where enabled with a build-time public token), fall back to an Esri aerial tile (the same optional online imagery the calibration map uses), and fall back to showing the name when neither loads, so offline play is never blocked. The destination is a public catalog place and only the current round is looked up. Open: bundle a licensed panorama set for the most-played collections, and decide whether an aerial tile counts as fair for guessing.
+
+## Shared recaps (decided, unranked)
+
+A recap link carries raw shots, not scores, and the page recomputes. That makes a claimed score impossible to forge without the shots, but anyone can still share shots they invented, so a recap proves "these shots score this", not that a person played them. Not for leaderboards.
+
 ## Course seeds and catalog versions (open)
 
 A course seed names a course only for the catalog build that produced it: adding, removing or moving a place, or reordering a collection, changes what an old `?seed=` link or past `?date=` daily plays. Reversible default: accept that, keep the daily pool append-only, and do not claim stable history. If links must outlive catalog edits, add a catalog version to the link (and keep old catalogs) before any leaderboard relies on it.

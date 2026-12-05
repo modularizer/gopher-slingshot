@@ -29,6 +29,7 @@ import { setRoomObserver } from "./roomObserver";
 import { handOffLobby } from "./publicLobby";
 import { configureResultDelays, type ResultDelays } from "./resultDelays";
 import { refreshRoomReview, setRoomReviewReady } from "./roomReview";
+import { configurePlaceDisplay, type PlaceDisplay } from "./placeDisplay";
 import { configureRoundGlobe, type RoundGlobeMode } from "./roundGlobeMode";
 import type { TurnLimit } from "./turnTiming";
 
@@ -54,6 +55,7 @@ export type RoomEventBody =
   | { kind: "turn-limit"; seconds: TurnLimit }
   | { kind: "result-delays"; delays: ResultDelays }
   | { kind: "globe-mode"; mode: RoundGlobeMode }
+  | { kind: "place-display"; display: PlaceDisplay }
   | { kind: "start"; seed: number }
   | { kind: "shot"; round: number; scored: RoundScore }
   | { kind: "expire"; round: number }
@@ -147,6 +149,7 @@ const handlers: Handlers = {
   "turn-limit": (state, _peer, _at, body) => configureRoomTurnLimit(state, body.seconds),
   "result-delays": (state, _peer, _at, body) => configureResultDelays(state, body.delays),
   "globe-mode": (state, _peer, _at, body) => configureRoundGlobe(state, body.mode),
+  "place-display": (state, _peer, _at, body) => configurePlaceDisplay(state, body.display),
   start: (state, _peer, at, body) => startRoom(state, body.seed, at),
   // A shot only counts for its own sender, so one player cannot score for another.
   shot: (state, peer, at, body) =>

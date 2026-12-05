@@ -12,6 +12,7 @@ with bundled dioramas when an appropriate real panorama is unavailable.
 After the lobby scene settles, the game warms upcoming launch scenes one at
 a time. It warms bundled or saved photos before a fallback sky, and never
 looks up a future landing or sends the launch origin to an imagery provider.
+The one exception is the opt-in **Destination shows: A picture, no name** game setting: then, and only then, the round in play looks up a view of its own destination (a public catalog place, never a player's position) through the same panorama lookup, falling back to an aerial tile and then to the name.
 If future origins are not known yet, only their numbered fallback scenes are
 warmed. A round that uses the player's camera does not warm a background it
 won't show.

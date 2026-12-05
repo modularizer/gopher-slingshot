@@ -22,6 +22,7 @@ import type { RoomState } from "./room";
 import { findMode, places } from "./locations";
 import { LaunchOriginPicker } from "./LaunchOriginPicker";
 import { GameStrips } from "./GameStrips";
+import { PlaceDisplaySettings } from "./PlaceDisplaySettings";
 import { settingsFor, type Game } from "./games";
 import { SettingsModal } from "./SettingsModal";
 
@@ -100,6 +101,7 @@ export function RoomLobbySettings({
                 }}
               />
             </div>
+            <PlaceDisplaySettings state={state} onSettings={onSettings} />
             <ChoiceStrip
               label="Turn time limit"
               value={state.turnSeconds ?? 0}

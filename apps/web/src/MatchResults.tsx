@@ -4,6 +4,7 @@ import type { RoomState } from "./room";
 import { roomPodium } from "./podiumResults";
 import { FinalMatchGlobe } from "./FinalMatchGlobe";
 import type { ArchivedShot } from "./matchHistory";
+import { RecapShare } from "./RecapShare";
 import { ResultsPodium } from "./ResultsPodium";
 
 function ShotsPanel({
@@ -28,13 +29,16 @@ function ResultActions({
   onLobby,
   lobbyLabel,
   onPlayAgain,
+  share,
 }: {
   onLobby: (() => void) | undefined;
   lobbyLabel: string;
   onPlayAgain: (() => void) | undefined;
+  share?: React.ReactNode;
 }): React.JSX.Element {
   return (
     <div className="match-results-actions">
+      {share}
       {onPlayAgain && (
         <button type="button" onClick={onPlayAgain}>
           Play again
@@ -89,7 +93,21 @@ function MatchResults({
         />
         <ShotsPanel shown={shown} shots={shots} />
       </div>
-      <ResultActions onLobby={onLobby} lobbyLabel={lobbyLabel} onPlayAgain={onPlayAgain} />
+      <ResultActions
+        onLobby={onLobby}
+        lobbyLabel={lobbyLabel}
+        onPlayAgain={onPlayAgain}
+        share={
+          localId && (
+            <RecapShare
+              name={state.players.find(({ id }) => id === localId)?.name ?? ""}
+              tolerance={state.toleranceDegrees}
+              rounds={state.rounds}
+              shots={allShots.filter(({ playerId }) => (playerId ?? localId) === localId)}
+            />
+          )
+        }
+      />
     </section>
   );
 }

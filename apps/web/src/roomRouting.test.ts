@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   courseAddress,
+  pastedLink,
   readRoute,
   roomAddress,
   roomPath,
@@ -245,5 +246,42 @@ describe("the compass segment", () => {
       expect(readRoute(url("/daily-1000"), "/", code, noon)).toEqual({ screen: "invalid" });
       expect(readRoute(url("/daily-2?solo=1"), "/", code, noon)).toMatchObject({ solo: true });
     });
+  });
+
+  describe("recap pages", () => {
+    const code = () => "NEWROOM";
+    const query =
+      "v=1&n=Jerry&t=1&k=0000002a&s=paris_photo-times-square_grass_90_30_0.5~mt-fuji_photo-times-square_grass_10_30_0.5";
+
+    it("opens /recap?... as a recap and refuses a broken one", () => {
+      const route = readRoute(url("/recap?" + query), "/", code);
+      expect(route).toMatchObject({ screen: "recap", recap: { name: "Jerry", tolerance: 1 } });
+      expect(readRoute(url("/recap"), "/", code)).toEqual({ screen: "invalid" });
+      expect(readRoute(url("/recap?" + query.replace("v=1", "v=9")), "/", code)).toEqual({
+        screen: "invalid",
+      });
+    });
+
+    it("never offers RECAP or DAILY as room codes", () => {
+      expect(validRoomCode("RECAP")).toBe(false);
+      expect(validRoomCode("DAILY")).toBe(false);
+    });
+  });
+});
+
+describe("pasted links", () => {
+  it("returns a full http or https link, trimmed", () => {
+    expect(pastedLink("  https://modu2:9005/me/world/5/hc/6MNA?c=classic \n")).toBe(
+      "https://modu2:9005/me/world/5/hc/6MNA?c=classic",
+    );
+    expect(pastedLink("http://localhost:5173/ABCD")).toBe("http://localhost:5173/ABCD");
+  });
+
+  it("ignores room codes, bare hosts and non-web schemes", () => {
+    expect(pastedLink("AB23")).toBeUndefined();
+    expect(pastedLink("modu2:9005/ABCD")).toBeUndefined();
+    expect(pastedLink("javascript:alert(1)")).toBeUndefined();
+    expect(pastedLink("data:text/html,hi")).toBeUndefined();
+    expect(pastedLink("https://")).toBeUndefined();
   });
 });
