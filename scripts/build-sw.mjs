@@ -23,6 +23,20 @@ async function scan(directory) {
 await scan(output);
 if (!assets.includes("index.html")) throw new Error("Vite index.html missing");
 const roster = JSON.parse(await readFile(join(output, "characters", "index.json"), "utf8"));
+async function validateWardrobePreview(id, model) {
+  const mesh = await readFile(join(output, "wardrobe-starter", model));
+  const poster = await readFile(join(output, "wardrobe-posters", id + ".webp"));
+  if (
+    mesh.length > 350_000 ||
+    mesh.toString("ascii", 0, 4) !== "glTF" ||
+    mesh.readUInt32LE(8) !== mesh.length ||
+    poster.length > 40_000 ||
+    poster.toString("ascii", 0, 4) !== "RIFF" ||
+    poster.toString("ascii", 8, 12) !== "WEBP"
+  ) {
+    throw new Error("Invalid or over-budget first-paint wardrobe asset: " + id);
+  }
+}
 for (const character of roster) {
   const portrait = await readFile(join(output, character.src));
   const model =
@@ -33,6 +47,7 @@ for (const character of roster) {
           .at(-1)
           .replace(/\.png$/, ".glb");
   const glb = await readFile(join(output, "gopher", model));
+  await validateWardrobePreview(character.id, model);
   if (
     !portrait.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")) ||
     glb.subarray(0, 4).toString() !== "glTF" ||
@@ -48,7 +63,13 @@ for (const scene of ["forest", "street", "empire", "summit"]) {
   if (image.toString("ascii", 0, 4) !== "RIFF" || image.toString("ascii", 8, 12) !== "WEBP")
     throw new Error("Launch-scene sky is invalid or exceeds 256 KiB: " + scene + ".");
 }
-const files = assets.sort().map((name) => "./" + name);
+const previewAsset = (name) =>
+  name.startsWith("wardrobe-posters/") || name.startsWith("wardrobe-starter/");
+const keepPreview = new Set(["wardrobe-posters/classic.webp", "wardrobe-starter/classic.glb"]);
+const files = assets
+  .sort()
+  .filter((name) => !previewAsset(name) || keepPreview.has(name))
+  .map((name) => "./" + name);
 const hash = createHash("sha256");
 for (const name of assets.sort()) {
   hash.update(name);
@@ -95,7 +116,12 @@ self.addEventListener("fetch", (event) => {
         : new URL("./index.html", self.registration.scope);
     // This cache serves this install's static files, including the matching hashed JS and GLBs.
     const installed = await cache.match(lookup, { ignoreVary: true });
-    return installed ?? fetch(request);
+    if (installed) return installed;
+    const response = await fetch(request);
+    const preview = ["./wardrobe-posters/", "./wardrobe-starter/"].some((folder) =>
+      url.pathname.startsWith(new URL(folder, self.registration.scope).pathname));
+    if (preview && response.ok) await cache.put(request, response.clone()).catch(() => {});
+    return response;
   })());
 });
 `;

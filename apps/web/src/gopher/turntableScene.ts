@@ -23,6 +23,7 @@ import {
   wrapStop,
 } from "./turntableMotion";
 import { connectTurntablePointer } from "./turntablePointer";
+import { turntableStarter } from "./turntableStarter";
 
 type Preview = "loading" | "ready" | "unavailable";
 export interface TurntableView {
@@ -42,12 +43,9 @@ function disposeArt(root: Object3D): void {
   root.traverse((node) => {
     if (!isMesh(node)) return;
     node.geometry.dispose();
-    const materials = Array.isArray(node.material)
-      ? node.material
-      : [node.material];
+    const materials = Array.isArray(node.material) ? node.material : [node.material];
     for (const material of materials) {
-      if ("map" in material && material.map instanceof Texture)
-        material.map.dispose();
+      if ("map" in material && material.map instanceof Texture) material.map.dispose();
       material.dispose();
     }
   });
@@ -134,16 +132,36 @@ export function mountTurntable(
     () => {
       dirty = true;
     },
-    () => (layout.isCompact() ? compactSeatRadius : undefined),
+    () =>
+      layout.isCompact()
+        ? cast.ready(requested) || cast.failed(requested)
+          ? compactSeatRadius
+          : 0
+        : undefined,
   );
+  const starter = turntableStarter(
+    layout.isCompact(),
+    initial,
+    () => {
+      dirty = true;
+    },
+    () => {
+      cast.pump();
+    },
+  );
+
+  function loadCast(): void {
+    if (starter.canLoadFull()) cast.pump();
+  }
   function aim(index: number): void {
     if (spin && index === requested) return;
     spin = undefined;
     dragging = false;
     requested = index;
+    starter.aim(index);
     goal = closestStop(position, index, count);
     dirty = true;
-    cast.pump();
+    loadCast();
   }
 
   function choose(index: number): void {
@@ -203,17 +221,17 @@ export function mountTurntable(
   const unwatchLayout = layout.watch(() => {
     layout.resize(canvas.clientWidth, canvas.clientHeight);
     dirty = true;
-    cast.pump();
+    loadCast();
   });
 
   function publishCast(): void {
-    report(
-      cast.ready(requested)
-        ? "ready"
-        : cast.failed(requested)
-          ? "unavailable"
-          : "loading",
-    );
+    const phase = cast.ready(requested)
+      ? "detailed"
+      : starter.showing()
+        ? "starter"
+        : "silhouettes";
+    report(phase !== "silhouettes" ? "ready" : cast.failed(requested) ? "unavailable" : "loading");
+    if (canvas.dataset.wardrobePhase !== phase) canvas.dataset.wardrobePhase = phase;
     const loaded = String(cast.count());
     if (canvas.dataset.loaded !== loaded) canvas.dataset.loaded = loaded;
   }
@@ -240,8 +258,7 @@ export function mountTurntable(
   }
 
   function advance(now: number, seconds: number): number {
-    if (!spin)
-      return reduced.matches ? goal : approachStop(position, goal, seconds);
+    if (!spin) return reduced.matches ? goal : approachStop(position, goal, seconds);
     const progress = (now - spin.started) / 2250;
     if (progress >= 1 || reduced.matches) {
       spin = undefined;
@@ -256,6 +273,9 @@ export function mountTurntable(
       const countText = String(art.slots.filter((slot) => slot.visible).length);
       if (canvas.dataset.seats !== countText) canvas.dataset.seats = countText;
       showVisibleSeats(moving);
+      const previewIndex = starter.place(art.slots, cast.ready(requested), layout.isCompact());
+      const shadow = previewIndex === undefined ? undefined : art.shadows[previewIndex];
+      if (shadow) shadow.visible = false;
       dirty = true;
     }
     wasMoving = moving;
@@ -286,6 +306,7 @@ export function mountTurntable(
     if (working) dirty = true;
     if (!(dirty || moving || posing)) return;
     renderer.render(art.scene, art.camera);
+    starter.afterPaint();
     dirty = false;
   }
 
@@ -294,7 +315,7 @@ export function mountTurntable(
     report("unavailable");
   };
   canvas.addEventListener("webglcontextlost", lost);
-  cast.pump();
+  loadCast();
   animation = requestAnimationFrame(draw);
   return {
     aim,
@@ -319,6 +340,7 @@ export function mountTurntable(
       unwatchLayout();
       cancelAnimationFrame(animation);
       canvas.removeEventListener("webglcontextlost", lost);
+      starter.dispose();
       cast.dispose();
       plaques.dispose();
       disposeArt(art.scene);

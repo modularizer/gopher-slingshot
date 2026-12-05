@@ -41,10 +41,7 @@ export function castTurntable(
     for (let i = 1; i <= radius; i++) order.push(start + i, start - i);
     return order
       .map((index) => wrapStop(index, costumes.length))
-      .find(
-        (index) =>
-          !models.has(index) && !pending.has(index) && !failures.has(index),
-      );
+      .find((index) => !models.has(index) && !pending.has(index) && !failures.has(index));
   }
 
   async function load(index: number): Promise<void> {
@@ -91,12 +88,7 @@ export function castTurntable(
     if (actor) actor.act = { kind, start: now };
   }
 
-  function updateFocus(
-    front: number,
-    settled: boolean,
-    now: number,
-    reduced: boolean,
-  ): void {
+  function updateFocus(front: number, settled: boolean, now: number, reduced: boolean): void {
     if (spotlight === front) return;
     if (spotlight >= 0 && !reduced) begin(spotlight, "sulk", now);
     spotlight = -1;
@@ -165,19 +157,13 @@ export function castTurntable(
     ): boolean {
       started ??= now;
       updateFocus(front, settled, now, reduced);
-      const goal = reduced
-        ? 0
-        : Math.min(0.19, Math.max(-0.19, turning * 0.026));
+      const goal = reduced ? 0 : Math.min(0.19, Math.max(-0.19, turning * 0.026));
       const previous = wobble;
       wobble += (goal - wobble) * (1 - Math.exp(-8 * dt));
       if (Math.abs(wobble) < 0.001 && !goal) wobble = 0;
       let dirty = previous !== wobble;
       for (const [index, actor] of models) {
-        if (
-          actor.pivot.visible &&
-          actor.pivot.parent?.visible &&
-          paint(actor, index, now)
-        )
+        if (actor.pivot.visible && actor.pivot.parent?.visible && paint(actor, index, now))
           dirty = true;
       }
       return dirty;

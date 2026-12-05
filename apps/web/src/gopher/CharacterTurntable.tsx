@@ -4,7 +4,7 @@ import { costumes } from "./costumes";
 import { urlCostume, writeUrlCostume } from "./costumeUrl";
 import { WardrobeCheckmark, WardrobeName, WardrobeOwner } from "./WardrobeCaption";
 import { randomStop, wrapStop } from "./turntableMotion";
-import { mountTurntable, type TurntableView } from "./turntableScene";
+import type { TurntableView } from "./turntableScene";
 import { WardrobeStageFrame } from "./WardrobeStageFrame";
 
 interface Props {
@@ -119,6 +119,10 @@ function WardrobeFallback({
   );
 }
 
+function posterIndexFor(hasRendered: boolean, current: number): number | undefined {
+  return hasRendered ? undefined : current;
+}
+
 /** Keep `c=<character>` in the address while the lobby turntable is browsing. */
 function useUrlSpotlight(index: number, enabled: boolean): void {
   useEffect(() => {
@@ -160,7 +164,9 @@ export default function CharacterTurntable({
     startStop(Boolean(onClose), value, claims, allowShared, preferred),
   );
   const [preview, setPreview] = useState<"loading" | "ready" | "unavailable">("loading");
-  const firstIndex = useRef(index);
+  const [hasRendered, setHasRendered] = useState(false);
+  const latest = useRef({ index, claims });
+  latest.current = { index, claims };
   const onLever = useRef(shuffle);
   onLever.current = shuffle;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -185,24 +191,34 @@ export default function CharacterTurntable({
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
-    try {
-      const stage = mountTurntable(element, firstIndex.current, {
-        select: setIndex,
-        status: setPreview,
-        spinRandomly: () => {
-          onLever.current();
-        },
+    let active = true;
+    void import("./turntableScene")
+      .then(({ mountTurntable }) => {
+        if (!active) return;
+        const { index: openingIndex, claims: openingClaims } = latest.current;
+        const stage = mountTurntable(element, openingIndex, {
+          select: setIndex,
+          status(next) {
+            setPreview(next);
+            if (next === "ready") setHasRendered(true);
+          },
+          spinRandomly: () => {
+            onLever.current();
+          },
+        });
+        view.current = stage;
+        stage.setClaims(openingClaims);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        console.warn("3D costume turntable unavailable", error);
+        setPreview("unavailable");
       });
-      view.current = stage;
-      return () => {
-        view.current = undefined;
-        stage.dispose();
-      };
-    } catch (error) {
-      console.warn("3D costume turntable unavailable", error);
-      setPreview("unavailable");
-      return;
-    }
+    return () => {
+      active = false;
+      view.current?.dispose();
+      view.current = undefined;
+    };
   }, []);
 
   useEffect(() => {
@@ -257,7 +273,12 @@ export default function CharacterTurntable({
         Drag or use the arrow keys to spin. Tap a figure to bring it forward. The checkmark locks
         your highlighted costume. Use Space for a trick or R to pull the spin lever.
       </p>
-      <WardrobeStageFrame preview={preview} stageControl={stageControl}>
+      <WardrobeStageFrame
+        preview={preview}
+        stageControl={stageControl}
+        posterIndex={posterIndexFor(hasRendered, index)}
+        claims={claims}
+      >
         <canvas
           ref={canvas}
           tabIndex={0}

@@ -56,6 +56,14 @@
   touch-action: none;
   cursor: grab;
 }
+/* The photographed first frame stays above the canvas, below interactive controls. */
+.wardrobe-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 .wardrobe-view canvas.turntable-grabbed {
   cursor: grabbing;
 }
