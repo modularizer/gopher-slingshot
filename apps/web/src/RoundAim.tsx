@@ -6,7 +6,7 @@ import type { AimCalibrator } from "./aimCalibrator";
 import { usePedestalNudge } from "./pedestalNudge";
 import { CompassMenu, useCompassPreference } from "./CompassToggle";
 import { motionAccess, wrapHeading } from "./controls";
-import { useCameraFeed } from "./useCameraFeed";
+import { useCameraAttempt } from "./useCameraFeed";
 import { effectiveCompassMode, type CompassMode, type CompassRules } from "./compassPolicy";
 import type { AimTrajectory } from "./aimTrajectory";
 import type { CompassReading } from "./gopher/groundCompass";
@@ -124,16 +124,23 @@ function useAimLanding(search: ReturnType<typeof flightSearch>) {
   return { aimArc, landing: held.current };
 }
 
-/** Each round starts on the biggest slingshot that is not over 20x the target distance. */
-function useAutoLauncher(props: RoundAimProps, targetMeters: number): void {
+/**
+ * Each round starts on the biggest slingshot that is not over 20x the target distance. The first
+ * render already uses it, so the 3D stage is built once with the right launcher instead of being
+ * built with last round's and then rebuilt when the parent catches up.
+ */
+function useAutoLauncher(props: RoundAimProps, targetMeters: number): string {
   const choose = useRef(props.onLauncher);
   choose.current = props.onLauncher;
   const chosen = useRef(props.launcherId);
   chosen.current = props.launcherId;
+  const best = bestLauncherFor(targetMeters).id;
+  const settled = useRef(false);
   useEffect(() => {
-    const best = bestLauncherFor(targetMeters);
-    if (best.id !== chosen.current) choose.current(best.id);
-  }, [targetMeters, props.round]);
+    if (best !== chosen.current) choose.current(best);
+    settled.current = true;
+  }, [best, props.round]);
+  return settled.current ? props.launcherId : best;
 }
 
 function compassFor(
@@ -224,9 +231,11 @@ function wantsCamera(props: RoundAimProps): boolean {
 /** While the calibration screen is up, the camera behind it is released. */
 function useRestWhileCalibrating(props: RoundAimProps) {
   const [calibrating, setCalibrating] = useState(false);
-  const cameraStream = useCameraFeed(wantsCamera(props) && !calibrating);
+  const wanted = wantsCamera(props);
+  const { stream: cameraStream, failed } = useCameraAttempt(wanted && !calibrating);
   const rest = calibrating ? { "data-calibrating": "" } : {};
-  return { rest, setCalibrating, cameraStream };
+  // The feed fills the screen, so the stage skips its scenery rather than load what is hidden.
+  return { rest, setCalibrating, cameraStream, cameraBacked: wanted && !failed };
 }
 
 function useHeadingTrim(raw: RoundAimProps, compassMode: CompassMode) {
@@ -259,16 +268,16 @@ export function RoundAim(raw: RoundAimProps): React.JSX.Element {
   const { preferred, choose } = useCompassPreference();
   const compassMode = effectiveCompassMode(raw.compassRules, preferred);
   const { props, nudge, pending, confirm, menu } = useHeadingTrim(raw, compassMode);
-  const launcher = launchers.find(({ id }) => id === props.launcherId) ?? launchers[0];
+  const targetMeters = surfaceDistanceMeters(props.origin.point, props.target.point);
+  const launcherId = useAutoLauncher(props, targetMeters);
+  const launcher = launchers.find(({ id }) => id === launcherId) ?? launchers[0];
   const load = useRoundLoading(props);
   const { digging } = load;
-  const { rest, setCalibrating, cameraStream } = useRestWhileCalibrating(props);
+  const { rest, setCalibrating, cameraStream, cameraBacked } = useRestWhileCalibrating(props);
   const meters = requestedRange(launcher.range, props.power);
   const { aimArc, landing } = useAimLanding(flightSearch(props, launcher, meters));
   const distance = displayRange(landing?.meters ?? meters);
   const screen = useRef<HTMLElement>(null);
-  const targetMeters = surfaceDistanceMeters(props.origin.point, props.target.point);
-  useAutoLauncher(props, targetMeters);
   useEffect(() => {
     screen.current?.scrollIntoView({ block: "start" });
   }, [props.round]);
@@ -291,7 +300,7 @@ export function RoundAim(raw: RoundAimProps): React.JSX.Element {
         </span>
       </header>
       <Slingshot
-        launcherId={props.launcherId}
+        launcherId={launcherId}
         costumeId={props.costumeId}
         sceneryId={roundScenery(props.round)}
         origin={props.origin.point}
@@ -307,6 +316,7 @@ export function RoundAim(raw: RoundAimProps): React.JSX.Element {
         compass={compassFor(props, compassMode, landing, pending)}
         worldHeading={props.motionTracking ? props.heading : undefined}
         cameraStream={cameraStream}
+        cameraBacked={cameraBacked}
         onAim={aim}
         onPower={load.onPower}
         onLauncher={props.onLauncher}

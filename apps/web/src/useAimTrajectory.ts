@@ -44,40 +44,63 @@ export function useAimTrajectory(search: RangeSearch | undefined): AimTrajectory
   const [preview, setPreview] = useState<Preview>();
   latest.current = request;
 
+  const wake = useRef<(() => void) | undefined>(undefined);
+  // Nothing runs while there is nothing to solve (digging, zero pull): the worker is created on
+  // the first real request, and a timer exists only between a change and its throttled send.
   useEffect(() => {
-    let worker: Worker;
-    try {
-      worker = new Worker(new URL("./flightRange.worker.ts", import.meta.url), {
-        type: "module",
-      });
-    } catch {
-      return;
-    }
+    let worker: Worker | undefined;
+    let broken = false;
     let pending: Request | undefined;
     let sent = "";
+    let timer: number | undefined;
+    const open = (): Worker | undefined => {
+      if (worker || broken) return worker;
+      try {
+        worker = new Worker(new URL("./flightRange.worker.ts", import.meta.url), {
+          type: "module",
+        });
+      } catch {
+        broken = true;
+        return undefined;
+      }
+      worker.onmessage = (event: MessageEvent<{ guide?: AimTrajectory }>) => {
+        if (!pending) return;
+        const { guide } = event.data;
+        setPreview({ requested: pending, guide: guide && { ...guide, key: pending.key } });
+        pending = undefined;
+        schedule();
+      };
+      worker.onerror = () => {
+        pending = undefined;
+      };
+      return worker;
+    };
     const tick = (): void => {
+      timer = undefined;
       const next = latest.current;
       if (!next || pending || next.key === sent) return;
+      const channel = open();
+      if (!channel) return;
       pending = next;
       sent = next.key;
       const message: FlightPlannerRequest = { ...next.search, wantGuide: true };
-      worker.postMessage(message);
+      channel.postMessage(message);
     };
-    worker.onmessage = (event: MessageEvent<{ guide?: AimTrajectory }>) => {
-      if (!pending) return;
-      const { guide } = event.data;
-      setPreview({ requested: pending, guide: guide && { ...guide, key: pending.key } });
-      pending = undefined;
-    };
-    worker.onerror = () => {
-      pending = undefined;
-    };
-    const schedule = window.setInterval(tick, 85);
+    function schedule(): void {
+      timer ??= window.setTimeout(tick, 85);
+    }
+    wake.current = schedule;
+    schedule();
     return () => {
-      window.clearInterval(schedule);
-      worker.terminate();
+      wake.current = undefined;
+      window.clearTimeout(timer);
+      worker?.terminate();
     };
   }, []);
+  const requestKey = request?.key;
+  useEffect(() => {
+    wake.current?.();
+  }, [requestKey]);
 
   // While the finger moves, use only recent solved geometry for nearby inputs.
   // Once it settles, the exact matching result replaces it without moving the camera.

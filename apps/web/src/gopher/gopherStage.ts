@@ -51,6 +51,8 @@ export interface StageInput {
   worldHeading?: number | undefined;
   /** A live camera feed sits behind the canvas: draw only the launcher and compass over it. */
   cameraFeed?: boolean | undefined;
+  /** Build no backdrop, panorama or foreground: a camera feed is the background. */
+  bare?: boolean | undefined;
   compass?: CompassReading | undefined;
   aimArc?: AimTrajectory | undefined;
   onPlaybackEnd?: (() => void) | undefined;
@@ -71,6 +73,8 @@ export interface StageView {
     dispose(): void;
   };
 }
+/** How long the first frame waits for scenery before drawing the figure without it. */
+const sceneryGraceMs = 350;
 export function mountStage(
   canvas: HTMLCanvasElement,
   initial: StageInput,
@@ -342,7 +346,17 @@ export function mountStage(
       unavailable();
     }
   }
-  void Promise.all([loadGopher(initial.costume, view?.asset), scenes.ready])
+  // The gopher and launcher are the point of the screen: show them as soon as they are ready. A
+  // panorama can take seconds to arrive, so scenery only gets a short grace period and then
+  // fades in behind the figure when it lands.
+  let grace: ReturnType<typeof setTimeout> | undefined;
+  const sceneryGrace = Promise.race([
+    scenes.ready,
+    new Promise<void>((resolve) => {
+      grace = setTimeout(resolve, sceneryGraceMs);
+    }),
+  ]);
+  void Promise.all([loadGopher(initial.costume, view?.asset), sceneryGrace])
     .then(([model]) => {
       if (canceled) {
         model.dispose();
@@ -358,6 +372,7 @@ export function mountStage(
     });
   return () => {
     canceled = true;
+    clearTimeout(grace);
     cancelAnimationFrame(frame);
     resize.disconnect();
     observer.disconnect();

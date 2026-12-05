@@ -20,6 +20,8 @@ interface Props {
   compass?: CompassReading | undefined;
   worldHeading?: number | undefined;
   cameraStream?: MediaStream | undefined;
+  /** A live camera fills the background, so no scenery or panorama is loaded behind it. */
+  cameraBacked?: boolean | undefined;
   manualDirection?: Omit<ManualAim, "zoom"> | undefined;
   onAim: (heading: number, elevation: number) => void;
   power: number;
@@ -96,6 +98,7 @@ export function Slingshot({
   compass,
   worldHeading,
   cameraStream,
+  cameraBacked,
   manualDirection,
   onAim,
   power,
@@ -278,6 +281,7 @@ export function Slingshot({
             compass={compass}
             worldHeading={worldHeading}
             cameraStream={cameraStream}
+            cameraBacked={cameraBacked}
             aimArc={aimArc}
           />
         </Suspense>

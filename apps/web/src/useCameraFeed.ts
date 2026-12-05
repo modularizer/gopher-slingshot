@@ -2,10 +2,25 @@
 import { useEffect, useState } from "react";
 
 export function useCameraFeed(enabled: boolean): MediaStream | undefined {
+  return useCameraAttempt(enabled).stream;
+}
+
+/** The camera stream, plus whether opening it was refused or is not possible on this device. */
+export function useCameraAttempt(enabled: boolean): {
+  stream: MediaStream | undefined;
+  failed: boolean;
+} {
   const [stream, setStream] = useState<MediaStream>();
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     const devices = Reflect.get(navigator, "mediaDevices") as MediaDevices | undefined;
-    if (!enabled || !devices) return;
+    // A refusal stays on record while the camera is merely paused, so the scene doesn't flap.
+    if (!enabled) return;
+    setFailed(false);
+    if (!devices) {
+      setFailed(true);
+      return;
+    }
     let canceled = false;
     let live: MediaStream | undefined;
     devices.getUserMedia({ video: { facingMode: "environment" }, audio: false }).then(
@@ -17,7 +32,9 @@ export function useCameraFeed(enabled: boolean): MediaStream | undefined {
         live = opened;
         setStream(opened);
       },
-      () => undefined,
+      () => {
+        if (!canceled) setFailed(true);
+      },
     );
     return () => {
       canceled = true;
@@ -25,5 +42,5 @@ export function useCameraFeed(enabled: boolean): MediaStream | undefined {
       setStream(undefined);
     };
   }, [enabled]);
-  return stream;
+  return { stream, failed };
 }

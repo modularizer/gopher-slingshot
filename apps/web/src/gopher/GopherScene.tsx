@@ -11,17 +11,26 @@ import { useLaunchView } from "./useLaunchView";
 
 export type GopherSceneProps = Omit<
   StageInput,
-  "reducedMotion" | "launchViewing" | "photo" | "onArrivalPhoto"
-> & { origin?: GeoPoint | undefined; cameraStream?: MediaStream | undefined };
-function useStagePhoto(origin: GeoPoint | undefined) {
+  "reducedMotion" | "launchViewing" | "photo" | "onArrivalPhoto" | "bare"
+> & {
+  origin?: GeoPoint | undefined;
+  cameraStream?: MediaStream | undefined;
+  /** A camera feed is (or is about to be) the background: build no scenery behind it. */
+  cameraBacked?: boolean | undefined;
+};
+/** Whether a camera feed is, or is about to be, behind the stage. */
+function feedBehind(props: GopherSceneProps, bare: boolean): boolean {
+  return bare || props.cameraStream !== undefined;
+}
+function useStagePhoto(origin: GeoPoint | undefined, bare: boolean) {
   const { generation } = useMapillaryAccess();
   const [credit, setCredit] = useState<ScenePhoto>();
   const latitude = origin?.latitudeDeg;
   const longitude = origin?.longitudeDeg;
   const photo = useMemo(() => {
-    if (latitude === undefined || longitude === undefined) return undefined;
+    if (bare || latitude === undefined || longitude === undefined) return undefined;
     return { load: () => gamePhoto({ latitude, longitude }), show: setCredit };
-  }, [latitude, longitude, generation]);
+  }, [latitude, longitude, generation, bare]);
   return { photo, credit, setCredit };
 }
 export default function GopherScene(props: GopherSceneProps): React.JSX.Element {
@@ -31,7 +40,10 @@ export default function GopherScene(props: GopherSceneProps): React.JSX.Element 
   const [status, setStatus] = useState<"loading" | "ready" | "unavailable">("loading");
   const current = useRef(props);
   current.current = props;
-  const { photo, credit, setCredit } = useStagePhoto(props.origin);
+  const bare = props.cameraBacked === true;
+  // Behind a camera feed the panorama would be invisible, and its lookup would send the
+  // player's own position to a photo service for nothing.
+  const { photo, credit, setCredit } = useStagePhoto(props.origin, bare);
   const [arrival, setArrival] = useState<ReplayPhotoCredit>();
   const { launcher, costume, presentation, scenery = defaultLaunchScene } = props;
   useEffect(() => {
@@ -46,15 +58,16 @@ export default function GopherScene(props: GopherSceneProps): React.JSX.Element 
         {
           ...current.current,
           photo,
+          bare,
           onArrivalPhoto: setArrival,
           launchViewing: viewInput.current,
-          cameraFeed: current.current.cameraStream !== undefined,
+          cameraFeed: feedBehind(current.current, bare),
           reducedMotion: media.matches,
         },
         () => ({
           ...current.current,
           onArrivalPhoto: setArrival,
-          cameraFeed: current.current.cameraStream !== undefined,
+          cameraFeed: feedBehind(current.current, bare),
           launchViewing: viewInput.current,
           reducedMotion: media.matches,
         }),
@@ -69,7 +82,7 @@ export default function GopherScene(props: GopherSceneProps): React.JSX.Element 
       current.current.onPlaybackEnd?.();
       return;
     }
-  }, [costume, launcher, presentation, scenery, viewInput, photo]);
+  }, [costume, launcher, presentation, scenery, viewInput, photo, bare]);
   return (
     <div
       className="gopher-webgl"

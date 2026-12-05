@@ -56,7 +56,7 @@ function allBones(root: Object3D): Map<string, Bone> {
   });
   return bones;
 }
-function overlayMotion(outfit: Group, model: Object3D, body: SkinnedMesh[]): () => void {
+function overlayMotion(outfit: Object3D, model: Object3D, body: SkinnedMesh[]): () => void {
   const bones = allBones(model);
   const pairs: [Bone, Bone][] = [];
   for (const [name, bone] of allBones(outfit)) {
@@ -235,10 +235,12 @@ export async function loadGopher(
 ): Promise<GopherModel> {
   const item = costumes.find((entry) => entry.id === costume);
   const file = item?.src.split("/").at(-1)?.replace(".png", ".glb");
-  const [source, overlay] = await Promise.all([
+  const [source, outfit] = await Promise.all([
     base(asset("gopher/classic.glb")),
-    costume !== "classic" && file ? loader.loadAsync(asset("gopher/" + file)) : undefined,
+    // Costume files are cached like the base rig; each mount wears its own clone.
+    costume !== "classic" && file ? base(asset("gopher/" + file)) : undefined,
   ]);
+  const overlay = outfit && { scene: clone(outfit.scene) };
   const model = clone(source.scene);
   const body = skinPrimitives(model);
   const bounds = new Box3().setFromObject(model);

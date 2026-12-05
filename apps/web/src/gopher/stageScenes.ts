@@ -20,7 +20,14 @@ function disposeProps(scene: Scene): void {
 export function stageScenes(initial: StageInput, props: Group, view?: StageView) {
   const tunnel = initial.presentation?.mode === "tunnel";
   const scene = new Scene();
-  const environment = prepareStage(scene, tunnel, initial.scenery, view?.asset, initial.photo);
+  const environment = prepareStage(
+    scene,
+    tunnel,
+    initial.scenery,
+    view?.asset,
+    initial.photo,
+    initial.bare === true && !tunnel,
+  );
   const cutaway = view ? new Scene() : scene;
   const cutawayEnvironment = view
     ? prepareStage(cutaway, true, initial.scenery, view.asset)

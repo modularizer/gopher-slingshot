@@ -84,6 +84,8 @@ function photoOrDiorama(
 ) {
   const lifetime = new AbortController();
   const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(6500)]);
+  // The panorama replaces this once it loads, or the diorama does if there is none.
+  scene.background = new Color(dioramaSkies[scenery]);
   let cleanup: (() => void) | undefined;
   const ready = request
     .load()
@@ -115,9 +117,11 @@ export function prepareStage(
   scenery: LaunchSceneId = defaultLaunchScene,
   asset = gameStageAsset,
   photo?: StagePhotoRequest,
+  bare = false,
 ) {
-  const dressing =
-    photo && !tunnel
+  const dressing = bare
+    ? { ready: Promise.resolve(), dispose: () => undefined }
+    : photo && !tunnel
       ? photoOrDiorama(scene, scenery, asset, photo)
       : dressStage(scene, tunnel, scenery, asset);
   scene.add(new HemisphereLight(0xcaf2ff, 0x785b46, 1.95), new AmbientLight(0xffdeb7, 0.43));

@@ -9,6 +9,40 @@ export interface StagePhotoRequest {
   load(): Promise<ScenePhoto | null>;
   show(photo: ScenePhoto): void;
 }
+/**
+ * Decoded panoramas stay for the last few stages: swapping the launcher or costume rebuilds
+ * the stage in the same place, and that should not download and decode the same photo again.
+ */
+const decoded = new Map<string, Promise<ImageBitmap>>();
+const decodedLimit = 3;
+const decodeTimeoutMs = 8000;
+function panoramaImage(photo: ScenePhoto): Promise<ImageBitmap> {
+  const found = decoded.get(photo.id);
+  if (found) {
+    decoded.delete(photo.id);
+    decoded.set(photo.id, found);
+    return found;
+  }
+  const request = panoramaApi()
+    // Shared by every stage that wants this photo, so one stage leaving must not cancel it.
+    .then((api) => api.photoBytes(photo, AbortSignal.timeout(decodeTimeoutMs)))
+    .then((blob) => createImageBitmap(blob, { imageOrientation: "flipY" }));
+  // A failed or canceled load must not poison later attempts.
+  request.catch(() => decoded.delete(photo.id));
+  decoded.set(photo.id, request);
+  for (const [id, old] of decoded) {
+    if (decoded.size <= decodedLimit) break;
+    decoded.delete(id);
+    void old.then(
+      (bitmap) => {
+        bitmap.close();
+      },
+      () => undefined,
+    );
+  }
+  return request;
+}
+
 export async function mountPhotoGround(
   scene: Scene,
   photo: ScenePhoto,
@@ -17,9 +51,10 @@ export async function mountPhotoGround(
   const northU = photoNorthU(photo);
   if (northU === undefined)
     throw new Error("Panorama has no known north; refusing to misalign it.");
-  const blob = await (await panoramaApi()).photoBytes(photo, signal);
-  const image = await createImageBitmap(blob, { imageOrientation: "flipY" });
-  if (signal.aborted || image.width < 900 || Math.abs(image.width / image.height - 2) > 0.035) {
+  const image = await panoramaImage(photo);
+  if (signal.aborted) throw new Error("Panorama load canceled.");
+  if (image.width < 900 || Math.abs(image.width / image.height - 2) > 0.035) {
+    decoded.delete(photo.id);
     image.close();
     throw new Error("Image is not a usable spherical panorama.");
   }
@@ -44,7 +79,6 @@ export async function mountPhotoGround(
     disposeGround?.();
     shadow.dispose();
     texture.dispose();
-    image.close();
   };
 }
 

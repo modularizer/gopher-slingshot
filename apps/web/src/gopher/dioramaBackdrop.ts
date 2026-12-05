@@ -54,6 +54,25 @@ function blendLongitude(left: ImageData, right: ImageData): void {
   }
 }
 
+/**
+ * The blended sky image, shared while several scenes (the Studio's flight and cutaway views) show
+ * the same one, so it is decoded and blended once. It is released when the last user leaves.
+ */
+const blended = new Map<string, { users: number; source: HTMLCanvasElement | HTMLImageElement }>();
+function holdSky(key: string, image: HTMLImageElement) {
+  let entry = blended.get(key);
+  if (!entry) {
+    entry = { users: 0, source: continuousLongitude(image) };
+    blended.set(key, entry);
+  }
+  entry.users += 1;
+  return entry.source;
+}
+function releaseSky(key: string): void {
+  const entry = blended.get(key);
+  if (entry && (entry.users -= 1) <= 0) blended.delete(key);
+}
+
 /** Use a fixed-world, all-direction sky. Ambient fog remains on the foreground only. */
 export function dioramaBackdrop(
   scene: Scene,
@@ -63,11 +82,13 @@ export function dioramaBackdrop(
 ): { ready: Promise<void>; dispose: () => void } {
   let active = true;
   let texture: Texture | undefined;
+  let held: string | undefined;
   const image = new Image();
   const ready = new Promise<void>((resolve) => {
     image.onload = () => {
       if (active && image.naturalWidth === image.naturalHeight * 2) {
-        texture = new Texture(continuousLongitude(image));
+        held = id;
+        texture = new Texture(holdSky(id, image));
         texture.mapping = EquirectangularReflectionMapping;
         texture.wrapS = RepeatWrapping;
         texture.colorSpace = SRGBColorSpace;
@@ -88,6 +109,8 @@ export function dioramaBackdrop(
     dispose: () => {
       active = false;
       texture?.dispose();
+      if (held !== undefined) releaseSky(held);
+      held = undefined;
     },
   };
 }
