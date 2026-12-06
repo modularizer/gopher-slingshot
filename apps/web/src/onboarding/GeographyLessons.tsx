@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { PolePathsArt } from "./PolePathsArt";
 import { RouteGlobeArt } from "./RouteGlobeArt";
-import { guideNearEquator, type Hemisphere } from "./guideHemisphere";
+import { guideLocationBand, type Hemisphere } from "./guideHemisphere";
 
 export function PoleLesson({
   hemisphere,
@@ -52,9 +52,20 @@ export function PoleLesson({
   );
 }
 
+function localAimingTip(): string {
+  const band = guideLocationBand();
+  if (band === "equator-north" || band === "equator-south") {
+    return "Since you’re near the equator, aiming due east or west stays closer to your latitude.";
+  }
+  const south = band === "south";
+  const region = south ? "Southern" : "Northern";
+  const prefix = band ? `Since you’re in the ${region} Hemisphere` : "In the Northern Hemisphere";
+  return `${prefix}, long shots east or west usually need more ${south ? "south" : "north"} than you’d think.`;
+}
+
 export function GlobeLesson({ hemisphere }: { hemisphere: Hemisphere }): React.JSX.Element {
   const [compare, setCompare] = useState(false);
-  const [nearEquator] = useState(guideNearEquator);
+  const [aimingTip] = useState(localAimingTip);
   const south = hemisphere === "south";
   const route = south ? "Cape Town → Sydney" : "San Francisco → Tokyo";
   return (
@@ -87,10 +98,7 @@ export function GlobeLesson({ hemisphere }: { hemisphere: Hemisphere }): React.J
           <strong>Heading</strong> = where you point at launch. You can’t steer in flight.
         </li>
         <li>
-          <strong>Quick tip:</strong>{" "}
-          {nearEquator
-            ? "Near the equator, aiming due east or west stays closer to your latitude."
-            : `In the ${south ? "Southern" : "Northern"} Hemisphere, long shots east or west usually need more ${south ? "south" : "north"} than you’d think.`}
+          <strong>Quick tip:</strong> {aimingTip}
         </li>
         {!south && (
           <li>

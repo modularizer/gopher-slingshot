@@ -19,20 +19,23 @@ export function rememberGuideHemisphere(latitude: number): void {
   }
 }
 
-export function guideHemisphere(): Hemisphere {
+export function guideLocationBand(): Hemisphere | "equator-north" | "equator-south" | undefined {
   try {
     const saved = sessionStorage.getItem(key);
-    return saved === "south" || saved === "equator-south" ? "south" : "north";
+    if (
+      saved === "north" ||
+      saved === "south" ||
+      saved === "equator-north" ||
+      saved === "equator-south"
+    )
+      return saved;
   } catch {
-    return "north";
+    // Location is not known when tab storage is unavailable.
   }
+  return undefined;
 }
 
-export function guideNearEquator(): boolean {
-  try {
-    const saved = sessionStorage.getItem(key);
-    return saved === "equator-north" || saved === "equator-south";
-  } catch {
-    return false;
-  }
+export function guideHemisphere(): Hemisphere {
+  const saved = guideLocationBand();
+  return saved === "south" || saved === "equator-south" ? "south" : "north";
 }

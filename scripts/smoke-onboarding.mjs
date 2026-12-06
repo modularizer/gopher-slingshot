@@ -260,7 +260,9 @@ record("Five skimmable guide steps at 320px", async (browser) => {
         await bullets.evaluate((element) => parseFloat(getComputedStyle(element).fontSize) >= 16.9),
       );
       if (index === 2) {
-        await shown(bullets.getByText(/Northern Hemisphere, long shots.*more north/));
+        await shown(
+          bullets.getByText(/Quick tip: In the Northern Hemisphere, long shots.*more north/),
+        );
         const compare = modal.getByRole("button", { name: "Compare due west" });
         await compare.click();
         assert.equal(await compare.getAttribute("aria-pressed"), "true");
@@ -305,7 +307,7 @@ record("Guide mirrors the polar lesson for a known Southern Hemisphere", async (
     await next.click();
     await shown(modal.getByRole("heading", { name: "Sydney is north. Aim southeast." }));
     assert.equal(await modal.getByText(/Cape Town → Sydney/).count(), 1);
-    await shown(modal.getByText(/Southern Hemisphere, long shots.*more south/));
+    await shown(modal.getByText(/Since you’re in the Southern Hemisphere, long shots.*more south/));
     await modal.getByRole("button", { name: "Compare due east" }).click();
     await shown(modal.getByText("Due east misses", { exact: true }));
     assert.equal((await read(page)).geo, 0);
@@ -316,25 +318,39 @@ record("Guide mirrors the polar lesson for a known Southern Hemisphere", async (
   }
 });
 
-record("Guide shows the equator tip for a known near-equator location", async (browser) => {
-  const { ctx, page } = await context(browser, {}, viewport(320, 568));
-  try {
-    await ctx.addInitScript(() =>
-      sessionStorage.setItem("gopher-guide-hemisphere-v1", "equator-south"),
-    );
-    await page.goto(url());
-    const modal = guide(page);
-    const next = modal.getByRole("button", { name: "Next", exact: true });
-    await next.click();
-    await next.click();
-    await shown(modal.getByText(/Near the equator, aiming due east or west/));
-    await assertLayout(page, next);
-    assert.equal((await read(page)).geo, 0);
-    return "shows the equator tip without requesting GPS";
-  } finally {
-    await ctx.close();
-  }
-});
+for (const { name, saved, tip } of [
+  {
+    name: "equator",
+    saved: "equator-south",
+    tip: /Since you’re near the equator, aiming due east or west/,
+  },
+  {
+    name: "north",
+    saved: "north",
+    tip: /Since you’re in the Northern Hemisphere, long shots.*more north/,
+  },
+]) {
+  record(`Guide shows the ${name} tip for a known location`, async (browser) => {
+    const { ctx, page } = await context(browser, {}, viewport(320, 568));
+    try {
+      await ctx.addInitScript(
+        (value) => sessionStorage.setItem("gopher-guide-hemisphere-v1", value),
+        saved,
+      );
+      await page.goto(url());
+      const modal = guide(page);
+      const next = modal.getByRole("button", { name: "Next", exact: true });
+      await next.click();
+      await next.click();
+      await shown(modal.getByText(tip));
+      await assertLayout(page, next);
+      assert.equal((await read(page)).geo, 0);
+      return "personalizes the tip without requesting GPS";
+    } finally {
+      await ctx.close();
+    }
+  });
+}
 
 record("Guide FAQ opens from the last step and supports direct topic links", async (browser) => {
   const { ctx, page } = await context(browser, {}, viewport(320, 568));
