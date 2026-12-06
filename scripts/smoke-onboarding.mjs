@@ -587,14 +587,17 @@ record("Lobby role confirmation at 320px", async (browser) => {
   }
 });
 
-async function openSetupHelp(page) {
-  const help = page.locator(".room-setup-help");
-  await shown(help);
-  if ((await help.getAttribute("open")) === null) await help.locator("summary").click();
+async function checkSetupHelp(page) {
+  await shown(page.locator(".room-setup-help"));
+  assert.equal(await page.locator(".room-setup details").count(), 0);
 }
 
 record("Android: GPS denied then granted; camera denied", async (browser) => {
-  const { ctx, page } = await context(browser, { location: "denied", motion: "ready" });
+  const { ctx, page } = await context(
+    browser,
+    { location: "denied", motion: "ready" },
+    viewport(320, 568),
+  );
   try {
     await page.goto(url(personal));
     await shown(guide(page));
@@ -604,16 +607,24 @@ record("Android: GPS denied then granted; camera denied", async (browser) => {
     assert.equal((await read(page)).camera, 0);
     const handoff = page.locator(".room-setup");
     await shown(handoff.locator("picture"));
-    assert.equal(await handoff.locator(".device-checklist").count(), 0);
-    assert.equal(await handoff.getByRole("button").count(), 1, "Only the next required action");
+    await shown(handoff.getByRole("heading", { name: "Device setup" }));
+    await shown(handoff.getByText(/Sets your launch spot/));
+    assert.equal(await handoff.locator("details").count(), 0);
+    assert.equal(
+      await handoff.locator(".room-setup-row button").count(),
+      1,
+      "Only the next required permission",
+    );
     assert.equal(await page.getByRole("button", { name: "Enable camera", exact: true }).count(), 0);
     await page.getByRole("button", { name: "Allow location", exact: true }).click();
     await shown(page.getByRole("button", { name: "Try location again" }));
     assert.equal(await start(page).count(), 0, "Enrollment while GPS blocked");
     await shown(page.getByText(/The browser denied location access/));
-    assert.equal(await page.getByText(/In Chrome: menu/).isVisible(), false);
-    await openSetupHelp(page);
+    await checkSetupHelp(page);
     await shown(page.getByText(/In Chrome: menu/));
+    await assertLayout(page, handoff.getByRole("button", { name: "Try location again" }));
+    if (screenshotDir)
+      await page.screenshot({ path: pathJoin(screenshotDir, "device-setup-320.png") });
     await page.evaluate(() => {
       window.__qa.location = "ok";
       window.__qa.positionPermission = "granted";
@@ -621,7 +632,6 @@ record("Android: GPS denied then granted; camera denied", async (browser) => {
     await page.getByRole("button", { name: "Try location again" }).click();
     await shown(start(page), 14000);
     await page.waitForFunction(() => !document.querySelector(".room-connecting"));
-    await page.getByRole("button", { name: "Show device setup", exact: true }).click();
     await page.getByRole("button", { name: "Enable camera", exact: true }).click();
     await shown(page.getByRole("button", { name: "Retry camera" }));
     assert.equal((await read(page)).camera, 1);
@@ -648,7 +658,7 @@ record("iOS: deny GPS, retry, then separately grant motion", async (browser) => 
     assert.equal((await read(page)).geo, 0, "iOS requested GPS before gesture");
     await page.getByRole("button", { name: "Allow location", exact: true }).click();
     await shown(page.getByRole("button", { name: "Try location again" }));
-    await openSetupHelp(page);
+    await checkSetupHelp(page);
     await shown(page.getByText(/In Safari: Page Menu/));
     await page.evaluate(() => {
       window.__qa.location = "ok";
@@ -675,7 +685,7 @@ record("iOS Google app: unreturned GPS prompt times out and retries", async (bro
     await shown(page.getByText("Finding your location…"));
     const retry = page.getByRole("button", { name: "Try location again" });
     await shown(retry, 19500);
-    await openSetupHelp(page);
+    await checkSetupHelp(page);
     await shown(page.getByText(/In the Google app/));
     assert.equal((await read(page)).cleared, 1);
     await page.evaluate(() => {
@@ -695,10 +705,7 @@ record("Already allowed GPS is reused after the guide", async (browser) => {
     await page.addInitScript(() => {
       window.__flashedSetupChecklist = false;
       new MutationObserver(() => {
-        if (
-          document.querySelector(".room-entrance-card #setup-title") &&
-          document.querySelector(".room-entrance-card .device-checklist")
-        )
+        if (document.querySelector(".room-setup .room-setup-card"))
           window.__flashedSetupChecklist = true;
       }).observe(document, { childList: true, subtree: true });
     });
@@ -713,12 +720,8 @@ record("Already allowed GPS is reused after the guide", async (browser) => {
     assert.equal((await read(page)).geo, 1);
     assert.equal((await read(page)).camera, 0);
     assert.equal(await page.evaluate(() => window.__flashedSetupChecklist), false);
-    const collapsed = page.getByRole("button", { name: "Show device setup", exact: true });
-    await shown(collapsed);
-    await collapsed.click();
-    await shown(page.getByText("GPS", { exact: true }));
-    await page.getByRole("button", { name: "Hide device setup" }).click();
-    return "no checks behind guide; existing GPS grant reused and ready checklist compact";
+    assert.equal(await page.locator(".room-setup").count(), 0);
+    return "no checks behind guide; existing GPS grant is reused without flashing setup";
   } finally {
     await ctx.close();
   }
@@ -749,6 +752,7 @@ record("QR scanner: camera denied, room code still available", async (browser) =
   try {
     await page.goto(url());
     await skipGuide(page);
+    assert.equal(await page.getByRole("button", { name: /device setup/i }).count(), 0);
     await page.getByRole("button", { name: "Scan a room QR code" }).click();
     await shown(page.getByText(/Camera unavailable\. Scan with your phone/));
     await page.getByRole("button", { name: "Close QR scanner" }).click();

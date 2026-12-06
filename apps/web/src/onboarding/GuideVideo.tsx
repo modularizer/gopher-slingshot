@@ -89,7 +89,7 @@ export function GuideVideo({
         preload="auto"
         onEnded={finishOnEnd ? onDone : undefined}
         poster={media + ".webp"}
-        src={media + (lite ? "-lite.mp4?v=2" : ".mp4?v=5")}
+        src={media + (lite ? "-lite.mp4?v=3" : ".mp4?v=6")}
         onPlaying={() => {
           setStarted(true);
         }}
@@ -97,7 +97,7 @@ export function GuideVideo({
           setFailed(true);
         }}
       >
-        <track kind="captions" src={media + ".vtt?v=5"} srcLang="en" label="English" default />
+        <track kind="captions" src={media + ".vtt?v=6"} srcLang="en" label="English" default />
       </video>
       {!lite && ((slow && !started) || failed) && (
         <button type="button" className="secondary guide-video-lite" onClick={switchToLite}>

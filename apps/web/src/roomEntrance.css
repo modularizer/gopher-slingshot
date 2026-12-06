@@ -28,22 +28,80 @@
   margin: 0;
 }
 
-.room-setup-help {
-  width: 100%;
-  font-size: 0.92rem;
-  color: #c0d6cd;
-}
-
-.room-setup-help summary {
-  min-height: 44px;
-  padding: 0.65rem 0;
-  cursor: pointer;
-}
-
-.room-setup-help > div {
+.room-setup-card {
   display: grid;
-  justify-items: center;
   gap: 0.6rem;
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid #396254;
+  border-radius: 0.8rem;
+  background: #18352c;
+  text-align: left;
+  color: #edf9ee;
+}
+.room-setup-card h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.room-setup-card ul {
+  display: grid;
+  gap: 0.55rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.room-setup-row {
+  display: grid;
+  grid-template-columns: 1.8rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.45rem;
+}
+.room-setup-icon {
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border: 1px solid #527d66;
+  border-radius: 50%;
+  background: #132f25;
+  color: #b4ed84;
+}
+.room-setup-card p,
+.room-setup-state {
+  margin: 0;
+  color: #c7ddd2;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+.room-setup-state {
+  max-width: 7rem;
+  text-align: right;
+}
+.room-setup-card button:not(dialog button),
+.room-setup-actions .link-button {
+  min-height: 44px;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.85rem;
+}
+.room-setup-help {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid #396254;
+}
+.room-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.room-setup-actions .link-button {
+  display: inline-flex;
+  align-items: center;
+}
+@media (max-width: 340px) {
+  .room-setup-row > button {
+    max-width: 7.25rem;
+  }
 }
 
 .room-setup-art {

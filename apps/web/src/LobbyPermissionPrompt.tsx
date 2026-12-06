@@ -1,74 +1,257 @@
-/** Only show a setup action when a player gesture or retry is actually needed. */
-import { useEffect, useState } from "react";
+/** Show only the device permissions relevant to this room and its current setup step. */
+import { useEffect, useId, useState } from "react";
 import { entranceCue } from "./audio/gameAudio";
+import type { DeviceKey, DeviceStatus } from "./deviceChecklistRows";
 import { DiagnosticsAccess } from "./diagnostics/DiagnosticsAccess";
-import { DeviceChecklist } from "./DeviceChecklist";
 import { useGuideIsOpen } from "./onboarding/GuideEntry";
 import { RoomNavigationLink } from "./roomNavigation";
 import type { useLobbyDevices } from "./useLobbyDevices";
-
-export function LobbyPermissionPrompt({
-  devices,
-}: {
-  devices: ReturnType<typeof useLobbyDevices>;
-}): React.JSX.Element | null {
-  if (!devices.active) return null;
-  return (
-    <DeviceChecklist
-      rows={devices.rows}
-      compact={devices.requiredReady}
-      locationNote={[devices.status, devices.locationHelp].filter(Boolean).join(" ")}
-      motionNote={devices.motionStatus}
-    />
-  );
-}
+import "./roomEntrance.css";
 
 const setupArt = import.meta.env.BASE_URL + "guide/";
-
 type LobbyDevices = ReturnType<typeof useLobbyDevices>;
 
-function setupMessage(devices: LobbyDevices): string {
-  if (devices.status) return devices.status;
-  if (devices.rows.location.action) return "This course starts at your location.";
-  if (devices.rows.motion.action) return "Use your phone’s motion to aim.";
-  return "Getting ready to play…";
+const permissionCopy = {
+  location: {
+    name: "Location",
+    purpose: "Sets your launch spot on courses that use your location.",
+    icon: "M20 10c0 5-8 10-8 10S4 15 4 10a8 8 0 1 1 16 0ZM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
+  },
+  motion: {
+    name: "Motion",
+    purpose: "Aim by moving your phone.",
+    icon: "M9 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 15h.01M2 11l2-3 2 3m12-1 2 3 2-3",
+  },
+  camera: {
+    name: "Camera",
+    purpose: "Aim with the world around you.",
+    icon: "M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm8 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
+  },
+} satisfies Record<DeviceKey, { name: string; purpose: string; icon: string }>;
+
+function SetupRow({
+  id,
+  row,
+  actionable,
+  onAction,
+}: {
+  id: DeviceKey;
+  row: DeviceStatus;
+  actionable: boolean;
+  onAction: () => void;
+}) {
+  const copy = permissionCopy[id];
+  return (
+    <li className="room-setup-row">
+      <span className="room-setup-icon" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d={copy.icon} />
+        </svg>
+      </span>
+      <div>
+        <strong>{copy.name}</strong>
+        <p>{copy.purpose}</p>
+      </div>
+      {row.action && actionable ? (
+        <button
+          type="button"
+          onClick={() => {
+            onAction();
+            row.action?.run();
+          }}
+        >
+          {row.action.label}
+        </button>
+      ) : (
+        <span className="room-setup-state">{row.label}</span>
+      )}
+    </li>
+  );
 }
 
-function SetupHelp({ devices }: { devices: LobbyDevices }): React.JSX.Element {
+function setupCardState(devices: LobbyDevices, entrance: boolean) {
+  const location = !devices.rows.location.ready && devices.rows.location.label !== "Not needed";
+  const motion = !devices.motionReady;
+  const camera = !entrance && Boolean(devices.rows.camera.action);
+  const rows: [DeviceKey, boolean, boolean][] = [
+    ["location", location, true],
+    ["motion", motion, !location],
+    ["camera", camera, devices.requiredReady],
+  ];
+  return {
+    rows: rows.filter(([, visible]) => visible),
+    locationHelp: location ? devices.locationHelp : undefined,
+    message: location ? devices.status : devices.motionStatus,
+  };
+}
+
+function SetupHelp({
+  message,
+  locationHelp,
+  entrance,
+}: {
+  message: string;
+  locationHelp: string | undefined;
+  entrance: boolean;
+}) {
   return (
-    <details className="room-setup-help">
-      <summary>Trouble getting in?</summary>
-      <div>
-        {devices.locationHelp && <p>{devices.locationHelp}</p>}
-        {devices.motionStatus && <p>{devices.motionStatus}</p>}
+    <div className="room-setup-help">
+      {locationHelp && <p>{locationHelp}</p>}
+      {!locationHelp && !message && (
+        <p>Still waiting? Check your device permissions in Diagnostics.</p>
+      )}
+      <div className="room-setup-actions">
         <DiagnosticsAccess />
-        <RoomNavigationLink className="link-button secondary" href={import.meta.env.BASE_URL}>
-          Back to room choices
-        </RoomNavigationLink>
+        {entrance && (
+          <RoomNavigationLink className="link-button secondary" href={import.meta.env.BASE_URL}>
+            Back to room choices
+          </RoomNavigationLink>
+        )}
       </div>
-    </details>
+    </div>
   );
+}
+
+function SetupHandoff({
+  entrance,
+  message,
+  showHelp,
+  locationHelp,
+}: {
+  entrance: boolean;
+  message: string;
+  showHelp: boolean;
+  locationHelp: string | undefined;
+}) {
+  if (!entrance) return null;
+  return (
+    <>
+      <p role="status">{message || "Getting ready to play…"}</p>
+      {showHelp && <SetupHelp message="" locationHelp={locationHelp} entrance />}
+    </>
+  );
+}
+
+function DeviceSetupCard({
+  devices,
+  stuck = false,
+  entrance = false,
+  onAction = () => {},
+}: {
+  devices: LobbyDevices;
+  stuck?: boolean;
+  entrance?: boolean;
+  onAction?: () => void;
+}) {
+  const title = useId();
+  const { rows, locationHelp, message } = setupCardState(devices, entrance);
+  const showHelp = Boolean(
+    stuck ||
+    devices.locationFailed ||
+    locationHelp ||
+    /^(Allow motion|No motion reading)/.test(message),
+  );
+  if (!rows.length) {
+    return (
+      <SetupHandoff
+        entrance={entrance}
+        message={message}
+        showHelp={showHelp}
+        locationHelp={locationHelp}
+      />
+    );
+  }
+  return (
+    <section className="room-setup-card" aria-labelledby={title}>
+      <h2 id={title}>Device setup</h2>
+      <ul>
+        {rows.map(([id, , actionable]) => (
+          <SetupRow
+            key={id}
+            id={id}
+            row={devices.rows[id]}
+            actionable={actionable}
+            onAction={onAction}
+          />
+        ))}
+      </ul>
+      {message && <p role="status">{message}</p>}
+      {showHelp && <SetupHelp message={message} locationHelp={locationHelp} entrance={entrance} />}
+    </section>
+  );
+}
+
+export function LobbyPermissionPrompt({ devices }: { devices: LobbyDevices }) {
+  if (!devices.active) return null;
+  return <DeviceSetupCard devices={devices} />;
+}
+
+function isWaitingForDevice(devices: LobbyDevices): boolean {
+  return (
+    devices.rows.location.label === "Checking…" ||
+    (!devices.rows.location.action && !devices.rows.motion.action)
+  );
+}
+
+function useSetupReveal(guideOpen: boolean) {
+  const [elapsed, setElapsed] = useState(false);
+  useEffect(() => {
+    setElapsed(false);
+    if (guideOpen) return;
+    const timer = window.setTimeout(() => {
+      setElapsed(true);
+    }, 200);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [guideOpen]);
+  return elapsed;
+}
+
+function shouldOfferSetup(
+  devices: LobbyDevices,
+  elapsed: boolean,
+  waiting: boolean,
+  started: boolean,
+): boolean {
+  if (devices.locationHelp || devices.motionStatus.startsWith("Allow motion") || waiting || started)
+    return true;
+  return elapsed && Boolean(devices.rows.location.action || devices.rows.motion.action);
 }
 
 export function MobileSetupScreen({ devices }: { devices: LobbyDevices }) {
   const guideOpen = useGuideIsOpen();
   const [waiting, setWaiting] = useState(false);
+  const [started, setStarted] = useState(false);
+  const awaitingReadings = isWaitingForDevice(devices);
   useEffect(() => {
-    if (guideOpen) return;
+    setWaiting(false);
+    if (guideOpen || !awaitingReadings) return;
     const timer = window.setTimeout(() => {
       setWaiting(true);
     }, 4_000);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [guideOpen]);
+  }, [guideOpen, awaitingReadings]);
   useEffect(() => {
     if (guideOpen || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     return entranceCue("trick_roll", 0.42);
   }, [guideOpen]);
-  const next = devices.rows.location.action ?? devices.rows.motion.action;
-  const offerHelp =
-    waiting || Boolean(devices.locationHelp) || devices.motionStatus.startsWith("Allow motion");
+
+  // Reusing an existing grant should just look like the usual short lobby handoff.
+  const elapsed = useSetupReveal(guideOpen);
+  const offerSetup = shouldOfferSetup(devices, elapsed, waiting, started);
+
   return (
     <main className="room-entrance">
       {!guideOpen && (
@@ -80,13 +263,18 @@ export function MobileSetupScreen({ devices }: { devices: LobbyDevices }) {
             />
             <img src={setupArt + "jerry-cartwheel-still.webp"} width={320} height={150} alt="" />
           </picture>
-          <p role="status">{setupMessage(devices)}</p>
-          {next && (
-            <button type="button" onClick={next.run}>
-              {next.label}
-            </button>
+          {offerSetup ? (
+            <DeviceSetupCard
+              devices={devices}
+              stuck={waiting}
+              entrance
+              onAction={() => {
+                setStarted(true);
+              }}
+            />
+          ) : (
+            <p role="status">{devices.status || "Getting ready to play…"}</p>
           )}
-          {offerHelp && <SetupHelp devices={devices} />}
         </section>
       )}
     </main>
