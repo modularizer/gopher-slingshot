@@ -21,21 +21,30 @@ function Icon({ path }: { path: string }): React.JSX.Element {
   );
 }
 
-export function RoomCodeEditor({ code }: { code: string }): React.JSX.Element {
+export function RoomCodeEditor({
+  code,
+  copy,
+}: {
+  code: string;
+  copy: React.ReactNode;
+}): React.JSX.Element {
   const [draft, setDraft] = useState<string | null>(null);
   if (draft === null) {
     return (
-      <button
-        type="button"
-        className="secondary room-code-edit"
-        aria-label={`Room code ${code}. Edit to join another room`}
-        title="Join another room"
-        onClick={() => {
-          setDraft(code);
-        }}
-      >
-        {code}
-      </button>
+      <span className="room-code-group">
+        <button
+          type="button"
+          className="secondary room-code-edit"
+          aria-label={`Room code ${code}. Edit to join another room`}
+          title="Join another room"
+          onClick={() => {
+            setDraft(code);
+          }}
+        >
+          {code}
+        </button>
+        {copy}
+      </span>
     );
   }
   const next = draft.trim().toUpperCase();

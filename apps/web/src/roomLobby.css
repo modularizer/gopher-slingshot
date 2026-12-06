@@ -242,9 +242,55 @@
   height: 19px;
   color: #ddf0e5;
 }
-.room-code-copy span {
-  font-family: ui-monospace, monospace;
-  letter-spacing: 0.04em;
+.room-code-group {
+  display: inline-flex;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 0.7rem;
+  background: #2a5045;
+}
+.room-invite .room-code-group > button {
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.room-invite .room-code-group > button:hover,
+.room-invite .room-code-group > button:focus-visible {
+  background: #376256;
+}
+.room-invite .room-code-group > .room-code-copy {
+  flex: none;
+  border-inline-start: 1px solid #496d60;
+}
+.room-code-group > button:focus-visible {
+  outline-offset: -3px;
+}
+.room-share-dialog {
+  width: min(28rem, calc(100% - 24px));
+  max-width: none;
+  padding: 1rem;
+  border: 1px solid #557566;
+  border-radius: 0.9rem;
+  color: #edf5ea;
+  background: #16362e;
+}
+.room-share-dialog::backdrop {
+  background: #071714b8;
+}
+.room-share-dialog h3 {
+  margin: 0 0 0.75rem;
+}
+.room-share-dialog input {
+  width: 100%;
+}
+.room-share-actions {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.room-share-actions > * {
+  min-height: 44px;
 }
 /* Copy feedback floats over the page so the room bar never grows a second row. */
 .room-copy-status,
@@ -340,11 +386,13 @@
     gap: 6px;
   }
   .room-invite h2 {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 44px;
+    display: flex;
     gap: 6px;
     min-width: 0;
     font-size: 1.1rem;
+  }
+  .room-invite-solo {
+    grid-template-columns: minmax(0, 1fr) 44px;
   }
   /* Hidden visually, still announced: the code button's own label names the room. */
   .room-invite-label {
@@ -366,13 +414,11 @@
     letter-spacing: 0.08em;
   }
   /* While the code is being edited it gets the whole row; the other buttons return after. */
-  .room-invite:has(.room-code-form) > :not(h2),
-  .room-invite h2:has(.room-code-form) .room-code-copy {
+  .room-invite:has(.room-code-form) > :not(h2) {
     display: none;
   }
   .room-invite:has(.room-code-form) h2 {
     grid-column: 1 / -1;
-    grid-template-columns: minmax(0, 1fr);
   }
   .room-qr-panel {
     grid-column: 1 / -1;
