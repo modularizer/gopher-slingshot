@@ -378,7 +378,6 @@ export function Multiplayer({
           }}
           onMotion={() => void aim.enable()}
           onMotionOff={direction.turnOff}
-          phoneManual={aim.manual}
           onReveal={() => {
             if (canContinueEarly(state, Date.now())) {
               connectionRef.current?.send({ kind: "early", round: state.round });

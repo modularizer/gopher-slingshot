@@ -52,8 +52,6 @@ export interface RoundAimProps {
   onFire: (power: number) => void;
   onMotion: () => void;
   onMotionOff: () => void;
-  /** Sensors are off by choice: aim by hand but keep the camera behind the scene. */
-  phoneManual: boolean;
   /** The round starts from this player's own position. Anywhere else the scene is a panorama. */
   ownLocation: boolean;
   /** How much of each place to show; everything when absent. */
@@ -179,19 +177,10 @@ function phoneSwitch(raw: RoundAimProps): { on: boolean; toggle: () => void } | 
   return { on: raw.motionEnabled, toggle: raw.motionEnabled ? raw.onMotionOff : raw.onMotion };
 }
 
-/**
- * The camera shows behind the scene on a phone, whether it is aiming by sensor or by hand, but
- * only when shooting from the player's own position. Anywhere else the player is inside a panorama.
- */
-function wantsCamera(props: RoundAimProps): boolean {
-  if (!props.ownLocation) return false;
-  return props.motionTracking || (props.phoneManual && motionAccess() !== "none");
-}
-
 /** While the calibration screen is up, the camera behind it is released. */
 function useRestWhileCalibrating(props: RoundAimProps) {
   const [calibrating, setCalibrating] = useState(false);
-  const wanted = wantsCamera(props);
+  const wanted = props.ownLocation;
   const { stream: cameraStream, available } = useCameraAttempt(
     wanted && !calibrating && !props.preparing,
   );

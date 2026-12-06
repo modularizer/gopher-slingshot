@@ -1,4 +1,4 @@
-/** Only a lobby-approved camera may be used by the round or calibration view. */
+/** The setup layer owns the camera; the round and calibration lease it only while visible. */
 import { createContext, useContext, useEffect } from "react";
 
 export interface LobbyCamera {

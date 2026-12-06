@@ -1,6 +1,11 @@
 /** Check the explicit mode and hardware gates before asking for private device access. */
 import { describe, expect, it } from "vitest";
-import { mobileCameraDevice, needsLobbySetup, usesDeviceOrigin } from "./lobbyDevicePolicy";
+import {
+  cameraSetupWindow,
+  mobileCameraDevice,
+  needsLobbySetup,
+  usesDeviceOrigin,
+} from "./lobbyDevicePolicy";
 import { calibrationWarmTiles } from "./lobbyLocationImagery";
 import { readRoute } from "./roomRouting";
 
@@ -29,6 +34,15 @@ describe("lobby device gate", () => {
     expect(needsLobbySetup(true, true, false, false, false)).toBe(false);
     expect(needsLobbySetup(false, true, true, true, true)).toBe(false);
     expect(needsLobbySetup(true, false, true, true, true)).toBe(false);
+  });
+
+  it("opens the camera after lobby setup or when returning to an own-origin aim", () => {
+    expect(cameraSetupWindow(true, true, true, false)).toBe(false);
+    expect(cameraSetupWindow(true, false, false, true)).toBe(false);
+    expect(cameraSetupWindow(false, true, false, false)).toBe(false);
+    expect(cameraSetupWindow(false, true, true, false)).toBe(true);
+    expect(cameraSetupWindow(false, false, false, true)).toBe(true);
+    expect(cameraSetupWindow(false, false, true, false)).toBe(false);
   });
 
   it("warms only a bounded viewport at the calibration zoom", () => {

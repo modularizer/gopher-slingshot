@@ -26,3 +26,13 @@ export function setupLabel(phone: boolean, location: boolean): string | undefine
   if (phone) return "Set up phone aiming";
   return location ? "Use my location" : undefined;
 }
+
+/** The lobby may open the camera after locating; a resumed own-origin aim can reopen it. */
+export function cameraSetupWindow(
+  guideOpen: boolean,
+  lobby: boolean,
+  located: boolean,
+  resumingOwnAim: boolean,
+): boolean {
+  return !guideOpen && ((lobby && located) || resumingOwnAim);
+}

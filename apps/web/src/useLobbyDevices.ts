@@ -1,7 +1,12 @@
 /** Prepare the inputs a room uses before the player joins or starts a match. */
 import { useEffect, useRef, useState } from "react";
 import { insecureMotionMessage, motionAccess, readOrientation } from "./controls";
-import { mobileCameraDevice, needsLobbySetup, setupLabel } from "./lobbyDevicePolicy";
+import {
+  cameraSetupWindow,
+  mobileCameraDevice,
+  needsLobbySetup,
+  setupLabel,
+} from "./lobbyDevicePolicy";
 import type { useDeviceAim } from "./useDeviceAim";
 import { useDetectedOrigin } from "./useDetectedOrigin";
 import { useLobbyCamera } from "./useLobbyCamera";
@@ -10,6 +15,7 @@ interface Options {
   lobby: boolean;
   guideOpen: boolean;
   cameraAllowed: boolean;
+  resumeCamera: boolean;
   usesLocation: boolean;
   personalOrigin: string | undefined;
   chooseOrigin: (id: string) => void;
@@ -17,18 +23,17 @@ interface Options {
 }
 
 export function useLobbyDevices(options: Options) {
-  const { lobby, guideOpen, cameraAllowed, usesLocation, personalOrigin, chooseOrigin, aim } =
-    options;
+  const { lobby, guideOpen, usesLocation, personalOrigin, chooseOrigin, aim } = options;
   const mobile = mobileCameraDevice(navigator.userAgent, navigator.maxTouchPoints);
   const access = motionAccess();
   const phone = mobile && access === "ready";
   const active = lobby && !guideOpen;
-  const camera = useLobbyCamera(cameraAllowed && usesLocation && phone);
   const location = useDetectedOrigin(chooseOrigin);
+  const camera = useSetupCamera(options, phone, location.located);
   const needsPhone = phone && !aim.tracking;
   const needsLocation = locationNeeded(usesLocation, location.located, mobile, personalOrigin);
-  const actions = useRef({ aim, location, camera });
-  actions.current = { aim, location, camera };
+  const actions = useRef({ aim, location });
+  actions.current = { aim, location };
   const showMotionAction = useMotionSetup(
     active && needsPhone,
     requiresMotionGesture(phone),
@@ -36,15 +41,10 @@ export function useLobbyDevices(options: Options) {
     actions,
   );
   const locationFailed = active && needsLocation && location.failed;
-  usePermissionRequests(
-    active,
-    needsLocation,
-    cameraReady(usesLocation, location.located, aim.tracking),
-    actions,
-  );
+  useLocationRequest(active && needsLocation, actions);
   useLocationWarmup(active && usesLocation, personalOrigin);
   return {
-    camera: camera.camera,
+    camera,
     mobile,
     motionReady: !needsPhone,
     locationReady: location.located,
@@ -61,6 +61,14 @@ export function useLobbyDevices(options: Options) {
   };
 }
 
+function useSetupCamera(options: Options, phone: boolean, located: boolean) {
+  const { cameraAllowed, usesLocation, guideOpen, resumeCamera, lobby } = options;
+  return useLobbyCamera(
+    cameraAllowed && usesLocation && phone,
+    cameraSetupWindow(guideOpen, lobby, located, resumeCamera),
+  );
+}
+
 function requiresMotionGesture(phone: boolean): boolean {
   return phone && typeof Reflect.get(DeviceOrientationEvent, "requestPermission") === "function";
 }
@@ -72,10 +80,6 @@ function locationNeeded(
   origin: string | undefined,
 ) {
   return usesLocation && !located && (mobile || !origin);
-}
-
-function cameraReady(usesLocation: boolean, located: boolean, tracking: boolean) {
-  return usesLocation && located && tracking;
 }
 
 function locationMessage(
@@ -117,21 +121,13 @@ function motionMessage(
     : aim.status;
 }
 
-function usePermissionRequests(
-  active: boolean,
-  needsLocation: boolean,
-  cameraReady: boolean,
-  actions: React.RefObject<{
-    location: ReturnType<typeof useDetectedOrigin>;
-    camera: ReturnType<typeof useLobbyCamera>;
-  }>,
+function useLocationRequest(
+  needed: boolean,
+  actions: React.RefObject<{ location: ReturnType<typeof useDetectedOrigin> }>,
 ): void {
   useEffect(() => {
-    if (active && needsLocation) void actions.current.location.locate();
-  }, [active, needsLocation, actions]);
-  useEffect(() => {
-    if (active && cameraReady) void actions.current.camera.request();
-  }, [active, cameraReady, actions]);
+    if (needed) void actions.current.location.locate();
+  }, [needed, actions]);
 }
 
 function useLocationWarmup(active: boolean, personalOrigin: string | undefined): void {

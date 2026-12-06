@@ -169,7 +169,17 @@ function CameraFeed({ stream }: { stream: MediaStream | undefined }): React.JSX.
     const element = video.current;
     if (!element || !stream) return;
     element.srcObject = stream;
-    void element.play().catch(() => undefined);
+    const play = (): void => {
+      if (!document.hidden) void element.play().catch(() => undefined);
+    };
+    document.addEventListener("visibilitychange", play);
+    window.addEventListener("pageshow", play);
+    play();
+    return () => {
+      document.removeEventListener("visibilitychange", play);
+      window.removeEventListener("pageshow", play);
+      element.srcObject = null;
+    };
   }, [stream]);
   if (!stream) return null;
   return <video ref={video} className="camera-feed" muted playsInline autoPlay />;

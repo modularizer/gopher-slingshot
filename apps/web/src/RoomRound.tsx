@@ -39,7 +39,6 @@ export interface RoomRoundProps {
   onFire: (power: number) => void;
   onMotion: () => void;
   onMotionOff: () => void;
-  phoneManual: boolean;
   /** The round starts from this player's own position, so the camera may show behind it. */
   ownLocation: boolean;
   personalOrigin?: string | undefined;

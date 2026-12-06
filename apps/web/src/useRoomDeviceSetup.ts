@@ -4,6 +4,7 @@ import { defaultGame, gameOf, type Game } from "./games";
 import { usesDeviceOrigin } from "./lobbyDevicePolicy";
 import { useGuideIsOpen } from "./onboarding/GuideEntry";
 import type { RoomState } from "./room";
+import { ownsLocation } from "./roomEach";
 import type { RoomView } from "./roomView";
 import { useLobbyDevices } from "./useLobbyDevices";
 
@@ -27,6 +28,7 @@ export function useRoomDeviceSetup({ state, view, game, watchOnly, fresh, ...inp
     lobby,
     guideOpen,
     cameraAllowed: player && state?.phase !== "complete",
+    resumeCamera: canResumeCamera(state, view, inputs.personalOrigin),
     usesLocation,
   });
   const mayJoin = useRef<(known: RoomState | undefined) => boolean>(() => false);
@@ -43,6 +45,14 @@ export function useRoomDeviceSetup({ state, view, game, watchOnly, fresh, ...inp
     },
     mayJoin,
   };
+}
+
+function canResumeCamera(
+  state: RoomState | null,
+  view: RoomView | null,
+  personal?: string,
+): boolean {
+  return state?.phase === "aim" && ownsLocation(view?.origin?.id, personal);
 }
 
 function isUnrestrictedJoin(watchOnly: boolean, mobile: boolean, known: RoomState | undefined) {

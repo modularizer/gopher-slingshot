@@ -60,7 +60,6 @@ interface Props {
   personalOrigin?: string | undefined;
   onMotion: () => void;
   onMotionOff: () => void;
-  phoneManual: boolean;
   lobbyDevices: ReturnType<typeof useLobbyDevices>;
   onReveal: () => void;
   onNext: () => void;
@@ -115,16 +114,9 @@ function RoomMembers({
   );
 }
 
-function expectsPersonalCamera(props: Props): boolean {
-  return (
-    Boolean(props.lobbyDevices.camera.stream) &&
-    (props.motionTracking || (props.phoneManual && motionAccess() !== "none"))
-  );
-}
-
 export function RoomPanel(props: Props): React.JSX.Element {
   const { state, view } = props;
-  const personalCamera = expectsPersonalCamera(props);
+  const personalCamera = Boolean(props.lobbyDevices.camera.stream);
   useRoundAssetWarmup(state, view.me, props.personalOrigin, undefined, personalCamera);
 
   const playing = state.phase === "aim" || state.phase === "reveal";
@@ -194,7 +186,6 @@ export function RoomPanel(props: Props): React.JSX.Element {
               onFire={props.onFire}
               onMotion={props.onMotion}
               onMotionOff={props.onMotionOff}
-              phoneManual={props.phoneManual}
               onReveal={props.onReveal}
               onNextRound={props.onNext}
               onReviewReady={props.onReviewReady}
