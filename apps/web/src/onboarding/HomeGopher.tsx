@@ -1,6 +1,7 @@
 /** A tiny animated first paint, then a real playable Jerry on the room chooser. */
 import { useEffect, useRef, useState } from "react";
 import { backgroundAssetPolicy } from "../backgroundAssetPolicy";
+import { costumes } from "../gopher/costumes";
 import "./GuideWelcomeArt.css";
 import "./HomeGopher.css";
 
@@ -11,6 +12,8 @@ export function HomeGopher({ active = true }: { active?: boolean }): React.JSX.E
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [pokes, setPokes] = useState(0);
+  const [actor, setActor] = useState("classic");
+  const name = costumes.find(({ id }) => id === actor)?.name ?? "Jerry";
 
   useEffect(() => {
     setReady(false);
@@ -27,11 +30,12 @@ export function HomeGopher({ active = true }: { active?: boolean }): React.JSX.E
       dispose?.();
       dispose = undefined;
       setReady(false);
+      setActor("classic");
       if (!inView || motion.matches || backgroundAssetPolicy() !== "full") return;
       void import("./GuideWelcomeStage").then(
         ({ mountGuideWelcome }) => {
           if (ticket !== serial || !target || !button) return;
-          dispose = mountGuideWelcome(target, setReady, button);
+          dispose = mountGuideWelcome(target, setReady, button, setActor);
         },
         () => undefined,
       );
@@ -59,7 +63,7 @@ export function HomeGopher({ active = true }: { active?: boolean }): React.JSX.E
       ref={host}
       className="guide-welcome-art home-gopher"
       data-live={ready ? "true" : undefined}
-      aria-label="Play with Jerry"
+      aria-label={`Play with ${name}`}
       onClick={() => {
         setPokes((value) => value + 1);
       }}
@@ -68,7 +72,7 @@ export function HomeGopher({ active = true }: { active?: boolean }): React.JSX.E
       <canvas ref={canvas} className="guide-welcome-canvas" aria-hidden="true" />
       <span className="home-gopher-sheen" aria-hidden="true" />
       <span className="home-gopher-invite" aria-hidden="true">
-        <span>✦</span> Tap Jerry
+        <span>✦</span> Tap {name}
       </span>
       {pokes > 0 && (
         <span className="home-gopher-poke" key={pokes} aria-hidden="true">

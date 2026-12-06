@@ -21,6 +21,7 @@ import { visibleFrames } from "../gopher/visibleFrames";
 import { classicWelcomeWave } from "./GuideWelcomeWave";
 import { landingTongue, mountHomePlay } from "./HomeGopherMotion";
 import { mountHandheldMotion } from "./handheldMotion";
+import { mountHomeParade } from "./HomeGopherParade";
 
 const waveDurationMs = 2_000;
 const introHoldMs = 400;
@@ -125,6 +126,7 @@ export function mountGuideWelcome(
   canvas: HTMLCanvasElement,
   readiness: (ready: boolean) => void,
   playHost?: HTMLElement,
+  onHomeActor?: (costume: string) => void,
 ): () => void {
   const activeRenderer = rendererFor(canvas);
   if (!activeRenderer) return () => undefined;
@@ -134,25 +136,71 @@ export function mountGuideWelcome(
   let model: GopherModel | undefined;
   let wave: ReturnType<typeof playWave> | undefined;
   let began: number | undefined;
+  let finishedWave = false;
   let disposed = false;
   let unavailable = false;
   let lastPaint = 0;
+  let frameWidth = 0;
   const frames = visibleFrames(canvas, draw);
   const play = playHost ? mountHomePlay(playHost, frames.wake) : undefined;
   const handheld = playHost ? mountHandheldMotion(playHost, frames.wake) : undefined;
   const angle = homeCamera(camera, canvas);
+  const parade = playHost
+    ? mountHomeParade({
+        canvas,
+        scene: art.scene,
+        visible: () => frames.visible && !unavailable,
+        wake: frames.wake,
+        frameWidth: widen,
+        promote: (actor, costume) => {
+          tongue?.dispose();
+          model?.root.removeFromParent();
+          model?.dispose();
+          model = actor;
+          tongue = landingTongue(actor);
+          onHomeActor?.(costume);
+        },
+      })
+    : undefined;
   let tongue: ReturnType<typeof landingTongue>;
 
-  function resize(): void {
-    fitRenderBuffer(renderer, canvas);
+  function project(): void {
     const aspect = Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight);
-    const halfHeight = 0.545;
+    // Pull back briefly at contact so the shove remains readable in a narrow portrait.
+    const halfHeight = 0.545 + frameWidth * (aspect < 1.55 ? 0.12 : 0.055);
     camera.top = halfHeight;
     camera.bottom = -halfHeight;
     camera.left = -halfHeight * aspect;
     camera.right = halfHeight * aspect;
     camera.updateProjectionMatrix();
+  }
+
+  function widen(amount: number): void {
+    if (frameWidth === amount) return;
+    frameWidth = amount <= 0.0001 ? 0 : amount;
+    project();
+  }
+
+  function resize(): void {
+    fitRenderBuffer(renderer, canvas);
+    project();
     frames.wake();
+  }
+
+  function animate(actor: GopherModel, now: number, progress: number) {
+    if (!finishedWave) {
+      wave?.(progress);
+      finishedWave = progress >= 1;
+    }
+    const playing = play?.pose(actor, now, tongue) ?? false;
+    const moving = applyHandheld(now, actor);
+    const entering = parade?.frame(actor, now, playing || progress < 1);
+    return { moving, active: playing || entering };
+  }
+
+  function firstPaint(): void {
+    readiness(true);
+    parade?.ready();
   }
 
   function draw(now: number): number | undefined {
@@ -163,13 +211,11 @@ export function mountGuideWelcome(
     began ??= now;
     const elapsed = now - began - introHoldMs;
     const progress = Math.max(0, Math.min(1, elapsed / waveDurationMs));
-    wave(progress);
-    const playing = play?.pose(model, now, tongue);
-    const moving = applyHandheld(now, model);
+    const { active, moving } = animate(model, now, progress);
     renderer.render(art.scene, camera);
     canvas.dataset.welcomeWave = progress.toFixed(2);
-    if (first) readiness(true);
-    return nextWaveFrame(progress, elapsed, playing, moving);
+    if (first) firstPaint();
+    return nextWaveFrame(progress, elapsed, active, moving);
   }
 
   function applyHandheld(now: number, actor: GopherModel): boolean {
@@ -216,6 +262,7 @@ export function mountGuideWelcome(
     delete canvas.dataset.homeWobble;
     canvas.removeEventListener("webglcontextlost", fail);
     play?.dispose();
+    parade?.dispose();
     tongue?.dispose();
     model?.dispose();
     art.dispose();
