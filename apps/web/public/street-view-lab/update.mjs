@@ -27,17 +27,25 @@ function waitForActivation(worker) {
   });
 }
 
+async function readBuild(address) {
+  const response = await fetch(address, { cache: "no-store" });
+  if (!response.ok) throw new Error("The game page is unavailable.");
+  const html = new DOMParser().parseFromString(await response.text(), "text/html");
+  const revision = html.querySelector("meta[name=gopher-build-revision]")?.content ?? "";
+  if (!revisionPattern.test(revision)) throw new Error("The build could not be identified.");
+  return { revision, when: html.querySelector("#gopher-boot time")?.dateTime };
+}
+
 async function newestBuild() {
   if (!revisionPattern.test(displayed)) return;
-  // This page is never served from an old game worker's navigation cache.
-  const response = await fetch(new URL("./play-online.html", import.meta.url), {
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error("The latest game page is unavailable.");
-  const html = new DOMParser().parseFromString(await response.text(), "text/html");
-  const newest = html.querySelector("meta[name=gopher-build-revision]")?.content ?? "";
-  if (!revisionPattern.test(newest)) throw new Error("The latest build could not be identified.");
-  return { revision: newest, when: html.querySelector("#gopher-boot time")?.dateTime };
+  // The service worker excludes this path, so it identifies the published release.
+  return readBuild(new URL("./play-online.html", import.meta.url));
+}
+
+async function installedBuild() {
+  if (!revisionPattern.test(displayed) || !navigator.serviceWorker?.controller) return;
+  // This path is served through the active game worker, unlike the online recovery page.
+  return readBuild(new URL("../index.html", import.meta.url)).catch(() => undefined);
 }
 
 async function installUpdate() {
@@ -75,9 +83,11 @@ async function update() {
   status.textContent = "Checking for updates…";
   const visibleCheck = new Promise((resolve) => window.setTimeout(resolve, 450));
   try {
-    const [latest, installed] = await Promise.all([newestBuild(), installUpdate()]);
+    const [onlineCheck, installCheck] = await Promise.allSettled([newestBuild(), installUpdate()]);
+    const latest = onlineCheck.status === "fulfilled" ? onlineCheck.value : undefined;
+    const downloaded = installCheck.status === "fulfilled" && installCheck.value;
+    const installed = await installedBuild();
     await visibleCheck;
-    const newer = latest ? latest.revision !== displayed : installed;
     if (latestLabel && latest?.when && Number.isFinite(Date.parse(latest.when))) {
       const date = new Intl.DateTimeFormat(undefined, {
         dateStyle: "medium",
@@ -86,13 +96,25 @@ async function update() {
       latestLabel.textContent = "Latest build: " + date;
       latestLabel.hidden = false;
     }
-    if (newer)
+    const differentRelease = latest && latest.revision !== displayed;
+    const verified = differentRelease && installed?.revision === latest.revision;
+    if (verified || (!revisionPattern.test(displayed) && downloaded)) {
       status.textContent =
         "Yes. A newer build is ready. Reopen the installed game, or open it online below.";
-    else if (latest) status.textContent = "No. This is the latest build.";
-    else
+    } else if (differentRelease) {
+      status.textContent =
+        "Yes. A newer build is online, but it isn’t ready in this install yet. Try again shortly or open it online below.";
+    } else if (latest) {
+      status.textContent =
+        installed && installed.revision !== latest.revision
+          ? "No. This is the latest build online. The installed copy is different; try again shortly."
+          : "No. This is the latest build.";
+    } else if (onlineCheck.status === "rejected" || installCheck.status === "rejected") {
+      throw new Error("Update check did not complete.");
+    } else {
       status.textContent =
         "No new download was needed. If the installed game still looks old, reopen it or open the latest build online below.";
+    }
   } catch {
     await visibleCheck;
     status.textContent = "Couldn’t check for updates. Make sure you’re online and try again.";

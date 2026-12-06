@@ -1,4 +1,5 @@
 /** React entry point: room-first URLs, and Animation Studio. */
+import { tabStorage } from "./tabStorage";
 import "./diagnostics/diagnosticErrors";
 import { AudioUi } from "./audio/AudioUi";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -42,7 +43,7 @@ function identifyScreen(): Screen {
   const guess = route.screen === "invalid" ? guessRoom(initialURL, base) : undefined;
   const launch =
     route.screen === "room"
-      ? (takeLaunch(sessionStorage, route.code, Date.now()) ?? undefined)
+      ? (takeLaunch(tabStorage, route.code, Date.now()) ?? undefined)
       : undefined;
   const watchOnly =
     route.screen === "room" &&

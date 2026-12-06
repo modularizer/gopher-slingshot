@@ -308,6 +308,9 @@
   box-shadow: 0 6px 18px #0008;
 }
 .room-copy-status {
+  inset-inline-start: auto;
+  max-width: min(100%, 18rem);
+  pointer-events: none;
   font-size: 0.82rem;
   color: #c5efaa;
 }
@@ -379,11 +382,11 @@
   margin: 0;
   padding: 7px;
 }
-/* Code, copy-link, QR and Settings share one row on a phone; the rest live in Settings. */
+/* Keep the room code, direct copy, Share, QR and Settings on one phone row. */
 @media (max-width: 500px) {
   .room-invite {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(3, 44px);
+    grid-template-columns: minmax(0, 1fr) repeat(4, 44px);
     gap: 6px;
   }
   .room-invite h2 {
@@ -411,8 +414,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-family: ui-monospace, monospace;
-    font-size: 1.1rem;
-    letter-spacing: 0.08em;
+    font-size: 1rem;
+    letter-spacing: 0.04em;
+    padding-inline: 4px;
   }
   /* While the code is being edited it gets the whole row; the other buttons return after. */
   .room-invite:has(.room-code-form) > :not(h2) {

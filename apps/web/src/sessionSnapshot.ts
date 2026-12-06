@@ -1,4 +1,6 @@
 /** Small versioned browser-storage snapshots that let a reload resume a live game. */
+import type { TabStorage } from "./tabStorage";
+
 const NON_FINITE = "$nonFinite";
 
 function encode(value: unknown): string {
@@ -15,7 +17,7 @@ function decode(text: string): unknown {
   });
 }
 
-export function writeSnapshot(storage: Storage, key: string, value: unknown): void {
+export function writeSnapshot(storage: TabStorage, key: string, value: unknown): void {
   try {
     storage.setItem(key, encode({ at: Date.now(), value }));
   } catch {
@@ -23,7 +25,7 @@ export function writeSnapshot(storage: Storage, key: string, value: unknown): vo
   }
 }
 
-export function clearSnapshot(storage: Storage, key: string): void {
+export function clearSnapshot(storage: TabStorage, key: string): void {
   try {
     storage.removeItem(key);
   } catch {
@@ -32,7 +34,7 @@ export function clearSnapshot(storage: Storage, key: string): void {
 }
 
 export function readSnapshot<T>(
-  storage: Storage,
+  storage: TabStorage,
   key: string,
   maxAgeMs: number,
   accept: (value: unknown) => value is T,

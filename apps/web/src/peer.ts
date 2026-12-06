@@ -1,4 +1,5 @@
 /** RTChat WebRTC adapter; room messages are validated by `roomEventWire`. */
+import { tabStorage } from "./tabStorage";
 import { decodeRoomMessage, encodeRoomMessage, type RoomMessage } from "./roomEventWire";
 import { validRoomCode } from "./roomRouting";
 import { roomTopic } from "./roomTopic";
@@ -37,11 +38,11 @@ export function newCode(): string {
 }
 export function localPeerId(): string {
   const key = "gopher-peer-id-v1";
-  const saved = sessionStorage.getItem(key);
+  const saved = tabStorage.getItem(key);
   if (saved && /^[a-z0-9]{12}$/.test(saved)) return saved;
   const bytes = crypto.getRandomValues(new Uint8Array(6));
   const id = Array.from(bytes, (n) => n.toString(16).padStart(2, "0")).join("");
-  sessionStorage.setItem(key, id);
+  tabStorage.setItem(key, id);
   return id;
 }
 export function senderMatches(sender: string, id: string): boolean {

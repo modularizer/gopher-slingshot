@@ -14,6 +14,7 @@ import { SettingsExtras } from "./settingsExtras";
 type CopyKind = "code" | "link";
 type CopyFeedback = { kind: CopyKind; success: boolean; text: string };
 const icons = {
+  link: "M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2m2 6a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2",
   code: "M8 8h12v12H8zM16 4H4v12",
   check: "m5 12 4 4L19 6",
   globe:
@@ -165,6 +166,15 @@ function SharedInvite(props: InviteProps): React.JSX.Element {
         />
       </h2>
       <RoomPrivacyLink code={code} slot={extras} />
+      <button
+        type="button"
+        className="secondary room-invite-link"
+        aria-label="Copy room link"
+        title="Copy room link"
+        onClick={() => void copy("link")}
+      >
+        <CopyIcon kind={copied("link") ? "check" : "link"} />
+      </button>
       <RoomInviteShare
         url={inviteUrl(code, game)}
         copied={copied("link")}

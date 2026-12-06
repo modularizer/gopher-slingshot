@@ -428,6 +428,28 @@ record("Preset on iOS: motion permission denied", async (browser) => {
     await ctx.close();
   }
 });
+record("Direct invite with session storage refused", async (browser) => {
+  const { ctx, page } = await context(browser);
+  try {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "sessionStorage", {
+        configurable: true,
+        get() {
+          throw new DOMException("Blocked for this test", "SecurityError");
+        },
+      });
+    });
+    await page.goto(url(preset));
+    await skipGuide(page);
+    await shown(start(page), 14000);
+    await start(page).click();
+    await shown(page.locator(".aim-scene"));
+    return "entered a room and played without access to tab storage";
+  } finally {
+    await ctx.close();
+  }
+});
+
 const configs = { chromium, firefox, webkit };
 for (const name of (process.env.ENGINES ?? "chromium,firefox,webkit").split(",")) {
   let browser;

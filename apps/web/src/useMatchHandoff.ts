@@ -1,4 +1,5 @@
 /** Moves a public lobby's players into the private match room that was announced. */
+import { tabStorage } from "./tabStorage";
 import { useEffect, useRef } from "react";
 import { storeLaunch } from "./matchLaunch";
 import { gameOf } from "./games";
@@ -29,7 +30,7 @@ export function useMatchHandoff(state: RoomState | null, id: string, onStranded:
       };
     }
     storeLaunch(
-      sessionStorage,
+      tabStorage,
       { code: handoff.code, host: false, expected: handoff.players.length, min },
       Date.now(),
     );

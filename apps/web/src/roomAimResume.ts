@@ -1,4 +1,5 @@
 /** Remember a player's unsent aim for the current room round across reloads. */
+import { tabStorage } from "./tabStorage";
 import { useEffect, useState } from "react";
 import { isRecord, readSnapshot, writeSnapshot } from "./sessionSnapshot";
 
@@ -41,7 +42,7 @@ const fresh: RoomAimResume = {
 /** The saved aim for this room, or neutral defaults that match no round. */
 export function useRoomAimResume(code: string, id: string): RoomAimResume {
   const [saved] = useState(
-    () => readSnapshot(sessionStorage, keyFor(code, id), maxAgeMs, validAim) ?? fresh,
+    () => readSnapshot(tabStorage, keyFor(code, id), maxAgeMs, validAim) ?? fresh,
   );
   return saved;
 }
@@ -56,7 +57,7 @@ export function useSaveRoomAim(
   const { launcherId, heading, elevation, power, locked, personalOrigin } = aim;
   useEffect(() => {
     if (round === undefined) return;
-    writeSnapshot(sessionStorage, keyFor(code, id), {
+    writeSnapshot(tabStorage, keyFor(code, id), {
       round,
       launcherId,
       heading,
