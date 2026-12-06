@@ -30,3 +30,7 @@ validated totals are stored locally in that monitoring browser. An offline or cl
 collector misses reports, and exited pages can't reliably send a final event.
 Totals can help spot where to investigate but cannot count unique players, prove
 that a person quit, or offer complete history. Public packets are unverified.
+
+To keep collecting without an open browser window, run the optional
+[Docker collector](../scripts/telemetry-collector/README.md). It uses the same
+receiver and saves aggregate totals and hourly counts to a local SQLite volume.

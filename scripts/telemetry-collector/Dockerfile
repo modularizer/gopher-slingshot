@@ -1,0 +1,17 @@
+FROM node:24-bookworm-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends chromium sqlite3 util-linux \
+    && rm -rf /var/lib/apt/lists/* \
+    && install -d -o node -g node /data
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts
+COPY collect.mjs store.mjs ./
+
+ENV CHROMIUM_BIN=/usr/bin/chromium \
+    COLLECTOR_DB=/data/telemetry.sqlite
+VOLUME ["/data"]
+USER node
+CMD ["flock", "--no-fork", "--nonblock", "/data/.collector.lock", "node", "collect.mjs"]

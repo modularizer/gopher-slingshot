@@ -1,6 +1,7 @@
 /** One-shot, user-requested geolocation; a device fix is not a guarantee of precision. */
 import { coordinateOrigin } from "./launchOrigins";
 import type { Place } from "./locations";
+import { rememberGuideHemisphere } from "./onboarding/guideHemisphere";
 
 interface MeasuredOrigin {
   place: Place;
@@ -79,6 +80,7 @@ export function readDeviceOrigin({
         return;
       }
       lastFix = fix;
+      rememberGuideHemisphere(fix.place.point.latitudeDeg);
       resolve(fix);
     };
     const failure: PositionErrorCallback = (error) => {

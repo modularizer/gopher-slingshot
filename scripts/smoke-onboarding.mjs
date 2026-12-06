@@ -240,7 +240,7 @@ for (const [name, w, h] of [
     }
   });
 }
-record("Four skimmable guide steps at 320px", async (browser) => {
+record("Five skimmable guide steps at 320px", async (browser) => {
   const { ctx, page } = await context(browser, {}, viewport(320, 568));
   try {
     await page.goto(url());
@@ -248,7 +248,8 @@ record("Four skimmable guide steps at 320px", async (browser) => {
     await shown(modal);
     for (const [index, title] of [
       "Meet Jerry",
-      "Tokyo is south. Aim NW.",
+      "East and west loop",
+      "Tokyo is south. Aim northwest.",
       "Aim your shot",
       "Pull. Lock. Launch.",
     ].entries()) {
@@ -258,12 +259,12 @@ record("Four skimmable guide steps at 320px", async (browser) => {
       assert(
         await bullets.evaluate((element) => parseFloat(getComputedStyle(element).fontSize) >= 16.9),
       );
-      if (index === 1) {
+      if (index === 2) {
         const compare = modal.getByRole("button", { name: "Compare due west" });
         await compare.click();
         assert.equal(await compare.getAttribute("aria-pressed"), "true");
       }
-      if (index >= 2) {
+      if (index >= 3) {
         await page.waitForFunction(() => {
           const images = Array.from(
             document.querySelectorAll(".guide-dialog[open] .guide-play-photo img"),
@@ -286,31 +287,28 @@ record("Four skimmable guide steps at 320px", async (browser) => {
   }
 });
 
-record("Guide video plays on demand and returns to illustrated steps", async (browser) => {
+record("Guide mirrors the polar lesson for a known Southern Hemisphere", async (browser) => {
   const { ctx, page } = await context(browser, {}, viewport(320, 568));
   try {
-    let requests = 0;
-    page.on("request", (request) => {
-      if (request.url().endsWith("/guide-tour.mp4")) requests++;
-    });
+    await ctx.addInitScript(() => sessionStorage.setItem("gopher-guide-hemisphere-v1", "south"));
     await page.goto(url());
     const modal = guide(page);
-    const watch = modal.getByRole("button", { name: "Watch video", exact: true });
-    await shown(watch);
-    assert.equal(requests, 0, "The regular guide fetched the optional video");
-    await watch.click();
-    const video = modal.locator("video");
-    await shown(video);
-    await video.evaluate(async (element) => {
-      element.muted = true;
-      await element.play();
-    });
-    const size = await video.evaluate((element) => [element.videoWidth, element.duration]);
-    assert(size[0] > 0 && size[1] > 40 && requests > 0);
-    await modal.getByRole("button", { name: "Back to steps", exact: true }).click();
-    await shown(modal.getByRole("heading", { name: "Meet Jerry", exact: true }));
-    assert.equal(await video.count(), 0);
-    return "no default video download; actual MP4 plays and can return to the guide";
+    const next = modal.getByRole("button", { name: "Next", exact: true });
+    await next.click();
+    const south = modal.getByRole("button", { name: "Southern Hemisphere", exact: true });
+    assert.equal(await south.getAttribute("aria-pressed"), "true");
+    await shown(modal.getByRole("img", { name: /penguin.*South Pole/ }));
+    await modal.getByRole("button", { name: "Northern Hemisphere", exact: true }).click();
+    await shown(modal.getByRole("img", { name: /polar bear.*North Pole/ }));
+    await south.click();
+    await next.click();
+    await shown(modal.getByRole("heading", { name: "Sydney is north. Aim southeast." }));
+    assert.equal(await modal.getByText(/Cape Town → Sydney/).count(), 1);
+    await modal.getByRole("button", { name: "Compare due east" }).click();
+    await shown(modal.getByText("Due east misses", { exact: true }));
+    assert.equal((await read(page)).geo, 0);
+    if (screenshotDir) await page.screenshot({ path: pathJoin(screenshotDir, "guide-south.png") });
+    return "reads the coarse saved side, mirrors the illustrations, and never requests GPS";
   } finally {
     await ctx.close();
   }

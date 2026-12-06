@@ -1,49 +1,17 @@
-/** Four short lessons with the counterintuitive geography up front. */
+/** Picture-led lessons with the unexpected geography up front. */
 import { useEffect, useId, useRef, useState } from "react";
-import { GuideVideo } from "./GuideVideo";
 import { GuidePlayPhotos } from "./GuidePlayPhotos";
 import { GuideWelcomeArt } from "./GuideWelcomeArt";
-import { RouteGlobeArt } from "./RouteGlobeArt";
-import { tokyoHeading } from "./guideBearing";
+import { GlobeLesson, PoleLesson } from "./GeographyLessons";
+import { guideHemisphere, type Hemisphere } from "./guideHemisphere";
 
 const lessons = [
   { title: "Meet Jerry", kind: "welcome" },
-  { title: "Tokyo is south. Aim NW.", kind: "globe" },
+  { title: "East and west loop", kind: "poles" },
+  { title: "Tokyo is south. Aim northwest.", kind: "globe" },
   { title: "Aim your shot", kind: "aim" },
   { title: "Pull. Lock. Launch.", kind: "launch" },
 ] as const;
-
-function GlobeLesson(): React.JSX.Element {
-  const [compare, setCompare] = useState(false);
-  return (
-    <>
-      <figure className="guide-art">
-        <RouteGlobeArt compare={compare} />
-      </figure>
-      <button
-        className="secondary guide-compare"
-        type="button"
-        aria-pressed={compare}
-        onClick={() => {
-          setCompare(!compare);
-        }}
-      >
-        Compare due west
-      </button>
-      <span className="guide-sr-only" aria-live="polite">
-        {compare ? "The due-west shot misses Tokyo to the south." : ""}
-      </span>
-      <ul className="guide-copy">
-        <li>
-          SF → Tokyo: <strong>{tokyoHeading}° NW</strong>
-        </li>
-        <li>
-          Long east/west shots: <strong>aim toward the nearer pole</strong>
-        </li>
-      </ul>
-    </>
-  );
-}
 
 const quickTips = {
   welcome: [
@@ -88,6 +56,31 @@ function LessonCopy({ kind }: { kind: keyof typeof quickTips }): React.JSX.Eleme
   );
 }
 
+function LessonBody({
+  kind,
+  hemisphere,
+  choose,
+}: {
+  kind: (typeof lessons)[number]["kind"];
+  hemisphere: Hemisphere;
+  choose: (hemisphere: Hemisphere) => void;
+}): React.JSX.Element {
+  if (kind === "poles") return <PoleLesson hemisphere={hemisphere} choose={choose} />;
+  if (kind === "globe") return <GlobeLesson hemisphere={hemisphere} />;
+  return (
+    <>
+      {kind === "welcome" ? (
+        <figure className="guide-art">
+          <GuideWelcomeArt />
+        </figure>
+      ) : (
+        <GuidePlayPhotos kind={kind} />
+      )}
+      <LessonCopy kind={kind} />
+    </>
+  );
+}
+
 export default function GuideSteps({
   onDone,
   doneLabel,
@@ -96,68 +89,35 @@ export default function GuideSteps({
   doneLabel: string;
 }): React.JSX.Element {
   const [step, setStep] = useState(0);
-  const [video, setVideo] = useState(false);
+  const [hemisphere, setHemisphere] = useState(guideHemisphere);
   const heading = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
   const lesson = lessons[step] ?? lessons[0];
   const last = step === lessons.length - 1;
+  const title =
+    lesson.kind === "globe" && hemisphere === "south"
+      ? "Sydney is north. Aim southeast."
+      : lesson.title;
   const navigating = useRef(false);
   useEffect(() => {
-    if (navigating.current && !video) heading.current?.focus();
-  }, [step, video]);
+    if (navigating.current) heading.current?.focus();
+  }, [step]);
 
   function go(next: number): void {
     navigating.current = true;
     setStep(next);
   }
 
-  if (video) {
-    return (
-      <GuideVideo
-        doneLabel={doneLabel}
-        onDone={onDone}
-        onBack={() => {
-          setVideo(false);
-        }}
-      />
-    );
-  }
-
   return (
-    <section className="guide-lesson" aria-labelledby={headingId}>
+    <section className="guide-lesson" data-kind={lesson.kind} aria-labelledby={headingId}>
       <p className="guide-progress">
         Step {step + 1} of {lessons.length}
       </p>
       <h2 id={headingId} ref={heading} tabIndex={-1}>
-        {lesson.title}
+        {title}
       </h2>
-      {lesson.kind === "globe" ? (
-        <GlobeLesson />
-      ) : (
-        <>
-          {lesson.kind === "welcome" ? (
-            <figure className="guide-art">
-              <GuideWelcomeArt />
-            </figure>
-          ) : (
-            <GuidePlayPhotos kind={lesson.kind} />
-          )}
-          <LessonCopy kind={lesson.kind} />
-        </>
-      )}
+      <LessonBody kind={lesson.kind} hemisphere={hemisphere} choose={setHemisphere} />
       <div className="guide-actions">
-        {step === 0 && (
-          <button
-            className="secondary guide-watch-button"
-            type="button"
-            onClick={() => {
-              navigating.current = true;
-              setVideo(true);
-            }}
-          >
-            Watch video
-          </button>
-        )}
         {step > 0 && (
           <button
             className="secondary"

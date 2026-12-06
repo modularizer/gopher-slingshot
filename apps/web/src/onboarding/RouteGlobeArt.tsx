@@ -1,18 +1,18 @@
 /**
- * Pacific orthographic globe showing why the heading to Tokyo is northwest of San Francisco.
- * Relief bitmap: the bundled public-domain NOAA ETOPO1 grid, projected from 30° N, 175° E.
+ * Orthographic globe with a real Northern or Southern Hemisphere route.
+ * Relief bitmap: the bundled public-domain NOAA ETOPO1 grid, projected over the Pacific or Indian Ocean.
  */
 import { useId } from "react";
 import type { JSX } from "react";
-import { sanFrancisco, tokyo, tokyoHeading } from "./guideBearing";
-import textureUrl from "./RouteGlobeTexture.webp";
+import { capeTown, sanFrancisco, sydney, tokyo } from "./guideBearing";
+import type { Hemisphere } from "./guideHemisphere";
+import northTexture from "./RouteGlobeTexture.webp";
+import southTexture from "./RouteGlobeSouth.webp";
 
 type Vector = readonly [x: number, y: number, z: number];
 type Projection = { x: number; y: number; depth: number };
 
 const rad = Math.PI / 180;
-const viewLatitude = 30 * rad;
-const viewLongitude = 175 * rad;
 const viewX = 240;
 const viewY = 126;
 const radius = 115;
@@ -20,20 +20,6 @@ const routeColor = "#a5fbd4";
 const aimColor = "#ffbd82";
 const textColor = "#fff0db";
 const comparisonColor = "#b8cbdb";
-
-function sphere(latitude: number, longitude: number): Vector {
-  const phi = latitude * rad;
-  const lambda = longitude * rad - viewLongitude;
-  return [Math.cos(phi) * Math.sin(lambda), Math.sin(phi), Math.cos(phi) * Math.cos(lambda)];
-}
-
-function project([x, y, z]: Vector): Projection {
-  return {
-    x: viewX + radius * x,
-    y: viewY - radius * (y * Math.cos(viewLatitude) - z * Math.sin(viewLatitude)),
-    depth: y * Math.sin(viewLatitude) + z * Math.cos(viewLatitude),
-  };
-}
 
 function vectorCombination(a: Vector, b: Vector, scaleA: number, scaleB: number): Vector {
   return [
@@ -53,41 +39,99 @@ function path(projectAt: (t: number) => Projection, steps = 80): string {
   }).join(" ");
 }
 
-const origin = sphere(sanFrancisco.latitudeDeg, sanFrancisco.longitudeDeg);
-const destination = sphere(tokyo.latitudeDeg, tokyo.longitudeDeg);
-const west: Vector = [
-  -Math.cos(sanFrancisco.longitudeDeg * rad - viewLongitude),
-  0,
-  Math.sin(sanFrancisco.longitudeDeg * rad - viewLongitude),
-];
-const angularDistance = Math.acos(
-  origin[0] * destination[0] + origin[1] * destination[1] + origin[2] * destination[2],
-);
-const distanceSine = Math.sin(angularDistance);
-const greatCircle = (t: number): Projection =>
-  project(
-    vectorCombination(
-      origin,
-      destination,
-      Math.sin((1 - t) * angularDistance) / distanceSine,
-      Math.sin(t * angularDistance) / distanceSine,
-    ),
+function routeGeometry(hemisphere: Hemisphere) {
+  const south = hemisphere === "south";
+  const from = south ? capeTown : sanFrancisco;
+  const to = south ? sydney : tokyo;
+  const tilt = (south ? -38 : 30) * rad;
+  const center = (south ? 85 : 175) * rad;
+  function sphere(latitude: number, longitude: number): Vector {
+    const phi = latitude * rad;
+    const lambda = longitude * rad - center;
+    return [Math.cos(phi) * Math.sin(lambda), Math.sin(phi), Math.cos(phi) * Math.cos(lambda)];
+  }
+  function project([x, y, z]: Vector): Projection {
+    return {
+      x: viewX + radius * x,
+      y: viewY - radius * (y * Math.cos(tilt) - z * Math.sin(tilt)),
+      depth: y * Math.sin(tilt) + z * Math.cos(tilt),
+    };
+  }
+  const origin = sphere(from.latitudeDeg, from.longitudeDeg);
+  const destination = sphere(to.latitudeDeg, to.longitudeDeg);
+  const eastSign = south ? 1 : -1;
+  const due: Vector = [
+    eastSign * Math.cos(from.longitudeDeg * rad - center),
+    0,
+    -eastSign * Math.sin(from.longitudeDeg * rad - center),
+  ];
+  const angularDistance = Math.acos(
+    origin[0] * destination[0] + origin[1] * destination[1] + origin[2] * destination[2],
   );
-const westCircle = (t: number): Projection =>
-  project(
-    vectorCombination(origin, west, Math.cos(t * angularDistance), Math.sin(t * angularDistance)),
-  );
-const route = path(greatCircle);
-const comparison = path(westCircle);
-const miss = westCircle(1);
-const start = project(origin);
-const end = project(destination);
-const grid = [
-  ...[-60, -30, 0, 30, 60].map((lat) => path((t) => project(sphere(lat, -180 + t * 360)), 180)),
-  ...Array.from({ length: 12 }, (_, i) => path((t) => project(sphere(-90 + t * 180, i * 30)))),
-];
-const tangentPoint = greatCircle(0.015);
-const arrowAngle = Math.atan2(tangentPoint.y - start.y, tangentPoint.x - start.x) / rad;
+  const distanceSine = Math.sin(angularDistance);
+  const greatCircle = (t: number): Projection =>
+    project(
+      vectorCombination(
+        origin,
+        destination,
+        Math.sin((1 - t) * angularDistance) / distanceSine,
+        Math.sin(t * angularDistance) / distanceSine,
+      ),
+    );
+  const straightInWrongDirection = (t: number): Projection =>
+    project(
+      vectorCombination(origin, due, Math.cos(t * angularDistance), Math.sin(t * angularDistance)),
+    );
+  const start = project(origin);
+  const tangentPoint = greatCircle(0.015);
+  return {
+    start,
+    end: project(destination),
+    route: path(greatCircle),
+    comparison: path(straightInWrongDirection),
+    miss: straightInWrongDirection(1),
+    arrowAngle: Math.atan2(tangentPoint.y - start.y, tangentPoint.x - start.x) / rad,
+    grid: [
+      ...[-60, -30, 0, 30, 60].map((lat) => path((t) => project(sphere(lat, -180 + t * 360)), 180)),
+      ...Array.from({ length: 12 }, (_, i) => path((t) => project(sphere(-90 + t * 180, i * 30)))),
+    ],
+  };
+}
+
+const routeCharts = {
+  north: {
+    geometry: routeGeometry("north"),
+    texture: northTexture,
+    sea: "PACIFIC OCEAN",
+    leftLabel: "Tokyo",
+    rightLabel: "San Francisco",
+    aim: "Start northwest",
+    aimX: 303,
+    aimY: 51,
+    wrong: "Due west misses",
+    wrongLine: "157 180",
+    wrongOffset: -7,
+    wrongX: 155,
+    wrongY: 193,
+    wrongAnchor: "end",
+  },
+  south: {
+    geometry: routeGeometry("south"),
+    texture: southTexture,
+    sea: "INDIAN OCEAN",
+    leftLabel: "Cape Town",
+    rightLabel: "Sydney",
+    aim: "Start southeast",
+    aimX: 134,
+    aimY: 218,
+    wrong: "Due east misses",
+    wrongLine: "323 95",
+    wrongOffset: 7,
+    wrongX: 325,
+    wrongY: 88,
+    wrongAnchor: "start",
+  },
+} as const;
 const diagramText = {
   paintOrder: "stroke",
   stroke: "#102127",
@@ -95,8 +139,19 @@ const diagramText = {
   strokeLinejoin: "round",
 } as const;
 
-export function RouteGlobeArt({ compare }: { compare: boolean }): JSX.Element {
+export function RouteGlobeArt({
+  compare,
+  hemisphere,
+}: {
+  compare: boolean;
+  hemisphere: Hemisphere;
+}): JSX.Element {
   const haloId = useId();
+  const south = hemisphere === "south";
+  const chart = routeCharts[hemisphere];
+  const { route, start, end, comparison, miss, arrowAngle, grid } = chart.geometry;
+  const left = south ? start : end;
+  const right = south ? end : start;
   return (
     <svg
       aria-hidden="true"
@@ -124,7 +179,7 @@ export function RouteGlobeArt({ compare }: { compare: boolean }): JSX.Element {
       />
       <circle cx={viewX} cy={viewY} r={radius} fill="#21515c" />
       <image
-        href={textureUrl}
+        href={chart.texture}
         x={viewX - radius}
         y={viewY - radius}
         width={radius * 2}
@@ -137,7 +192,7 @@ export function RouteGlobeArt({ compare }: { compare: boolean }): JSX.Element {
       </g>
       <g fill="#d5edef" textAnchor="middle" fontWeight="650" letterSpacing="2" fontSize="10">
         <text x="257" y="182" opacity="0.85" {...diagramText}>
-          PACIFIC OCEAN
+          {chart.sea}
         </text>
       </g>
       {compare && (
@@ -160,21 +215,21 @@ export function RouteGlobeArt({ compare }: { compare: boolean }): JSX.Element {
             strokeLinecap="round"
           />
           <path
-            d={`M 157 180 L ${(miss.x - 7).toFixed(1)} ${(miss.y + 4).toFixed(1)}`}
+            d={`M ${chart.wrongLine} L ${(miss.x + chart.wrongOffset).toFixed(1)} ${(miss.y + 4).toFixed(1)}`}
             fill="none"
             stroke={comparisonColor}
             strokeOpacity="0.7"
           />
           <text
-            x="155"
-            y="193"
-            textAnchor="end"
+            x={chart.wrongX}
+            y={chart.wrongY}
+            textAnchor={chart.wrongAnchor}
             fill={comparisonColor}
             fontSize="17"
             fontWeight="700"
             {...diagramText}
           >
-            Due west misses
+            {chart.wrong}
           </text>
         </g>
       )}
@@ -212,28 +267,28 @@ export function RouteGlobeArt({ compare }: { compare: boolean }): JSX.Element {
       />
       <g fill="none" stroke={textColor} strokeOpacity="0.65">
         <path
-          d={`M 94 113 H ${(end.x - 24).toFixed(1)} L ${(end.x - 8).toFixed(1)} ${end.y.toFixed(1)}`}
+          d={`M 94 113 H ${(left.x - 24).toFixed(1)} L ${(left.x - 8).toFixed(1)} ${left.y.toFixed(1)}`}
         />
-        <path d={`M ${(start.x + 7).toFixed(1)} ${(start.y + 3).toFixed(1)} L 352 111 H 456`} />
+        <path d={`M ${(right.x + 7).toFixed(1)} ${(right.y + 3).toFixed(1)} L 352 111 H 456`} />
       </g>
       <g fill={textColor} fontSize="19" fontWeight="750" {...diagramText}>
         <text x="22" y="119">
-          Tokyo
+          {chart.leftLabel}
         </text>
         <text x="457" y="104" textAnchor="end">
-          San Francisco
+          {chart.rightLabel}
         </text>
       </g>
       <text
-        x="303"
-        y="51"
+        x={chart.aimX}
+        y={chart.aimY}
         textAnchor="middle"
         fontSize="17"
         fontWeight="800"
         fill={aimColor}
         {...diagramText}
       >
-        Aim {tokyoHeading}° NW
+        {chart.aim}
       </text>
       <g fill={textColor} textAnchor="middle" fontWeight="750" fontSize="14">
         <text x="427" y="30">

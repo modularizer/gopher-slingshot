@@ -218,17 +218,36 @@ button.guide-skip {
   line-height: 1.15;
 }
 
-.guide-actions .guide-watch-button {
-  margin-inline-end: auto;
+.guide-hemispheres {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin-bottom: 0.6rem;
 }
 
-.guide-walkthrough {
-  display: block;
-  width: auto;
-  height: min(58dvh, 460px);
-  max-width: 100%;
-  margin: 0 auto 0.7rem;
-  aspect-ratio: 1 / 2;
-  border-radius: 0.65rem;
-  background: #0f2822;
+.guide-hemispheres button {
+  min-height: 44px;
+  padding: 0.15rem 0.3rem;
+  font-size: 0.76rem;
+}
+
+.guide-hemispheres button[aria-pressed="true"] {
+  border-color: var(--guide-mint);
+  background: #b4dfa8;
+  color: #142e2c;
+}
+
+@media (max-height: 610px) {
+  .guide-lesson[data-kind="globe"] .guide-art svg {
+    max-height: 126px;
+  }
+
+  .guide-lesson[data-kind="globe"] .guide-copy {
+    gap: 0.25rem;
+    margin-block: 0.55rem 0.5rem;
+  }
+
+  .guide-dialog:has(.guide-lesson[data-kind="globe"]) .settings-build-date {
+    display: none;
+  }
 }
