@@ -8,6 +8,7 @@ import {
   setupLabel,
 } from "./lobbyDevicePolicy";
 import type { useDeviceAim } from "./useDeviceAim";
+import { useLobbyLocationRequest } from "./useAppleLocationPermission";
 import { useDetectedOrigin } from "./useDetectedOrigin";
 import { useLobbyCamera } from "./useLobbyCamera";
 
@@ -24,7 +25,9 @@ interface Options {
 
 export function useLobbyDevices(options: Options) {
   const { lobby, guideOpen, usesLocation, personalOrigin, chooseOrigin, aim } = options;
-  const mobile = mobileCameraDevice(navigator.userAgent, navigator.maxTouchPoints);
+  const ua = navigator.userAgent;
+  const mobile = mobileCameraDevice(ua, navigator.maxTouchPoints);
+  const apple = appleLocationTap(mobile, ua);
   const access = motionAccess();
   const phone = mobile && access === "ready";
   const active = lobby && !guideOpen;
@@ -36,7 +39,7 @@ export function useLobbyDevices(options: Options) {
   const actions = useRef({ aim, location });
   actions.current = { aim, location };
   const motionAction = useMotionSetup(active && needsPhone, gesture, aim.enabled, actions);
-  useLocationRequest(active && needsLocation, actions);
+  const permissionBlocked = useLobbyLocationRequest(active && needsLocation, apple, actions);
   useLocationWarmup(active && usesLocation, personalOrigin);
   return {
     camera,
@@ -50,6 +53,8 @@ export function useLobbyDevices(options: Options) {
       needsLocation,
       needsPhone,
       motionAction,
+      apple,
+      permissionBlocked,
       aim,
       access,
       location,
@@ -63,6 +68,8 @@ function setupPrompts({
   needsLocation,
   needsPhone,
   motionAction,
+  apple,
+  permissionBlocked,
   aim,
   access,
   location,
@@ -72,40 +79,56 @@ function setupPrompts({
   needsLocation: boolean;
   needsPhone: boolean;
   motionAction: boolean;
+  apple: boolean;
+  permissionBlocked: boolean;
   aim: Options["aim"];
   access: ReturnType<typeof motionAccess>;
   location: ReturnType<typeof useDetectedOrigin>;
 }) {
   // A location retry and Apple's motion request must never share one gesture.
   const showMotionAction = motionAction && !needsLocation;
-  const locationFailed = active && needsLocation && location.failed;
+  const locationRequired = active && needsLocation;
+  const locationFailed = locationRequired && location.failed;
+  const locationAction = locationButton(locationRequired, apple, mobile, location);
   return {
-    label:
-      mobile && locationFailed
-        ? "Try location again"
-        : setupLabel(showMotionAction, locationFailed),
+    label: locationAction ?? setupLabel(showMotionAction, false),
     locationFailed,
-    status: locationMessage(active, needsLocation, mobile, locationFailed, location.status),
+    status: locationMessage(locationRequired, mobile, location, permissionBlocked),
     motionStatus: motionMessage(active && !needsLocation, {
       aim,
       access,
       needsPhone,
       showMotionAction,
     }),
-    prepare: setupAction(active, locationFailed, showMotionAction, location, aim),
+    prepare: setupAction(active, Boolean(locationAction), showMotionAction, location, aim),
   };
+}
+
+function appleLocationTap(mobile: boolean, ua: string): boolean {
+  return mobile && /iPhone|iPad|iPod|Macintosh/i.test(ua);
+}
+
+function locationButton(
+  needed: boolean,
+  apple: boolean,
+  mobile: boolean,
+  location: ReturnType<typeof useDetectedOrigin>,
+): string | undefined {
+  if (!needed || location.locating) return;
+  if (location.failed) return mobile ? "Try location again" : "Use my location";
+  return apple ? "Allow location" : undefined;
 }
 
 function setupAction(
   active: boolean,
-  locationFailed: boolean,
+  locationAction: boolean,
   showMotionAction: boolean,
   location: ReturnType<typeof useDetectedOrigin>,
   aim: Options["aim"],
 ): () => void {
   return () => {
     if (!active) return;
-    if (locationFailed) void location.locate();
+    if (locationAction) void location.locate();
     else if (showMotionAction) void aim.enable();
   };
 }
@@ -133,14 +156,17 @@ function locationNeeded(
 }
 
 function locationMessage(
-  active: boolean,
   needed: boolean,
   mobile: boolean,
-  failed: boolean,
-  status: string,
+  location: ReturnType<typeof useDetectedOrigin>,
+  permissionBlocked: boolean,
 ): string {
-  if (!active || !needed) return "";
-  return mobile && failed ? locationRetryMessage(status) : status;
+  if (!needed) return "";
+  if (location.locating) return location.status;
+  if (permissionBlocked)
+    return "Location is blocked. In Safari, open this site’s Website Settings and set Location to Allow, then try again.";
+  if (mobile && location.failed) return locationRetryMessage(location.status);
+  return location.status;
 }
 
 function locationRetryMessage(status: string): string {
@@ -173,15 +199,6 @@ function motionMessage(
   return showMotionAction
     ? "No motion reading yet. Move your phone, or check that motion access is allowed."
     : aim.status;
-}
-
-function useLocationRequest(
-  needed: boolean,
-  actions: React.RefObject<{ location: ReturnType<typeof useDetectedOrigin> }>,
-): void {
-  useEffect(() => {
-    if (needed) void actions.current.location.locate();
-  }, [needed, actions]);
 }
 
 function useLocationWarmup(active: boolean, personalOrigin: string | undefined): void {

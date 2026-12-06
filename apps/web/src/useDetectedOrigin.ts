@@ -4,12 +4,14 @@ import { readDeviceOrigin } from "./deviceOrigin";
 
 export function useDetectedOrigin(choose: (originId: string) => void) {
   const pending = useRef(false);
+  const [locating, setLocating] = useState(false);
   const [status, setStatus] = useState("");
   const [failed, setFailed] = useState(false);
   const [located, setLocated] = useState(false);
   async function locate(): Promise<void> {
     if (pending.current) return;
     pending.current = true;
+    setLocating(true);
     setFailed(false);
     setStatus("Finding your location…");
     try {
@@ -21,7 +23,8 @@ export function useDetectedOrigin(choose: (originId: string) => void) {
       setStatus(error instanceof Error ? error.message : "Location unavailable.");
     } finally {
       pending.current = false;
+      setLocating(false);
     }
   }
-  return { locate, located, failed, status };
+  return { locate, located, locating, failed, status };
 }
