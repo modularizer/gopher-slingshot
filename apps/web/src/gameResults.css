@@ -183,6 +183,15 @@
 .launch-preview:has(.scene-frame) .replay-actions {
   margin-top: 0.55rem;
 }
+/* The fixed Home control occupies the right edge of the results action row. */
+.room-shot-review > .replay-actions {
+  min-height: 44px;
+  padding-inline-end: 52px;
+}
+.room-shot-review > .replay-actions > button {
+  min-height: 44px;
+}
+
 .room-shot-review .launch-preview {
   margin-block: 0 0.45rem;
 }
@@ -254,6 +263,9 @@
 }
 .results-globe-viewport {
   height: clamp(240px, 48vh, 500px);
+}
+.results-globe-viewport[data-stage="fallback"] {
+  display: none;
 }
 .results-globe-key {
   display: flex;
@@ -373,8 +385,15 @@
     height: clamp(205px, min(69vw, 40dvh), 320px);
   }
 
+  .round-scores-layout {
+    gap: 0.55rem;
+  }
+
+  .round-scores-layout .results-globe-viewport {
+    height: clamp(148px, 27dvh, 235px);
+  }
+
   .round-globe .round-globe-viewport:not([data-stage="fallback"]),
-  .round-scores-layout .results-globe-viewport,
   .match-results-shots .final-globe .match-globe-viewport:not([data-match-globe="unavailable"]) {
     height: clamp(300px, min(108vw, 54dvh), 475px);
   }

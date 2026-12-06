@@ -33,7 +33,7 @@ function useGlobeSequence(
       globe = undefined;
     }
     try {
-      globe = mountMatchGlobe(element, shots, true);
+      globe = mountMatchGlobe(element, shots, { animated: true });
     } catch {
       unavailable();
     }

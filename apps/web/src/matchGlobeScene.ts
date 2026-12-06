@@ -242,7 +242,10 @@ function makeEarth(scene: Scene): CanvasTexture {
 export function mountMatchGlobe(
   canvas: HTMLCanvasElement,
   shots: readonly MatchGlobeShot[],
-  animated = false,
+  {
+    animated = false,
+    compactResults = false,
+  }: { animated?: boolean; compactResults?: boolean } = {},
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: !isCompactCanvas(canvas), alpha: true });
   const scene = new Scene();
@@ -272,7 +275,8 @@ export function mountMatchGlobe(
     const width = Math.max(1, canvas.clientWidth);
     const height = Math.max(1, canvas.clientHeight);
     camera.aspect = width / height;
-    camera.zoom = Math.min(1, camera.aspect / 1.18);
+    const compact = compactResults && matchMedia("(max-width: 720px)").matches;
+    camera.zoom = Math.min(1, camera.aspect / 1.18) * (compact ? 1.14 : 1);
     camera.updateProjectionMatrix();
     fitRenderBuffer(renderer, canvas);
     loop.wake();

@@ -25,7 +25,7 @@ export default function RoundResultsGlobe({
       setUnavailable(true);
     };
     try {
-      globe = mountMatchGlobe(element, shots);
+      globe = mountMatchGlobe(element, shots, { compactResults: true });
     } catch {
       fail();
     }
