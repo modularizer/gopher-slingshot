@@ -1,10 +1,8 @@
-/** Draw the real, metre-scaled takeoff as a continuous, translucent beam. */
+/** Draw the metre-scaled aiming direction as a continuous, translucent beam. */
 import {
   BackSide,
-  BufferGeometry,
-  CatmullRomCurve3,
+  LineCurve3,
   Color,
-  Box3,
   Float32BufferAttribute,
   Group,
   Mesh,
@@ -14,13 +12,13 @@ import {
 } from "three";
 import type { AimTrajectory } from "../aimTrajectory";
 
-const segments = 48;
+const segments = 32;
 const sides = 12;
 const mint = new Color(0x75f5ef);
 const palette = [mint, new Color(0x74bafc), new Color(0xc99cff), new Color(0xf0abc9)];
 const glint = new Color(0xd8fff9);
 
-function makeBeamCore(path: CatmullRomCurve3) {
+function makeBeamCore(path: LineCurve3) {
   const geometry = new TubeGeometry(path, segments, 0.09, sides);
   const colors: number[] = [];
   const color = new Color();
@@ -46,11 +44,13 @@ function makeBeamCore(path: CatmullRomCurve3) {
 
 export function createLaunchAimArc(group: Group, canvas: HTMLCanvasElement) {
   const beam = new Group();
-  beam.name = "Solved air shot guide";
+  beam.name = "Air shot aiming guide";
   beam.visible = false;
 
+  // Build the colorful unit beam once; scale and rotate it instead of reallocating buffers.
+  const path = new LineCurve3(new Vector3(), new Vector3(0, 0, -1));
   const core = new Mesh(
-    new BufferGeometry(),
+    makeBeamCore(path),
     new MeshBasicMaterial({
       vertexColors: true,
       transparent: true,
@@ -61,7 +61,7 @@ export function createLaunchAimArc(group: Group, canvas: HTMLCanvasElement) {
     }),
   );
   const outline = new Mesh(
-    new BufferGeometry(),
+    new TubeGeometry(path, segments, 0.12, sides),
     new MeshBasicMaterial({
       color: 0x32315c,
       transparent: true,
@@ -76,39 +76,19 @@ export function createLaunchAimArc(group: Group, canvas: HTMLCanvasElement) {
   beam.add(outline, core);
   group.add(beam);
 
-  let drawn: AimTrajectory | undefined;
-  /** World-space box of the visible beam plus the ground under the rider, for framing insets. */
-  const bounds = new Box3();
-  const point = new Vector3();
-  const draw = (guide: AimTrajectory | undefined, rider: Vector3): boolean => {
-    if (!guide || guide.points.length < 2) {
+  return (guide: AimTrajectory | undefined, rider: Vector3): boolean => {
+    if (!guide) {
       beam.visible = false;
       delete canvas.dataset.aimArc;
       return false;
     }
 
-    if (drawn !== guide) {
-      const path = new CatmullRomCurve3(guide.points.map(([x, y, z]) => new Vector3(x, y, z)));
-      // A faint cool rim preserves contrast without making the beam opaque.
-      core.geometry.dispose();
-      outline.geometry.dispose();
-      core.geometry = makeBeamCore(path);
-      outline.geometry = new TubeGeometry(path, segments, 0.12, sides);
-      drawn = guide;
-    }
-
     const angle = guide.elevation.toString();
     if (canvas.dataset.aimArc !== angle) canvas.dataset.aimArc = angle;
     beam.position.set(rider.x, Math.max(0.7, rider.y + 0.67), rider.z - 0.18);
+    beam.rotation.x = (guide.elevation * Math.PI) / 180;
+    beam.scale.z = guide.lengthMeters;
     beam.visible = true;
-    bounds.makeEmpty();
-    bounds.expandByPoint(point.set(beam.position.x, 0, beam.position.z));
-    for (const [x, y, z] of guide.points) {
-      bounds.expandByPoint(
-        point.set(x + beam.position.x, y + beam.position.y, z + beam.position.z),
-      );
-    }
     return true;
   };
-  return Object.assign(draw, { bounds });
 }

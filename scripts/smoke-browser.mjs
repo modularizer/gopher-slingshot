@@ -215,7 +215,7 @@ try {
     window.__desktopAimTrace = [];
     Worker.prototype.postMessage = function (input, ...rest) {
       if (typeof input?.heading === "number" && typeof input.meters === "number") {
-        const item = { heading: input.heading, pitch: input.preferredElevation, guide: Boolean(input.wantGuide) };
+        const item = { heading: input.heading, pitch: input.preferredElevation, meters: input.meters, range: input.launcher.range };
         window.__desktopAimTrace.push(item);
         this.addEventListener("message", ({data}) => {
           const resolved = data.plan ?? data.nearest;
@@ -227,8 +227,12 @@ try {
   })()`;
   const trace = (expression) => `window.__desktopAimTrace?.filter(item => ${expression}).at(-1)`;
   async function orbitDesktopAim() {
-    await waitFor(trace("item.guide && item.loft !== undefined"));
-    const before = await evaluate(trace("item.guide && item.loft !== undefined"));
+    const aim = `(() => {
+      const key = Object.keys(sessionStorage).find(value => value.startsWith("gopher-room-aim:"));
+      return key ? JSON.parse(sessionStorage.getItem(key)).value : undefined;
+    })()`;
+    await waitFor('document.querySelector(".aim-scene canvas")?.dataset.aimArc');
+    const before = await evaluate(aim);
     const point = await evaluate(`(() => {
       const {x,y,width,height} = document.querySelector(".aim-scene canvas").getBoundingClientRect();
       return {x: x + width * 0.20, y: y + height * 0.24};
@@ -248,24 +252,28 @@ try {
       });
     }
     const expected = (((before.heading + 96 * 0.42) % 360) + 360) % 360;
-    const moved = trace(
-      `item.guide && item.loft !== undefined && Math.abs(item.heading - ${expected}) < 0.001`,
+    await waitFor(`Math.abs((${aim})?.heading - ${expected}) < 0.001`);
+    const after = await evaluate(aim);
+    if (Math.abs(after.elevation - before.elevation - 31 * 0.38) > 0.001)
+      throw new Error("Desktop orbit moved the camera but did not update the aim tilt");
+    await waitFor(
+      `Math.abs(Number(document.querySelector(".aim-scene canvas")?.dataset.aimArc) - ${after.elevation}) < 0.001`,
     );
-    await waitFor(moved);
-    const after = await evaluate(moved);
-    if (Math.abs(after.pitch - before.pitch - 31 * 0.38) > 0.001)
-      throw new Error("Desktop orbit moved the camera but did not send the tilt to the planner");
+    if (await evaluate("window.__desktopAimTrace.length"))
+      throw new Error("Aiming or holding pull ran the flight solver before Fire");
     console.log("Desktop orbit preview: " + JSON.stringify({ before, after }));
     return after;
   }
   async function assertDesktopFire(aim) {
-    const chosen = trace("!item.guide && item.loft !== undefined");
+    const chosen = trace("item.loft !== undefined");
     await waitFor(chosen);
     const sent = await evaluate(chosen);
-    for (const field of ["heading", "pitch", "loft", "power"]) {
-      if (Math.abs(aim[field] - sent[field]) > 0.001)
-        throw new Error("Actual desktop fire plan disagrees with preview: " + field);
-    }
+    if (
+      Math.abs(aim.heading - sent.heading) > 0.001 ||
+      Math.abs(aim.elevation - sent.pitch) > 0.001 ||
+      Math.abs((aim.power / 100) * sent.range - sent.meters) > 0.001
+    )
+      throw new Error("Actual desktop fire plan disagrees with the aim or requested distance");
     const storedShot = `(() => {
       const key = Object.keys(sessionStorage).find(value => value.startsWith("gopher-match-shots:"));
       return key ? JSON.parse(sessionStorage.getItem(key)).shots[0]?.launch : undefined;
@@ -274,7 +282,7 @@ try {
     const fired = await evaluate(storedShot);
     if (
       Math.abs(fired.azimuthDeg - aim.heading) > 0.001 ||
-      Math.abs(fired.elevationDeg - aim.loft) > 0.001
+      Math.abs(fired.elevationDeg - sent.loft) > 0.001
     )
       throw new Error("The committed shot disagrees with desktop aim: " + JSON.stringify(fired));
     console.log("Desktop committed shot: " + JSON.stringify({ sent, fired }));

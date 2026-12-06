@@ -46,8 +46,8 @@ export function useFlightPlanner() {
           reject(error instanceof Error ? error : new Error(String(error)));
         }
       }).catch(async () => (await import("./flightRangePlanner")).planFlight(search));
-      // The aim screen shows the landing of this very flight, so an out-of-reach pull fires the
-      // farthest landing found, which is what the player was shown.
+      // Some terrain or launcher limits prevent the nominal pull from being reached. Use the
+      // closest actual landing and let the replay show the committed shot.
       const flight = result.plan ?? result.nearest;
       if (flight) return flight;
       setMessage(

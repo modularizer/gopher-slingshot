@@ -2,7 +2,7 @@
 import { DestinationView } from "./DestinationView";
 import { defaultPlaceDisplay, shownLocale, type PlaceDisplay } from "./placeDisplay";
 import "./calibrationDialog.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { mapBearingDegrees } from "./bearing";
 import type { AimCalibrator } from "./aimCalibrator";
 import { usePedestalNudge } from "./pedestalNudge";
@@ -10,9 +10,8 @@ import { CompassMenu, useCompassPreference } from "./CompassToggle";
 import { motionAccess, wrapHeading } from "./controls";
 import { useCameraAttempt } from "./useCameraFeed";
 import { effectiveCompassMode, type CompassMode, type CompassRules } from "./compassPolicy";
-import type { AimTrajectory } from "./aimTrajectory";
+import { aimDirection, approximateAimEndpoint } from "./aimTrajectory";
 import type { CompassReading } from "./gopher/groundCompass";
-import { aimRequestKey, useAimTrajectory } from "./useAimTrajectory";
 import { AimCompass } from "./AimCompass";
 import { Slingshot } from "./Slingshot";
 import { ShotFireButton } from "./ShotIntentControls";
@@ -105,45 +104,6 @@ function useRoundLoading(props: RoundAimProps) {
   };
 }
 
-function flightSearch(props: RoundAimProps, launcher: (typeof launchers)[number], meters: number) {
-  if (props.elevation < 0 || meters <= 0) return;
-  return {
-    origin: props.origin.point,
-    launcher,
-    heading: props.heading,
-    meters,
-    preferredElevation: props.motionTracking || props.automaticLoft ? undefined : props.elevation,
-  };
-}
-
-function slingElevation(props: RoundAimProps, guide: AimTrajectory | undefined): number {
-  // With the phone driving the aim, the launcher points exactly where the phone points.
-  if (props.motionTracking) return props.elevation;
-  return guide ? guide.elevation : props.elevation;
-}
-
-function adjustedLoft(
-  search: ReturnType<typeof flightSearch>,
-  guide: AimTrajectory | undefined,
-): string {
-  const pitch = search?.preferredElevation;
-  if (!guide || pitch === undefined || guide.key !== aimRequestKey(search)) return "";
-  if (Math.abs(guide.elevation - pitch) < 0.5) return "";
-  return `This pull needs a ${guide.elevation.toFixed(0)}° arc. Pull less to keep your tilt.`;
-}
-
-/**
- * The solved flight and where it lands. The readout is that landing, never the nominal pull;
- * between solves it keeps the last exact landing rather than guessing.
- */
-function useAimLanding(search: ReturnType<typeof flightSearch>) {
-  const aimArc = useAimTrajectory(search);
-  const held = useRef<AimTrajectory["landing"]>(undefined);
-  if (!search) held.current = undefined;
-  else if (aimArc?.landing && aimArc.key === aimRequestKey(search)) held.current = aimArc.landing;
-  return { aimArc, landing: held.current };
-}
-
 /**
  * Each round starts on the biggest slingshot that is not over 20x the target distance. The first
  * render already uses it, so the 3D stage is built once with the right launcher instead of being
@@ -167,12 +127,15 @@ function useAutoLauncher(props: RoundAimProps, targetMeters: number): string {
 function compassFor(
   props: RoundAimProps,
   mode: CompassMode,
-  landing: AimTrajectory["landing"],
+  meters: number,
   trim: number,
 ): CompassReading | undefined {
   if (mode === "none") return undefined;
-  // Before a shot is loaded there is no landing yet; a shot that goes nowhere flies the heading.
-  const mapBearing = landing ? mapBearingDegrees(props.origin.point, landing.point) : props.heading;
+  const { point } = props.origin;
+  const mapBearing =
+    (mode === "map" || mode === "both") && props.elevation >= 0 && meters > 0
+      ? mapBearingDegrees(point, approximateAimEndpoint(point, props.heading, meters))
+      : props.heading;
   return { bearing: props.heading, elevation: props.elevation, mapBearing, show: mode, trim };
 }
 
@@ -262,16 +225,21 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
   const { preferred, choose } = useCompassPreference();
   const compassMode = effectiveCompassMode(props.compassRules, preferred);
   const { nudge, pending, confirm, menu } = useHeadingTrim(props, compassMode);
-  const targetMeters = surfaceDistanceMeters(props.origin.point, props.target.point);
+  const origin = props.origin.point;
+  const target = props.target.point;
+  const targetMeters = useMemo(() => surfaceDistanceMeters(origin, target), [origin, target]);
   const launcherId = useAutoLauncher(props, targetMeters);
   const launcher = launchers.find(({ id }) => id === launcherId) ?? launchers[0];
   const load = useRoundLoading(props);
   const { digging } = load;
   const { rest, setCalibrating, cameraStream, cameraBacked } = useRestWhileCalibrating(props);
   const meters = requestedRange(launcher.range, props.power);
-  const search = flightSearch(props, launcher, meters);
-  const { aimArc, landing } = useAimLanding(search);
-  const distance = displayRange(landing?.meters ?? meters);
+  const automatic = props.motionTracking || props.automaticLoft === true;
+  const aimArc = useMemo(
+    () => aimDirection(meters, props.elevation, automatic),
+    [meters, props.elevation, automatic],
+  );
+  const distance = displayRange(meters);
   const screen = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!props.preparing) screen.current?.scrollIntoView({ block: "start" });
@@ -280,8 +248,7 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
     props.onHeading(heading);
     props.onElevation(elevation);
   };
-  const status =
-    props.planningMessage || motionError(props.motionMessage) || adjustedLoft(search, aimArc);
+  const status = props.planningMessage || motionError(props.motionMessage);
   return (
     <section
       className="round-aim"
@@ -297,7 +264,7 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
         costumeId={props.costumeId}
         sceneryId={roundScenery(props.round)}
         origin={props.origin.point}
-        elevation={slingElevation(props, aimArc)}
+        elevation={props.elevation}
         power={load.power}
         pullLabel={distance}
         aimArc={aimArc}
@@ -305,7 +272,7 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
         preparing={props.preparing}
         {...launchOrientation(props)}
         nudge={nudge}
-        compass={compassFor(props, compassMode, landing, pending)}
+        compass={compassFor(props, compassMode, meters, pending)}
         cameraStream={cameraStream}
         cameraBacked={cameraBacked}
         onAim={aim}
