@@ -1,0 +1,49 @@
+.room-share-dialog {
+  width: min(28rem, calc(100% - 24px));
+  max-width: none;
+  padding: 1rem;
+  border: 1px solid #557566;
+  border-radius: 0.9rem;
+  color: #edf5ea;
+  background: #16362e;
+}
+.room-share-dialog::backdrop {
+  background: #071714b8;
+}
+.room-share-dialog h3 {
+  margin: 0 0 0.75rem;
+}
+.room-share-dialog input {
+  width: 100%;
+}
+.room-share-actions {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.room-share-actions > * {
+  min-height: 44px;
+}
+
+.game-share-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.42rem 0.62rem;
+  font-size: 0.86rem;
+}
+
+.game-share-button svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.room-share-dialog p {
+  margin: 0 0 0.65rem;
+}
+
+.room-share-dialog [role="status"] {
+  margin: 0.65rem 0 0;
+}

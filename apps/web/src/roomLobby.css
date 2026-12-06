@@ -266,33 +266,6 @@
 .room-code-group > button:focus-visible {
   outline-offset: -3px;
 }
-.room-share-dialog {
-  width: min(28rem, calc(100% - 24px));
-  max-width: none;
-  padding: 1rem;
-  border: 1px solid #557566;
-  border-radius: 0.9rem;
-  color: #edf5ea;
-  background: #16362e;
-}
-.room-share-dialog::backdrop {
-  background: #071714b8;
-}
-.room-share-dialog h3 {
-  margin: 0 0 0.75rem;
-}
-.room-share-dialog input {
-  width: 100%;
-}
-.room-share-actions {
-  margin-top: 0.75rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-}
-.room-share-actions > * {
-  min-height: 44px;
-}
 /* Copy feedback floats over the page so the room bar never grows a second row. */
 .room-copy-status,
 .room-copy-fallback {

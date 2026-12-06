@@ -3,6 +3,7 @@ import { AudioSettings } from "./audio/AudioUi";
 import { useContext, useId, useRef, useState, type ReactNode } from "react";
 import { BuildVersion, rememberUpdateReturn, updateCheckUrl } from "./BuildVersion";
 import { DiagnosticsContent } from "./diagnostics/DiagnosticsAccess";
+import { GameShare } from "./GameShare";
 import { SettingsExtras } from "./settingsExtras";
 import { FeedbackAccess } from "./feedback/FeedbackAccess";
 import "./settingsModal.css";
@@ -93,15 +94,18 @@ export function SettingsModal({ children }: { children: ReactNode }): React.JSX.
             <DiagnosticsContent />
           </>
         ) : (
-          <button
-            type="button"
-            className="secondary settings-update"
-            onClick={() => {
-              setDiagnostics(true);
-            }}
-          >
-            Diagnostics
-          </button>
+          <div className="settings-utilities">
+            <button
+              type="button"
+              className="secondary settings-update"
+              onClick={() => {
+                setDiagnostics(true);
+              }}
+            >
+              Diagnostics
+            </button>
+            <GameShare base={import.meta.env.BASE_URL} />
+          </div>
         )}
         <FeedbackAccess active={opened && !diagnostics} />
         {!diagnostics && <div className="settings-extras" ref={placeExtras} />}

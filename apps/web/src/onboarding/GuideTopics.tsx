@@ -114,6 +114,10 @@ const topics = {
         or the room QR icon. Send the link or show the QR to your friends.
       </>,
       <>
+        Just recommending the game? Tap <strong>Share game</strong> on the home screen or in lobby
+        settings. Friends get their own room.
+      </>,
+      <>
         Joining? Open the link, or enter the code under <strong>Room code</strong> and tap{" "}
         <strong>Join</strong>. The QR scanner sits beside it.
       </>,

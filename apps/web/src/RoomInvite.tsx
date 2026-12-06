@@ -7,7 +7,7 @@ import { plainRoomCode } from "./publicLobby";
 import { roomAddress } from "./roomRouting";
 import { SoloContext } from "./soloContext";
 import { RoomCodeEditor } from "./RoomCodeEditor";
-import { RoomInviteShare } from "./RoomInviteShare";
+import { LinkShare } from "./LinkShare";
 import { RoomQRCodes } from "./RoomQRCodes";
 import { SettingsExtras } from "./settingsExtras";
 
@@ -175,7 +175,8 @@ function SharedInvite(props: InviteProps): React.JSX.Element {
       >
         <CopyIcon kind={copied("link") ? "check" : "link"} />
       </button>
-      <RoomInviteShare
+      <LinkShare
+        kind="room"
         url={inviteUrl(code, game)}
         copied={copied("link")}
         onCopy={() => copy("link")}

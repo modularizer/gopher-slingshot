@@ -209,3 +209,21 @@
   font-size: 0.7rem;
   pointer-events: none;
 }
+
+.room-entrance-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  justify-content: space-between;
+}
+
+.room-entrance-links .game-share-button {
+  border-color: transparent;
+  background: transparent;
+  color: #c8e8da;
+}
+
+.room-entrance-links .game-share-button:hover {
+  background: #285345;
+}

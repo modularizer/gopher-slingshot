@@ -5,6 +5,7 @@ import { BuildVersion } from "./BuildVersion";
 import { AppleInstallHint } from "./AppleInstallHint";
 import { lazy, Suspense, useId, useState } from "react";
 import { defaultGame, gamePath } from "./games";
+import { GameShare } from "./GameShare";
 import { RoomBuilder } from "./RoomBuilder";
 import { GuideEntry, useGuideIsOpen } from "./onboarding/GuideEntry";
 import { HomeGopher } from "./onboarding/HomeGopher";
@@ -73,7 +74,10 @@ export function RoomEntrance({ base }: { base: string }): React.JSX.Element {
         <h1 id="room-entrance-title">Gopher Slingshot</h1>
         <div className="room-entrance-intro">
           <HomeGopher active={!guideOpen} />
-          <GuideEntry />
+          <div className="room-entrance-links">
+            <GuideEntry />
+            <GameShare base={base} />
+          </div>
         </div>
         <form
           className="room-code-entry"

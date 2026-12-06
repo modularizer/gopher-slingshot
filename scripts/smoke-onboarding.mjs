@@ -1006,6 +1006,71 @@ record("telemetry: guide, rounds, restart, recovery and opt-out", async (browser
   }
 });
 
+record("Share game opens a new room and keeps room invites separate", async (browser) => {
+  const sender = await context(browser, {}, viewport(320, 650));
+  const guest = await context(browser, {}, viewport(390, 844));
+  try {
+    await useOnboardingRelay([sender.ctx, guest.ctx]);
+    await sender.ctx.addInitScript(() => {
+      localStorage.setItem("gopher-guide-completed-v2", "yes");
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: (data) => {
+          window.__shared = data;
+          return Promise.resolve();
+        },
+      });
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText(value) {
+            window.__copied = value;
+            return Promise.resolve();
+          },
+        },
+      });
+    });
+    await sender.page.goto(url());
+    const homeShare = sender.page.getByRole("button", { name: "Share game", exact: true });
+    await shown(homeShare);
+    await assertLayout(sender.page, homeShare);
+    await homeShare.click();
+    let share = sender.page.getByRole("dialog", { name: "Share game", exact: true });
+    await shown(share.getByText("Friends open a new room of their own, not yours."));
+    const newGame = await share.getByLabel("New game link").inputValue();
+    assert.equal(newGame, url("me/world"));
+    await share.getByRole("button", { name: "Copy link", exact: true }).click();
+    await shown(share.getByText("New game link copied."));
+    assert.equal(await sender.page.evaluate(() => window.__copied), newGame);
+    await share.getByRole("button", { name: "Share with friends" }).click();
+    await share.waitFor({ state: "hidden" });
+    assert.deepEqual(await sender.page.evaluate(() => window.__shared), {
+      title: "Try Gopher Slingshot",
+      text: "Try Gopher Slingshot! This link opens a new room of your own.",
+      url: newGame,
+    });
+
+    await sender.page.goto(url("cities/world/5/easy/QASHARE"));
+    await shown(start(sender.page));
+    await sender.page.getByRole("button", { name: "Share room link", exact: true }).click();
+    assert.match((await sender.page.evaluate(() => window.__shared)).url, /\/QASHARE$/);
+    await sender.page.getByRole("button", { name: "Settings", exact: true }).click();
+    await sender.page.getByRole("button", { name: "Share game", exact: true }).click();
+    share = sender.page.getByRole("dialog", { name: "Share game", exact: true });
+    assert.equal(await share.getByLabel("New game link").inputValue(), newGame);
+    await share.getByRole("button", { name: "Close", exact: true }).click();
+    await shown(sender.page.getByRole("dialog", { name: "Settings", exact: true }));
+
+    await guest.page.goto(newGame);
+    await guest.page.waitForURL(/\/me\/world\/5\/easy\/[A-Z2-9]{4,9}(?:[?#]|$)/);
+    assert.ok(!guest.page.url().includes("QASHARE"));
+    await shown(guide(guest.page));
+    return "320px home action, native share, clipboard, distinct invite, and first-time fresh-room routing";
+  } finally {
+    await Promise.all([sender.ctx.close(), guest.ctx.close()]);
+  }
+});
+
 const configs = { chromium, firefox, webkit };
 for (const name of (process.env.ENGINES ?? "chromium,firefox,webkit").split(",")) {
   let browser;
