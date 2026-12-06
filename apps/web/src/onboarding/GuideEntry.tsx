@@ -1,4 +1,5 @@
 /** The guide survives the connecting lobby being replaced by the live room. */
+import { installAudio, unlockAudio } from "../audio/gameAudio";
 import { BuildVersion } from "../BuildVersion";
 import {
   createContext,
@@ -85,6 +86,7 @@ export function GuideHost({
 
   function openFrom(button: HTMLElement): void {
     trigger.current = button;
+    unlockAudio();
     setOpen(true);
   }
 
@@ -120,6 +122,7 @@ export function GuideHost({
 }
 
 export function GuidePage({ home }: { home: string }): React.JSX.Element {
+  useEffect(installAudio, []);
   function visit(solo: boolean): void {
     rememberGuide();
     location.assign(solo ? home + "solo" : home);

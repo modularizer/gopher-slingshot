@@ -1,7 +1,8 @@
 /** Picture-led lessons with the unexpected geography up front. */
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { GuidePlayPhotos } from "./GuidePlayPhotos";
-import { GuideWelcomeArt } from "./GuideWelcomeArt";
+import { GuideGreeting } from "./GuideGreeting";
+import { GuideVideo } from "./GuideVideo";
 import { GlobeLesson, PoleLesson } from "./GeographyLessons";
 import { guideHemisphere, type Hemisphere } from "./guideHemisphere";
 
@@ -31,18 +32,10 @@ const lessons = [
 ] as const;
 
 const quickTips = {
-  welcome: [
-    <>
-      <strong>Pick a gopher</strong> and aim for the target
-    </>,
-    <>
-      Closer landing = <strong>more points</strong>
-    </>,
-  ],
   aim: [
     <>
-      <strong>Phone:</strong> aim the back like a camera, top tipped slightly forward. Or hold it
-      flatter and aim with the top edge.
+      <strong>Phone:</strong> aim the back like a camera. Keep the top edge up to fly. You can also
+      hold it flatter and aim with the top edge.
     </>,
     <>
       <strong>Manual aim:</strong> drag the scenery
@@ -85,15 +78,10 @@ function LessonBody({
 }): React.JSX.Element {
   if (kind === "poles") return <PoleLesson hemisphere={hemisphere} choose={choose} />;
   if (kind === "globe") return <GlobeLesson hemisphere={hemisphere} />;
+  if (kind === "welcome") return <GuideGreeting />;
   return (
     <>
-      {kind === "welcome" ? (
-        <figure className="guide-art">
-          <GuideWelcomeArt />
-        </figure>
-      ) : (
-        <GuidePlayPhotos kind={kind} />
-      )}
+      <GuidePlayPhotos kind={kind} />
       <LessonCopy kind={kind} />
     </>
   );
@@ -109,6 +97,7 @@ export default function GuideSteps({
   initialHelp?: string | undefined;
 }): React.JSX.Element {
   const [step, setStep] = useState(0);
+  const [watching, setWatching] = useState(false);
   const [showTopics, setShowTopics] = useState(Boolean(initialHelp));
   const [hemisphere, setHemisphere] = useState(guideHemisphere);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -121,12 +110,25 @@ export default function GuideSteps({
       : lesson.title;
   const navigating = useRef(false);
   useEffect(() => {
-    if (navigating.current && !showTopics) heading.current?.focus();
-  }, [step, showTopics]);
+    if (navigating.current && !showTopics && !watching) heading.current?.focus();
+  }, [step, showTopics, watching]);
 
   function go(next: number): void {
     navigating.current = true;
     setStep(next);
+  }
+
+  if (watching) {
+    return (
+      <GuideVideo
+        doneLabel={doneLabel}
+        onDone={onDone}
+        onBack={() => {
+          go(1);
+          setWatching(false);
+        }}
+      />
+    );
   }
 
   if (showTopics) {
@@ -145,49 +147,94 @@ export default function GuideSteps({
 
   return (
     <section className="guide-lesson" data-kind={lesson.kind} aria-labelledby={headingId}>
-      <p className="guide-progress">
-        Step {step + 1} of {lessons.length}
-      </p>
+      {step > 0 && (
+        <p className="guide-progress">
+          Step {step + 1} of {lessons.length}
+        </p>
+      )}
       <h2 id={headingId} ref={heading} tabIndex={-1}>
         {title}
       </h2>
       <LessonBody kind={lesson.kind} hemisphere={hemisphere} choose={setHemisphere} />
-      <div className="guide-actions">
-        {step > 0 && (
-          <button
-            className="secondary"
-            type="button"
-            onClick={() => {
-              go(step - 1);
-            }}
-          >
-            Back
-          </button>
-        )}
-        {last && (
-          <button
-            className="secondary"
-            type="button"
-            onClick={() => {
-              setShowTopics(true);
-            }}
-          >
-            FAQ
-          </button>
-        )}
+      <GuideNavigation
+        step={step}
+        last={last}
+        doneLabel={doneLabel}
+        go={go}
+        onDone={onDone}
+        onVideo={() => {
+          setWatching(true);
+        }}
+        onFaq={() => {
+          setShowTopics(true);
+        }}
+      />
+    </section>
+  );
+}
+
+function GuideNavigation({
+  step,
+  last,
+  doneLabel,
+  go,
+  onDone,
+  onVideo,
+  onFaq,
+}: {
+  step: number;
+  last: boolean;
+  doneLabel: string;
+  go: (next: number) => void;
+  onDone: () => void;
+  onVideo: () => void;
+  onFaq: () => void;
+}): React.JSX.Element {
+  if (step === 0) {
+    return (
+      <div className="guide-actions guide-choice">
+        <button type="button" className="secondary" onClick={onVideo}>
+          Watch the video
+        </button>
         <button
           type="button"
-          onClick={
-            last
-              ? onDone
-              : () => {
-                  go(step + 1);
-                }
-          }
+          onClick={() => {
+            go(1);
+          }}
         >
-          {last ? doneLabel : "Next"}
+          Read the guide
         </button>
       </div>
-    </section>
+    );
+  }
+  return (
+    <div className="guide-actions">
+      <button
+        className="secondary"
+        type="button"
+        onClick={() => {
+          go(step - 1);
+        }}
+      >
+        Back
+      </button>
+      {last && (
+        <button className="secondary" type="button" onClick={onFaq}>
+          FAQ
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={
+          last
+            ? onDone
+            : () => {
+                go(step + 1);
+              }
+        }
+      >
+        {last ? doneLabel : "Next"}
+      </button>
+    </div>
   );
 }

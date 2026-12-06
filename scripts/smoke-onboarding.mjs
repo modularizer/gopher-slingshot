@@ -255,10 +255,17 @@ record("Five skimmable guide steps at 320px", async (browser) => {
     ].entries()) {
       await shown(modal.getByRole("heading", { name: title, exact: true }));
       const bullets = modal.locator(".guide-copy");
-      assert.equal(await bullets.getByRole("listitem").count(), index >= 2 ? 3 : 2);
-      assert(
-        await bullets.evaluate((element) => parseFloat(getComputedStyle(element).fontSize) >= 16.9),
-      );
+      if (index === 0) {
+        await shown(modal.getByText(/Welcome to Gopher Slingshot/));
+        await shown(modal.getByRole("button", { name: "Watch the video" }));
+      } else {
+        assert.equal(await bullets.getByRole("listitem").count(), index >= 2 ? 3 : 2);
+        assert(
+          await bullets.evaluate(
+            (element) => parseFloat(getComputedStyle(element).fontSize) >= 16.9,
+          ),
+        );
+      }
       if (index === 2) {
         await shown(
           bullets.getByText(/Quick tip: In the Northern Hemisphere, long shots.*more north/),
@@ -297,7 +304,7 @@ record("Guide mirrors the polar lesson for a known Southern Hemisphere", async (
     await page.goto(url());
     const modal = guide(page);
     const next = modal.getByRole("button", { name: "Next", exact: true });
-    await next.click();
+    await modal.getByRole("button", { name: "Read the guide" }).click();
     const south = modal.getByRole("button", { name: "Southern Hemisphere", exact: true });
     assert.equal(await south.getAttribute("aria-pressed"), "true");
     await shown(modal.getByRole("img", { name: /penguin.*South Pole/ }));
@@ -340,7 +347,7 @@ for (const { name, saved, tip } of [
       await page.goto(url());
       const modal = guide(page);
       const next = modal.getByRole("button", { name: "Next", exact: true });
-      await next.click();
+      await modal.getByRole("button", { name: "Read the guide" }).click();
       await next.click();
       await shown(modal.getByText(tip));
       await assertLayout(page, next);
@@ -352,13 +359,48 @@ for (const { name, saved, tip } of [
   });
 }
 
+record("Guide greets and offers an optional narrated video", async (browser) => {
+  const { ctx, page } = await context(browser, {}, viewport(320, 568));
+  try {
+    const media = [];
+    page.on("request", (request) => {
+      if (/guide-tour|guide_greeting/.test(request.url())) media.push(request.url());
+    });
+    await page.goto(url());
+    const modal = guide(page);
+    await shown(modal.getByText(/Welcome to Gopher Slingshot/));
+    assert(!media.some((request) => request.includes("guide-tour")));
+    await Promise.all([
+      page.waitForRequest((request) => request.url().endsWith("/guide_greeting.mp3")),
+      modal.getByRole("button", { name: "Enable game audio" }).click(),
+    ]);
+    await modal.getByRole("button", { name: "Watch the video" }).click();
+    const video = modal.locator("video");
+    await shown(video);
+    await shown(modal.getByRole("heading", { name: "Watch a round" }));
+    assert.match(await video.getAttribute("src"), /guide-tour\.mp4$/);
+    assert.equal(await video.locator("track[default]").getAttribute("srclang"), "en");
+    assert.equal(
+      await video.evaluate((element) => element.getBoundingClientRect().right <= innerWidth),
+      true,
+    );
+    await modal.getByRole("button", { name: "Read the guide" }).click();
+    await shown(modal.getByRole("heading", { name: "East and west loop" }));
+    assert.equal(await modal.locator("video").count(), 0);
+    return "greeting plays on unlock; video and captions load only when chosen";
+  } finally {
+    await ctx.close();
+  }
+});
+
 record("Guide FAQ opens from the last step and supports direct topic links", async (browser) => {
   const { ctx, page } = await context(browser, {}, viewport(320, 568));
   try {
     await page.goto(url());
     const modal = guide(page);
     const next = modal.getByRole("button", { name: "Next", exact: true });
-    for (let i = 0; i < 4; i++) await next.click();
+    await modal.getByRole("button", { name: "Read the guide" }).click();
+    for (let i = 0; i < 3; i++) await next.click();
     await modal.getByRole("button", { name: "FAQ", exact: true }).click();
     await shown(modal.getByRole("heading", { name: "More help", exact: true }));
     const makingOf = modal.getByRole("link", { name: /How this was made/ });

@@ -251,3 +251,34 @@ button.guide-skip {
     display: none;
   }
 }
+
+.guide-greeting-art {
+  position: relative;
+}
+
+.guide-greeting-caption {
+  margin: 0.8rem 0 1rem;
+  font-size: clamp(1.05rem, 4.5vw, 1.25rem);
+  line-height: 1.35;
+}
+
+.guide-actions.guide-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.guide-choice button {
+  min-width: 0;
+  padding-inline: 0.42rem;
+}
+
+.guide-walkthrough {
+  display: block;
+  width: auto;
+  height: min(60dvh, 34rem);
+  max-width: 100%;
+  margin: 0 auto 0.75rem;
+  border-radius: 0.75rem;
+  background: #0a181a;
+  aspect-ratio: 90 / 157;
+}
