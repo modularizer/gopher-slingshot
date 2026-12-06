@@ -83,7 +83,7 @@ export function GlobeLesson({ hemisphere }: { hemisphere: Hemisphere }): React.J
       </p>
       <ul className="guide-copy">
         <li>
-          <strong>Heading</strong> = where you point at launch, not the whole route
+          <strong>Heading</strong> = where you point at launch. You can’t steer in flight.
         </li>
         <li>
           <strong>Long shots near your latitude:</strong> start{" "}
