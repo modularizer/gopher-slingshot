@@ -49,10 +49,14 @@ while it was offline, and abrupt shutdown can lose reports not yet checkpointed.
 Public reports are unverified, so these counts show usage trends, not unique
 players or guaranteed traffic totals.
 
-The independent allowlist in `store.mjs` matches the shipped
-[`telemetryEvents.ts`](../../apps/web/src/telemetry/telemetryEvents.ts). When
-the game adds a counter, add the exact name to the collector, rebuild the
-Docker image, and replace the container while keeping the named volume.
+The browser dashboard at `/telemetry` shows numbered round progress, feature
+use, errors, and character rankings. The terminal report contains the same
+event totals. Feature and character keys are counted only from the time the
+updated browser and collector are both running; no historic events are inferred.
+
+The independent allowlist in `store.mjs` is tested against the web vocabulary.
+If you already have a collector, pull the latest code and rerun `pnpm telemetry`.
+The existing database stays in place, with no migration or reset required.
 
 ## Tests
 

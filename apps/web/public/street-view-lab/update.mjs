@@ -162,6 +162,9 @@ function prioritizeReturn() {
 async function update() {
   if (check.disabled) return;
   check.disabled = true;
+  void import("./recovery-telemetry.mjs")
+    .then(({ countRecoveryUse }) => countRecoveryUse("update-check"))
+    .catch(() => undefined);
   show("Looking for an update…");
   expectedReturn();
   const visibleCheck = new Promise((resolve) => window.setTimeout(resolve, 450));

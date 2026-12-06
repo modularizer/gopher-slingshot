@@ -1,4 +1,4 @@
-/** Approximate public counts. Only named courses and canonical PUBLIC lobbies are discoverable. */
+/** Approximate public counts. Only named courses and intentionally PUBLIC lobbies are discoverable. */
 import { countries } from "./activityCountry";
 import { destinations, originSets, targetSets } from "./games";
 import { parsePublicRoom, plainRoomCode } from "./publicLobby";
@@ -34,8 +34,11 @@ function namedCourse(origins: string, targets: string): boolean {
   return options.some(({ id }) => id === targets);
 }
 
-function knownPublicCode(code: string | undefined): boolean {
-  return Boolean(code && parsePublicRoom(code) && plainRoomCode(code) === code);
+/** Generated private codes never contain I, so this marker cannot occur by chance. */
+export function discoverableRoomCode(code: string | undefined): boolean {
+  if (!code || !/^[A-Z0-9][A-Z0-9-]{0,39}$/.test(code) || !code.includes("PUBLIC")) return false;
+  // Expose the stable public lobby address, not a course-hashed internal room code.
+  return !parsePublicRoom(code) || plainRoomCode(code) === code;
 }
 
 function namedOptions(parts: string[], origin: string): boolean {
@@ -51,7 +54,7 @@ export function publicDirectoryPath(path: string): string | undefined {
   if (path.length > 110) return;
   const parts = path.split("/");
   const [origins = "", targets = ""] = parts;
-  if (!namedCourse(origins, targets) || !knownPublicCode(parts.at(-1))) return;
+  if (!namedCourse(origins, targets) || !discoverableRoomCode(parts.at(-1))) return;
   return namedOptions(parts, origins) ? path : undefined;
 }
 

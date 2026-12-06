@@ -1,5 +1,22 @@
 /** Test-only relay: multiple Playwright profiles share real app room messages without public MQTT. */
 const sdk = `
+export const RTCConfig = { getDefaults() { return { mqtt: { broker: "ws://127.0.0.1" } }; } };
+export class MQTTLoader {
+  async load() {
+    return { connect() {
+      const handlers = {};
+      const timer = setTimeout(() => handlers.connect?.(), 350);
+      return {
+        on(name, handle) { handlers[name] = handle; },
+        subscribe(_topic, ready) { ready(); },
+        publish(topic, packet) {
+          if (topic.startsWith("gopher-telemetry-v1-")) (window.__telemetry ??= []).push(packet);
+        },
+        end() { clearTimeout(timer); },
+      };
+    } };
+  }
+}
 export class MQTTRTCClient {
   handlers = new Map();
   constructor(config) {

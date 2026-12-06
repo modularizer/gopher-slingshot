@@ -154,7 +154,8 @@ export function OnlineActivityDialog({ summary }: { summary: OnlineSummary | und
                 Share anonymous gameplay counts
               </label>
               <p>
-                Screen, round, and error counts only. No names, rooms, locations, or error text.
+                Screen, round, character, feature, and error counts. No names, rooms, locations, or
+                error text.
               </p>
               <a href={base + "telemetry"}>Open public telemetry</a>
             </section>

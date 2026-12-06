@@ -6,6 +6,7 @@ import { measureSample } from "./diagnosticDownload";
 import { recentDiagnosticErrors } from "./diagnosticErrors";
 import type { OrientationReading } from "../controls";
 import { watchDiagnosticSensors } from "./diagnosticSensors";
+import { notePlay } from "../telemetry/playSignals";
 import "./diagnostics.css";
 
 interface Row {
@@ -55,6 +56,7 @@ function useDeviceDiagnostics() {
   useEffect(() => {
     const live = watchDiagnosticSensors(window);
     const refresh = (): void => {
+      notePlay("feature.diagnostics-refresh");
       setSensors(live.read());
       setAim(live.aim());
     };
@@ -154,6 +156,7 @@ function useDownloadSample() {
   useEffect(() => () => pending.current?.abort(), []);
   async function run(): Promise<void> {
     if (pending.current) return;
+    notePlay("feature.network-sample");
     const controller = new AbortController();
     pending.current = controller;
     setSample("Measuring sample…");

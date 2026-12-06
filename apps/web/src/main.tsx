@@ -196,7 +196,9 @@ function App(): React.JSX.Element {
   const [screen, setScreen] = useState(initialScreen);
   const current = screen.route.screen;
   const gameEntry = current === "home" || current === "room";
-  const remoteActivity = gameEntry && !(screen.route.screen === "room" && screen.route.solo);
+  const reportGameplay =
+    (gameEntry || current === "guide" || current === "controller") &&
+    !(screen.route.screen === "room" && screen.route.solo);
   useEntryWarmup(current);
   useEffect(() => {
     function restore(): void {
@@ -215,7 +217,7 @@ function App(): React.JSX.Element {
   return (
     <RoomNavigation.Provider value={navigate}>
       {gameEntry && <AudioUi />}
-      <TelemetryObserver enabled={remoteActivity} />
+      <TelemetryObserver enabled={reportGameplay} />
       {current !== "controller" && <DesktopCorners home={base} />}
       <GuideHost autoOpen={gameEntry}>
         <OnlinePresence enabled={gameEntry}>

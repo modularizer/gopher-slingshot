@@ -3,10 +3,15 @@ import { useEffect, useSyncExternalStore } from "react";
 import { recentDiagnosticErrors } from "../diagnostics/diagnosticErrors";
 import { subscribeTelemetryConsent, telemetryEnabled } from "../telemetryConsent";
 import { registerPlaySignals } from "./playSignals";
-import type { TelemetryKey, TelemetryScreen } from "./telemetryEvents";
+import { roundCounter, type TelemetryKey, type TelemetryScreen } from "./telemetryEvents";
+import { takeRecoveryCounts } from "./recoveryCounts";
 
 const screens: readonly (readonly [string, TelemetryScreen])[] = [
-  [".guide-dialog[open]", "guide"],
+  [".guide-topics", "faq"],
+  [".guide-dialog[open], .guide-page", "guide"],
+  [".calibration-dialog[open]", "calibration"],
+  [".aim-globe-dialog[open]", "aim-globe"],
+  [".phone-controller", "controller"],
   [".game-diagnostics", "diagnostics"],
   [".settings-dialog[open]", "settings"],
   [".room-setup", "setup"],
@@ -25,40 +30,75 @@ function currentScreen(): TelemetryScreen | undefined {
   return undefined;
 }
 
-function listenForCounters(
-  signal: AbortSignal,
-  create: (sig: AbortSignal, connected: (status: boolean) => void) => (key: TelemetryKey) => void,
-): void {
-  const root = document.getElementById("root");
+function currentRound(): number | undefined {
+  const value = document
+    .querySelector("[data-telemetry-round]")
+    ?.getAttribute("data-telemetry-round");
+  return value ? Number(value) : undefined;
+}
+
+function listenForCounters(signal: AbortSignal, rootId: string): void {
+  const root = document.getElementById(rootId);
   if (!root || signal.aborted) return;
   let last: TelemetryScreen | undefined;
+  let lastRound: number | undefined;
+  let home = false;
   let connected = false;
+  let started = false;
+  let publish: ((key: TelemetryKey) => void) | undefined;
+  const waiting: TelemetryKey[] = [];
+  function send(key: TelemetryKey): void {
+    if (signal.aborted || !telemetryEnabled()) return;
+    if (connected) publish?.(key);
+    else if (!started && waiting.length < 128) waiting.push(key);
+  }
+  function exit(): void {
+    if (last) send(`exit.${last}`);
+    if (lastRound !== undefined) {
+      const counter = roundCounter(lastRound, "exit");
+      if (counter) send(counter);
+    }
+  }
   let tick = 0;
   const sentErrors = new Set<TelemetryKey>();
 
   function reportScreen(): void {
-    if (!connected || signal.aborted) return;
+    if (signal.aborted) return;
     const screen = currentScreen();
+    const atHome = Boolean(document.querySelector(".room-entrance"));
+    if (atHome && !home) {
+      if (last && last !== "guide" && last !== "settings") exit();
+      // A first-run guide overlays the home page: both are genuine entry points.
+      send("screen.home");
+    }
+    home = atHome;
+    lastRound = currentRound();
     if (!screen || screen === last) return;
-    if (screen === "home" && last && last !== "guide" && last !== "settings") send(`exit.${last}`);
     last = screen;
-    send(`screen.${screen}`);
+    if (screen !== "home") send(`screen.${screen}`);
   }
   function errorOnce(key: TelemetryKey): void {
-    if (!connected || sentErrors.has(key)) return;
+    if (sentErrors.has(key)) return;
     sentErrors.add(key);
     send(key);
   }
-  const send = create(signal, (online) => {
-    connected = online;
-    if (!online) return;
-    reportScreen();
-    if (recentDiagnosticErrors().includes("Startup module could not load"))
-      errorOnce("error.startup");
-  });
-  const release = registerPlaySignals((key) => {
-    if (connected) send(key);
-  });
+  const release = registerPlaySignals(send);
+  reportScreen();
+  if (recentDiagnosticErrors().includes("Startup module could not load"))
+    errorOnce("error.startup");
+  // Queue only a small startup burst in memory while the optional connection opens.
+  void import("./telemetryTransport")
+    .then(({ createTelemetryPublisher }) => {
+      if (signal.aborted) return;
+      publish = createTelemetryPublisher(signal, (online) => {
+        connected = online;
+        if (!online || signal.aborted || !telemetryEnabled()) return;
+        started = true;
+        for (const key of waiting.splice(0)) send(key);
+        for (const key of takeRecoveryCounts()) send(key);
+      });
+    })
+    .catch(() => undefined);
   const changes = new MutationObserver(() => {
     if (tick) return;
     tick = window.setTimeout(() => {
@@ -68,12 +108,12 @@ function listenForCounters(
   });
   changes.observe(root, {
     attributes: true,
-    attributeFilter: ["data-game-phase", "data-review-phase", "open"],
+    attributeFilter: ["data-game-phase", "data-review-phase", "data-telemetry-round", "open"],
     childList: true,
     subtree: true,
   });
   const leave = (event: PageTransitionEvent): void => {
-    if (!event.persisted && last) send(`exit.${last}`);
+    if (connected && !event.persisted) exit();
   };
   const runtime = (event: Event): void => {
     errorOnce(event instanceof ErrorEvent ? "error.runtime" : "error.network");
@@ -103,19 +143,21 @@ function listenForCounters(
   );
 }
 
-export function TelemetryObserver({ enabled }: { enabled: boolean }): null {
+export function TelemetryObserver({
+  enabled,
+  rootId = "root",
+}: {
+  enabled: boolean;
+  rootId?: string;
+}): null {
   const reporting = useSyncExternalStore(subscribeTelemetryConsent, telemetryEnabled);
   useEffect(() => {
     if (!enabled || !reporting) return;
     const session = new AbortController();
-    void import("./telemetryTransport")
-      .then(({ createTelemetryPublisher }) => {
-        listenForCounters(session.signal, createTelemetryPublisher);
-      })
-      .catch(() => undefined);
+    listenForCounters(session.signal, rootId);
     return () => {
       session.abort();
     };
-  }, [enabled, reporting]);
+  }, [enabled, reporting, rootId]);
   return null;
 }

@@ -1,4 +1,5 @@
 /** Privacy and transport controls for the anonymous, live-only counter stream. */
+import { readFileSync } from "node:fs";
 import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
 import { readTelemetryPacket, telemetryKeys } from "./telemetryEvents";
@@ -33,6 +34,22 @@ class FakeConnection extends EventEmitter implements TelemetryConnection {
 }
 
 describe("anonymous telemetry", () => {
+  it("keeps browser and SQLite collector allowlists exactly in sync", async () => {
+    // Load the collector allowlist source without requiring Node's SQLite in the web test runtime.
+    const source = readFileSync(
+      new URL("../../../../scripts/telemetry-collector/store.mjs", import.meta.url),
+      "utf8",
+    );
+    const declarations = source.slice(
+      source.indexOf("const knownScreens"),
+      source.indexOf("export function cleanTotals"),
+    );
+    const { knownEvents } = (await import(
+      /* @vite-ignore */ "data:text/javascript," + encodeURIComponent(declarations)
+    )) as { knownEvents: Set<string> };
+    expect([...knownEvents].sort()).toEqual([...telemetryKeys].sort());
+  });
+
   it("round-trips only exact, allowlisted keys, with no additional fields", () => {
     for (const key of telemetryKeys) expect(readTelemetryPacket(packet(key))).toBe(key);
     for (const secret of [
@@ -42,6 +59,9 @@ describe("anonymous telemetry", () => {
       "\ufeffscreen.home",
       "https://example.test?name=Sam",
       "room.UNKNOWN",
+      "round.11.reached",
+      "costume.private-player",
+      "feature.private-report",
       "__proto__",
       "Z".repeat(50_000),
     ])

@@ -31,7 +31,9 @@ import { admitsGuest, parsePublicRoom, playAgainFor } from "./publicLobby";
 import type { MatchLaunch } from "./matchLaunch";
 import {
   publicLobbyMarker,
-  notePlay,
+  noteRoundFired,
+  noteMatchRestart,
+  roundMarker,
   usePlayMilestones,
   localPlaying,
 } from "./telemetry/playSignals";
@@ -131,7 +133,8 @@ export function Multiplayer({
     () => (state ? roomView(state, id, submittedRound, personalOrigin) : null),
     [state, id, submittedRound, personalOrigin],
   );
-  usePlayMilestones(state, id, localPlaying(view));
+  const reportingPlayer = localPlaying(view, solo);
+  usePlayMilestones(state, id, reportingPlayer, view);
   const {
     devices: lobbyDevices,
     mayJoin,
@@ -238,7 +241,7 @@ export function Multiplayer({
       ...playerLaunchOrigin(state, personalOrigin),
     });
     if (!sent) return;
-    notePlay("round.fired");
+    noteRoundFired(state.round, reportingPlayer);
     setSubmittedRound(state.round);
   }
   useControllerReceiver((input) => {
@@ -265,6 +268,7 @@ export function Multiplayer({
           live={state}
           localId={id}
           playAgain={playAgainFor(state, () => {
+            noteMatchRestart(reportingPlayer);
             setFinished(null);
             setSubmittedRound(null);
             connectionRef.current?.send({ kind: "reset" });
@@ -285,6 +289,7 @@ export function Multiplayer({
     <main
       data-public-waiting={publicLobbyMarker(state, localPlaying(view))}
       data-active-match={activeMatchPresence(state, id)}
+      data-telemetry-round={roundMarker(state, reportingPlayer)}
     >
       <RoomConnectionStatus
         code={code}

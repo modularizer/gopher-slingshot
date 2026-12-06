@@ -1,9 +1,10 @@
 /** Only fixed event names cross the boundary from game state into public telemetry. */
 import { useEffect, useRef } from "react";
-import { parsePublicRoom } from "../publicLobby";
+import { plainRoomCode } from "../publicLobby";
+import { discoverableRoomCode } from "../publicActivityWire";
 import type { RoomState } from "../room";
 import type { RoomView } from "../roomView";
-import type { TelemetryKey } from "./telemetryEvents";
+import { isTelemetryKey, roundCounter, type TelemetryKey } from "./telemetryEvents";
 
 type Send = (type: TelemetryKey) => void;
 let send: Send | undefined;
@@ -16,11 +17,11 @@ export function registerPlaySignals(publish: Send): () => void {
 }
 
 export function notePlay(type: TelemetryKey): void {
-  send?.(type);
+  if (isTelemetryKey(type)) send?.(type);
 }
 
-export function localPlaying(view: RoomView | null): boolean {
-  return view?.me?.spectator === false;
+export function localPlaying(view: RoomView | null, localOnly = false): boolean {
+  return !localOnly && view?.me?.spectator === false;
 }
 
 export function publicLobbyMarker(state: RoomState | null, playing: boolean): "" | undefined {
@@ -29,34 +30,87 @@ export function publicLobbyMarker(state: RoomState | null, playing: boolean): ""
 
 function advertisesPublicLobby(state: RoomState | null, playing: boolean): boolean {
   return (
-    playing && state?.phase === "lobby" && !state.handoff && Boolean(parsePublicRoom(state.code))
+    playing &&
+    state?.phase === "lobby" &&
+    !state.handoff &&
+    discoverableRoomCode(plainRoomCode(state.code))
   );
 }
 
-function availableRound(state: RoomState, id: string): boolean {
-  return (
-    state.phase === "reveal" &&
-    state.results.some((shot) => shot.playerId === id && shot.status !== "no-shot")
-  );
+type MilestoneState = Pick<
+  RoomState,
+  "code" | "phase" | "round" | "matchSerial" | "matchSeed" | "results"
+>;
+
+function roundActive(state: MilestoneState | null): boolean {
+  return state?.phase === "aim" || state?.phase === "reveal";
 }
 
-export function usePlayMilestones(state: RoomState | null, id: string, playing: boolean): void {
-  const joins = useRef(new Set<string>());
-  const scored = useRef(new Set<string>());
-  const complete = useRef(new Set<string>());
+export function roundMarker(state: RoomState | null, playing: boolean): number | undefined {
+  return state && playing && roundActive(state) ? state.round + 1 : undefined;
+}
+
+export function noteRoundFired(round: number, playing: boolean): void {
+  if (!playing) return;
+  notePlay("round.fired");
+  const counter = roundCounter(round + 1, "fired");
+  if (counter) notePlay(counter);
+}
+
+export function noteMatchRestart(playing: boolean): void {
+  if (playing) notePlay("match.restarted");
+}
+
+/** Remember only keys used for deduplication in this mounted player. Never send them. */
+export function createPlayMilestones(report: Send) {
+  const seen = new Set<string>();
+  function first(localKey: string): boolean {
+    if (seen.has(localKey)) return false;
+    if (seen.size >= 512) {
+      const oldest = seen.values().next().value;
+      if (oldest !== undefined) seen.delete(oldest);
+    }
+    seen.add(localKey);
+    return true;
+  }
+  function once(context: string, key: TelemetryKey | undefined): void {
+    if (key && first(JSON.stringify([context, key]))) report(key);
+  }
+  return function observe(state: MilestoneState, id: string, costume: string | undefined): void {
+    if (state.phase === "lobby") {
+      once(state.code, "room.joined");
+      return;
+    }
+    const match = JSON.stringify([state.code, state.matchSerial, state.matchSeed]);
+    const round = state.round + 1;
+    if (roundActive(state)) {
+      once(match, roundCounter(round, "reached"));
+      // Count one resolved costume per match, not carousel previews or every round.
+      const choice = `costume.${costume ?? ""}`;
+      if (isTelemetryKey(choice) && first(JSON.stringify([match, "costume"]))) report(choice);
+    }
+    if (
+      (state.phase === "reveal" || state.phase === "complete") &&
+      state.results.some((shot) => shot.playerId === id && shot.status !== "no-shot")
+    ) {
+      once(JSON.stringify([match, round]), "round.completed");
+      once(match, roundCounter(round, "completed"));
+    }
+    if (state.phase === "complete") once(match, "match.completed");
+  };
+}
+
+export function usePlayMilestones(
+  state: RoomState | null,
+  id: string,
+  playing: boolean,
+  view: RoomView | null,
+): void {
+  const costume = view?.me?.costumeId;
+  const milestones = useRef<ReturnType<typeof createPlayMilestones> | undefined>(undefined);
   useEffect(() => {
     if (!state || !playing) return;
-    function once(set: Set<string>, localKey: string, event: TelemetryKey): void {
-      if (set.has(localKey)) return;
-      if (set.size >= 160) set.clear();
-      set.add(localKey);
-      notePlay(event);
-    }
-    // These identifiers are for in-memory deduplication only; notePlay gets a fixed enum.
-    once(joins.current, state.code, "room.joined");
-    const match = state.code + ":" + (state.matchSerial ?? 0).toString();
-    if (availableRound(state, id))
-      once(scored.current, match + ":" + state.round.toString(), "round.completed");
-    if (state.phase === "complete") once(complete.current, match, "match.completed");
-  }, [state, id, playing]);
+    milestones.current ??= createPlayMilestones(notePlay);
+    milestones.current(state, id, costume);
+  }, [state, id, playing, costume]);
 }

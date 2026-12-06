@@ -23,6 +23,11 @@ const fakeRtcChat = `
             const bytes = new TextEncoder();
             handlers.message(topic, bytes.encode("round.fired"));
             handlers.message(topic, bytes.encode("error.runtime"));
+            handlers.message(topic, bytes.encode("round.5.reached"));
+            handlers.message(topic, bytes.encode("round.5.completed"));
+            handlers.message(topic, bytes.encode("feature.update-check"));
+            handlers.message(topic, bytes.encode("costume.pilot"));
+            handlers.message(topic, bytes.encode("costume.pilot"));
             handlers.message(topic, bytes.encode("round.fired"), { retain: true });
             handlers.message(topic, bytes.encode("error.runtime PLAYER ROOM"));
             handlers.message(topic + ".wrong", bytes.encode("room.joined"));
@@ -80,7 +85,7 @@ test(
       });
       try {
         const until = performance.now() + 8_000;
-        while (!messages.includes("Saved +2 reports.") && performance.now() < until)
+        while (!messages.includes("Saved +7 reports.") && performance.now() < until)
           await pause(50);
       } finally {
         controller.abort();
@@ -90,7 +95,14 @@ test(
       assert.equal(publishes, 0, "collector must never publish to RTCChat");
       const persisted = openStore(dbPath, gameUrl);
       try {
-        assert.deepEqual(persisted.read(), { "error.runtime": 1, "round.fired": 1 });
+        assert.deepEqual(persisted.read(), {
+          "error.runtime": 1,
+          "round.fired": 1,
+          "round.5.reached": 1,
+          "round.5.completed": 1,
+          "feature.update-check": 1,
+          "costume.pilot": 2,
+        });
       } finally {
         persisted.close();
       }

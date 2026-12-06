@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { masterMuted } from "../audio/masterMutePreference";
 
+import { notePlay } from "../telemetry/playSignals";
+
 const media = import.meta.env.BASE_URL + "street-view-lab/guide-tour";
 
 interface MediaConnection {
@@ -35,6 +37,10 @@ export function GuideVideo({
   const [lite, setLite] = useState(prefersLite);
   const [slow, setSlow] = useState(false);
   const [started, setStarted] = useState(false);
+  const counted = useRef(false);
+  useEffect(() => {
+    if (!active) counted.current = false;
+  }, [active]);
   useEffect(() => {
     const element = playerRef.current;
     if (!active || !element) return;
@@ -95,10 +101,17 @@ export function GuideVideo({
         muted={masterMuted()}
         playsInline
         preload="auto"
-        onEnded={onFinish}
+        onEnded={() => {
+          if (active && counted.current) notePlay("feature.video-finished");
+          onFinish();
+        }}
         poster={media + ".webp"}
         src={media + (lite ? "-lite.mp4?v=3" : ".mp4?v=6")}
         onPlaying={() => {
+          if (active && !counted.current) {
+            counted.current = true;
+            notePlay("feature.video-started");
+          }
           setStarted(true);
         }}
         onError={() => {

@@ -1,4 +1,6 @@
 /** Anonymous gameplay counts are on by default; a choice to turn them off is saved locally. */
+import { takeRecoveryCounts } from "./telemetry/recoveryCounts";
+
 const key = "gopher-public-telemetry";
 const listeners = new Set<() => void>();
 
@@ -19,6 +21,7 @@ export function telemetryEnabled(): boolean {
 }
 
 function applyPreference(value: boolean): void {
+  if (!value) takeRecoveryCounts();
   if (enabled === value) return;
   enabled = value;
   for (const listener of listeners) listener();

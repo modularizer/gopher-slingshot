@@ -1,4 +1,7 @@
 /** Fixed public-counter vocabulary. No session metadata or payload fields are accepted. */
+import { maxRounds } from "../games";
+import { costumes } from "../gopher/costumes";
+
 const screens = [
   { name: "home", label: "Home" },
   { name: "setup", label: "Phone and location setup" },
@@ -11,6 +14,9 @@ const screens = [
   { name: "settings", label: "Settings" },
   { name: "diagnostics", label: "Diagnostics" },
   { name: "controller", label: "Phone controller" },
+  { name: "calibration", label: "Compass calibration" },
+  { name: "aim-globe", label: "Aiming globe" },
+  { name: "faq", label: "Guide FAQ" },
 ] as const;
 
 const play = [
@@ -18,7 +24,46 @@ const play = [
   { key: "round.fired", label: "Shots fired" },
   { key: "round.completed", label: "Rounds completed" },
   { key: "match.completed", label: "Matches completed" },
+  { key: "match.restarted", label: "Play again" },
 ] as const;
+
+const features = [
+  { key: "feature.video-started", label: "Tutorial videos started" },
+  { key: "feature.video-finished", label: "Tutorial videos finished" },
+  { key: "feature.guide-started", label: "Illustrated guides started" },
+  { key: "feature.guide-finished", label: "Illustrated guides finished" },
+  { key: "feature.update-check", label: "Manual update checks" },
+  { key: "feature.recovery-diagnostics", label: "Recovery diagnostics run" },
+  { key: "feature.diagnostics-refresh", label: "Diagnostics refreshed" },
+  { key: "feature.network-sample", label: "Network samples run" },
+  { key: "feature.compass-calibrated", label: "Compass calibrations applied" },
+] as const;
+
+type RoundAction = "reached" | "fired" | "completed" | "exit";
+export type RoundCounter = `round.${number}.${RoundAction}`;
+export type CostumeCounter = `costume.${string}`;
+
+export const roundNumbers = Array.from({ length: maxRounds }, (_, index) => index + 1);
+
+function roundKey(round: number, action: RoundAction): RoundCounter {
+  return `round.${round.toString()}.${action}` as RoundCounter;
+}
+
+export function roundCounter(round: number, action: RoundAction): RoundCounter | undefined {
+  return roundNumbers.includes(round) ? roundKey(round, action) : undefined;
+}
+
+const rounds = roundNumbers.flatMap((round) =>
+  (["reached", "fired", "completed", "exit"] as const).map((action) => ({
+    key: roundKey(round, action),
+    label: `Round ${round.toString()}: ${action}`,
+  })),
+);
+
+export const costumeCounters = costumes.map(({ id, name, label }) => ({
+  key: `costume.${id}` as const,
+  label: `${name} · ${label}`,
+}));
 
 const errors = [
   { key: "error.startup", label: "Startup" },
@@ -33,7 +78,10 @@ export type TelemetryKey =
   | `screen.${TelemetryScreen}`
   | `exit.${TelemetryScreen}`
   | (typeof play)[number]["key"]
-  | (typeof errors)[number]["key"];
+  | (typeof errors)[number]["key"]
+  | (typeof features)[number]["key"]
+  | RoundCounter
+  | CostumeCounter;
 
 type Entry = { readonly key: TelemetryKey; readonly label: string };
 export const telemetryGroups: readonly {
@@ -49,6 +97,9 @@ export const telemetryGroups: readonly {
     entries: screens.map(({ name, label }) => ({ key: `exit.${name}`, label })),
   },
   { title: "Play", entries: play },
+  { title: "Feature use", entries: features },
+  { title: "Round progress", entries: rounds },
+  { title: "Character choices", entries: costumeCounters },
   { title: "Errors", entries: errors },
 ];
 

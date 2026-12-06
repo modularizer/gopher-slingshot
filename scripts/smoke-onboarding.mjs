@@ -36,6 +36,7 @@ const context = async (browser, cfg = {}, size = viewport(390, 844), mobile = tr
     }),
     isMobile: mobile && browser.browserType().name() !== "firefox",
     reducedMotion: "reduce",
+    ...(cfg.noWorker && { serviceWorkers: "block" }),
     deviceScaleFactor: 1,
   });
   // Rooms use local solo profiles with synthetic device readings and no real permissions prompt.
@@ -907,6 +908,85 @@ record("Direct invite with session storage refused", async (browser) => {
     await start(page).click();
     await shown(page.locator(".aim-scene"));
     return "entered a room and played without access to tab storage";
+  } finally {
+    await ctx.close();
+  }
+});
+
+record("telemetry: guide, rounds, restart, recovery and opt-out", async (browser) => {
+  const { ctx, page } = await context(browser, { noWorker: true }, viewport(990, 760), false);
+  try {
+    await useOnboardingRelay([ctx]);
+    const counts = () => page.evaluate(() => window.__telemetry ?? []);
+    const counted = (name) =>
+      page.waitForFunction((key) => window.__telemetry?.includes(key), name);
+    await page.goto(url());
+    const modal = guide(page);
+    await shown(modal.getByRole("heading", { name: "Meet Jerry", exact: true }));
+    await modal.getByRole("button", { name: "Read the guide" }).click();
+    await counted("screen.home");
+    await counted("screen.guide");
+    await counted("feature.guide-started");
+    await modal.getByRole("button", { name: "I’ve got it" }).click();
+    assert.equal((await counts()).filter((key) => key === "screen.home").length, 1);
+
+    await page.goto(url("cities/world/1/easy/QACOUNTS"));
+    await shown(start(page));
+    await counted("room.joined");
+    await start(page).click();
+    await shown(page.locator('.aim-scene [data-scene="ready"]'), 16000);
+    const handle = page.locator(".aim-scene canvas[data-pull-x]");
+    await shown(handle, 16000).catch(async (error) => {
+      throw new Error(
+        String(error) + "\n" + (await page.locator("body").innerText()).slice(0, 800),
+      );
+    });
+    await counted("round.1.reached");
+    await counted("costume.classic");
+    const point = await handle.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return {
+        x: box.x + box.width * Number(element.dataset.pullX),
+        y: box.y + box.height * Number(element.dataset.pullY),
+      };
+    });
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    for (let index = 1; index <= 8; index++) {
+      await page.mouse.move(point.x, point.y + (84 * index) / 8);
+      await pause(40);
+    }
+    await page.mouse.up();
+    await page.getByRole("button", { name: /^Launch/ }).click();
+    await counted("round.1.fired");
+    await counted("round.1.completed");
+    const skip = page.getByRole("button", { name: "Skip to results", exact: true });
+    if (await skip.isVisible()) await skip.click();
+    const finish = page.getByRole("button", { name: "Finish game", exact: true });
+    await finish.click({ timeout: 25000 });
+    await counted("match.completed");
+    await page.getByRole("button", { name: "Play again", exact: true }).click();
+    await counted("match.restarted");
+    assert.ok((await counts()).every((key) => !key.includes("QACOUNTS")));
+
+    await page.goto(url("street-view-lab/update.html"));
+    await page.getByRole("button", { name: "Check for updates", exact: true }).click();
+    await page.getByRole("button", { name: "Diagnostics", exact: true }).click();
+    await page.waitForFunction(
+      () =>
+        sessionStorage.getItem("gopher-recovery-count-v1:update-check") === "1" &&
+        sessionStorage.getItem("gopher-recovery-count-v1:recovery-diagnostics") === "1",
+    );
+    await page.goto(url());
+    await counted("feature.update-check");
+    await counted("feature.recovery-diagnostics");
+    await page.evaluate(() => localStorage.setItem("gopher-public-telemetry", "0"));
+    await page.reload();
+    await shown(page.getByRole("button", { name: "How to play", exact: true }));
+    await page.getByRole("button", { name: "How to play", exact: true }).click();
+    await shown(guide(page));
+    await pause(650);
+    assert.deepEqual(await counts(), []);
   } finally {
     await ctx.close();
   }

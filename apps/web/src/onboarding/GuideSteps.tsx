@@ -6,6 +6,7 @@ import { GuideVideo } from "./GuideVideo";
 import { GuideFinish } from "./GuideFinish";
 import { GlobeLesson, PoleLesson } from "./GeographyLessons";
 import { guideHemisphere, type Hemisphere } from "./guideHemisphere";
+import { notePlay } from "../telemetry/playSignals";
 import { useGuideAutoplay } from "./useGuideAutoplay";
 
 const ExtendedGuide = lazy(async () => {
@@ -128,11 +129,13 @@ export default function GuideSteps({
   }, [step, showTopics, watching]);
 
   function go(next: number): void {
+    if (step === 0 && next === 1) notePlay("feature.guide-started");
     navigating.current = true;
     setStep(next);
   }
 
   function read(): void {
+    if (step !== 0) notePlay("feature.guide-started");
     setFinished(undefined);
     setWatching(false);
     go(1);
@@ -198,8 +201,10 @@ export default function GuideSteps({
             go={go}
             onVideo={watch}
             onNext={() => {
-              if (last) setFinished("guide");
-              else go(step + 1);
+              if (last) {
+                notePlay("feature.guide-finished");
+                setFinished("guide");
+              } else go(step + 1);
             }}
           />
         </section>

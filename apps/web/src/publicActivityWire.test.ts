@@ -16,9 +16,12 @@ const privatePath = "cities/world/5/easy/X7QT";
 describe("public activity protocol", () => {
   it("advertises only canonical named public routes and never private or custom paths", () => {
     expect(publicDirectoryPath(publicPath)).toBe(publicPath);
+    const named = "cities/world/5/easy/MY-PUBLIC-ROOM";
+    expect(publicDirectoryPath(named)).toBe(named);
+    expect(activityPulse(id, "l", named)).toBe("vl" + id + "/" + named);
     for (const path of [
       privatePath,
-      "cities/world/5/easy/MY-PUBLIC-ROOM",
+      "cities/world/5/easy/PUBLIC-ROOM?token=private",
       "cities/world/5/easy/PUBLIC-2-4-AADDEEFF",
       "cities/world/5/easy/PUBLIC-2-4?origin=geo:gps",
       "custom-origin-token/world/5/easy/PUBLIC-2-4",

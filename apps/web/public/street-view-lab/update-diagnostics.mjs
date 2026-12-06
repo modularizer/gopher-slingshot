@@ -127,6 +127,9 @@ function renderRows(rows) {
 
 async function runDiagnostics() {
   button.disabled = true;
+  void import("./recovery-telemetry.mjs")
+    .then(({ countRecoveryUse }) => countRecoveryUse("recovery-diagnostics"))
+    .catch(() => undefined);
   button.setAttribute("aria-expanded", "true");
   panel.hidden = false;
   status.textContent = "Checking this tab…";

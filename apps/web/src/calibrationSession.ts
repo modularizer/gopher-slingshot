@@ -5,6 +5,7 @@
  * worked out from where "You" is now, so correcting your position never loses a sighting.
  */
 import { useEffect, useState } from "react";
+import { notePlay } from "./telemetry/playSignals";
 import { knownDeviceOrigin } from "./deviceOrigin";
 import { surfaceDistanceMeters } from "@gopher/engine";
 import {
@@ -174,6 +175,7 @@ export function useCalibrationSession(calibrator: AimCalibrator) {
         elevation: pitchFit?.offset ?? calibrator.correction.elevation,
         at: Date.now(),
       });
+      notePlay("feature.compass-calibrated");
     },
   };
 }
