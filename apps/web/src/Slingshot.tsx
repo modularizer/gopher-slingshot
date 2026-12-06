@@ -11,6 +11,8 @@ import type { LaunchSceneId } from "./gopher/launchScenes";
 import { LauncherNudge } from "./LauncherNudge";
 import { SlingGrip } from "./SlingGrip";
 import { useCostume } from "./gopher/CostumePicker";
+import { gameStageAsset } from "./gopher/stageAssets";
+import "./aimRenderFallback.css";
 
 interface Props {
   launcherId: string;
@@ -46,13 +48,21 @@ function pullHud(
   amount: string,
   loaded: boolean,
   manualDig: boolean,
-): [string, string | null] {
+): string | null {
   if (digging) {
-    if (!manualDig) return ["DIG THROUGH EARTH", null];
-    const label = holding ? "Release to lock" : loaded ? "Ready to dig" : "Pull up to load";
-    return [label.toUpperCase(), loaded && !holding ? null : label];
+    if (!manualDig || (loaded && !holding)) return null;
+    return holding ? "Release to lock" : "Pull up to load";
   }
-  return [holding ? "RELEASE TO LOCK" : "", holding || loaded ? amount : null];
+  return holding || loaded ? amount : null;
+}
+
+/** A cheap studio render of the real rig, never an approximation of its geometry. */
+function AimRenderFallback({ holding }: { holding: boolean }) {
+  return (
+    <div className="aim-render-fallback" data-holding={holding} aria-hidden="true">
+      <img src={gameStageAsset("guide/aim-stage.webp")} alt="" draggable={false} />
+    </div>
+  );
 }
 
 function DistancePill({
@@ -133,7 +143,6 @@ export function Slingshot({
     Boolean(manualDirection),
     Boolean(nudge?.adjusting),
   );
-  const fallbackDraw = power * (0.66 + 0.73 * Math.sin((elevation * Math.PI) / 180));
   const gesture = useSlingGesture({
     power,
     digging,
@@ -151,7 +160,8 @@ export function Slingshot({
   const { holding, zoom } = gesture;
   const interaction = stageInteraction(manualDirection, canDrag, zoom, digging);
   const amount = pullLabel ?? `${Math.round(power).toString()}%`;
-  const [fallbackTitle, hud] = pullHud(digging, holding, amount, power > 0, manualDig);
+  const hud = pullHud(digging, holding, amount, power > 0, manualDig);
+  const fallbackPull = String(power * (digging ? -0.19 : 0.19)) + "px";
 
   return (
     <div className="slingshot-control" data-loading={holding}>
@@ -197,96 +207,14 @@ export function Slingshot({
         onDragStart={(event) => {
           event.preventDefault();
         }}
-        style={interaction.style}
+        style={
+          {
+            ...interaction.style,
+            "--aim-poster-pull": fallbackPull,
+          } as React.CSSProperties
+        }
       >
-        <svg viewBox="0 0 340 300" className="aim-fallback" aria-hidden="true">
-          <defs>
-            <linearGradient id="wood" x1="0" x2="1">
-              <stop stopColor="#a96836" />
-              <stop offset=".5" stopColor="#d29c54" />
-              <stop offset="1" stopColor="#855123" />
-            </linearGradient>
-          </defs>
-          <ellipse cx="170" cy="287" rx="132" ry="12" fill="#102319" opacity=".45" />
-          <path
-            d="M170 274 L170 131 L107 67 M170 131 L235 67"
-            stroke="#694521"
-            strokeWidth="29"
-            fill="none"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M170 270 L170 131 L107 67 M170 131 L235 67"
-            stroke="url(#wood)"
-            strokeWidth="19"
-            fill="none"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d={`M107 65 L128 ${(140 + fallbackDraw).toString()} M212 ${(140 + fallbackDraw).toString()} L235 65`}
-            stroke="#f1d68d"
-            strokeWidth="8"
-            fill="none"
-            strokeLinecap="round"
-          />
-          <g
-            transform={`translate(170 ${(101 + fallbackDraw).toString()}) scale(${(1 + power / 450).toString()})`}
-          >
-            <path
-              d="M-40 35 Q-32 49 0 50 Q32 49 40 35"
-              fill="#916649"
-              stroke="#62442c"
-              strokeWidth="4"
-            />
-            <ellipse
-              cx="0"
-              cy="25"
-              rx="23"
-              ry="24"
-              fill="#b68558"
-              stroke="#62442c"
-              strokeWidth="2"
-            />
-            <path
-              d="M-40 35 Q-35 42 -24 43 M40 35 Q35 42 24 43"
-              fill="none"
-              stroke="#f1d68d"
-              strokeWidth="5"
-              strokeLinecap="round"
-            />
-            <ellipse
-              cx="0"
-              cy="7"
-              rx="28"
-              ry="23"
-              fill="#a7744e"
-              stroke="#62442c"
-              strokeWidth="2"
-            />
-            <ellipse cx="-16" cy="-12" rx="13" ry="15" fill="#a7744e" />
-            <ellipse cx="16" cy="-12" rx="13" ry="15" fill="#a7744e" />
-            <ellipse cx="-16" cy="-12" rx="7" ry="8" fill="#e5ac9b" />
-            <ellipse cx="16" cy="-12" rx="7" ry="8" fill="#e5ac9b" />
-            <ellipse cx="0" cy="12" rx="16" ry="12" fill="#ead7ad" />
-            <circle cx="-10" cy="2" r="4" fill="#1c221a" />
-            <circle cx="10" cy="2" r="4" fill="#1c221a" />
-            <ellipse cx="0" cy="12" rx="5" ry="4" fill="#e18d92" />
-            <path d="M-12 18 Q0 26 12 18" stroke="#6f4834" strokeWidth="2" fill="none" />
-            <path
-              d="M-24 13 L-43 9 M24 13 L43 9 M-24 18 L-42 23 M24 18 L42 23"
-              stroke="#eed6ae"
-              strokeWidth="1.8"
-            />
-          </g>
-          <text x="170" y="22" textAnchor="middle" fill="#d5ebd9" fontSize="17" fontWeight="700">
-            {fallbackTitle}
-          </text>
-          <text x="170" y="296" textAnchor="middle" fill="#d5ebd9" fontSize="11">
-            {digging ? "" : hud}
-          </text>
-        </svg>
+        <AimRenderFallback holding={holding} />
         <Suspense fallback={null}>
           <GopherScene
             key={launcherId + ":" + costume + ":" + scenery}

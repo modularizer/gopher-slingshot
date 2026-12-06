@@ -1,0 +1,55 @@
+/* The real rendered model is a cheap last-good visual while the GPU is unavailable. */
+.aim-render-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 51% 43%, #365e48, #172d29 50%, #0c1d1b 91%);
+  pointer-events: none;
+}
+
+.aim-render-fallback img {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(66%, 340px);
+  height: min(64%, 355px);
+  object-fit: contain;
+  transform: translate(-50%, calc(-41% + var(--aim-poster-pull, 0px)));
+  filter: drop-shadow(0 15px 18px #050c07a0);
+}
+
+.aim-scene:has(.camera-feed) .aim-render-fallback {
+  background: transparent;
+}
+
+.aim-scene:has([data-scene="ready"]) .aim-render-fallback {
+  display: none;
+}
+
+.aim-scene:not(:has([data-scene="ready"])) [data-sling-grip] {
+  left: 50%;
+  top: calc(46% + var(--aim-poster-pull, 0px));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aim-render-fallback[data-holding="false"] img {
+    animation: aim-render-ready 1.2s cubic-bezier(0.28, 0.7, 0.3, 1) 1;
+  }
+  @keyframes aim-render-ready {
+    0%,
+    100% {
+      rotate: 0deg;
+    }
+    35% {
+      rotate: -2deg;
+    }
+    68% {
+      rotate: 1deg;
+    }
+  }
+}
+
+.aim-scene .pull-hud {
+  z-index: 2;
+}

@@ -269,23 +269,6 @@ select:focus-visible {
   min-height: 220px;
 }
 
-.aim-fallback {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-  width: 100%;
-  pointer-events: none;
-}
-
-/* The 2D drawing is only for devices without WebGL, never a loading flash. */
-.aim-fallback {
-  visibility: hidden;
-}
-
-.aim-scene:has([data-scene="unavailable"]) .aim-fallback {
-  visibility: visible;
-}
-
 .gopher-webgl,
 .gopher-webgl canvas {
   position: absolute;
@@ -325,7 +308,7 @@ select:focus-visible {
   pointer-events: none;
 }
 
-.aim-scene:has([data-scene="ready"]) .pull-hud {
+.aim-scene .pull-hud {
   display: block;
 }
 

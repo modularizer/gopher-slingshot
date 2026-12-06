@@ -43,6 +43,7 @@ import { createWorldAlignment } from "./worldAlignment";
 import { createRenderPressure, fitRenderBuffer, isCompactCanvas } from "./renderBudget";
 import { visibleFrames } from "./visibleFrames";
 import { aimIdleDelay } from "./stageIdle";
+import { aimContextRecovery } from "./aimContextRecovery";
 export interface StageInput {
   launcher: string;
   costume: string;
@@ -65,7 +66,6 @@ export interface StageInput {
   aimArc?: AimTrajectory | undefined;
   onPlaybackEnd?: (() => void) | undefined;
 }
-const sceneryGraceMs = 350;
 export const stageInvalidateEvent = "gopher-stage-invalidate";
 export function mountStage(
   canvas: HTMLCanvasElement,
@@ -123,11 +123,13 @@ export function mountStage(
     loop.wake();
   });
   resize.observe(canvas);
-  function unavailable(): void {
-    loop.dispose();
+  function unavailable(permanent = true): void {
+    if (permanent) loop.dispose();
+    hasPainted = false;
     if (!canceled) state("unavailable");
   }
-  canvas.addEventListener("webglcontextlost", unavailable);
+  const interactive = !initial.presentation && !view;
+  const context = aimContextRecovery(canvas, interactive, unavailable, loop.wake);
   let paintedShot: LaunchPresentation | undefined;
   function samplePose(
     gopher: GopherModel,
@@ -312,7 +314,7 @@ export function mountStage(
     }
   }
   function draw(now: number): number | undefined {
-    if (canceled) return;
+    if (canceled || context.lost) return;
     const gap = now - last;
     if (gap < frameBudget) return 0;
     const opts = input();
@@ -360,7 +362,7 @@ export function mountStage(
   void scenes.ready.then(loop.wake);
   let grace: ReturnType<typeof setTimeout> | undefined;
   const waitForScenery = new Promise<void>((resolve) => {
-    grace = setTimeout(resolve, sceneryGraceMs);
+    grace = setTimeout(resolve, 350);
   });
   const sceneryGrace = Promise.race([scenes.ready, waitForScenery]);
   const rider = stageRider({
@@ -384,7 +386,7 @@ export function mountStage(
     canvas.removeEventListener(stageInvalidateEvent, loop.wake);
     window.removeEventListener("deviceorientation", orient);
     dual.dispose();
-    canvas.removeEventListener("webglcontextlost", unavailable);
+    context.dispose();
     arrival.dispose();
     journey?.dispose();
     orbit?.dispose();

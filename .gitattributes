@@ -49,3 +49,6 @@ apps/web/public/landing-scenes/*.webp -filter -diff -merge -text
 # Tiny first-run guide art; keep both available before any 3D model downloads.
 apps/web/public/guide/welcome.webp -filter -diff -merge -text
 apps/web/src/onboarding/RouteGlobeTexture.webp -filter -diff -merge -text
+
+# Small render of the real aim stage, used when WebGL is starting or unavailable.
+apps/web/public/guide/aim-stage.webp -filter -diff -merge -text

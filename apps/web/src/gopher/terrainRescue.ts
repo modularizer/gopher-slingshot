@@ -120,13 +120,47 @@ function equipmentShadows(root: Group, terrain: Land) {
   };
 }
 
+function rescueCamera(terrain: Land, touchdown: Vector3) {
+  const eye = new Vector3();
+  const target = new Vector3();
+  const look = new PerspectiveCamera();
+  return (elapsed: number, position: Vector3, camera: PerspectiveCamera): void => {
+    const [x, y, z] = cameraRail[terrain];
+    const settle = fade(0.75, 3.2, elapsed);
+    const cameraBlend = fade(0.52, 1.55, elapsed);
+    const follow = fade(3.3, 5.4, elapsed) * 0.95;
+    const isMountain = terrain === "mountain";
+    const portrait = camera.aspect < 0.88;
+    const farmProfile = portrait && terrain === "open" ? fade(1.45, 2.65, elapsed) : 0;
+    eye
+      .set(
+        x + settle * 1.45 + position.x * follow - 1.42 * farmProfile,
+        y + Math.max(0, position.y) * (isMountain ? 0.61 : 0.31),
+        z + position.z * follow,
+      )
+      .add(touchdown);
+    target
+      .set(
+        position.x * (0.15 + follow) + 0.84 * farmProfile,
+        (isMountain ? 1.23 : 0.66) + Math.max(0, position.y) * 0.73,
+        position.z * (0.15 + follow),
+      )
+      .add(touchdown);
+    look.position.copy(eye);
+    look.lookAt(target);
+    camera.position.lerp(eye, cameraBlend);
+    camera.quaternion.slerp(look.quaternion, cameraBlend);
+    const fov = isMountain ? 49 : 38;
+    camera.fov += (fov + (portrait ? 8 : 0) - camera.fov) * cameraBlend;
+    camera.updateProjectionMatrix();
+  };
+}
+
 function stageLandRescue(scene: Scene, touchdown: Vector3, terrain: Land) {
   let act: RescueAct | undefined;
   let drawShadows: (() => void) | undefined;
   const proxy = new Group();
-  const eye = new Vector3();
-  const target = new Vector3();
-  const look = new PerspectiveCamera();
+  const filmPickup = rescueCamera(terrain, touchdown);
   const upright = new Quaternion();
   const axis = new Vector3(0, 1, 0);
 
@@ -159,34 +193,7 @@ function stageLandRescue(scene: Scene, touchdown: Vector3, terrain: Land) {
         });
       }
 
-      const [x, y, z] = cameraRail[terrain];
-      const settle = fade(0.75, 3.2, elapsed);
-      const cameraBlend = fade(0.52, 1.55, elapsed);
-      const follow = fade(3.3, 5.4, elapsed) * 0.95;
-      const isMountain = terrain === "mountain";
-      const portrait = camera.aspect < 0.88;
-      const farmProfile = portrait && terrain === "open" ? fade(1.45, 2.65, elapsed) : 0;
-      eye
-        .set(
-          x + settle * 1.45 + proxy.position.x * follow - 1.42 * farmProfile,
-          y + Math.max(0, proxy.position.y) * (isMountain ? 0.61 : 0.31),
-          z + proxy.position.z * follow,
-        )
-        .add(touchdown);
-      target
-        .set(
-          proxy.position.x * (0.15 + follow) + 0.84 * farmProfile,
-          (isMountain ? 1.23 : 0.66) + Math.max(0, proxy.position.y) * 0.73,
-          proxy.position.z * (0.15 + follow),
-        )
-        .add(touchdown);
-      look.position.copy(eye);
-      look.lookAt(target);
-      camera.position.lerp(eye, cameraBlend);
-      camera.quaternion.slerp(look.quaternion, cameraBlend);
-      const fov = isMountain ? 49 : 38;
-      camera.fov += (fov + (portrait ? 8 : 0) - camera.fov) * cameraBlend;
-      camera.updateProjectionMatrix();
+      filmPickup(elapsed, proxy.position, camera);
     },
   };
 }
