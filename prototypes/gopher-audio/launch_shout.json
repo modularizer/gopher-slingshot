@@ -9,5 +9,8 @@
   "subtitleAlphabetException": true,
   "variantsAreAvailableFor": "Ordinary release dialogue only. Do not layer an ordinary release line over this shout.",
   "pickupPhonemes": "jɪkə",
-  "shoutPhonemes": "ˈhuː!"
+  "shoutPhonemes": "ˈhuː!",
+  "preferredMode": "recorded_nonverbal_whoop",
+  "selectedSource": "cue_recordings.json#launch",
+  "phoneticTake": "Legacy audition only; use the recorded cue for review."
 }

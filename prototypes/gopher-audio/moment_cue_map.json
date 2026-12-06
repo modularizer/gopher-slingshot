@@ -1,0 +1,1579 @@
+{
+  "version": 1,
+  "cues": [
+    {
+      "id": "home_greet",
+      "scene": "Welcome & wardrobe",
+      "moment": "Welcome chirp",
+      "trigger": "HomeGopher.tsx / GuideWelcomeStage.ts — first deliberate tap or greeting gesture",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "chirrup",
+          "at": 0,
+          "gain": 0.78,
+          "pitch": 1.17
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "nose_tap",
+      "scene": "Welcome & wardrobe",
+      "moment": "Tapped nose or lick",
+      "trigger": "HomeGopher.tsx / GuideWelcomeStage.ts — nose-tap animation",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "tick",
+          "at": 0,
+          "gain": 0.42,
+          "pitch": 1.35
+        },
+        {
+          "sample": "chirrup",
+          "at": 0.05,
+          "gain": 0.47,
+          "pitch": 1.42
+        }
+      ]
+    },
+    {
+      "id": "parade_arrive",
+      "scene": "Welcome & wardrobe",
+      "moment": "Parade character hops in",
+      "trigger": "HomeGopherParade.ts — entrant lands, only on interaction or after opt-in",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "softstep",
+          "at": 0,
+          "gain": 0.66,
+          "pitch": 1.18
+        },
+        {
+          "sample": "chirrup",
+          "at": 0.05,
+          "gain": 0.46,
+          "pitch": 1.13
+        }
+      ]
+    },
+    {
+      "id": "parade_shove",
+      "scene": "Welcome & wardrobe",
+      "moment": "Playful shoulder check",
+      "trigger": "HomeGopherParade.ts — entrance contact phase, not per frame",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "shove",
+          "at": 0,
+          "gain": 0.71,
+          "pitch": 1.11
+        },
+        {
+          "sample": "bump",
+          "at": 0.1,
+          "gain": 0.45,
+          "pitch": 1.16
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "parade_stumble",
+      "scene": "Welcome & wardrobe",
+      "moment": "Gopher nudged aside",
+      "trigger": "HomeGopherParade.ts — first outgoing stumble",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "gasp",
+          "at": 0,
+          "gain": 0.7,
+          "pitch": 1.24
+        },
+        {
+          "sample": "cloth",
+          "at": 0.14,
+          "gain": 0.35,
+          "pitch": 1.12
+        }
+      ]
+    },
+    {
+      "id": "spotlight_in",
+      "scene": "Welcome & wardrobe",
+      "moment": "Taking the spotlight",
+      "trigger": "gopher/turntableCast.ts — settle into celebrate; don't announce initial focus",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "chirrup",
+          "at": 0,
+          "gain": 0.83,
+          "pitch": 1.23
+        },
+        {
+          "sample": "spark",
+          "at": 0.14,
+          "gain": 0.33,
+          "pitch": 1.16
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "spotlight_out",
+      "scene": "Welcome & wardrobe",
+      "moment": "Leaving the spotlight",
+      "trigger": "gopher/turntableCast.ts — begin sulk after leaving center",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "huff",
+          "at": 0,
+          "gain": 0.76,
+          "pitch": 1.07
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "trick_jump",
+      "scene": "Welcome & wardrobe",
+      "moment": "Jump trick",
+      "trigger": "gopher/turntableCast.ts — nextTrick jump, grunt on push-off",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "shove",
+          "at": 0,
+          "gain": 0.51,
+          "pitch": 1.34
+        },
+        {
+          "sample": "softstep",
+          "at": 0.27,
+          "gain": 0.41,
+          "pitch": 1.06
+        }
+      ]
+    },
+    {
+      "id": "trick_twist",
+      "scene": "Welcome & wardrobe",
+      "moment": "Twist trick",
+      "trigger": "gopher/turntableCast.ts — nextTrick twist",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "cloth",
+          "at": 0,
+          "gain": 0.63,
+          "pitch": 1.22
+        },
+        {
+          "sample": "chirrup",
+          "at": 0.1,
+          "gain": 0.55,
+          "pitch": 1.3
+        }
+      ]
+    },
+    {
+      "id": "trick_roll",
+      "scene": "Welcome & wardrobe",
+      "moment": "Roll trick",
+      "trigger": "gopher/turntableCast.ts — nextTrick roll",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "rattle",
+          "at": 0,
+          "gain": 0.55,
+          "pitch": 1.12
+        },
+        {
+          "sample": "gasp",
+          "at": 0.085,
+          "gain": 0.43,
+          "pitch": 1.12
+        }
+      ]
+    },
+    {
+      "id": "wobble_jolt",
+      "scene": "Welcome & wardrobe",
+      "moment": "Quick stage wobble",
+      "trigger": "gopher/turntableScene.ts / HomeGopherParade.ts — first visible bump",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "gasp",
+          "at": 0,
+          "gain": 0.76,
+          "pitch": 1.34
+        },
+        {
+          "sample": "softstep",
+          "at": 0.07,
+          "gain": 0.36,
+          "pitch": 1.14
+        }
+      ],
+      "subtitle": "Walo!"
+    },
+    {
+      "id": "wobble_sustain",
+      "scene": "Welcome & wardrobe",
+      "moment": "Longer stage wobble",
+      "trigger": "Same surfaces — continuous shake classified as one episode",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "gasp",
+          "at": 0,
+          "gain": 0.7,
+          "pitch": 1.12
+        },
+        {
+          "sample": "chirrup",
+          "at": 0.19,
+          "gain": 0.44,
+          "pitch": 0.97
+        },
+        {
+          "sample": "cloth",
+          "at": 0.1,
+          "gain": 0.34,
+          "pitch": 0.75
+        }
+      ],
+      "featured": true,
+      "subtitle": "Walowalo!"
+    },
+    {
+      "id": "shuffle_lever",
+      "scene": "Welcome & wardrobe",
+      "moment": "Pull the shuffle lever",
+      "trigger": "gopher/turntableOperator.ts — lever detent, don't tick every slot",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "click",
+          "at": 0,
+          "gain": 0.61,
+          "pitch": 0.78
+        },
+        {
+          "sample": "rattle",
+          "at": 0.08,
+          "gain": 0.43,
+          "pitch": 1.36
+        }
+      ]
+    },
+    {
+      "id": "turntable_stop",
+      "scene": "Welcome & wardrobe",
+      "moment": "Turntable settles",
+      "trigger": "gopher/turntableScene.ts — rotation crosses into rest",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "softstep",
+          "at": 0,
+          "gain": 0.48,
+          "pitch": 0.96
+        },
+        {
+          "sample": "tick",
+          "at": 0.074,
+          "gain": 0.46,
+          "pitch": 0.82
+        }
+      ]
+    },
+    {
+      "id": "room_enter",
+      "scene": "Room & menus",
+      "moment": "Room created or joined",
+      "trigger": "roomConnection.ts / Multiplayer.tsx — once on successful admission",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "spark",
+          "at": 0,
+          "gain": 0.67,
+          "pitch": 0.89
+        }
+      ]
+    },
+    {
+      "id": "peer_arrive",
+      "scene": "Room & menus",
+      "moment": "Another player joins",
+      "trigger": "Multiplayer.tsx — new local roster ID, not every presence refresh",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "softstep",
+          "at": 0,
+          "gain": 0.33,
+          "pitch": 1.4
+        },
+        {
+          "sample": "spark",
+          "at": 0.07,
+          "gain": 0.37,
+          "pitch": 1.17
+        }
+      ]
+    },
+    {
+      "id": "costume_claim",
+      "scene": "Room & menus",
+      "moment": "Character selection confirmed",
+      "trigger": "RoomLobby.tsx / lobby wardrobe — acknowledged costume change",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "tick",
+          "at": 0,
+          "gain": 0.59,
+          "pitch": 1.37
+        },
+        {
+          "sample": "spark",
+          "at": 0.045,
+          "gain": 0.47,
+          "pitch": 1.19
+        }
+      ]
+    },
+    {
+      "id": "costume_taken",
+      "scene": "Room & menus",
+      "moment": "Can't choose a claimed character",
+      "trigger": "Lobby wardrobe — intentional attempted activation only",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "dull",
+          "at": 0,
+          "gain": 0.5,
+          "pitch": 1.07
+        }
+      ]
+    },
+    {
+      "id": "observer_toggle",
+      "scene": "Room & menus",
+      "moment": "Observer glasses go on or off",
+      "trigger": "RoomLobby.onObserve or RoomObserverSeat — explicit toggle",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "click",
+          "at": 0,
+          "gain": 0.34,
+          "pitch": 1.35
+        },
+        {
+          "sample": "cloth",
+          "at": 0.032,
+          "gain": 0.37,
+          "pitch": 1.37
+        }
+      ]
+    },
+    {
+      "id": "qr_join",
+      "scene": "Room & menus",
+      "moment": "Room QR scanned",
+      "trigger": "RoomQrScanner.tsx — recognized room code, not camera open",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "spark",
+          "at": 0,
+          "gain": 0.62,
+          "pitch": 1.46
+        }
+      ]
+    },
+    {
+      "id": "round_start",
+      "scene": "Room & menus",
+      "moment": "Round starts for everyone",
+      "trigger": "RoomRound.tsx — lobby or reveal to aim, once on actual round change",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "start",
+          "at": 0,
+          "gain": 0.7,
+          "pitch": 1
+        }
+      ]
+    },
+    {
+      "id": "grip",
+      "scene": "Aiming",
+      "moment": "Grab the sling",
+      "trigger": "useSlingGesture.ts — pull gesture starts on the grip",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "click",
+          "at": 0,
+          "gain": 0.61,
+          "pitch": 1.25
+        },
+        {
+          "sample": "cloth",
+          "at": 0.05,
+          "gain": 0.47,
+          "pitch": 1.2
+        }
+      ]
+    },
+    {
+      "id": "draw",
+      "scene": "Aiming",
+      "moment": "Elastic pulls back",
+      "trigger": "useSlingGesture.ts — while actively changing power; sample for a rate-controlled sustain",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "creak",
+          "at": 0,
+          "gain": 0.8,
+          "pitch": 1
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "shot_lock",
+      "scene": "Aiming",
+      "moment": "Lift finger to lock the shot",
+      "trigger": "onCommitPull — positive pull confirmed; must not sound like Fire",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "lock",
+          "at": 0,
+          "gain": 0.72,
+          "pitch": 1.1
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "unload",
+      "scene": "Aiming",
+      "moment": "Let the sling slacken",
+      "trigger": "useSlingGesture / onCommitPull — return to zero without firing",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "creak",
+          "at": 0,
+          "gain": 0.57,
+          "pitch": 1.6
+        },
+        {
+          "sample": "cloth",
+          "at": 0.1,
+          "gain": 0.54,
+          "pitch": 1.2
+        }
+      ]
+    },
+    {
+      "id": "upgrade_rig",
+      "scene": "Aiming",
+      "moment": "Select a stronger sling",
+      "trigger": "RoundAim.tsx — actual launcher change, not suggestion appearance",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "click",
+          "at": 0,
+          "gain": 0.48,
+          "pitch": 0.87
+        },
+        {
+          "sample": "start",
+          "at": 0.04,
+          "gain": 0.5,
+          "pitch": 1.17
+        }
+      ]
+    },
+    {
+      "id": "downgrade_rig",
+      "scene": "Aiming",
+      "moment": "Select a smaller sling",
+      "trigger": "RoundAim.tsx — actual switch to the smaller launcher",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "click",
+          "at": 0,
+          "gain": 0.43,
+          "pitch": 1.11
+        },
+        {
+          "sample": "dull",
+          "at": 0.04,
+          "gain": 0.52,
+          "pitch": 1.3
+        }
+      ]
+    },
+    {
+      "id": "dig_toggle",
+      "scene": "Aiming",
+      "moment": "Aim crosses between air and dig",
+      "trigger": "RoundAim.tsx — stable mode edge with hysteresis",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "cloth",
+          "at": 0,
+          "gain": 0.5,
+          "pitch": 1.45
+        },
+        {
+          "sample": "tick",
+          "at": 0.09,
+          "gain": 0.48,
+          "pitch": 1.04
+        }
+      ]
+    },
+    {
+      "id": "compass_confirm",
+      "scene": "Aiming",
+      "moment": "Compass adjustment confirmed",
+      "trigger": "RoundAim.tsx — explicit Confirm, not compass drag/pan",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "lock",
+          "at": 0,
+          "gain": 0.49,
+          "pitch": 1.38
+        },
+        {
+          "sample": "spark",
+          "at": 0.06,
+          "gain": 0.37,
+          "pitch": 0.83
+        }
+      ]
+    },
+    {
+      "id": "time_warning",
+      "scene": "Aiming",
+      "moment": "Optional last seconds warning",
+      "trigger": "RoomRound.tsx — one optional warning near deadline",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "dull",
+          "at": 0,
+          "gain": 0.53,
+          "pitch": 1.24
+        },
+        {
+          "sample": "dull",
+          "at": 0.23,
+          "gain": 0.37,
+          "pitch": 1.11
+        }
+      ]
+    },
+    {
+      "id": "time_expired",
+      "scene": "Aiming",
+      "moment": "Turn time expires",
+      "trigger": "RoomRound.tsx — expired state edge, never every clock tick",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "dull",
+          "at": 0,
+          "gain": 0.69,
+          "pitch": 0.72
+        },
+        {
+          "sample": "cloth",
+          "at": 0.08,
+          "gain": 0.23,
+          "pitch": 0.82
+        }
+      ]
+    },
+    {
+      "id": "sling_snap",
+      "scene": "Flight & digging",
+      "moment": "Elastic release and rebound",
+      "trigger": "gopher/launcherMotion.ts — launch release, once; never on drag release",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "snap",
+          "at": 0,
+          "gain": 0.8,
+          "pitch": 1
+        }
+      ]
+    },
+    {
+      "id": "launch_cry",
+      "scene": "Flight & digging",
+      "moment": "Gopher takes off",
+      "trigger": "gopher/cinematicDirector.ts — detach or splice; pair with sling snap",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "whoop",
+          "at": 0,
+          "gain": 0.89,
+          "pitch": 1
+        }
+      ],
+      "featured": true,
+      "subtitle": "Yikahooo!"
+    },
+    {
+      "id": "air_rush",
+      "scene": "Flight & digging",
+      "moment": "Speed through air",
+      "trigger": "gopher/cinematicReplay.ts — flight speed and altitude; roll off around apex",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "wind",
+          "at": 0,
+          "gain": 0.64,
+          "pitch": 1
+        }
+      ]
+    },
+    {
+      "id": "tumble_gasp",
+      "scene": "Flight & digging",
+      "moment": "Tuck or tumble",
+      "trigger": "gopher/cinematicReplay.ts — entry into Tumble action; don't spam during repeated blends",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "gasp",
+          "at": 0,
+          "gain": 0.76,
+          "pitch": 1.25
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "wingsuit",
+      "scene": "Flight & digging",
+      "moment": "Settle into wingsuit pose",
+      "trigger": "gopher/cinematicReplay.ts — Wingsuit becomes stable; no repeated breath",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "chirrup",
+          "at": 0,
+          "gain": 0.44,
+          "pitch": 0.89
+        },
+        {
+          "sample": "wind",
+          "at": 0,
+          "gain": 0.31,
+          "pitch": 1.35
+        }
+      ]
+    },
+    {
+      "id": "barrel",
+      "scene": "Flight & digging",
+      "moment": "Barrel roll",
+      "trigger": "gopher/cinematicReplay.ts — roll entry",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "gasp",
+          "at": 0,
+          "gain": 0.52,
+          "pitch": 1.31
+        },
+        {
+          "sample": "cloth",
+          "at": 0.035,
+          "gain": 0.51,
+          "pitch": 0.82
+        }
+      ]
+    },
+    {
+      "id": "bird_pass",
+      "scene": "Flight & digging",
+      "moment": "Bird flies close by",
+      "trigger": "gopher/cinematicApproach.ts — closest approach of an authored bird pass",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "flutter",
+          "at": 0,
+          "gain": 0.61,
+          "pitch": 1.18
+        },
+        {
+          "sample": "chirrup",
+          "at": 0.07,
+          "gain": 0.34,
+          "pitch": 1.69
+        }
+      ]
+    },
+    {
+      "id": "plane_pass",
+      "scene": "Flight & digging",
+      "moment": "Aircraft passes",
+      "trigger": "gopher/cinematicApproach.ts — closest approach of an authored aircraft pass",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "engine",
+          "at": 0,
+          "gain": 0.68,
+          "pitch": 1.28
+        },
+        {
+          "sample": "wind",
+          "at": 0.11,
+          "gain": 0.42,
+          "pitch": 1.05
+        }
+      ]
+    },
+    {
+      "id": "storm_flash",
+      "scene": "Flight & digging",
+      "moment": "Nearby thunder",
+      "trigger": "gopher/cinematicWeather.ts — expose actual lightning onset; one thunder event",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "thunder",
+          "at": 0,
+          "gain": 0.83,
+          "pitch": 1
+        }
+      ]
+    },
+    {
+      "id": "weightless_bell",
+      "scene": "Flight & digging",
+      "moment": "Weightless moment",
+      "trigger": "gopher/cinematicReplay.ts — first hovering frame; remove air briefly and do not play in tunnels",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "bell",
+          "at": 0,
+          "gain": 0.81,
+          "pitch": 1
+        }
+      ],
+      "featured": true,
+      "subtitle": "dong"
+    },
+    {
+      "id": "dive_gasp",
+      "scene": "Flight & digging",
+      "moment": "Dive resumes after the hold",
+      "trigger": "gopher/cinematicReplay.ts — descent action enters when there is a visible beat",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "gasp",
+          "at": 0,
+          "gain": 0.54,
+          "pitch": 0.96
+        },
+        {
+          "sample": "wind",
+          "at": 0.09,
+          "gain": 0.45,
+          "pitch": 1.16
+        }
+      ]
+    },
+    {
+      "id": "dig_entry",
+      "scene": "Flight & digging",
+      "moment": "Dive into soil",
+      "trigger": "gopher/cinematicDirector.ts / cinematicTunnel.ts — dig surface breach",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "clod",
+          "at": 0,
+          "gain": 0.68,
+          "pitch": 0.92
+        },
+        {
+          "sample": "shove",
+          "at": 0.04,
+          "gain": 0.59,
+          "pitch": 1.01
+        }
+      ]
+    },
+    {
+      "id": "dig_scrabble",
+      "scene": "Flight & digging",
+      "moment": "Dig through the tunnel",
+      "trigger": "gopher/cinematicTunnel.ts — during active scrabble, not as an always-on noise",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "scrape",
+          "at": 0,
+          "gain": 0.73,
+          "pitch": 1.18
+        }
+      ]
+    },
+    {
+      "id": "dig_climb",
+      "scene": "Flight & digging",
+      "moment": "Climb toward the exit",
+      "trigger": "gopher/cinematicTunnel.ts — tunnelClimbSeconds; exertion apart from pop",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "shove",
+          "at": 0,
+          "gain": 0.66,
+          "pitch": 0.87
+        },
+        {
+          "sample": "scrape",
+          "at": 0.17,
+          "gain": 0.52,
+          "pitch": 1.45
+        }
+      ]
+    },
+    {
+      "id": "soil_pop",
+      "scene": "Flight & digging",
+      "moment": "Pop out of dry ground",
+      "trigger": "gopher/cinematicTunnel.ts — tunnelPopSeconds, snap then short breath",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "clod",
+          "at": 0,
+          "gain": 0.49,
+          "pitch": 1.32
+        },
+        {
+          "sample": "gasp",
+          "at": 0.055,
+          "gain": 0.68,
+          "pitch": 1.28
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "seabed_breach",
+      "scene": "Flight & digging",
+      "moment": "Break through into water",
+      "trigger": "gopher/cinematicTunnel.ts — ocean dig seabed breach, not surface arrival",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "clod",
+          "at": 0,
+          "gain": 0.37,
+          "pitch": 0.72
+        },
+        {
+          "sample": "bubbles",
+          "at": 0.05,
+          "gain": 0.67,
+          "pitch": 0.82
+        }
+      ]
+    },
+    {
+      "id": "swim_up",
+      "scene": "Flight & digging",
+      "moment": "Swim upward from the seabed",
+      "trigger": "gopher/cinematicTunnel.ts — between seabed breach and surface",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "bubbles",
+          "at": 0,
+          "gain": 0.52,
+          "pitch": 0.84
+        },
+        {
+          "sample": "bubbles",
+          "at": 0.31,
+          "gain": 0.36,
+          "pitch": 1.43
+        }
+      ]
+    },
+    {
+      "id": "surface_gasp",
+      "scene": "Flight & digging",
+      "moment": "Break the ocean surface",
+      "trigger": "gopher/cinematicTunnel.ts — oceanDigSurfaceSeconds",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "splash",
+          "at": 0,
+          "gain": 0.58,
+          "pitch": 1.24
+        },
+        {
+          "sample": "gasp",
+          "at": 0.18,
+          "gain": 0.79,
+          "pitch": 0.97
+        }
+      ]
+    },
+    {
+      "id": "dirt_hit",
+      "scene": "Landing & rescue",
+      "moment": "Crash into dry dirt",
+      "trigger": "gopher/cinematicContactSeconds — dirt terrain, actual touchdown",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "clod",
+          "at": 0,
+          "gain": 0.82,
+          "pitch": 1
+        },
+        {
+          "sample": "shove",
+          "at": 0.045,
+          "gain": 0.42,
+          "pitch": 0.91
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "forest_hit",
+      "scene": "Landing & rescue",
+      "moment": "Crash into brush or forest",
+      "trigger": "Terrain contact — forest variant",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "scrape",
+          "at": 0,
+          "gain": 0.62,
+          "pitch": 0.96
+        },
+        {
+          "sample": "clod",
+          "at": 0.08,
+          "gain": 0.53,
+          "pitch": 1.16
+        }
+      ]
+    },
+    {
+      "id": "urban_hit",
+      "scene": "Landing & rescue",
+      "moment": "Hit a hard surface",
+      "trigger": "Terrain contact — urban hard surface variant",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "impact",
+          "at": 0,
+          "gain": 0.69,
+          "pitch": 1.33
+        },
+        {
+          "sample": "rattle",
+          "at": 0.06,
+          "gain": 0.51,
+          "pitch": 1.18
+        }
+      ]
+    },
+    {
+      "id": "snow_hit",
+      "scene": "Landing & rescue",
+      "moment": "Land in snow",
+      "trigger": "Terrain contact — snow variant",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "cloth",
+          "at": 0,
+          "gain": 0.69,
+          "pitch": 0.74
+        },
+        {
+          "sample": "softstep",
+          "at": 0.035,
+          "gain": 0.64,
+          "pitch": 0.81
+        }
+      ]
+    },
+    {
+      "id": "sea_hit",
+      "scene": "Landing & rescue",
+      "moment": "Splash into open water",
+      "trigger": "Water contact edge, distinct from dig surface pop",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "splash",
+          "at": 0,
+          "gain": 0.87,
+          "pitch": 1
+        },
+        {
+          "sample": "bubbles",
+          "at": 0.45,
+          "gain": 0.38,
+          "pitch": 0.99
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "rough_stop",
+      "scene": "Landing & rescue",
+      "moment": "Dust settles after tumble",
+      "trigger": "Landing roll comes to rest, leave room after contact",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "exhale",
+          "at": 0,
+          "gain": 0.73,
+          "pitch": 1.02
+        }
+      ]
+    },
+    {
+      "id": "rescue_helicopter",
+      "scene": "Landing & rescue",
+      "moment": "Ocean rescue approaches",
+      "trigger": "gopher/oceanRescue.ts — helicopter visible in entrance beat",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "rotor",
+          "at": 0,
+          "gain": 0.77,
+          "pitch": 1
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "rescue_tractor",
+      "scene": "Landing & rescue",
+      "moment": "Tractor or land vehicle arrives",
+      "trigger": "gopher/terrainRescue.ts — dry/open transport enters view",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "engine",
+          "at": 0,
+          "gain": 0.78,
+          "pitch": 0.88
+        }
+      ]
+    },
+    {
+      "id": "rescue_rope",
+      "scene": "Landing & rescue",
+      "moment": "Forest or mountain rescuer arrives",
+      "trigger": "gopher/terrainRescue.ts — strap/rope or boots enter visible frame",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "softstep",
+          "at": 0,
+          "gain": 0.66,
+          "pitch": 0.9
+        },
+        {
+          "sample": "rope",
+          "at": 0.18,
+          "gain": 0.65,
+          "pitch": 1.25
+        }
+      ]
+    },
+    {
+      "id": "rescue_skis",
+      "scene": "Landing & rescue",
+      "moment": "Snow rescuer approaches",
+      "trigger": "gopher/terrainRescue.ts — skis or snow transport visible",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "scrape",
+          "at": 0,
+          "gain": 0.6,
+          "pitch": 0.84
+        },
+        {
+          "sample": "cloth",
+          "at": 0.13,
+          "gain": 0.57,
+          "pitch": 1.21
+        }
+      ]
+    },
+    {
+      "id": "rescue_hoist",
+      "scene": "Landing & rescue",
+      "moment": "Life ring catches or hoist takes load",
+      "trigger": "gopher/oceanRescue.ts — lower/hoist timing, not a random repeat",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "splash",
+          "at": 0,
+          "gain": 0.48,
+          "pitch": 1.37
+        },
+        {
+          "sample": "rope",
+          "at": 0.25,
+          "gain": 0.66,
+          "pitch": 0.96
+        }
+      ]
+    },
+    {
+      "id": "rescue_pickup",
+      "scene": "Landing & rescue",
+      "moment": "Rescuer scoops up the gopher",
+      "trigger": "gopher/terrainRescue.ts — land pickup animation reaches contact",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "rope",
+          "at": 0,
+          "gain": 0.52,
+          "pitch": 1.12
+        },
+        {
+          "sample": "softstep",
+          "at": 0.21,
+          "gain": 0.34,
+          "pitch": 0.83
+        }
+      ]
+    },
+    {
+      "id": "rescued",
+      "scene": "Landing & rescue",
+      "moment": "Relieved after the pickup",
+      "trigger": "gopher/terrainRescue.ts — secure and settled, not during vehicle entrance",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "exhale",
+          "at": 0,
+          "gain": 0.61,
+          "pitch": 1.17
+        },
+        {
+          "sample": "chirrup",
+          "at": 0.45,
+          "gain": 0.42,
+          "pitch": 0.98
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "globe_trace",
+      "scene": "Scoring & podium",
+      "moment": "Shot trace draws across the globe",
+      "trigger": "RoundGlobeReveal.tsx — start of beat index; simultaneous mode plays one sweep",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "trace",
+          "at": 0,
+          "gain": 0.61,
+          "pitch": 1.08
+        }
+      ]
+    },
+    {
+      "id": "points_near",
+      "scene": "Scoring & podium",
+      "moment": "Strong shot score appears",
+      "trigger": "RoundGlobeReveal.tsx — group point reveal; choose result sting",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "spark",
+          "at": 0,
+          "gain": 0.72,
+          "pitch": 1.16
+        }
+      ]
+    },
+    {
+      "id": "points_miss",
+      "scene": "Scoring & podium",
+      "moment": "Missed shot score appears",
+      "trigger": "RoundGlobeReveal.tsx — actual result, not pointer drag",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "dull",
+          "at": 0,
+          "gain": 0.64,
+          "pitch": 1.13
+        }
+      ]
+    },
+    {
+      "id": "points_timeout",
+      "scene": "Scoring & podium",
+      "moment": "No shot before timeout",
+      "trigger": "RoundGlobeReveal.tsx — result, only if turn-expired alert wasn't just played",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "dull",
+          "at": 0,
+          "gain": 0.4,
+          "pitch": 0.92
+        }
+      ]
+    },
+    {
+      "id": "podium_climb",
+      "scene": "Scoring & podium",
+      "moment": "Climb onto the podium",
+      "trigger": "gopher/podiumChoreography.ts — arrival/climb effort",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "shove",
+          "at": 0,
+          "gain": 0.74,
+          "pitch": 1.13
+        },
+        {
+          "sample": "softstep",
+          "at": 0.22,
+          "gain": 0.48,
+          "pitch": 1.05
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "podium_shove",
+      "scene": "Scoring & podium",
+      "moment": "Shove someone off the podium",
+      "trigger": "gopher/podiumChoreography.ts — paired at shoveTime, perspective of the shover",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "shove",
+          "at": 0,
+          "gain": 0.84,
+          "pitch": 1.12
+        },
+        {
+          "sample": "bump",
+          "at": 0.096,
+          "gain": 0.53,
+          "pitch": 0.93
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "podium_bumped",
+      "scene": "Scoring & podium",
+      "moment": "Getting shoved off",
+      "trigger": "gopher/podiumChoreography.ts — displaced actor at same shoveTime",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "gasp",
+          "at": 0,
+          "gain": 0.83,
+          "pitch": 1.22
+        },
+        {
+          "sample": "cloth",
+          "at": 0.12,
+          "gain": 0.44,
+          "pitch": 1
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "podium_thud",
+      "scene": "Scoring & podium",
+      "moment": "Land below the podium",
+      "trigger": "gopher/podiumChoreography.ts — floor contact before return or recovery",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "impact",
+          "at": 0,
+          "gain": 0.73,
+          "pitch": 0.89
+        },
+        {
+          "sample": "exhale",
+          "at": 0.085,
+          "gain": 0.38,
+          "pitch": 1.15
+        }
+      ]
+    },
+    {
+      "id": "podium_top",
+      "scene": "Scoring & podium",
+      "moment": "Take first place",
+      "trigger": "PodiumScene.tsx / podiumChoreography.ts — first-place cheer at settle",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "whoop",
+          "at": 0,
+          "gain": 0.83,
+          "pitch": 1.14
+        },
+        {
+          "sample": "spark",
+          "at": 0.18,
+          "gain": 0.49,
+          "pitch": 0.99
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "podium_rise",
+      "scene": "Scoring & podium",
+      "moment": "Move up but not to first",
+      "trigger": "gopher/podiumChoreography.ts — lower podium slot, quiet pleased reaction",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "chirrup",
+          "at": 0,
+          "gain": 0.71,
+          "pitch": 1.06
+        },
+        {
+          "sample": "softstep",
+          "at": 0.18,
+          "gain": 0.33,
+          "pitch": 1
+        }
+      ]
+    },
+    {
+      "id": "podium_sulk",
+      "scene": "Scoring & podium",
+      "moment": "Drop a place or leave the lead",
+      "trigger": "gopher/podiumChoreography.ts — completed displacement to lower standing",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "huff",
+          "at": 0,
+          "gain": 0.76,
+          "pitch": 0.92
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "podium_tie",
+      "scene": "Scoring & podium",
+      "moment": "Tie on final tally",
+      "trigger": "RoomResults.tsx — final equality treated as one event",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "lock",
+          "at": 0,
+          "gain": 0.58,
+          "pitch": 1.05
+        },
+        {
+          "sample": "spark",
+          "at": 0.1,
+          "gain": 0.55,
+          "pitch": 0.9
+        }
+      ]
+    },
+    {
+      "id": "next_round",
+      "scene": "Scoring & podium",
+      "moment": "Advance to next round",
+      "trigger": "RoomResults.tsx / RoomRound.tsx — a real phase transition, avoid duplicating round_start",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "start",
+          "at": 0,
+          "gain": 0.54,
+          "pitch": 0.97
+        }
+      ]
+    },
+    {
+      "id": "final_winner",
+      "scene": "Scoring & podium",
+      "moment": "Final match results show winner",
+      "trigger": "RoomResults.tsx — once at completed phase",
+      "delivery": "one-shot",
+      "layers": [
+        {
+          "sample": "award",
+          "at": 0,
+          "gain": 0.74,
+          "pitch": 1.03
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "loop_lobby",
+      "scene": "Optional loops",
+      "moment": "Lobby music bed",
+      "trigger": "RoomLobby.tsx — optional; fade out on leaving, duck under character voices",
+      "delivery": "loop",
+      "layers": [
+        {
+          "sample": "music",
+          "at": 0,
+          "gain": 0.62,
+          "pitch": 1
+        }
+      ]
+    },
+    {
+      "id": "loop_draw",
+      "scene": "Optional loops",
+      "moment": "Sling-tension texture",
+      "trigger": "useSlingGesture.ts — only while a drag moves against tension",
+      "delivery": "loop",
+      "layers": [
+        {
+          "sample": "drawloop",
+          "at": 0,
+          "gain": 0.62,
+          "pitch": 1
+        }
+      ]
+    },
+    {
+      "id": "loop_air",
+      "scene": "Optional loops",
+      "moment": "Flight air bed",
+      "trigger": "gopher/cinematicReplay.ts — speed-following, duck at apex, stop at landing",
+      "delivery": "loop",
+      "layers": [
+        {
+          "sample": "airloop",
+          "at": 0,
+          "gain": 0.64,
+          "pitch": 1
+        }
+      ]
+    },
+    {
+      "id": "loop_tunnel",
+      "scene": "Optional loops",
+      "moment": "Tunnel scrabble texture",
+      "trigger": "gopher/cinematicTunnel.ts — only while actively digging",
+      "delivery": "loop",
+      "layers": [
+        {
+          "sample": "digloop",
+          "at": 0,
+          "gain": 0.7,
+          "pitch": 1
+        }
+      ]
+    },
+    {
+      "id": "loop_water",
+      "scene": "Optional loops",
+      "moment": "Submerged movement and bubbles",
+      "trigger": "Ocean digging or rescue — only while focused on water action",
+      "delivery": "loop",
+      "layers": [
+        {
+          "sample": "waterloop",
+          "at": 0,
+          "gain": 0.68,
+          "pitch": 1
+        }
+      ]
+    },
+    {
+      "id": "loop_rotor",
+      "scene": "Optional loops",
+      "moment": "Rescue helicopter rotor",
+      "trigger": "gopher/oceanRescue.ts — while visible, stop when the scene ends",
+      "delivery": "loop",
+      "layers": [
+        {
+          "sample": "rotorloop",
+          "at": 0,
+          "gain": 0.58,
+          "pitch": 1
+        }
+      ]
+    }
+  ],
+  "silent": [
+    "Permission prompts, sign-in, PWA update checks and denied sensors",
+    "Typing, scrolling, camera motion, blinks and high-frequency state changes",
+    "Waiting and loading screens unless the player interacts with the gopher",
+    "Apex air bed ducks around the physical bell; no spoken dong",
+    "Hidden / background tabs and skipped or scrubbed replay events"
+  ]
+}
