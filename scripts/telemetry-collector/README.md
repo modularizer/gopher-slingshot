@@ -5,30 +5,32 @@ headless Chromium. It uses the same RTCChat broker as the game. There’s no gam
 server, incoming port, browser profile to maintain, or new endpoint for players.
 The collector does not play the game or emit any gameplay reports.
 
-From the repo root, build and run it:
+Start from the repo root with Docker running:
 
 ```sh
-docker build -t gopher-telemetry scripts/telemetry-collector
-docker run -d --init --name gopher-telemetry --restart unless-stopped \
-  --shm-size=256m -v gopher-telemetry:/data gopher-telemetry
+pnpm telemetry
 ```
 
+That builds the image, starts or updates the collector, and keeps the existing
+`gopher-telemetry` SQLite volume. Run it again to pick up changes; it won't create
+a second collector.
+
 The default app is `https://modularizer.github.io/gopher-slingshot/`. To use
-another published deployment, add `-e GAME_URL=https://example.com/gopher-slingshot/`
-to `docker run`. Use the app base, not the telemetry path or a room URL. The
+another published deployment, prefix the start command with
+`GAME_URL=https://example.com/gopher-slingshot/`. Use the app base, not the telemetry path or a room URL. The
 container runs as a non-root user. A named volume works out of the box; for a
 bind mount, make its directory writable by UID 1000.
 
 ```sh
 docker logs -f gopher-telemetry
-docker exec gopher-telemetry node collect.mjs --report
+pnpm telemetry:report
 docker exec gopher-telemetry sqlite3 -header -column /data/telemetry.sqlite \
   'SELECT hour_utc, event, count FROM telemetry_hourly ORDER BY hour_utc DESC, count DESC LIMIT 30;'
 docker stop gopher-telemetry
 docker start gopher-telemetry
 ```
 
-`--report` prints cumulative counts for the configured deployment. The
+`pnpm telemetry:report` prints cumulative counts for the configured deployment. The
 `telemetry_totals` and `telemetry_hourly` SQLite tables hold one aggregate per
 event (and UTC hour for the hourly table). UTC hours describe when the
 **collector** recorded the count, not a player’s clock. No player IDs, room
