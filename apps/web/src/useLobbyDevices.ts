@@ -7,6 +7,7 @@ import {
   needsLobbySetup,
   setupLabel,
 } from "./lobbyDevicePolicy";
+import { appleLocationDevice, locationPermissionHelp } from "./locationPermissionHelp";
 import type { useDeviceAim } from "./useDeviceAim";
 import { useLobbyLocationRequest } from "./useAppleLocationPermission";
 import { useDetectedOrigin } from "./useDetectedOrigin";
@@ -27,7 +28,7 @@ export function useLobbyDevices(options: Options) {
   const { lobby, guideOpen, usesLocation, personalOrigin, chooseOrigin, aim } = options;
   const ua = navigator.userAgent;
   const mobile = mobileCameraDevice(ua, navigator.maxTouchPoints);
-  const apple = appleLocationTap(mobile, ua);
+  const apple = appleLocationDevice(mobile, ua);
   const access = motionAccess();
   const phone = mobile && access === "ready";
   const active = lobby && !guideOpen;
@@ -41,24 +42,26 @@ export function useLobbyDevices(options: Options) {
   const motionAction = useMotionSetup(active && needsPhone, gesture, aim.enabled, actions);
   const permissionBlocked = useLobbyLocationRequest(active && needsLocation, apple, actions);
   useLocationWarmup(active && usesLocation, personalOrigin);
+  const prompts = setupPrompts({
+    active,
+    mobile,
+    needsLocation,
+    needsPhone,
+    motionAction,
+    apple,
+    permissionBlocked,
+    aim,
+    access,
+    location,
+  });
   return {
     camera,
     mobile,
     motionReady: !needsPhone,
     locationReady: location.located,
     blocked: needsLobbySetup(mobile, lobby, guideOpen, needsPhone, needsLocation),
-    ...setupPrompts({
-      active,
-      mobile,
-      needsLocation,
-      needsPhone,
-      motionAction,
-      apple,
-      permissionBlocked,
-      aim,
-      access,
-      location,
-    }),
+    ...prompts,
+    locationHelp: getLocationHelp(prompts.locationFailed, permissionBlocked, ua, mobile),
   };
 }
 
@@ -104,8 +107,12 @@ function setupPrompts({
   };
 }
 
-function appleLocationTap(mobile: boolean, ua: string): boolean {
-  return mobile && /iPhone|iPad|iPod|Macintosh/i.test(ua);
+function getLocationHelp(failed: boolean, blocked: boolean, ua: string, mobile: boolean) {
+  if (!failed && !blocked) return undefined;
+  const installed =
+    matchMedia("(display-mode: standalone)").matches ||
+    Reflect.get(navigator, "standalone") === true;
+  return locationPermissionHelp(ua, mobile, installed);
 }
 
 function locationButton(
@@ -163,16 +170,15 @@ function locationMessage(
 ): string {
   if (!needed) return "";
   if (location.locating) return location.status;
-  if (permissionBlocked)
-    return "Location is blocked. In Safari, open this site’s Website Settings and set Location to Allow, then try again.";
+  if (permissionBlocked) return "Location is blocked.";
   if (mobile && location.failed) return locationRetryMessage(location.status);
   return location.status;
 }
 
 function locationRetryMessage(status: string): string {
   return status.startsWith("Location permission denied")
-    ? "Location is blocked. Allow it in your browser settings, then try again."
-    : "Location didn’t come through. Try again and allow it if asked.";
+    ? "Location is blocked."
+    : "Location didn’t come through.";
 }
 
 function motionMessage(

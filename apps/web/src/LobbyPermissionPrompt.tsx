@@ -5,7 +5,7 @@ import { RoomNavigationLink } from "./roomNavigation";
 import type { useLobbyDevices } from "./useLobbyDevices";
 
 export function LobbyPermissionPrompt({
-  devices: { label, status, motionStatus, prepare },
+  devices: { label, status, motionStatus, locationHelp, prepare },
 }: {
   devices: ReturnType<typeof useLobbyDevices>;
 }): React.JSX.Element {
@@ -26,6 +26,7 @@ export function LobbyPermissionPrompt({
           {status}
         </p>
       )}
+      {locationHelp && <p className="muted">{locationHelp}</p>}
     </>
   );
 }
