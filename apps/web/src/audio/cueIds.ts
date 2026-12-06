@@ -18,6 +18,7 @@ export type CueId =
   | "forest_hit"
   | "globe_trace"
   | "grip"
+  | "guide_continue"
   | "guide_greeting"
   | "home_greet"
   | "jingle_first"

@@ -28,3 +28,7 @@ The launch whoop is by [melisandepope](https://freesound.org/people/melisandepop
 (CC0). The [recorded bell](<https://commons.wikimedia.org/wiki/File:Gong_or_bell_vibrant_(short).ogg>)
 is from PDSounds, short edit by Ocaasi (CC0). Music, Foley, and other effects
 in the shipped bank are original synthesized recordings.
+
+Jerry’s tutorial handoff, “Okay, here goes!”, is an original line rendered locally
+with the [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 ONNX export
+and its `am_puck` voice. The app ships only the rendered audio, not the model.

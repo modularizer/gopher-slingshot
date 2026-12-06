@@ -1,11 +1,12 @@
 /** Picture-led lessons with the unexpected geography up front. */
-import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import { GuidePlayPhotos } from "./GuidePlayPhotos";
 import { GuideGreeting } from "./GuideGreeting";
 import { GuideVideo } from "./GuideVideo";
 import { GuideFinish } from "./GuideFinish";
 import { GlobeLesson, PoleLesson } from "./GeographyLessons";
 import { guideHemisphere, type Hemisphere } from "./guideHemisphere";
+import { useGuideAutoplay } from "./useGuideAutoplay";
 
 const ExtendedGuide = lazy(async () => {
   const { GuideTopics, initialGuideTopic } = await import("./GuideTopics");
@@ -73,14 +74,16 @@ function LessonBody({
   kind,
   hemisphere,
   choose,
+  announcing,
 }: {
   kind: (typeof lessons)[number]["kind"];
   hemisphere: Hemisphere;
   choose: (hemisphere: Hemisphere) => void;
+  announcing: boolean;
 }): React.JSX.Element {
   if (kind === "poles") return <PoleLesson hemisphere={hemisphere} choose={choose} />;
   if (kind === "globe") return <GlobeLesson hemisphere={hemisphere} />;
-  if (kind === "welcome") return <GuideGreeting />;
+  if (kind === "welcome") return <GuideGreeting announcing={announcing} />;
   return (
     <>
       <GuidePlayPhotos kind={kind} />
@@ -93,6 +96,10 @@ function lessonTitle(lesson: (typeof lessons)[number], hemisphere: Hemisphere): 
   return lesson.kind === "globe" && hemisphere === "south"
     ? "Sydney is north. Aim southeast."
     : lesson.title;
+}
+
+function welcomeVisible(step: number, watching: boolean, finished: unknown, topics: boolean) {
+  return step === 0 && !watching && !finished && !topics;
 }
 
 export default function GuideSteps({
@@ -131,13 +138,14 @@ export default function GuideSteps({
     go(1);
   }
 
-  function watch(): void {
+  const watch = useCallback(() => {
     setFinished(undefined);
     setWatching(true);
     void video.current?.play().catch(() => {
       // Native play controls remain available if the browser requires another tap.
     });
-  }
+  }, []);
+  const announcing = useGuideAutoplay(welcomeVisible(step, watching, finished, showTopics), watch);
 
   if (showTopics) {
     return (
@@ -179,7 +187,12 @@ export default function GuideSteps({
           <h2 id={headingId} ref={heading} tabIndex={-1}>
             {title}
           </h2>
-          <LessonBody kind={lesson.kind} hemisphere={hemisphere} choose={setHemisphere} />
+          <LessonBody
+            kind={lesson.kind}
+            hemisphere={hemisphere}
+            choose={setHemisphere}
+            announcing={announcing}
+          />
           <GuideNavigation
             step={step}
             go={go}

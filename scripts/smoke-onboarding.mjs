@@ -415,6 +415,52 @@ record("Guide greets and offers an optional narrated video", async (browser) => 
   }
 });
 
+record("Idle guide announces and autoplays muted when required", async (browser) => {
+  const { ctx, page } = await context(browser);
+  try {
+    await ctx.addInitScript(() => {
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        if (this instanceof HTMLVideoElement && !this.muted)
+          return Promise.reject(new DOMException("Gesture required", "NotAllowedError"));
+        return play.call(this);
+      };
+    });
+    await page.goto(url());
+    const modal = guide(page);
+    await shown(modal.getByRole("button", { name: "Watch the video" }));
+    await shown(modal.getByText("Okay, here goes!", { exact: true }), 10_000);
+    const movie = modal.getByLabel("Captioned Gopher Slingshot walkthrough");
+    await shown(movie, 5_000);
+    await page.waitForFunction(() => {
+      const video = document.querySelector(".guide-walkthrough");
+      return video?.muted && !video.paused && video.currentTime > 0;
+    });
+    assert.equal(await movie.locator('track[kind="captions"][default]').count(), 1);
+    assert.equal(await modal.getByRole("button", { name: "I’ve got it" }).count(), 1);
+    return "waits on Jerry, uses captions and muted fallback, leaves Skip available";
+  } finally {
+    await ctx.close();
+  }
+});
+
+record("Choosing the written guide cancels welcome autoplay", async (browser) => {
+  const { ctx, page } = await context(browser);
+  try {
+    await page.goto(url());
+    const modal = guide(page);
+    await modal.getByRole("button", { name: "Read the guide" }).click();
+    await modal.getByRole("button", { name: "Back", exact: true }).click();
+    await shown(modal.getByRole("button", { name: "Watch the video" }));
+    await pause(8_600);
+    assert.equal(await modal.getByRole("region", { name: "Video tutorial" }).count(), 0);
+    await shown(modal.getByRole("button", { name: "Read the guide" }));
+    return "does not autoplay on return from an explicit selection";
+  } finally {
+    await ctx.close();
+  }
+});
+
 record("Guide selects a smaller video before downloading on a slow link", async (browser) => {
   const { ctx, page } = await context(browser, {}, viewport(320, 568));
   try {

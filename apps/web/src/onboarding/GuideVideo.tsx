@@ -1,4 +1,4 @@
-/** Buffer on the welcome screen and keep the same player when the viewer chooses to watch. */
+/** Buffer on the welcome screen and keep the same player when the video starts. */
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { masterMuted } from "../audio/masterMutePreference";
 
@@ -36,8 +36,20 @@ export function GuideVideo({
   const [slow, setSlow] = useState(false);
   const [started, setStarted] = useState(false);
   useEffect(() => {
-    if (active) title.current?.focus();
-  }, [active]);
+    const element = playerRef.current;
+    if (!active || !element) return;
+    title.current?.focus();
+    let cancelled = false;
+    void element.play().catch((error: unknown) => {
+      if (cancelled || !(error instanceof DOMException) || error.name !== "NotAllowedError") return;
+      // Start with captions on a device that requires a tap before audible playback.
+      element.muted = true;
+      void element.play().catch(() => undefined);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [active, playerRef]);
   useEffect(() => {
     const element = playerRef.current;
     return () => {

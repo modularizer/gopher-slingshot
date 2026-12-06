@@ -92,13 +92,13 @@ async function beginCue(
   options: { gain?: number; profile?: number; text?: string },
   maxDelay: number,
   isCurrent = () => true,
-): Promise<void> {
+): Promise<AudioBufferSourceNode | undefined> {
   const start = performance.now();
   const current = active();
   if (!current && resuming) await resuming;
   const ctx = current ?? active();
   if (!ctx) return;
-  await load(ctx, id)
+  return load(ctx, id)
     .then((buffer) => {
       if (
         !active() ||
@@ -117,6 +117,7 @@ async function beginCue(
       playing.add(src);
       src.onended = () => playing.delete(src);
       src.start();
+      return src;
     })
     .catch(() => undefined);
 }
@@ -215,9 +216,14 @@ function stopEffects(): void {
 /** An optional entrance cue waits for a real audio unlock, at most once per mount. */
 export function entranceCue(id: CueId, gain: number): () => void {
   let cancelled = false;
+  let source: AudioBufferSourceNode | undefined;
   function speak(): void {
     audioReady.delete(speak);
-    if (prefs.effects) void beginCue(id, { gain }, 750, () => !cancelled);
+    if (prefs.effects)
+      void beginCue(id, { gain }, 750, () => !cancelled).then((voice) => {
+        if (cancelled && voice) stop(voice);
+        else source = voice;
+      });
   }
   if (active()) speak();
   else if (!masterMuted()) {
@@ -226,6 +232,7 @@ export function entranceCue(id: CueId, gain: number): () => void {
   }
   return () => {
     cancelled = true;
+    if (source) stop(source);
     if (audioReady.delete(speak)) reportAudioStatus();
   };
 }
