@@ -2,6 +2,7 @@
 const check = document.querySelector("#update-check");
 const status = document.querySelector("#update-status");
 const detail = document.querySelector("#update-detail");
+const lookout = document.querySelector(".update-lookout");
 const latestLabel = document.querySelector("#update-latest");
 const query = new URLSearchParams(location.search);
 const revisionPattern = /^[a-f0-9]{40,64}$/;
@@ -69,7 +70,8 @@ returnLink.addEventListener("click", () => {
   }
 });
 
-function show(title, message = "") {
+function show(title, message = "", phase = "idle") {
+  if (lookout) lookout.dataset.phase = phase;
   status.textContent = title;
   detail.textContent = message;
   detail.hidden = !message;
@@ -135,7 +137,7 @@ async function installUpdate() {
       pending = registration.installing ?? registration.waiting ?? observed;
     }
     if (pending) {
-      show("Downloading the update…");
+      show("Downloading the update…", "", "downloading");
       await waitForActivation(pending);
     }
     return Boolean(pending || (before && registration.active !== before));

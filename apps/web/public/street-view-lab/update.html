@@ -6,10 +6,47 @@
   <title>Check for updates · Gopher Slingshot</title>
   <link rel="stylesheet" href="./update.css" />
   <main>
-    <picture class="update-lookout" aria-hidden="true">
-      <source media="(prefers-reduced-motion: reduce)" srcset="./update-gopher-still.webp" />
-      <img src="./update-gopher.webp" width="360" height="180" alt="" />
-    </picture>
+    <div class="update-lookout" aria-hidden="true">
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcset="./update-gopher-still.webp" />
+        <img src="./update-gopher.webp" width="360" height="180" alt="" />
+      </picture>
+      <svg class="update-downlink" viewBox="0 0 360 180" focusable="false">
+        <defs>
+          <radialGradient id="lookout-moon">
+            <stop stop-color="#f3ffd3" />
+            <stop offset="1" stop-color="#8fc4ae" />
+          </radialGradient>
+          <linearGradient id="lookout-download-beam" x1="100%" x2="0%" y1="0%" y2="100%">
+            <stop stop-color="#d9fff4" stop-opacity=".6" />
+            <stop offset=".52" stop-color="#79e6c4" stop-opacity=".32" />
+            <stop offset="1" stop-color="#b4ffd8" stop-opacity=".04" />
+          </linearGradient>
+        </defs>
+        <circle class="update-moon-halo" cx="276" cy="24" r="23" fill="#a7fcca" opacity=".28" />
+        <circle cx="276" cy="24" r="15" fill="url(#lookout-moon)" />
+        <g fill="#669984" opacity=".46">
+          <circle cx="270" cy="20" r="3.8" />
+          <circle cx="282" cy="25" r="4.3" />
+          <circle cx="274" cy="31" r="2.2" />
+        </g>
+        <path d="M267 31 281 37 208 119 174 103Z" fill="url(#lookout-download-beam)" />
+        <path d="M274 34 191 112" stroke="#b9ffde" stroke-width="1.6" opacity=".75" />
+        <g class="update-data-pulses" fill="none" stroke-linecap="round">
+          <path d="M270 33 182 108" stroke="#f4fff7" stroke-width="3" stroke-dasharray="2 13 1 8" />
+          <path d="M278 37 202 116" stroke="#8ae9ff" stroke-width="2" stroke-dasharray="1 9 2 11" />
+        </g>
+        <ellipse
+          class="update-downlink-landing"
+          cx="190"
+          cy="111"
+          rx="18"
+          ry="6"
+          fill="#afffdb"
+          opacity=".5"
+        />
+      </svg>
+    </div>
     <div class="update-content">
       <p class="update-brand">Gopher Slingshot</p>
       <h1>Check for updates</h1>
