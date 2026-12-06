@@ -1,18 +1,19 @@
-/** Compact room-role switch, with current-round status separate from next-round intent. */
-import { useEffect, useState } from "react";
+/** A small stage control that asks before changing a player's room role. */
+import { useEffect, useId, useRef, useState } from "react";
 import type { RoomPlayer } from "./room";
 import "./roomObserver.css";
 
 export function RoomObserverToggle({
   player,
   onChange,
-  gameplay = false,
 }: {
   player: RoomPlayer | undefined;
   onChange: (observing: boolean) => void;
-  gameplay?: boolean;
 }): React.JSX.Element | null {
-  const [pending, setPending] = useState<boolean | undefined>(undefined);
+  const [pending, setPending] = useState<boolean>();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useId();
+  const description = useId();
   const observed = player?.watchOnly;
   useEffect(() => {
     if (pending === undefined) return;
@@ -28,36 +29,64 @@ export function RoomObserverToggle({
     };
   }, [observed, pending]);
   if (!player) return null;
+  const observing = pending ?? player.watchOnly;
   return (
     <div className="room-observer">
-      {gameplay ? (
-        <button
-          type="button"
-          className="secondary"
-          aria-pressed={pending ?? player.watchOnly}
-          onClick={() => {
-            const observing = !(pending ?? player.watchOnly);
-            setPending(observing);
-            onChange(observing);
-          }}
-        >
-          Observer
-        </button>
-      ) : (
-        <label>
-          <input
-            type="checkbox"
-            checked={pending ?? player.watchOnly}
-            onChange={(event) => {
-              const observing = event.currentTarget.checked;
-              setPending(observing);
-              onChange(observing);
-            }}
+      <button
+        type="button"
+        className="room-observer-icon"
+        aria-label="Observer mode"
+        aria-pressed={observing}
+        aria-haspopup="dialog"
+        title="Observer mode"
+        onClick={() => {
+          dialog.current?.showModal();
+        }}
+      >
+        <svg viewBox="0 0 24 24" width="23" height="23" fill="none" aria-hidden="true">
+          <path
+            d="M2.5 11.5h2m15 0h2M9.5 12c1.5-1.6 3.5-1.6 5 0"
+            stroke="currentColor"
+            strokeWidth="1.65"
+            strokeLinecap="round"
           />
-          Observer
-        </label>
+          <circle cx="7" cy="13" r="3.5" stroke="currentColor" strokeWidth="1.65" />
+          <circle cx="17" cy="13" r="3.5" stroke="currentColor" strokeWidth="1.65" />
+        </svg>
+      </button>
+      <dialog
+        className="room-observer-confirm"
+        ref={dialog}
+        aria-labelledby={heading}
+        aria-describedby={description}
+      >
+        <h2 id={heading}>{observing ? "Switch to player?" : "Watch as an observer?"}</h2>
+        <p id={description}>
+          {observing
+            ? "Choose a gopher and join the game."
+            : "Stay in the room and watch without taking shots."}
+        </p>
+        <form method="dialog">
+          <button type="submit" className="secondary" autoFocus>
+            {observing ? "Keep watching" : "Keep playing"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              dialog.current?.close();
+              setPending(!observing);
+              onChange(!observing);
+            }}
+          >
+            {observing ? "Switch to player" : "Observe"}
+          </button>
+        </form>
+      </dialog>
+      {player.spectator && !player.watchOnly && (
+        <span className="room-observer-status" role="status">
+          Playing next round
+        </span>
       )}
-      {player.spectator && !player.watchOnly && <small role="status">Playing next round</small>}
     </div>
   );
 }

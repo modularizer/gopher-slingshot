@@ -240,6 +240,41 @@ for (const [name, w, h] of [
     }
   });
 }
+record("Lobby role confirmation at 320px", async (browser) => {
+  const { ctx, page } = await context(browser, {}, viewport(320, 640));
+  try {
+    await page.goto(url(preset));
+    await skipGuide(page);
+    const glasses = page.getByRole("button", { name: "Observer mode" });
+    await shown(glasses);
+    assert.equal(await glasses.getAttribute("aria-pressed"), "false");
+    assert.equal(await glasses.evaluate((element) => element.getBoundingClientRect().width), 44);
+    await glasses.click();
+    const observe = page.getByRole("dialog", { name: "Watch as an observer?" });
+    await shown(observe);
+    await observe.getByRole("button", { name: "Keep playing" }).click();
+    await shown(glasses);
+    assert.equal(await glasses.getAttribute("aria-pressed"), "false");
+    await glasses.click();
+    await observe.getByRole("button", { name: "Observe", exact: true }).click();
+    await shown(page.getByRole("region", { name: "Observer seat" }));
+    await shown(glasses);
+    assert.equal(await glasses.getAttribute("aria-pressed"), "true");
+    await glasses.click();
+    const player = page.getByRole("dialog", { name: "Switch to player?" });
+    await shown(player);
+    await player.getByRole("button", { name: "Keep watching" }).click();
+    assert.equal(await glasses.getAttribute("aria-pressed"), "true");
+    await glasses.click();
+    await player.getByRole("button", { name: "Switch to player", exact: true }).click();
+    await shown(glasses);
+    assert.equal(await glasses.getAttribute("aria-pressed"), "false");
+    return "44px toggle; both confirmations cancel safely and switch the real lobby role";
+  } finally {
+    await ctx.close();
+  }
+});
+
 async function openSetupHelp(page) {
   const help = page.locator(".room-setup-help");
   await shown(help);
