@@ -53,3 +53,12 @@
 .aim-scene .pull-hud {
   z-index: 2;
 }
+
+.aim-scene .gopher-webgl .scene-status {
+  top: auto;
+  bottom: 4.8rem;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}

@@ -1,4 +1,5 @@
 /** A dedicated 3D viewing seat for observers, with eyewear fitted to the actual rig. */
+import { releaseRenderer } from "./releaseRenderer";
 import {
   ACESFilmicToneMapping,
   AmbientLight,
@@ -166,7 +167,6 @@ export function mountObserverStage(
     actor?.dispose();
     if (glasses) disposeMeshes(glasses);
     disposeMeshes(art);
-    renderer.dispose();
-    renderer.forceContextLoss();
+    releaseRenderer(renderer, canvas);
   };
 }

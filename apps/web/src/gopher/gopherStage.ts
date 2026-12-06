@@ -1,4 +1,5 @@
 /** Real-time aiming and release scenes; never mutates shot physics. */
+import { releaseRenderer } from "./releaseRenderer";
 import {
   ACESFilmicToneMapping,
   Group,
@@ -71,7 +72,7 @@ export function mountStage(
   canvas: HTMLCanvasElement,
   initial: StageInput,
   input: () => StageInput,
-  state: (status: "ready" | "unavailable") => void,
+  state: (status: "ready" | "unavailable", graphicsLost?: boolean) => void,
   view?: StageView,
 ): () => void {
   const renderer = new WebGLRenderer({
@@ -126,10 +127,14 @@ export function mountStage(
   function unavailable(permanent = true): void {
     if (permanent) loop.dispose();
     hasPainted = false;
-    if (!canceled) state("unavailable");
+    if (!canceled) state("unavailable", context.lost || renderer.getContext().isContextLost());
   }
-  const interactive = !initial.presentation && !view;
-  const context = aimContextRecovery(canvas, interactive, unavailable, loop.wake);
+  const context = aimContextRecovery(
+    canvas,
+    !initial.presentation && !view,
+    unavailable,
+    loop.wake,
+  );
   let paintedShot: LaunchPresentation | undefined;
   function samplePose(
     gopher: GopherModel,
@@ -288,14 +293,6 @@ export function mountStage(
     if (shot && time >= splice) drawJourney(gopher, opts, shot, splice, duration);
     else renderCloseup(gopher, opts, time, splice, duration);
   }
-  function atEnd(opts: StageInput): boolean {
-    const shot = opts.presentation;
-    return (
-      !orbit &&
-      shot !== undefined &&
-      (opts.reducedMotion || elapsed >= presentationSeconds(cue, shot))
-    );
-  }
   const frameBudget = initial.presentation || view ? 16 : 32;
   function updateClock(gopher: GopherModel, opts: StageInput, now: number): void {
     if (currentShot !== opts.presentation) {
@@ -334,14 +331,19 @@ export function mountStage(
       return undefined;
     }
   }
+  function completePlayback(opts: StageInput): boolean {
+    const shot = opts.presentation;
+    const end =
+      !!shot && !orbit && (opts.reducedMotion || elapsed >= presentationSeconds(cue, shot));
+    if (!completed && end) opts.onPlaybackEnd?.();
+    return (completed = end);
+  }
   function nextFrame(opts: StageInput, now: number, gap: number): number | undefined {
     if (!hasPainted) {
       hasPainted = true;
       state("ready");
     }
-    const end = atEnd(opts);
-    if (!completed && end) opts.onPlaybackEnd?.();
-    completed = end;
+    const end = completePlayback(opts);
     if (pressure.sample(performance.now() - now, gap, frameBudget)) {
       fitRenderBuffer(renderer, canvas, pressure.reduced);
       return 0; // Resizing clears the old buffer; paint the new tier on the next frame.
@@ -393,7 +395,6 @@ export function mountStage(
     rider.dispose();
     groundCompass.dispose();
     scenes.dispose();
-    renderer.dispose();
-    renderer.forceContextLoss();
+    releaseRenderer(renderer, canvas);
   };
 }

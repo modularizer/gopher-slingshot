@@ -1,4 +1,5 @@
 /** Draw the lightweight Classic rig and play the original Wave on its shared skeleton. */
+import { releaseRenderer } from "../gopher/releaseRenderer";
 import {
   ACESFilmicToneMapping,
   AmbientLight,
@@ -266,6 +267,6 @@ export function mountGuideWelcome(
     tongue?.dispose();
     model?.dispose();
     art.dispose();
-    renderer.dispose();
+    releaseRenderer(renderer, canvas);
   };
 }

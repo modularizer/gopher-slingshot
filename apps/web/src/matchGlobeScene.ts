@@ -1,4 +1,5 @@
 /** Offline results globe with true geocentric shot geometry. */
+import { releaseRenderer } from "./gopher/releaseRenderer";
 import { toEcef, type GeoPoint, type TrajectorySample } from "@gopher/engine";
 import {
   AmbientLight,
@@ -357,7 +358,7 @@ export function mountMatchGlobe(
         );
       });
       texture.dispose();
-      renderer.dispose();
+      releaseRenderer(renderer, canvas);
     },
   };
 }

@@ -37,7 +37,10 @@ export default function GopherScene(props: GopherSceneProps): React.JSX.Element 
   const canvas = useRef<HTMLCanvasElement>(null);
   const viewing = useLaunchView();
   const viewInput = viewing.input;
-  const [status, setStatus] = useState<"loading" | "ready" | "unavailable">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "recovering" | "unavailable">(
+    "loading",
+  );
+  const [canvasVersion, setCanvasVersion] = useState(0);
   const current = useRef(props);
   current.current = props;
   const bare = props.cameraBacked === true;
@@ -48,12 +51,30 @@ export default function GopherScene(props: GopherSceneProps): React.JSX.Element 
   const { launcher, costume, presentation, scenery = defaultLaunchScene } = props;
   useEffect(() => {
     if (!canvas.current) return;
+    let retry: number | undefined;
+    function cancelRetry(): void {
+      window.clearTimeout(retry);
+      retry = undefined;
+    }
+    function mark(next: "ready" | "unavailable", graphicsLost = false): void {
+      cancelRetry();
+      if (next === "unavailable" && graphicsLost && !presentation && canvasVersion < 2) {
+        setStatus("recovering");
+        // Give the browser time to restore this context. If it cannot, use a fresh canvas.
+        retry = window.setTimeout(() => {
+          setCanvasVersion(canvasVersion + 1);
+        }, 1400);
+        return;
+      }
+      setStatus(next);
+      if (next === "unavailable") current.current.onPlaybackEnd?.();
+    }
     setStatus("loading");
     setCredit(undefined);
     setArrival(undefined);
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     try {
-      return mountStage(
+      const dispose = mountStage(
         canvas.current,
         {
           ...current.current,
@@ -71,18 +92,18 @@ export default function GopherScene(props: GopherSceneProps): React.JSX.Element 
           launchViewing: viewInput.current,
           reducedMotion: media.matches,
         }),
-        (next) => {
-          setStatus(next);
-          if (next === "unavailable") current.current.onPlaybackEnd?.();
-        },
+        mark,
       );
+      return () => {
+        cancelRetry();
+        dispose();
+      };
     } catch (error) {
       console.warn("WebGL scene unavailable", error);
-      setStatus("unavailable");
-      current.current.onPlaybackEnd?.();
-      return;
+      mark("unavailable", true);
+      return cancelRetry;
     }
-  }, [costume, launcher, presentation, scenery, viewInput, photo, bare]);
+  }, [costume, launcher, presentation, scenery, viewInput, photo, bare, canvasVersion]);
   const invalidate = useStageInvalidation(canvas, props);
   const aiming = showAimControls(status, presentation);
   return (
@@ -96,7 +117,7 @@ export default function GopherScene(props: GopherSceneProps): React.JSX.Element 
       data-compass={props.compass ? "ground" : undefined}
     >
       <CameraFeed stream={props.cameraStream} />
-      <canvas ref={canvas} aria-hidden="true" />
+      <canvas key={canvasVersion} ref={canvas} aria-hidden="true" />
       <ReplayCredit arrival={arrival} launch={credit} />
       {aiming && props.manualAim && (
         <div className="launch-angle-controls">
@@ -112,10 +133,17 @@ export default function GopherScene(props: GopherSceneProps): React.JSX.Element 
       {aiming && !props.manualAim && (
         <LaunchAngleControls viewing={viewing} invalidate={invalidate} />
       )}
-      {status === "unavailable" && (
-        <small className="scene-status">3D unavailable on this device</small>
-      )}
+      <SceneStatus status={status} />
     </div>
+  );
+}
+
+function SceneStatus({ status }: { status: string }): React.JSX.Element | null {
+  if (status !== "recovering" && status !== "unavailable") return null;
+  return (
+    <small className="scene-status">
+      {status === "recovering" ? "Restoring 3D…" : "3D couldn’t start"}
+    </small>
   );
 }
 

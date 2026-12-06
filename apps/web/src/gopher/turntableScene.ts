@@ -1,4 +1,5 @@
 /** WebGL scene for the wardrobe, kept independent of simulation and saved selection. */
+import { releaseRenderer } from "./releaseRenderer";
 import { ACESFilmicToneMapping, Vector3, WebGLRenderer, type Group } from "three";
 import { backgroundAssetPolicy } from "../backgroundAssetPolicy";
 import { mountHandheldMotion, turntableShake } from "../onboarding/handheldMotion";
@@ -386,8 +387,7 @@ export function mountTurntable(
       cast.dispose();
       plaques.dispose();
       disposeTurntableArt(art.scene);
-      renderer.dispose();
-      renderer.forceContextLoss();
+      releaseRenderer(renderer, canvas);
     },
   };
 }

@@ -1,4 +1,5 @@
 /** Render and inspect the entire real authored arc as an orbitable scale miniature. */
+import { releaseRenderer } from "../gopher/releaseRenderer";
 import {
   ACESFilmicToneMapping,
   AmbientLight,
@@ -290,7 +291,7 @@ export function mountFlightOverview(
       });
     });
     texture?.dispose();
-    renderer.dispose();
+    releaseRenderer(renderer, canvas);
   }
 
   return {

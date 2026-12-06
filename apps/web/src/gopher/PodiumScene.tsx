@@ -1,4 +1,5 @@
 /** Responsive award stage using the same rigged wardrobe models as the game. */
+import { releaseRenderer } from "./releaseRenderer";
 import { useEffect, useRef, useState } from "react";
 import {
   ACESFilmicToneMapping,
@@ -314,7 +315,7 @@ function mountPodium(
       model.dispose();
     });
     disposeArt();
-    renderer.dispose();
+    releaseRenderer(renderer, canvas);
   };
 }
 

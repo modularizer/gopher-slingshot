@@ -8,6 +8,7 @@ import {
   PlaneGeometry,
   Scene as ThreeScene,
   ShaderMaterial,
+  UnsignedByteType,
   Vector2,
   Vector3,
   WebGLRenderTarget,
@@ -85,7 +86,7 @@ const insetRadius = 12;
 const insetBorder = 2;
 
 /** Composites the corner render with a rounded-rectangle mask and a border. */
-function createInsetFrame() {
+function createInsetFrame(floatColor: boolean) {
   const uniforms = {
     map: { value: null as Texture | null },
     size: { value: new Vector2(1, 1) },
@@ -125,7 +126,10 @@ function createInsetFrame() {
       const h = Math.max(1, Math.round(height * ratio));
       if (target?.width !== w || target.height !== h || target.samples !== samples) {
         target?.dispose();
-        target = new WebGLRenderTarget(w, h, { type: HalfFloatType, samples });
+        target = new WebGLRenderTarget(w, h, {
+          type: floatColor ? HalfFloatType : UnsignedByteType,
+          samples,
+        });
       }
       uniforms.size.value.set(w, h);
       uniforms.radius.value = insetRadius * ratio;
@@ -157,7 +161,7 @@ export function createLaunchDualView(
 ) {
   const main = new PerspectiveCamera(32, 1, 0.08, 38);
   const inset = new PerspectiveCamera(32, 1, 0.08, 38);
-  const frame = createInsetFrame();
+  const frame = createInsetFrame(renderer.extensions.has("EXT_color_buffer_float"));
   const clearSightline = createAimSightline();
   const look = new Vector3();
   const side = new Vector3();

@@ -308,11 +308,33 @@ try {
   await waitFor('!document.querySelector(".guide-dialog[open]")');
   await waitFor(hasButton("Start game"));
   await click("Start game");
+  async function checkGraphicsRecovery() {
+    const loseContext = `(() => {
+      const canvas = document.querySelector(".aim-scene [data-scene=ready] canvas");
+      const extension = canvas?.getContext("webgl2")?.getExtension("WEBGL_lose_context");
+      if (!extension) return false;
+      canvas.dataset.testLost = "true";
+      // Simulate a browser that does not restore this context. Aim needs a fresh canvas.
+      extension.loseContext();
+      return true;
+    })()`;
+    if (!(await evaluate(loseContext)))
+      throw new Error("Could not simulate a lost graphics context");
+    await waitFor(`document.querySelector(".aim-scene [data-scene=recovering]") !== null`);
+    await waitFor(
+      `document.querySelector(".aim-scene [data-scene=ready] canvas:not([data-test-lost])[data-compass-ring]") !== null`,
+    );
+  }
+
   const scenery = ["street", "forest", "empire", "summit"];
   for (let round = 1; round <= 5; round++) {
     await waitFor(
       `document.querySelector(".round-aim-target")?.innerText.includes("Round ${round}/5")`,
     );
+    if (round === 3) {
+      await waitFor(hasStage(".aim-scene"));
+      await checkGraphicsRecovery();
+    }
     // Round 2 digs through the Earth; every other round flies.
     const dig = round === 2;
     await loadShot({ dig, aimDown: dig });
