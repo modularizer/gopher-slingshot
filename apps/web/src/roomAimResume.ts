@@ -1,6 +1,6 @@
 /** Remember a player's unsent aim for the current room round across reloads. */
 import { tabStorage } from "./tabStorage";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isRecord, readSnapshot, writeSnapshot } from "./sessionSnapshot";
 
 export interface RoomAimResume {
@@ -67,4 +67,24 @@ export function useSaveRoomAim(
       personalOrigin,
     });
   }, [code, id, round, launcherId, heading, elevation, power, locked, personalOrigin]);
+}
+
+export function playerLaunchOrigin(
+  state: { allowPlayerOrigins?: boolean },
+  id?: string,
+): { originId?: string } {
+  return state.allowPlayerOrigins && id ? { originId: id } : {};
+}
+
+export function useRoomPull(state: { phase: string; round: number } | null, resume: RoomAimResume) {
+  const [power, setPower] = useState(resume.power);
+  const phase = state?.phase;
+  const round = state?.round;
+  const resumedRound = useRef(resume.round);
+  useEffect(() => {
+    if (phase !== "aim") return;
+    if (round === resumedRound.current) resumedRound.current = -1;
+    else setPower(0);
+  }, [phase, round]);
+  return [power, setPower] as const;
 }

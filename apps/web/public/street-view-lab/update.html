@@ -20,9 +20,34 @@
       <p id="update-latest" hidden></p>
       <div class="update-actions">
         <button type="button" id="update-check">Check for updates</button>
+        <a href="../" id="return-to-game">Return to game</a>
         <a href="./play-online.html">Open game online</a>
+        <button
+          class="update-secondary"
+          type="button"
+          id="run-diagnostics"
+          aria-controls="update-diagnostics"
+          aria-expanded="false"
+        >
+          Run diagnostics
+        </button>
       </div>
+      <section
+        class="update-diagnostics"
+        id="update-diagnostics"
+        aria-labelledby="diagnostics-title"
+        hidden
+      >
+        <h2 id="diagnostics-title">Diagnostics</h2>
+        <p>
+          Read-only checks run in this tab. No permissions are requested and no results are sent.
+        </p>
+        <p id="diagnostics-status" role="status">Ready.</p>
+        <dl id="diagnostics-results"></dl>
+        <p>“Not reported” means this browser doesn’t expose that information here.</p>
+      </section>
     </div>
   </main>
   <script type="module" src="./update.mjs"></script>
+  <script type="module" src="./update-diagnostics.mjs"></script>
 </html>

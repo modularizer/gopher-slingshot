@@ -39,6 +39,7 @@ interface Props {
   personalOrigin?: string | undefined;
   personalCamera?: boolean | undefined;
   deviceSetup?: React.ReactNode;
+  compactDeviceSetup?: boolean | undefined;
   setupBlocked?: boolean;
   onWardrobeSettled?: ((full: boolean) => void) | undefined;
 }
@@ -157,13 +158,16 @@ export function RoomLobby(props: Props): React.JSX.Element {
         <RoomNameEditor name={props.name} current={shownName(me)} onSave={props.onName} />
         <RoomRoster state={state} localId={me?.id} />
         {sharing && <p className="muted room-lobby-wait">Costumes can be shared in this room.</p>}
-        {props.deviceSetup}
+        {!props.compactDeviceSetup && props.deviceSetup}
         {me && !props.connecting && (
           <RoomCoursePicker state={state} onSettings={props.onSettings} />
         )}
         <LobbyActions {...props} />
-        <GuideEntry />
-        <RoomBuilder base={import.meta.env.BASE_URL} />
+        <div className="lobby-help-actions">
+          <GuideEntry />
+          {props.compactDeviceSetup && props.deviceSetup}
+          <RoomBuilder base={import.meta.env.BASE_URL} compact />
+        </div>
         <div className="game-entry-meta">
           <BuildVersion entry />
           <AppleInstallHint />

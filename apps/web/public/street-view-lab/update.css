@@ -128,3 +128,45 @@ a:focus-visible {
   outline: 2px solid #fff0b5;
   outline-offset: 3px;
 }
+
+.update-secondary {
+  border-color: #517165;
+  background: #243f36;
+  color: #f5f1dc;
+}
+
+.update-diagnostics {
+  margin-top: 1rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid #517165;
+}
+
+.update-diagnostics h2 {
+  margin: 0;
+  font-size: 1.08rem;
+}
+
+.update-diagnostics p {
+  margin: 0.3rem 0;
+  color: #c0d6cd;
+  font-size: 0.83rem;
+}
+
+.update-diagnostics dl {
+  margin: 0.65rem 0 0.45rem;
+  font-size: 0.88rem;
+}
+
+.update-diagnostics dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.38rem 0;
+  border-top: 1px solid #36564b;
+}
+
+.update-diagnostics dd {
+  margin: 0;
+  text-align: end;
+  overflow-wrap: anywhere;
+}

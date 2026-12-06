@@ -24,10 +24,10 @@ export type AppRoute =
     }
   | { screen: "controller"; code: string; token: string; originSet?: string }
   | { screen: "recap"; recap: Recap }
-  | { screen: "home" | "studio" | "public" | "invalid" | "guide" };
+  | { screen: "home" | "studio" | "public" | "invalid" | "guide" | "telemetry" };
 
 const roomIdPattern = /^[A-Z0-9][A-Z0-9-]{0,39}$/;
-const reserved = new Set(["STUDIO", "PUBLIC", "RECAP", "DAILY"]);
+const reserved = new Set(["STUDIO", "PUBLIC", "RECAP", "DAILY", "TELEMETRY"]);
 
 export function validRoomCode(value: unknown): value is string {
   return typeof value === "string" && roomIdPattern.test(value) && !reserved.has(value);
@@ -80,9 +80,10 @@ export function roomQuery({
 function utilityRoute(
   slug: string,
   searchParams: URLSearchParams,
-): "studio" | "public" | "guide" | undefined {
+): "studio" | "public" | "guide" | "telemetry" | undefined {
   if (searchParams.get("guide") === "1") return "guide";
   if (slug === "PUBLIC") return "public";
+  if (slug === "TELEMETRY") return "telemetry";
   if (slug === "STUDIO" || searchParams.get("studio") === "1") return "studio";
   return undefined;
 }

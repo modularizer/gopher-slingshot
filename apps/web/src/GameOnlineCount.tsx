@@ -1,8 +1,29 @@
-/** Shared online count for the landing and lobby, outside the gameplay and loading paths. */
+/** Shared online count and public activity panel, outside the aiming UI. */
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { OnlineActivityDialog } from "./OnlineActivityDialog";
+import type { OnlineSummary } from "./onlinePresence";
+import { publicDirectoryPath } from "./publicActivityWire";
 
-const Count = createContext<number | undefined>(undefined);
+const Count = createContext<{ summary: OnlineSummary | undefined } | null>(null);
 let pageId: string | undefined;
+let regionId: string | undefined;
+
+function activeView(): { phase: "b" | "g" | "l"; publicRoom?: string } {
+  if (document.querySelector('[data-game-phase="aim"], [data-game-phase="reveal"], .match-results'))
+    return { phase: "g" };
+  if (!document.querySelector('[data-game-phase="lobby"]')) return { phase: "b" };
+  if (!document.querySelector("[data-public-waiting]")) return { phase: "l" };
+  const path = publicDirectoryPath(location.pathname.slice(import.meta.env.BASE_URL.length));
+  return path ? { phase: "l", publicRoom: path } : { phase: "l" };
+}
+
+function storedPreference(): Pick<Storage, "getItem" | "setItem"> {
+  try {
+    return window.localStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => undefined };
+  }
+}
 
 export function OnlinePresence({
   enabled,
@@ -11,7 +32,7 @@ export function OnlinePresence({
   enabled: boolean;
   children: ReactNode;
 }): React.JSX.Element {
-  const [count, setCount] = useState<number>();
+  const [summary, setSummary] = useState<OnlineSummary>();
   useEffect(() => {
     if (!enabled) return;
     const control = new AbortController();
@@ -19,28 +40,25 @@ export function OnlinePresence({
       void import("./onlinePresence")
         .then(async ({ connectOnlinePresence, presenceId }) => {
           if (control.signal.aborted) return;
-          pageId ??= presenceId(window.localStorage, Date.now());
-          await connectOnlinePresence(pageId, control.signal, setCount);
+          const storage = storedPreference();
+          pageId ??= presenceId(storage, Date.now());
+          regionId ??= presenceId(storage, Date.now(), "gopher-country-presence-v1");
+          await connectOnlinePresence(pageId, regionId, control.signal, setSummary, activeView);
         })
         .catch(() => {
-          if (!control.signal.aborted) setCount(undefined);
+          if (!control.signal.aborted) setSummary(undefined);
         });
     }, 1_000);
     return () => {
       control.abort();
       window.clearTimeout(start);
-      setCount(undefined);
+      setSummary(undefined);
     };
   }, [enabled]);
-  return <Count.Provider value={enabled ? count : undefined}>{children}</Count.Provider>;
+  return <Count.Provider value={enabled ? { summary } : null}>{children}</Count.Provider>;
 }
 
 export function OnlineCount(): React.JSX.Element | null {
-  const count = useContext(Count);
-  if (count === undefined) return null;
-  return (
-    <small className="game-online-count" title="Estimated online across all rooms">
-      {count.toLocaleString()} online
-    </small>
-  );
+  const online = useContext(Count);
+  return online ? <OnlineActivityDialog summary={online.summary} /> : null;
 }

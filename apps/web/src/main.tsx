@@ -23,6 +23,7 @@ import { guessRoom } from "./roomGuess";
 import { GuideHost, GuidePage } from "./onboarding/GuideEntry";
 import { useEntryWarmup } from "./useEntryWarmup";
 import { RoomNavigation } from "./roomNavigation";
+import { TelemetryObserver } from "./telemetry/TelemetryObserver";
 import { OnlinePresence } from "./GameOnlineCount";
 import { RoomEntrance } from "./RoomEntrance";
 import { HomeButton } from "./HomeButton";
@@ -36,6 +37,9 @@ import { urlCostume } from "./gopher/costumeUrl";
 const PhoneController = lazy(() => import("./PhoneController"));
 const AnimationStudio = lazy(() => import("./animation/AnimationStudio"));
 const RecapPage = lazy(() => import("./RecapPage"));
+const TelemetryPage = lazy(async () => ({
+  default: (await import("./telemetry/TelemetryPage")).TelemetryPage,
+}));
 const base = import.meta.env.BASE_URL;
 function identifyScreen(): Screen {
   const initialURL = new URL(location.href);
@@ -192,6 +196,7 @@ function App(): React.JSX.Element {
   const [screen, setScreen] = useState(initialScreen);
   const current = screen.route.screen;
   const gameEntry = current === "home" || current === "room";
+  const remoteActivity = gameEntry && !(screen.route.screen === "room" && screen.route.solo);
   useEntryWarmup(current);
   useEffect(() => {
     function restore(): void {
@@ -210,12 +215,23 @@ function App(): React.JSX.Element {
   return (
     <RoomNavigation.Provider value={navigate}>
       {gameEntry && <AudioUi />}
+      <TelemetryObserver enabled={remoteActivity} />
       {current !== "controller" && <DesktopCorners home={base} />}
       <GuideHost autoOpen={gameEntry}>
-        <OnlinePresence
-          enabled={gameEntry && !(screen.route.screen === "room" && screen.route.solo)}
-        >
-          <AppScreen {...screen} />
+        <OnlinePresence enabled={remoteActivity}>
+          {current === "telemetry" ? (
+            <Suspense
+              fallback={
+                <main>
+                  <p role="status">Opening telemetry…</p>
+                </main>
+              }
+            >
+              <TelemetryPage />
+            </Suspense>
+          ) : (
+            <AppScreen {...screen} />
+          )}
         </OnlinePresence>
       </GuideHost>
     </RoomNavigation.Provider>

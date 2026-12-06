@@ -21,7 +21,7 @@ import { useRoomAimDirection } from "./useRoomAimDirection";
 import { useCourseSeed } from "./useCourseSeed";
 import { useRoomDeviceSetup } from "./useRoomDeviceSetup";
 import { useLobbyReadiness } from "./useLobbyReadiness";
-import { useRoomAimResume, useSaveRoomAim, type RoomAimResume } from "./roomAimResume";
+import { playerLaunchOrigin, useRoomAimResume, useSaveRoomAim, useRoomPull } from "./roomAimResume";
 import { localPeerId } from "./peer";
 import { canContinueEarly, type RoomState } from "./room";
 import { RoomConnection } from "./roomConnection";
@@ -29,8 +29,15 @@ import { roomPlayerName } from "./roomNames";
 import { persistRoomName, storedRoomName, wireRoomName } from "./roomName";
 import { admitsGuest, parsePublicRoom, playAgainFor } from "./publicLobby";
 import type { MatchLaunch } from "./matchLaunch";
+import {
+  publicLobbyMarker,
+  notePlay,
+  usePlayMilestones,
+  localPlaying,
+} from "./telemetry/playSignals";
 import { useMatchHandoff } from "./useMatchHandoff";
-import { recordPlayedCostume, storeRoomPick } from "./gopher/costumeHistory";
+import { storeRoomPick } from "./gopher/costumeHistory";
+import { usePlayedRoomCostume } from "./usePlayedRoomCostume";
 const FinishedRoomReview = lazy(async () => ({
   default: (await import("./MatchResults")).FinishedRoomReview,
 }));
@@ -72,29 +79,6 @@ function canFireRoom(
     submittedRound !== state.round
   );
 }
-function useRoomPull(state: RoomState | null, resume: RoomAimResume) {
-  const [power, setPower] = useState(resume.power);
-  const phase = state?.phase;
-  const round = state?.round;
-  const resumedRound = useRef(resume.round);
-  useEffect(() => {
-    if (phase !== "aim") return;
-    if (round === resumedRound.current) resumedRound.current = -1;
-    else setPower(0);
-  }, [phase, round]);
-  return [power, setPower] as const;
-}
-function playerLaunchOrigin(state: RoomState, id?: string): { originId?: string } {
-  return state.allowPlayerOrigins && id ? { originId: id } : {};
-}
-
-function usePlayedRoomCostume(phase: RoomState["phase"] | undefined, view: RoomView | null): void {
-  const costume = view?.me?.costumeId;
-  useEffect(() => {
-    if (phase === "aim" && costume) recordPlayedCostume(costume);
-  }, [phase, costume]);
-}
-
 function RoomCapacityMessage({
   state,
   joined,
@@ -146,6 +130,7 @@ export function Multiplayer({
     () => (state ? roomView(state, id, submittedRound, personalOrigin) : null),
     [state, id, submittedRound, personalOrigin],
   );
+  usePlayMilestones(state, id, localPlaying(view));
   const { devices: lobbyDevices, mayJoin } = useRoomDeviceSetup({
     state,
     view,
@@ -247,6 +232,7 @@ export function Multiplayer({
       ...playerLaunchOrigin(state, personalOrigin),
     });
     if (!sent) return;
+    notePlay("round.fired");
     setSubmittedRound(state.round);
   }
   useControllerReceiver((input) => {
@@ -290,7 +276,7 @@ export function Multiplayer({
     );
   if (lobbyDevices.blocked) return <MobileSetupScreen devices={lobbyDevices} />;
   return (
-    <main>
+    <main data-public-waiting={publicLobbyMarker(state, localPlaying(view))}>
       <RoomConnectionStatus
         code={code}
         connection={connection}

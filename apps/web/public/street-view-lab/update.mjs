@@ -6,6 +6,68 @@ const latestLabel = document.querySelector("#update-latest");
 const query = new URLSearchParams(location.search);
 const revisionPattern = /^[a-f0-9]{40,64}$/;
 const displayed = query.get("from") ?? "";
+const returnLink = document.querySelector("#return-to-game");
+const scope = new URL("../", import.meta.url);
+const returnKey = "gopher-update-return-v1";
+const expectedKey = "gopher-update-expected-v1";
+
+function safeGameRoute(value) {
+  if (typeof value !== "string" || value.length > 20_000 || !value.startsWith("/")) return;
+  // Never allow a scheme-relative URL, URL normalizations via backslashes, or literal whitespace.
+  if (value.startsWith("//") || /[\\\s]/.test(value)) return;
+  const pathname = value.split(/[?#]/, 1)[0];
+  if (!pathname.startsWith(scope.pathname)) return;
+  const path = pathname.slice(scope.pathname.length);
+  if (path && !/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*\/?$/.test(path)) return;
+  if (/^(street-view-lab|assets|vendor)(\/|$)/i.test(path)) return;
+  try {
+    const address = new URL(value, scope);
+    if (address.origin !== scope.origin || address.pathname !== pathname) return;
+    address.searchParams.delete("expectedBuild");
+    return address;
+  } catch {
+    // A malformed or unrelated saved route is not a return destination.
+  }
+}
+
+function returnDestination() {
+  if (query.get("return") !== "1") return new URL(scope.href);
+  try {
+    const saved = safeGameRoute(sessionStorage.getItem(returnKey));
+    if (saved) return saved;
+  } catch {
+    // The same-origin referrer can still help when session storage is disabled.
+  }
+  try {
+    const previous = new URL(document.referrer);
+    if (previous.origin === scope.origin) {
+      const address = safeGameRoute(previous.pathname + previous.search);
+      if (address) return address;
+    }
+  } catch {
+    // Direct visits may not have a referring page.
+  }
+  return new URL(scope.href);
+}
+
+const destination = returnDestination();
+let expectedBuild;
+function expectedReturn(revision) {
+  expectedBuild = revision;
+  const address = new URL(destination.href);
+  if (expectedBuild) address.searchParams.set("expectedBuild", expectedBuild);
+  returnLink.href = address.pathname + address.search + address.hash;
+}
+
+expectedReturn();
+returnLink.addEventListener("click", () => {
+  try {
+    if (expectedBuild) sessionStorage.setItem(expectedKey, expectedBuild);
+    else sessionStorage.removeItem(expectedKey);
+  } catch {
+    // Return works without storage; the game cannot independently confirm a mismatch then.
+  }
+});
 
 function show(title, message = "") {
   status.textContent = title;
@@ -56,7 +118,6 @@ async function installedBuild() {
 
 async function installUpdate() {
   if (!("serviceWorker" in navigator)) throw new Error("Offline updates are not available.");
-  const scope = new URL("../", import.meta.url);
   const old = await navigator.serviceWorker.getRegistration(scope.href);
   const before = old?.active;
   let observed;
@@ -87,11 +148,14 @@ async function update() {
   if (check.disabled) return;
   check.disabled = true;
   show("Looking for an update…");
+  expectedReturn();
   const visibleCheck = new Promise((resolve) => window.setTimeout(resolve, 450));
   try {
     const [onlineCheck, installCheck] = await Promise.allSettled([newestBuild(), installUpdate()]);
     const latest = onlineCheck.status === "fulfilled" ? onlineCheck.value : undefined;
     const installed = await installedBuild();
+    // Only ask the game to verify a build we know is present in this browser.
+    if (latest && installed?.revision === latest.revision) expectedReturn(installed.revision);
     await visibleCheck;
     if (latestLabel && latest?.when && Number.isFinite(Date.parse(latest.when))) {
       const date = new Intl.DateTimeFormat(undefined, {
@@ -105,10 +169,10 @@ async function update() {
       show("Couldn’t verify the latest version.", "Check your connection and try again.");
     } else if (revisionPattern.test(displayed) && latest.revision === displayed) {
       if (installed && installed.revision !== latest.revision) {
-        show("You’re playing the latest version.", "The offline copy is still catching up.");
+        show("The game you left was up to date.", "The offline copy is still catching up.");
       } else show("You’re up to date.");
     } else if (installed?.revision === latest.revision && revisionPattern.test(displayed)) {
-      show("Update ready.", "Return to the game. It usually refreshes on its own.");
+      show("Update ready.", "Return to the game to open the verified build.");
     } else if (installed?.revision === latest.revision) {
       show("This install is up to date.");
     } else {

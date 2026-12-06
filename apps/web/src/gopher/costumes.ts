@@ -75,7 +75,7 @@ export const costumes = [
   {
     id: "football-player",
     label: "Football Player",
-    name: "Brock",
+    name: "Rudy",
     src: "characters/13-football-player.png",
   },
   {

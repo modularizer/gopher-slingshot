@@ -1,5 +1,5 @@
 /** Only show a setup action when a player gesture or retry is actually needed. */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { entranceCue } from "./audio/gameAudio";
 import { DiagnosticsAccess } from "./diagnostics/DiagnosticsAccess";
 import { DeviceChecklist } from "./DeviceChecklist";
@@ -26,8 +26,26 @@ export function LobbyPermissionPrompt({
 
 const setupArt = import.meta.env.BASE_URL + "guide/";
 
+/** Don't flash a full checklist during routine setup; only reveal it on a stall or failure. */
+function useSetupNeedsAttention(devices: ReturnType<typeof useLobbyDevices>, guideOpen: boolean) {
+  const needsSetup = !guideOpen && devices.active && !devices.requiredReady;
+  const [delayed, setDelayed] = useState(false);
+  useEffect(() => {
+    if (!needsSetup) return;
+    const timer = window.setTimeout(() => {
+      setDelayed(true);
+    }, 1_750);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [needsSetup]);
+  const failed = Boolean(devices.locationHelp) || devices.motionStatus.startsWith("Allow motion");
+  return needsSetup && (failed || delayed);
+}
+
 export function MobileSetupScreen({ devices }: { devices: ReturnType<typeof useLobbyDevices> }) {
   const guideOpen = useGuideIsOpen();
+  const showChecklist = useSetupNeedsAttention(devices, guideOpen);
   useEffect(() => {
     if (guideOpen || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     return entranceCue("trick_roll", 0.42);
@@ -45,12 +63,22 @@ export function MobileSetupScreen({ devices }: { devices: ReturnType<typeof useL
             <img src={setupArt + "jerry-cartwheel-still.webp"} width={320} height={150} alt="" />
           </picture>
         )}
-        <LobbyPermissionPrompt devices={devices} />
-        {devices.requiredReady && !guideOpen && <p role="status">Finding this room…</p>}
-        <RoomNavigationLink className="link-button secondary" href={import.meta.env.BASE_URL}>
-          Back to room choices
-        </RoomNavigationLink>
-        {devices.active && <DiagnosticsAccess />}
+        {showChecklist ? (
+          <>
+            <LobbyPermissionPrompt devices={devices} />
+            <RoomNavigationLink className="link-button secondary" href={import.meta.env.BASE_URL}>
+              Back to room choices
+            </RoomNavigationLink>
+            <DiagnosticsAccess />
+          </>
+        ) : (
+          !guideOpen && (
+            <p role="status">
+              {devices.status ||
+                (devices.requiredReady ? "Finding this room…" : "Checking your device…")}
+            </p>
+          )
+        )}
         <BuildVersion entry />
       </section>
     </main>

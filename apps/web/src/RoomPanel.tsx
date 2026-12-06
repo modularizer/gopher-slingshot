@@ -143,6 +143,7 @@ export function RoomPanel(props: Props): React.JSX.Element {
               personalOrigin={props.personalOrigin}
               personalCamera={personalCamera}
               deviceSetup={<LobbyDeviceAction {...props} />}
+              compactDeviceSetup={props.lobbyDevices.requiredReady}
               setupBlocked={props.lobbyDevices.blocked}
             />
           </>

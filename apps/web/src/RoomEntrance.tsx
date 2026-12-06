@@ -132,11 +132,11 @@ export function RoomEntrance({ base }: { base: string }): React.JSX.Element {
             }}
           />
         </div>
-        {!guideOpen && <LandingDeviceChecklist />}
         <div className="game-entry-meta">
           <BuildVersion entry />
           <AppleInstallHint />
           <OnlineCount />
+          {!guideOpen && <LandingDeviceChecklist />}
         </div>
       </section>
     </main>

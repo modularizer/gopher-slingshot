@@ -1,7 +1,7 @@
 /** One settings icon + modal, used by the room lobby. */
 import { AudioSettings } from "./audio/AudioUi";
 import { useContext, useId, useRef, useState, type ReactNode } from "react";
-import { BuildVersion, updateCheckUrl } from "./BuildVersion";
+import { BuildVersion, rememberUpdateReturn, updateCheckUrl } from "./BuildVersion";
 import { DiagnosticsContent } from "./diagnostics/DiagnosticsAccess";
 import { SettingsExtras } from "./settingsExtras";
 import "./settingsModal.css";
@@ -61,8 +61,7 @@ export function SettingsModal({ children }: { children: ReactNode }): React.JSX.
             <a
               href={updateCheckUrl}
               className="link-button secondary settings-update"
-              target="_blank"
-              rel="noopener"
+              onClick={rememberUpdateReturn}
             >
               Check for updates
             </a>

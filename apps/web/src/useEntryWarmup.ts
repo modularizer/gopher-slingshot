@@ -29,7 +29,7 @@ function warmRigs(index: number): void {
 
 export function useEntryWarmup(screen: string): void {
   useEffect(() => {
-    if (screen === "controller") return;
+    if (screen === "controller" || screen === "telemetry") return;
     const costume = urlCostume() ?? costumeHistory()[0] ?? "classic";
     const index = Math.max(
       0,

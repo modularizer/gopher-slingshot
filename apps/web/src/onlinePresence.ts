@@ -1,4 +1,11 @@
 /** Anonymous, best-effort presence over RTChat's MQTT broker, without creating a WebRTC mesh. */
+import { activityCountry, subscribeActivityCountry } from "./activityCountry";
+import {
+  ActivityPeers,
+  activityPulse,
+  type ActivityCounts,
+  type ActivityPhase,
+} from "./publicActivityWire";
 import { digestSha256 } from "./sha256";
 import { buildSignaling } from "./signalingConfig";
 
@@ -7,8 +14,11 @@ export const presenceLifetime = 120_000;
 const limit = 10_000;
 const epoch = 86_400_000;
 
-export function presenceId(storage: Pick<Storage, "getItem" | "setItem">, now: number): string {
-  const key = "gopher-online-id-v1";
+export function presenceId(
+  storage: Pick<Storage, "getItem" | "setItem">,
+  now: number,
+  key = "gopher-online-id-v1",
+): string {
   const day = String(Math.floor(now / epoch)) + ":";
   const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) =>
     n.toString(16).padStart(2, "0"),
@@ -47,7 +57,10 @@ export class PresencePeers {
 
 interface MqttConnection {
   on(event: "close" | "connect" | "error", callback: () => void): void;
-  on(event: "message", callback: (topic: string, packet: Uint8Array) => void): void;
+  on(
+    event: "message",
+    callback: (topic: string, packet: Uint8Array, message?: { retain?: boolean }) => void,
+  ): void;
   subscribe(topic: string, callback: (error?: Error | null) => void): void;
   publish(topic: string, packet: string, options: { qos: 0; retain: false }): void;
   end(force: boolean): void;
@@ -66,7 +79,7 @@ let mqttLibrary:
     }>
   | undefined;
 
-function loadMqtt(): NonNullable<typeof mqttLibrary> {
+export function loadMqtt(): NonNullable<typeof mqttLibrary> {
   mqttLibrary ??= (async () => {
     const url = new URL(import.meta.env.BASE_URL + "vendor/rtchat.esm.min.js", location.href).href;
     // Same vendored SDK and MQTT loader as the room connection.
@@ -80,10 +93,19 @@ function loadMqtt(): NonNullable<typeof mqttLibrary> {
   return mqttLibrary;
 }
 
+export interface OnlineSummary {
+  count: number;
+  activity: ActivityCounts;
+}
+
+type ActivityState = { phase: ActivityPhase; publicRoom?: string | undefined };
+
 export async function connectOnlinePresence(
   id: string,
+  countryId: string,
   signal: AbortSignal,
-  onCount: (count: number | undefined) => void,
+  onCount: (summary: OnlineSummary | undefined) => void,
+  current: () => ActivityState,
 ): Promise<void> {
   const [{ mqtt, broker }, digest] = await Promise.all([
     loadMqtt(),
@@ -102,16 +124,52 @@ export async function connectOnlinePresence(
   });
   const decoder = new TextDecoder();
   let peers = new PresencePeers();
+  let activity = new ActivityPeers();
   let active = false;
   let lastReply = 0;
   let cycle = 0;
+  let lastActivity = "";
+  let notice = 0;
+
+  function report(): void {
+    const now = Date.now();
+    onCount({ count: peers.count(now), activity: activity.summary(now) });
+  }
+
+  function send(text: string): void {
+    activity.receive(text, Date.now());
+    conn.publish(topic, text, { qos: 0, retain: false });
+  }
+
+  function announceCountry(): void {
+    if (!active) return;
+    const choice = activityCountry();
+    send("c" + countryId + (choice || "--"));
+  }
+  const countryChanged = subscribeActivityCountry(() => {
+    announceCountry();
+    if (active) report();
+  });
+
+  function announceActivity(force = false): void {
+    if (!active) return;
+    const { phase, publicRoom } = current();
+    const body = activityPulse(id, phase, publicRoom);
+    if (force || body !== lastActivity) {
+      lastActivity = body;
+      send(body);
+      report();
+    }
+  }
 
   function announce(kind: "h" | "q"): void {
     if (!active) return;
     const body = kind + id;
     peers.receive(body, Date.now());
     conn.publish(topic, body, { qos: 0, retain: false });
-    onCount(peers.count(Date.now()));
+    announceActivity(true);
+    if (activityCountry()) announceCountry();
+    report();
   }
 
   conn.on("error", () => {
@@ -122,6 +180,7 @@ export async function connectOnlinePresence(
     conn.subscribe(topic, (error) => {
       if (error || signal.aborted || version !== cycle) return;
       peers = new PresencePeers();
+      activity = new ActivityPeers();
       active = true;
       announce("q");
     });
@@ -131,18 +190,40 @@ export async function connectOnlinePresence(
     active = false;
     if (!signal.aborted) onCount(undefined);
   });
-  conn.on("message", (name, packet) => {
-    if (!active || name !== topic || packet.length !== 25) return;
+  function isActivity(value: string): boolean {
+    return value.startsWith("v") || value.startsWith("c");
+  }
+
+  conn.on("message", (name, packet, message) => {
+    if (!active || name !== topic || packet.length > 138 || message?.retain) return;
     const value = decoder.decode(packet);
     const now = Date.now();
+    if (isActivity(value)) {
+      activity.receive(value, now);
+      report();
+      return;
+    }
     const query = peers.receive(value, now);
     if (query && value.slice(1) !== id && now - lastReply >= 1_000) {
       lastReply = now;
       announce("h");
-    } else {
-      onCount(peers.count(now));
-    }
+    } else report();
   });
+  const monitor = new MutationObserver(() => {
+    if (notice || !active) return;
+    notice = window.setTimeout(() => {
+      notice = 0;
+      announceActivity();
+    }, 650);
+  });
+  const root = document.getElementById("root");
+  if (root)
+    monitor.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-game-phase", "data-public-waiting"],
+    });
   const heartbeat = window.setInterval(() => {
     announce("h");
   }, interval);
@@ -154,6 +235,9 @@ export async function connectOnlinePresence(
     "abort",
     () => {
       active = false;
+      countryChanged();
+      monitor.disconnect();
+      window.clearTimeout(notice);
       window.clearInterval(heartbeat);
       document.removeEventListener("visibilitychange", foreground);
       conn.end(true);

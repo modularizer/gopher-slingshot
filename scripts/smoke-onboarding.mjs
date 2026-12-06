@@ -331,6 +331,16 @@ record("iOS Google app: unreturned GPS prompt times out and retries", async (bro
 record("Already allowed GPS is reused after the guide", async (browser) => {
   const { ctx, page } = await context(browser);
   try {
+    await page.addInitScript(() => {
+      window.__flashedSetupChecklist = false;
+      new MutationObserver(() => {
+        if (
+          document.querySelector(".room-entrance-card #setup-title") &&
+          document.querySelector(".room-entrance-card .device-checklist")
+        )
+          window.__flashedSetupChecklist = true;
+      }).observe(document, { childList: true, subtree: true });
+    });
     await page.goto(url(personal));
     await shown(guide(page));
     await page.evaluate(() => {
@@ -341,6 +351,7 @@ record("Already allowed GPS is reused after the guide", async (browser) => {
     await shown(start(page), 14000);
     assert.equal((await read(page)).geo, 1);
     assert.equal((await read(page)).camera, 0);
+    assert.equal(await page.evaluate(() => window.__flashedSetupChecklist), false);
     const collapsed = page.getByRole("button", { name: "Show device setup", exact: true });
     await shown(collapsed);
     await collapsed.click();

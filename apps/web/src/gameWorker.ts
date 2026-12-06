@@ -1,4 +1,5 @@
 /** Keep installed and browser sessions on the latest complete offline build. */
+import { showUpdateReturnNotice } from "./updateReturnNotice";
 import { createUpdateNotice } from "./gameWorkerNotice";
 
 const updateCheckMs = 120_000;
@@ -158,6 +159,7 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
 }
 
 export function registerGameWorker(base: string): void {
+  showUpdateReturnNotice();
   if (!("serviceWorker" in navigator)) return;
   const worker = navigator.serviceWorker;
   const controlled = worker.controller !== null;

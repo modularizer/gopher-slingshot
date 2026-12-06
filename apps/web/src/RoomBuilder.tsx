@@ -322,9 +322,11 @@ function RoomBuilderFields({
 export function RoomBuilder({
   base,
   onOpen,
+  compact = false,
 }: {
   base: string;
   onOpen?: (() => void) | undefined;
+  compact?: boolean;
 }): React.JSX.Element {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
@@ -339,7 +341,7 @@ export function RoomBuilder({
           dialog.current?.showModal();
         }}
       >
-        Build a room…
+        {compact ? "Build room" : "Build a room…"}
       </button>
       <dialog
         className="settings-dialog room-builder"

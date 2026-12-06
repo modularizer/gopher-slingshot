@@ -15,7 +15,7 @@ VOICE_ROSTER = (
     ("robot", "Bolt", 284, 1.18, 0.04, 1.02, 0.42),       # Smooth resonant ping and remarkably steady contour.
     ("plumber", "Mario", 371, 0.99, 0.32, 1.04, 1.31),    # Rounded, conversational ping-pong cadence.
     ("ballerina", "Odette", 451, 1.00, 0.07, 0.92, 1.20), # Light, clear notes spaced with room to ring.
-    ("football-player", "Brock", 243, 0.91, 0.36, 1.12, 0.91),  # A short springy pulse with chesty resonance.
+    ("football-player", "Rudy", 243, 0.91, 0.36, 1.12, 0.91),  # A short springy pulse with chesty resonance.
     ("explorer", "Amelia", 399, 0.89, 0.15, 1.11, 1.40),  # Warm dark vowel against a sharply curious rise.
     ("chef", "Remy", 483, 1.14, 0.19, 1.19, 1.02),       # Brief, bright sparks; the smallest-sounding voice.
     ("artist", "Frida", 339, 1.16, 0.31, 0.88, 1.37),     # Bright overtones with elastic phrase edges.

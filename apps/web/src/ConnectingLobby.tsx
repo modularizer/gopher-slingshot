@@ -35,6 +35,7 @@ export function ConnectingLobby({
         me={me}
         connecting
         deviceSetup={<LobbyPermissionPrompt devices={devices} />}
+        compactDeviceSetup={devices.requiredReady}
         onSettings={noop}
         onObserve={noop}
         onCostume={(id) => {

@@ -15,10 +15,21 @@ const displayDate = new Intl.DateTimeFormat("en", {
 }).format(new Date(build.updatedAt));
 const updateQuery = new URLSearchParams({
   check: "1",
+  return: "1",
   ...(build.revision && { from: build.revision }),
 });
 export const updateCheckUrl =
   import.meta.env.BASE_URL + "street-view-lab/update.html?" + updateQuery.toString();
+/** The checker is a separate document, but the room stays private in this tab's storage. */
+export function rememberUpdateReturn(): void {
+  const { pathname, search, hash } = location;
+  try {
+    sessionStorage.setItem("gopher-update-return-v1", pathname + search + hash);
+  } catch {
+    // The checker can also use a verified same-origin referring game page if storage is disabled.
+  }
+}
+
 const detail = build.revision
   ? `Source commit ${build.revision} · ${build.updatedAt}`
   : `Built ${build.updatedAt} (source revision unavailable)`;
@@ -40,12 +51,11 @@ export function BuildVersion({
         href={updateCheckUrl}
         aria-label={`Check for updates. ${label} ${displayDate}`}
         title="Check for updates"
-        rel="noopener"
-        target="_blank"
         onClick={(event) => {
           const unavailable = !navigator.onLine;
           setOffline(unavailable);
           if (unavailable) event.preventDefault();
+          else rememberUpdateReturn();
         }}
       >
         <svg
