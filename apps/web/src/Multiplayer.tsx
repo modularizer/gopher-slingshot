@@ -6,7 +6,7 @@ import { MobileSetupScreen } from "./LobbyPermissionPrompt";
 import { RoomPanel } from "./RoomPanel";
 import { ConnectingLobby } from "./ConnectingLobby";
 import { useControllerReceiver } from "./PhoneControllerSession";
-import { RoomConnectionStatus } from "./RoomConnectionStatus";
+import { FinalResultsPending, RoomConnectionStatus } from "./RoomConnectionStatus";
 import { roomView, type RoomView } from "./roomView";
 import { launchers } from "./locations";
 import { startingLauncher } from "./roundAim";
@@ -267,7 +267,7 @@ export function Multiplayer({
   });
   if (finished)
     return (
-      <Suspense fallback={<p role="status">Opening final results…</p>}>
+      <Suspense fallback={<FinalResultsPending />}>
         <FinishedRoomReview
           match={finished}
           live={state}

@@ -30,7 +30,10 @@ function appPage(alreadyInstalled: boolean) {
   });
   const reload = vi.fn();
   const body = new ElementStub();
-  const playing = vi.fn().mockReturnValue(null);
+  let phase = "lobby";
+  const playing = vi.fn((selector: string) =>
+    selector.includes(`[data-game-phase="${phase}"]`) ? body : null,
+  );
   const stopped = vi.fn();
   const observerHooks: (() => void)[] = [];
   const windowStub = Object.assign(new EventTarget(), { setTimeout, clearTimeout, setInterval });
@@ -56,18 +59,26 @@ function appPage(alreadyInstalled: boolean) {
       disconnect = stopped;
     },
   );
-  function replaceController(): void {
-    worker.controller = {};
+  function replaceController(controller = {}): void {
+    worker.controller = controller;
     worker.dispatchEvent(new Event("controllerchange"));
+  }
+  function setPhase(next: string): void {
+    phase = next;
+    for (const observe of observerHooks) observe();
   }
   function notice(): ElementStub | undefined {
     return body.children.find((item) => item.isConnected);
   }
+  function action(index: number): ElementStub | undefined {
+    return notice()?.children[1]?.children[index];
+  }
   return {
+    action,
     registration,
     worker,
     reload,
-    playing,
+    setPhase,
     stopped,
     observerHooks,
     replaceController,
@@ -100,23 +111,27 @@ describe("installed app controller changes", () => {
     expect(page.reload).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps a match open, shows the restart action, and reloads when the match ends", async () => {
+  it("hides while aiming, replaying or viewing final results, then offers restart in the lobby", async () => {
     const page = appPage(true);
-    page.playing.mockReturnValue({});
     await boot();
+    page.setPhase("aim");
     page.replaceController();
-    expect(page.reload).not.toHaveBeenCalled();
-    expect(page.notice()?.children[0]?.textContent).toContain("after this match");
-    expect(page.notice()?.children[1]?.textContent).toBe("Restart now");
-    page.playing.mockReturnValue(null);
-    page.observerHooks[0]?.();
+    for (const phase of ["aim", "reveal", "aim", "reveal", "complete"]) {
+      page.setPhase(phase);
+      expect(page.notice()).toBeUndefined();
+      expect(page.reload).not.toHaveBeenCalled();
+    }
+    page.setPhase("lobby");
+    expect(page.notice()?.children[0]?.textContent).toContain("Update ready");
+    const restart = page.action(0);
+    expect(restart?.textContent).toBe("Restart now");
+    restart?.dispatchEvent(new Event("click"));
     expect(page.reload).toHaveBeenCalledTimes(1);
     expect(page.stopped).toHaveBeenCalledTimes(1);
   });
 
-  it("only offers restart for a finished wait, then asks that worker to activate", async () => {
+  it("hides a waiting notice when the game starts, and restores it on return to the lobby", async () => {
     const page = appPage(true);
-    page.playing.mockReturnValue({});
     await boot();
     const incoming = waitingWorker("installing");
     page.registration.installing = incoming;
@@ -127,11 +142,45 @@ describe("installed app controller changes", () => {
     incoming.dispatchEvent(new Event("statechange"));
     await vi.advanceTimersByTimeAsync(1_000);
     expect(page.notice()?.children[0]?.textContent).toContain("Update ready");
-    page.notice()?.children[1]?.dispatchEvent(new Event("click"));
+    for (const phase of ["aim", "reveal", "complete"]) {
+      page.setPhase(phase);
+      expect(page.notice()).toBeUndefined();
+      expect(page.reload).not.toHaveBeenCalled();
+    }
+    page.setPhase("lobby");
+    page.action(0)?.dispatchEvent(new Event("click"));
     expect(incoming.postMessage).toHaveBeenCalledWith("GOPHER_ACTIVATE_UPDATE");
     expect(page.reload).not.toHaveBeenCalled();
-    page.replaceController();
+    page.replaceController(incoming);
     expect(page.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("dismisses only that update even when it later activates", async () => {
+    const page = appPage(true);
+    await boot();
+    const first = waitingWorker("installed");
+    page.registration.installing = first;
+    page.registration.dispatchEvent(new Event("updatefound"));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(page.action(1)?.textContent).toBe("Dismiss");
+    page.action(1)?.dispatchEvent(new Event("click"));
+    expect(page.notice()).toBeUndefined();
+
+    page.setPhase("aim");
+    page.replaceController(first);
+    page.setPhase("reveal");
+    page.setPhase("lobby");
+    expect(page.notice()).toBeUndefined();
+    expect(page.reload).not.toHaveBeenCalled();
+
+    const second = waitingWorker("installed");
+    page.registration.installing = second;
+    page.registration.dispatchEvent(new Event("updatefound"));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(page.notice()?.children[0]?.textContent).toContain("Update ready");
+    page.action(0)?.dispatchEvent(new Event("click"));
+    expect(second.postMessage).toHaveBeenCalledWith("GOPHER_ACTIVATE_UPDATE");
+    expect(first.postMessage).not.toHaveBeenCalled();
   });
 
   it("never shows a failed update as ready and still checks while the window stays open", async () => {

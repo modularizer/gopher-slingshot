@@ -3,7 +3,8 @@ import { createUpdateNotice } from "./gameWorkerNotice";
 
 const updateCheckMs = 120_000;
 const activateUpdate = "GOPHER_ACTIVATE_UPDATE";
-const matchSelector = '[data-game-phase="aim"], [data-game-phase="reveal"]';
+const matchSelector =
+  '[data-game-phase="aim"], [data-game-phase="reveal"], [data-game-phase="complete"], .match-results';
 
 function keepBuildFresh(registration: ServiceWorkerRegistration, controlled: boolean): void {
   let previousCheck = -Infinity;
@@ -29,12 +30,14 @@ function watchWaiting(
   registration: ServiceWorkerRegistration,
   waiting: (worker?: ServiceWorker) => void,
 ): void {
+  let watched: ServiceWorker | undefined;
   const watch = (): void => {
     const candidate = registration.installing ?? registration.waiting;
-    if (!candidate || !registration.active) return;
+    if (!candidate || candidate === watched || !registration.active) return;
+    watched = candidate;
     const sync = (): void => {
       // A failed install goes redundant, not ready; first-time offline setup stays silent.
-      waiting(candidate.state === "installed" ? candidate : undefined);
+      if (watched === candidate) waiting(candidate.state === "installed" ? candidate : undefined);
       if (candidate.state === "activated" || candidate.state === "redundant")
         candidate.removeEventListener("statechange", sync);
     };
@@ -47,11 +50,15 @@ function watchWaiting(
 
 function refreshAfterActivation(worker: ServiceWorkerContainer) {
   let current = worker.controller;
-  let needsReload = false;
+  let pendingReload: ServiceWorker | undefined;
+  let deferred = false;
   let reloading = false;
   let restartChosen = false;
   let waiting: ServiceWorker | undefined;
+  let waitingVisible = false;
   let watch: MutationObserver | undefined;
+  // A waiting worker and its later controller use the same ServiceWorker identity.
+  const dismissed = new WeakSet<ServiceWorker>();
 
   function reload(): void {
     if (reloading) return;
@@ -60,22 +67,57 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
     location.reload();
   }
 
-  const notice = createUpdateNotice(() => {
-    if (needsReload) reload();
-    else if (waiting?.state === "installed") {
-      restartChosen = true;
-      notice("activating");
-      waiting.postMessage(activateUpdate);
-    }
-  });
+  function inMatch(): boolean {
+    return document.querySelector(matchSelector) !== null;
+  }
 
-  function applyWhenSafe(): void {
-    if (!needsReload || reloading || document.visibilityState === "hidden") return;
-    if (restartChosen || !document.querySelector(matchSelector)) {
-      reload();
+  function indicatedUpdate(): ServiceWorker | undefined {
+    return (waitingVisible ? waiting : undefined) ?? pendingReload;
+  }
+
+  const notice = createUpdateNotice(
+    () => {
+      if (inMatch()) return;
+      const update = indicatedUpdate();
+      if (update && update === pendingReload) reload();
+      else if (update?.state === "installed") {
+        restartChosen = true;
+        renderNotice();
+        update.postMessage(activateUpdate);
+      }
+    },
+    () => {
+      const update = indicatedUpdate();
+      if (update) dismissed.add(update);
+      notice();
+    },
+  );
+
+  function renderNotice(): void {
+    const update = indicatedUpdate();
+    if (!update || dismissed.has(update) || inMatch() || document.visibilityState === "hidden") {
+      notice();
       return;
     }
-    notice("deferred");
+    if (update === pendingReload) notice("deferred");
+    else notice(restartChosen ? "activating" : "waiting");
+  }
+
+  function applyWhenSafe(): void {
+    if (reloading) return;
+    if (pendingReload) {
+      if (inMatch()) {
+        deferred = true;
+        observeMatch();
+      } else if (!deferred && document.visibilityState !== "hidden") {
+        reload();
+        return;
+      }
+    }
+    renderNotice();
+  }
+
+  function observeMatch(): void {
     const root = document.getElementById("root");
     if (!watch && root) {
       watch = new MutationObserver(applyWhenSafe);
@@ -90,7 +132,8 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
     const replaced = current !== null;
     current = next;
     if (!replaced) return;
-    needsReload = true;
+    pendingReload = next;
+    deferred = false;
     applyWhenSafe();
   });
   document.addEventListener("visibilitychange", applyWhenSafe);
@@ -100,14 +143,16 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
   return (candidate?: ServiceWorker): void => {
     window.clearTimeout(pendingNotice);
     waiting = candidate;
-    if (needsReload) return;
-    if (!candidate) {
-      notice();
-      return;
-    }
+    restartChosen = false;
+    waitingVisible = false;
+    renderNotice();
+    if (!candidate) return;
+    observeMatch();
     // Normally the worker auto-activates; only show an action if it's actually waiting.
     pendingNotice = window.setTimeout(() => {
-      if (waiting === candidate && !needsReload) notice("waiting");
+      if (waiting !== candidate) return;
+      waitingVisible = true;
+      renderNotice();
     }, 850);
   };
 }

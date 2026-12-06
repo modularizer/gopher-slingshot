@@ -48,3 +48,12 @@ export function RoomConnectionStatus({
     </section>
   );
 }
+
+/** Keep the game phase marked while the final standings module loads. */
+export function FinalResultsPending(): React.JSX.Element {
+  return (
+    <p role="status" data-game-phase="complete">
+      Opening final results…
+    </p>
+  );
+}

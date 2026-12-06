@@ -30,3 +30,21 @@
   margin: 0;
   white-space: nowrap;
 }
+
+.game-update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.game-update-dismiss {
+  background: transparent;
+  color: inherit;
+}
+
+@media (max-width: 30rem) {
+  .game-update-notice {
+    align-items: start;
+    flex-direction: column;
+  }
+}
