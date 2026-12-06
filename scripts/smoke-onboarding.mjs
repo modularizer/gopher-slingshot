@@ -403,6 +403,20 @@ record("Guide greets and offers an optional narrated video", async (browser) => 
     await shown(modal.getByRole("heading", { name: "Watch a round" }));
     assert.match(await video.getAttribute("src"), /guide-tour\.mp4(?:\?.*)?$/);
     assert.equal(await video.locator("track[default]").getAttribute("srclang"), "en");
+    await page.waitForFunction(() => {
+      const track = document.querySelector(".guide-walkthrough track[default]")?.track;
+      return track?.cues?.length > 0;
+    });
+    const opening = await video
+      .locator("track[default]")
+      .evaluate((element) => [...element.track.cues].slice(0, 7).map((cue) => cue.text));
+    assert.match(opening[0], /Frank/);
+    assert.match(opening[1], /Launch a gopher.*real/s);
+    assert.match(opening[2], /Paris or Tokyo/);
+    assert.match(opening[3], /five rounds.*new target/s);
+    assert.match(opening[4], /more points/);
+    assert.match(opening[5], /solo.*friends/);
+    assert.match(opening[6], /Pick a gopher/);
     assert.equal(
       await video.evaluate((element) => element.getBoundingClientRect().right <= innerWidth),
       true,

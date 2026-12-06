@@ -29,6 +29,6 @@ The launch whoop is by [melisandepope](https://freesound.org/people/melisandepop
 is from PDSounds, short edit by Ocaasi (CC0). Music, Foley, and other effects
 in the shipped bank are original synthesized recordings.
 
-Jerry’s tutorial handoff, “Okay, here goes!”, is an original line rendered locally
-with the [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 ONNX export
+Jerry’s tutorial handoff, “Okay, here goes!”, and the three game-objective beats
+after the Jerry-and-Frank greeting are original voiceover rendered locally with the [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 ONNX export
 and its `am_puck` voice. The app ships only the rendered audio, not the model.
