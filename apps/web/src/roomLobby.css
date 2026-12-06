@@ -423,6 +423,15 @@
   }
 }
 
+/* Keep the two secondary actions together once both labels have room. */
+@media (min-width: 350px) and (max-width: 660px) {
+  .room-lobby-roster > .guide-entry {
+    grid-column: auto;
+    display: flex;
+    align-items: center;
+  }
+}
+
 /* The room landing uses the whole viewport instead of the 920px page column. */
 main:has(.room-lobby-landing) {
   max-width: min(1600px, 100%);
