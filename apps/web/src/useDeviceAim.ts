@@ -168,6 +168,12 @@ export function useDeviceAim(
     };
   }, [autoAsk]);
 
+  function finishEnabling(): void {
+    rebind.current?.();
+    setEnabled(true);
+    if (!liveReading.current && !recover) setStatus("Waiting for a motion reading…");
+  }
+
   async function enable(alreadyReading = false): Promise<boolean> {
     const attempt = ++permissionAttempt.current;
     optedOut.current = false;
@@ -184,9 +190,7 @@ export function useDeviceAim(
       const allowed = alreadyReading || (await requestOrientation());
       if (attempt !== permissionAttempt.current) return false;
       if (allowed) {
-        rebind.current?.();
-        setEnabled(true);
-        if (!liveReading.current && !recover) setStatus("Waiting for a motion reading…");
+        finishEnabling();
         return true;
       } else {
         setStatus("Motion permission denied. Use manual aiming.");
