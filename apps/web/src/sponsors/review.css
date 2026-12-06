@@ -1,0 +1,124 @@
+:root {
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  color: #f5eddb;
+  color-scheme: dark;
+  background: #141015;
+  --accent: #f4b56b;
+}
+:root[data-clip="sneakers"] {
+  --accent: #c7f298;
+}
+:root[data-clip="rescue"] {
+  --accent: #9de9dd;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+main {
+  max-width: 1032px;
+  padding: clamp(12px, 3vw, 32px);
+  margin: 0 auto;
+}
+.eyebrow {
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+h1 {
+  margin: 0.18rem 0;
+  font-size: clamp(2.2rem, 6vw, 4.4rem);
+  line-height: 1.04;
+  letter-spacing: -0.06em;
+}
+p {
+  margin: 0.6rem 0;
+  color: #c9bbc3;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 1.1rem 0 0.9rem;
+}
+a,
+button {
+  border: 1px solid #493a47;
+  border-radius: 100px;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.88rem;
+  text-decoration: none;
+  background: #241c27;
+  color: inherit;
+  padding: 0.4rem 0.9rem;
+  cursor: pointer;
+}
+a[aria-current="page"] {
+  color: #1b1720;
+  border-color: var(--accent);
+  background: var(--accent);
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+figure {
+  position: relative;
+  overflow: hidden;
+  margin: 0;
+  border-radius: 18px;
+  border: 1px solid #453343;
+  background: #211827;
+}
+canvas {
+  display: block;
+  background: #16131e;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  height: auto;
+}
+figcaption {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0.8rem;
+}
+figcaption div {
+  display: grid;
+  margin-right: auto;
+}
+figcaption span,
+footer {
+  font-size: 0.76rem;
+  color: #beafc1;
+}
+footer {
+  margin-top: 0.8rem;
+}
+[data-capture] {
+  background: #100d14;
+}
+[data-capture] main {
+  width: 960px;
+  max-width: none;
+  padding: 0;
+  margin: 0;
+}
+[data-capture] figure {
+  border: 0;
+  border-radius: 0;
+}
+[data-capture] canvas {
+  width: 960px;
+  height: 600px;
+}
+[data-capture] :is(header, nav, figcaption, footer, #status) {
+  display: none;
+}
