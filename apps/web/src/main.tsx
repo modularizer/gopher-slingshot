@@ -1,5 +1,5 @@
 /** React entry point: room-first URLs, and Animation Studio. */
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Multiplayer } from "./Multiplayer";
 import { usesDeviceOrigin } from "./lobbyDevicePolicy";
@@ -9,7 +9,7 @@ import { setRoomStartingMode } from "./CompassToggle";
 import { startingMode } from "./compassPolicy";
 import { urlCalibrationStep } from "./calibrationUrl";
 import { formatSeed, seedParam } from "./courseSeed";
-import { readRoute, roomAddress } from "./roomRouting";
+import { readRoute, roomAddress, type AppRoute } from "./roomRouting";
 import { DailyContext } from "./dailyContext";
 import { SoloContext } from "./soloContext";
 import { defaultGame, withDefaults, type Game } from "./games";
@@ -19,6 +19,9 @@ import { PublicRooms } from "./PublicRooms";
 import { RoomBuilderPanel } from "./RoomBuilder";
 import { guessRoom } from "./roomGuess";
 import { GuideHost, GuidePage } from "./onboarding/GuideEntry";
+import { useEntryWarmup } from "./useEntryWarmup";
+import { RoomNavigation } from "./roomNavigation";
+import { RoomEntrance } from "./RoomEntrance";
 import { HomeButton } from "./HomeButton";
 import { DesktopCorners } from "./DesktopCorners";
 import "./styles.css";
@@ -30,19 +33,31 @@ const PhoneController = lazy(() => import("./PhoneController"));
 const AnimationStudio = lazy(() => import("./animation/AnimationStudio"));
 const RecapPage = lazy(() => import("./RecapPage"));
 const base = import.meta.env.BASE_URL;
-const initialURL = new URL(location.href);
-const route = readRoute(initialURL, base, newCode);
-const guess = route.screen === "invalid" ? guessRoom(initialURL, base) : undefined;
-const launch =
-  route.screen === "room"
-    ? (takeLaunch(sessionStorage, route.code, Date.now()) ?? undefined)
-    : undefined;
-const watchOnly =
-  route.screen === "room" &&
-  !route.fresh &&
-  !route.solo &&
-  initialURL.searchParams.get("watch") === "1";
-if (route.screen === "room") {
+function identifyScreen(): Screen {
+  const initialURL = new URL(location.href);
+  const route = readRoute(initialURL, base, newCode);
+  const guess = route.screen === "invalid" ? guessRoom(initialURL, base) : undefined;
+  const launch =
+    route.screen === "room"
+      ? (takeLaunch(sessionStorage, route.code, Date.now()) ?? undefined)
+      : undefined;
+  const watchOnly =
+    route.screen === "room" &&
+    !route.fresh &&
+    !route.solo &&
+    initialURL.searchParams.get("watch") === "1";
+  if (route.screen === "room") writeRoomAddress(route, watchOnly);
+  return { route, guess, launch, watchOnly };
+}
+
+interface Screen {
+  route: AppRoute;
+  guess: ReturnType<typeof guessRoom> | undefined;
+  launch: NonNullable<ReturnType<typeof takeLaunch>> | undefined;
+  watchOnly: boolean;
+}
+
+function writeRoomAddress(route: Extract<AppRoute, { screen: "room" }>, watchOnly: boolean): void {
   setRoomStartingMode(startingMode(route.game?.compass));
   const params = new URLSearchParams(watchOnly ? { watch: "1" } : {});
   if (route.solo) params.set("solo", "1");
@@ -56,6 +71,8 @@ if (route.screen === "room") {
   if (location.pathname + location.search !== canonical || location.hash)
     history.replaceState(null, "", canonical);
 }
+
+const initialScreen = identifyScreen();
 
 /**
  * What peers meet at. A public room's game is part of its identity; an ordinary room's is not, so
@@ -98,7 +115,7 @@ function SessionProvider({
   return solo ? <>{children}</> : <PhoneControllerProvider>{children}</PhoneControllerProvider>;
 }
 
-function App(): React.JSX.Element {
+function AppScreen({ route, guess, launch, watchOnly }: Screen): React.JSX.Element {
   if (route.screen === "room")
     return (
       <SoloContext.Provider value={route.solo === true}>
@@ -106,12 +123,14 @@ function App(): React.JSX.Element {
           <SessionProvider solo={route.solo === true}>
             <HomeButton home={base} />
             <Multiplayer
+              key={route.code}
               code={roomIdentity(route.code, route.game)}
               game={route.game}
               launch={launch}
               watchOnly={watchOnly}
               seed={route.seed}
               solo={route.solo}
+              fresh={route.fresh}
             />
           </SessionProvider>
         </DailyContext.Provider>
@@ -145,6 +164,7 @@ function App(): React.JSX.Element {
         <RecapPage recap={route.recap} />
       </Suspense>
     );
+  if (route.screen === "home") return <RoomEntrance base={base} />;
   if (route.screen === "studio") return <StudioPage />;
   if (route.screen === "guide") return <GuidePage home={base} />;
   if (route.screen === "invalid")
@@ -166,6 +186,35 @@ function App(): React.JSX.Element {
  * A new build replaces the cached files this page was loaded from, so an already-open page
  * must reload onto the new build instead of requesting assets that no longer exist.
  */
+function App(): React.JSX.Element {
+  const [screen, setScreen] = useState(initialScreen);
+  const current = screen.route.screen;
+  const gameEntry = current === "home" || current === "room";
+  useEntryWarmup(gameEntry);
+  useEffect(() => {
+    function restore(): void {
+      setScreen(identifyScreen());
+    }
+    window.addEventListener("popstate", restore);
+    return () => {
+      window.removeEventListener("popstate", restore);
+    };
+  }, []);
+
+  function navigate(address: string): void {
+    history.pushState(null, "", address);
+    setScreen(identifyScreen());
+  }
+  return (
+    <RoomNavigation.Provider value={navigate}>
+      {current !== "controller" && <DesktopCorners home={base} />}
+      <GuideHost autoOpen={gameEntry}>
+        <AppScreen {...screen} />
+      </GuideHost>
+    </RoomNavigation.Provider>
+  );
+}
+
 function keepBuildFresh(registration: ServiceWorkerRegistration): void {
   const checkForUpdate = (): void => {
     void registration.update().catch((error: unknown) => {
@@ -212,10 +261,7 @@ if (!root) throw new Error("Missing application root");
 createRoot(root).render(
   <CostumeProvider>
     <LaunchSceneProvider>
-      {route.screen !== "controller" && <DesktopCorners home={base} />}
-      <GuideHost autoOpen={route.screen === "room"}>
-        <App />
-      </GuideHost>
+      <App />
     </LaunchSceneProvider>
   </CostumeProvider>,
 );

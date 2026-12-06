@@ -1,30 +1,142 @@
-/** One lobby gesture prepares the eligible device inputs and their fallback scenery. */
+/** Prepare the inputs a room uses before the player joins or starts a match. */
 import { useEffect, useRef, useState } from "react";
-import { motionAccess, readOrientation } from "./controls";
-import { gameOf } from "./games";
-import { mobileCameraDevice, usesDeviceOrigin } from "./lobbyDevicePolicy";
-import type { RoomState } from "./room";
-import type { RoomView } from "./roomView";
+import { insecureMotionMessage, motionAccess, readOrientation } from "./controls";
+import { mobileCameraDevice, needsLobbySetup, setupLabel } from "./lobbyDevicePolicy";
+import type { useDeviceAim } from "./useDeviceAim";
 import { useDetectedOrigin } from "./useDetectedOrigin";
 import { useLobbyCamera } from "./useLobbyCamera";
 
-export function useLobbyDevices(
-  state: RoomState | null,
-  view: RoomView | null,
-  personalOrigin: string | undefined,
-  chooseOrigin: (id: string) => void,
-  enableMotion: () => Promise<boolean>,
-) {
-  const { usesLocation, inLobby, canUseSensors, cameraEligible } = eligibility(state, view);
-  const camera = useLobbyCamera(cameraEligible);
-  const location = useDetectedOrigin(chooseOrigin);
-  const waiting = useRef(false);
-  const [preparing, setPreparing] = useState(false);
-  const canRequestCamera = useRef(false);
-  canRequestCamera.current = inLobby && cameraEligible;
+interface Options {
+  lobby: boolean;
+  guideOpen: boolean;
+  cameraAllowed: boolean;
+  usesLocation: boolean;
+  personalOrigin: string | undefined;
+  chooseOrigin: (id: string) => void;
+  aim: Pick<ReturnType<typeof useDeviceAim>, "enable" | "enabled" | "tracking" | "status">;
+}
 
+export function useLobbyDevices(options: Options) {
+  const { lobby, guideOpen, cameraAllowed, usesLocation, personalOrigin, chooseOrigin, aim } =
+    options;
+  const mobile = mobileCameraDevice(navigator.userAgent, navigator.maxTouchPoints);
+  const access = motionAccess();
+  const phone = mobile && access === "ready";
+  const active = lobby && !guideOpen;
+  const camera = useLobbyCamera(cameraAllowed && usesLocation && phone);
+  const location = useDetectedOrigin(chooseOrigin);
+  const needsPhone = phone && !aim.tracking;
+  const needsLocation = locationNeeded(usesLocation, location.located, mobile, personalOrigin);
+  const actions = useRef({ aim, location, camera });
+  actions.current = { aim, location, camera };
+  const showMotionAction = useMotionSetup(
+    active && needsPhone,
+    requiresMotionGesture(phone),
+    aim.enabled,
+    actions,
+  );
+  const locationFailed = active && needsLocation && location.failed;
+  usePermissionRequests(
+    active,
+    needsLocation,
+    cameraReady(usesLocation, location.located, aim.tracking),
+    actions,
+  );
+  useLocationWarmup(active && usesLocation, personalOrigin);
+  return {
+    camera: camera.camera,
+    mobile,
+    motionReady: !needsPhone,
+    locationReady: location.located,
+    blocked: needsLobbySetup(mobile, lobby, guideOpen, needsPhone, needsLocation),
+    label: setupLabel(showMotionAction, locationFailed),
+    locationFailed,
+    status: locationMessage(active, needsLocation, mobile, locationFailed, location.status),
+    motionStatus: motionMessage(active, { aim, access, needsPhone, showMotionAction }),
+    prepare: (): void => {
+      if (!active) return;
+      if (showMotionAction) void aim.enable();
+      if (needsLocation) void location.locate();
+    },
+  };
+}
+
+function requiresMotionGesture(phone: boolean): boolean {
+  return phone && typeof Reflect.get(DeviceOrientationEvent, "requestPermission") === "function";
+}
+
+function locationNeeded(
+  usesLocation: boolean,
+  located: boolean,
+  mobile: boolean,
+  origin: string | undefined,
+) {
+  return usesLocation && !located && (mobile || !origin);
+}
+
+function cameraReady(usesLocation: boolean, located: boolean, tracking: boolean) {
+  return usesLocation && located && tracking;
+}
+
+function locationMessage(
+  active: boolean,
+  needed: boolean,
+  mobile: boolean,
+  failed: boolean,
+  status: string,
+): string {
+  if (!active || !needed) return "";
+  return mobile && failed
+    ? "No location yet. Allow location in your browser, then try again."
+    : status;
+}
+
+function motionMessage(
+  active: boolean,
+  {
+    aim,
+    access,
+    needsPhone,
+    showMotionAction,
+  }: {
+    aim: Options["aim"];
+    access: ReturnType<typeof motionAccess>;
+    needsPhone: boolean;
+    showMotionAction: boolean;
+  },
+): string {
+  if (!active) return "";
+  if (access === "insecure") return insecureMotionMessage;
+  if (!needsPhone) return "";
+  if (!aim.enabled)
+    return aim.status.startsWith("Motion")
+      ? "Allow motion in your browser settings, then try again."
+      : "";
+  return showMotionAction
+    ? "No motion reading yet. Move your phone, or check that motion access is allowed."
+    : aim.status;
+}
+
+function usePermissionRequests(
+  active: boolean,
+  needsLocation: boolean,
+  cameraReady: boolean,
+  actions: React.RefObject<{
+    location: ReturnType<typeof useDetectedOrigin>;
+    camera: ReturnType<typeof useLobbyCamera>;
+  }>,
+): void {
   useEffect(() => {
-    if (!inLobby || !usesLocation || !personalOrigin?.startsWith("geo:gps:")) return;
+    if (active && needsLocation) void actions.current.location.locate();
+  }, [active, needsLocation, actions]);
+  useEffect(() => {
+    if (active && cameraReady) void actions.current.camera.request();
+  }, [active, cameraReady, actions]);
+}
+
+function useLocationWarmup(active: boolean, personalOrigin: string | undefined): void {
+  useEffect(() => {
+    if (!active || !personalOrigin?.startsWith("geo:gps:")) return;
     let canceled = false;
     void import("./lobbyLocationImagery").then(
       ({ warmLobbyLocation }) => {
@@ -37,69 +149,46 @@ export function useLobbyDevices(
     return () => {
       canceled = true;
     };
-  }, [inLobby, usesLocation, personalOrigin]);
-
-  function prepare(): void {
-    if (!inLobby || waiting.current) return;
-    waiting.current = true;
-    setPreparing(true);
-    // Start both permissions under the button's user activation, before awaiting anything.
-    const motion = canUseSensors ? prepareMotion() : undefined;
-    const locate =
-      usesLocation && !personalOrigin?.startsWith("geo:gps:") ? location.locate() : undefined;
-    void Promise.allSettled([motion, locate]).then(() => {
-      waiting.current = false;
-      setPreparing(false);
-    });
-  }
-
-  async function prepareMotion(): Promise<void> {
-    if (!(await enableMotion()) || !usesLocation) return;
-    if ((await waitForMotion()) && canRequestCamera.current) await camera.request();
-  }
-
-  return {
-    camera: camera.camera,
-    preparing,
-    label: inLobby ? setupLabel(canUseSensors, usesLocation, personalOrigin) : undefined,
-    status: usesLocation ? location.status : "",
-    prepare,
-  };
+  }, [active, personalOrigin]);
 }
 
-function eligibility(state: RoomState | null, view: RoomView | null) {
-  const playerCanAim = view?.me?.spectator === false;
-  const usesLocation = state ? usesDeviceOrigin(gameOf(state).origins) : false;
-  const phase = state?.phase;
-  const inLobby = phase === "lobby" && playerCanAim;
-  const canUseSensors =
-    mobileCameraDevice(navigator.userAgent, navigator.maxTouchPoints) && motionAccess() === "ready";
-  const cameraEligible = playerCanAim && usesLocation && canUseSensors && phase !== "complete";
-  return { usesLocation, inLobby, canUseSensors, cameraEligible };
-}
+function useMotionSetup(
+  active: boolean,
+  gesture: boolean,
+  enabled: boolean,
+  actions: React.RefObject<{ aim: Options["aim"] }>,
+): boolean {
+  const [waitingLongEnough, setWaitingLongEnough] = useState(false);
+  useEffect(() => {
+    setWaitingLongEnough(false);
+    if (!active) return;
+    const timer = window.setTimeout(
+      () => {
+        setWaitingLongEnough(true);
+      },
+      enabled ? 4_000 : 350,
+    );
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [active, enabled]);
 
-function setupLabel(phone: boolean, location: boolean, origin: string | undefined) {
-  if (phone && location) return "Set up phone and location";
-  if (phone) return "Set up phone aiming";
-  return location && !origin?.startsWith("geo:gps:") ? "Use my location" : undefined;
-}
-
-// An exposed browser API doesn't guarantee the device actually has accessible sensors.
-function waitForMotion(): Promise<boolean> {
-  return new Promise((resolve) => {
-    const type =
-      "ondeviceorientationabsolute" in window ? "deviceorientationabsolute" : "deviceorientation";
-    const timeout = window.setTimeout(() => {
-      finish(false);
-    }, 3_000);
-    window.addEventListener(type, onReading);
-    function onReading(event: DeviceOrientationEvent): void {
-      if (readOrientation(event)) finish(true);
+  useEffect(() => {
+    if (!active || enabled) return;
+    if (!gesture) {
+      void actions.current.aim.enable();
+      return;
     }
-    function finish(valid: boolean): void {
-      window.clearTimeout(timeout);
-      window.removeEventListener(type, onReading);
-      resolve(valid);
+    // Safari cannot prompt on page load. If readings are already flowing, no prompt is needed.
+    function existingPermission(event: DeviceOrientationEvent): void {
+      if (!readOrientation(event)) return;
+      window.removeEventListener("deviceorientation", existingPermission);
+      void actions.current.aim.enable(true);
     }
-  });
+    window.addEventListener("deviceorientation", existingPermission);
+    return () => {
+      window.removeEventListener("deviceorientation", existingPermission);
+    };
+  }, [active, gesture, enabled, actions]);
+  return active && waitingLongEnough;
 }

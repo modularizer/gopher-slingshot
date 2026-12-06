@@ -30,6 +30,7 @@ export interface RoomConnectOptions {
   /** Never open MQTT signalling or WebRTC: the room is this browser alone. */
   solo?: boolean | undefined;
   name: string;
+  mayJoin?: (known: RoomState | undefined) => boolean;
   onState: (state: RoomState) => void;
   onStatus: RoomStatus;
 }
@@ -213,6 +214,7 @@ export class RoomConnection {
       this.helloSent = true;
       return;
     }
+    if (this.options.mayJoin?.(this.room) === false) return;
     // Spectators cannot open a room, so they say hello again once somebody has.
     if ((this.room || !this.helloSent) && this.due("hello", 5000)) {
       this.helloSent = true;
@@ -230,7 +232,7 @@ export class RoomConnection {
   /** Anyone may report that a deadline has passed; the rules ignore every report after the first. */
   private automate(): void {
     const room = this.room;
-    if (!room) return;
+    if (!room?.players.some((player) => player.id === this.options.id)) return;
     if (room.phase === "aim")
       this.reportDeadline(room, room.turnEndsAt, ["start", "advance"], "expire");
     else if (room.phase === "reveal") {

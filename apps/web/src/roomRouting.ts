@@ -22,7 +22,7 @@ export type AppRoute =
     }
   | { screen: "controller"; code: string; token: string; originSet?: string }
   | { screen: "recap"; recap: Recap }
-  | { screen: "studio" | "public" | "invalid" | "guide" };
+  | { screen: "home" | "studio" | "public" | "invalid" | "guide" };
 
 const roomIdPattern = /^[A-Z0-9][A-Z0-9-]{0,39}$/;
 const reserved = new Set(["STUDIO", "PUBLIC", "RECAP", "DAILY"]);
@@ -163,8 +163,7 @@ function plainRoute(url: URL, slug: string, makeCode: () => string): AppRoute {
   const code = queryRoom ?? slug;
   const controller = controllerRoute(code, url.hash);
   if (controller) return controller;
-  if (code === "" && queryRoom === undefined)
-    return { screen: "room", code: makeCode(), fresh: true };
+  if (code === "" && queryRoom === undefined) return { screen: "home" };
   return validRoomCode(code) ? { screen: "room", code, fresh: false } : { screen: "invalid" };
 }
 

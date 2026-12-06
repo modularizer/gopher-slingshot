@@ -2,6 +2,8 @@
 import { useMemo, useState } from "react";
 import { createRoom } from "./room";
 import { RoomLobby } from "./RoomLobby";
+import { LobbyPermissionPrompt } from "./LobbyPermissionPrompt";
+import type { useLobbyDevices } from "./useLobbyDevices";
 import { wireRoomName } from "./roomName";
 
 export function ConnectingLobby({
@@ -10,12 +12,14 @@ export function ConnectingLobby({
   name,
   onName,
   onCostume,
+  devices,
 }: {
   code: string;
   id: string;
   name: string;
   onName: (name: string) => void;
   onCostume: (id: string) => void;
+  devices: ReturnType<typeof useLobbyDevices>;
 }): React.JSX.Element {
   const state = useMemo(() => createRoom(code, id, wireRoomName(name)), [code, id, name]);
   const [costumeId, select] = useState<string>();
@@ -30,6 +34,7 @@ export function ConnectingLobby({
         onName={onName}
         me={me}
         connecting
+        deviceSetup={<LobbyPermissionPrompt devices={devices} />}
         onSettings={noop}
         onObserve={noop}
         onCostume={(id) => {

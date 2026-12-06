@@ -1,0 +1,88 @@
+/** Decode room invites on the device and release the camera when the scanner closes. */
+import { useEffect, useRef, useState } from "react";
+import jsQR from "jsqr";
+
+function scanFrame(video: HTMLVideoElement, context: CanvasRenderingContext2D): string | undefined {
+  if (video.readyState < video.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) return;
+  const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+  const width = Math.round(video.videoWidth * scale);
+  const height = Math.round(video.videoHeight * scale);
+  if (context.canvas.width !== width || context.canvas.height !== height) {
+    context.canvas.width = width;
+    context.canvas.height = height;
+  }
+  context.drawImage(video, 0, 0, width, height);
+  return jsQR(context.getImageData(0, 0, width, height).data, width, height)?.data;
+}
+
+export default function RoomQrScanner({
+  onCode,
+}: {
+  onCode: (value: string) => boolean;
+}): React.JSX.Element {
+  const video = useRef<HTMLVideoElement>(null);
+  const accept = useRef(onCode);
+  accept.current = onCode;
+  const [status, setStatus] = useState("Opening camera…");
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {
+    const output = video.current;
+    const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    const devices = Reflect.get(navigator, "mediaDevices") as MediaDevices | undefined;
+    if (!context || !output || !devices) {
+      setUnavailable(true);
+      return;
+    }
+    let stream: MediaStream | undefined;
+    let timer: number | undefined;
+    const lifetime = new AbortController();
+    let rejected: string | undefined;
+    function stop(): void {
+      lifetime.abort();
+      window.clearTimeout(timer);
+      for (const track of stream?.getTracks() ?? []) track.stop();
+      if (output) output.srcObject = null;
+    }
+    function tick(): void {
+      if (lifetime.signal.aborted || !output || !context) return;
+      const code = document.hidden ? undefined : scanFrame(output, context);
+      if (code && code !== rejected) {
+        if (accept.current(code)) {
+          stop();
+          return;
+        }
+        rejected = code;
+        setStatus("That isn’t a room invite. Try a different QR code.");
+      }
+      timer = window.setTimeout(tick, 160);
+    }
+    void devices
+      .getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false })
+      .then(async (opened) => {
+        stream = opened;
+        if (lifetime.signal.aborted) {
+          stop();
+          return;
+        }
+        output.srcObject = opened;
+        await output.play();
+        setStatus("Point your camera at a room invite.");
+        tick();
+      })
+      .catch(() => {
+        if (!lifetime.signal.aborted) setUnavailable(true);
+        stop();
+      });
+    return stop;
+  }, []);
+  return (
+    <div className="room-scanner">
+      <video ref={video} muted playsInline hidden={unavailable} aria-label="Room QR scanner" />
+      <p role="status">
+        {unavailable
+          ? "Camera unavailable. Scan with your phone’s Camera app or enter the code."
+          : status}
+      </p>
+    </div>
+  );
+}

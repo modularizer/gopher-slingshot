@@ -1,6 +1,6 @@
 /** Check the explicit mode and hardware gates before asking for private device access. */
 import { describe, expect, it } from "vitest";
-import { mobileCameraDevice, usesDeviceOrigin } from "./lobbyDevicePolicy";
+import { mobileCameraDevice, needsLobbySetup, usesDeviceOrigin } from "./lobbyDevicePolicy";
 import { calibrationWarmTiles } from "./lobbyLocationImagery";
 import { readRoute } from "./roomRouting";
 
@@ -20,6 +20,15 @@ describe("lobby device gate", () => {
     expect(mobileCameraDevice("Macintosh Safari", 5)).toBe(true);
     expect(mobileCameraDevice("Windows NT Chrome", 5)).toBe(false);
     expect(mobileCameraDevice("iPhone", 0)).toBe(false);
+  });
+
+  it("blocks mobile play for onboarding or any pending required input", () => {
+    expect(needsLobbySetup(true, true, true, false, false)).toBe(true);
+    expect(needsLobbySetup(true, true, false, true, false)).toBe(true);
+    expect(needsLobbySetup(true, true, false, false, true)).toBe(true);
+    expect(needsLobbySetup(true, true, false, false, false)).toBe(false);
+    expect(needsLobbySetup(false, true, true, true, true)).toBe(false);
+    expect(needsLobbySetup(true, false, true, true, true)).toBe(false);
   });
 
   it("warms only a bounded viewport at the calibration zoom", () => {

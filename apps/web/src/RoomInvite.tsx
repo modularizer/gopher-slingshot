@@ -78,7 +78,7 @@ function RoomPrivacyLink({
   const link = (
     <a
       className="link-button secondary room-invite-link"
-      // The bare base path opens a brand-new room this player hosts.
+      // The room chooser has the private-room and invite entry points.
       href={isPublic ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + "public"}
       aria-label={label}
       title={label}

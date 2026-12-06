@@ -96,7 +96,7 @@ export function useDeviceAim(onReading: (reading: OrientationReading) => void, a
   const [manual, setManual] = useState(optedOut.current);
   const enableNow = useRef<() => Promise<boolean>>(() => Promise.resolve(false));
   useEffect(() => {
-    if (motionAccess() !== "ready") return;
+    if (!autoAsk || motionAccess() !== "ready") return;
     const start = (): void => {
       if (!optedOut.current) void enableNow.current();
     };
@@ -105,14 +105,13 @@ export function useDeviceAim(onReading: (reading: OrientationReading) => void, a
       start();
       return;
     }
-    if (!autoAsk) return;
     window.addEventListener("pointerdown", start, { once: true, capture: true });
     return () => {
       window.removeEventListener("pointerdown", start, { capture: true });
     };
   }, [autoAsk]);
 
-  async function enable(): Promise<boolean> {
+  async function enable(alreadyReading = false): Promise<boolean> {
     optedOut.current = false;
     setManual(false);
     rememberManualAiming(false);
@@ -124,7 +123,7 @@ export function useDeviceAim(onReading: (reading: OrientationReading) => void, a
     // A device with no motion sensors has nothing to enable; manual aiming stays in charge.
     if (access === "none") return false;
     try {
-      if (await requestOrientation()) {
+      if (alreadyReading || (await requestOrientation())) {
         last.current = undefined;
         setTracking(false);
         setEnabled(true);

@@ -19,7 +19,7 @@ The [illustrated guide](https://modularizer.github.io/gopher-slingshot/street-vi
 
 A round names a destination, such as the Sydney Opera House. You stand at a launch origin, such as Times Square, and you have to work out which way the destination lies. No map or arrow helps you. You point the slingshot that way, choose how hard to pull, and fire.
 
-1. **Join a room.** Opening the site creates a room with a short code. Share the link or QR code and friends join from their own devices, or watch as spectators. A host starts the game when players are ready.
+1. **Join a room.** After the first-run guide, start a random room, enter a room code, or scan a room invite QR. An invite link takes you straight to that room. On a phone, finish the required device setup before starting; fixed-location games do not ask for GPS.
 2. **Pick a gopher and a slingshot.** Choose a character and costume. Nine slingshot tiers range from **Grass (400 yd)** up to **Planet Buster (18,000 miles)**. A small launcher is useless against a faraway target, so the launcher you pick is part of the strategy.
 3. **Aim.** Face the direction you think the target is. Drag the gopher back to set power, and tilt the angle to choose a flight or a tunnel. A live readout shows how far the current shot would travel.
 4. **Launch.** Aim up and the gopher flies around the curved Earth, with gravity and atmospheric drag. Aim down and it tunnels straight through the planet and pops out the other side.

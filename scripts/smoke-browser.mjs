@@ -368,7 +368,13 @@ try {
       uploadThroughput: -1,
     });
     await command("Page.navigate", { url: base + "/" });
+    await waitFor("Boolean(document.querySelector(\".room-entrance-card a[href$='/me/world']\"))");
+    await evaluate("window.__roomEntryTest = true");
+    await evaluate("document.querySelector(\".room-entrance-card a[href$='/me/world']\").click()");
     await waitFor(hasButton("Start game"));
+    if (!(await evaluate("window.__roomEntryTest === true"))) {
+      throw new Error("Room entry reloaded the document");
+    }
     await checkControls();
     await evaluate(`(() => {
       document.querySelector(".room-lobby-settings").open = true;

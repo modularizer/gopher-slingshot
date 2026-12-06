@@ -1,0 +1,43 @@
+/* Room choice and device readiness use the same compact entrance card. */
+.room-entrance {
+  min-height: 80dvh;
+  display: grid;
+  place-items: center;
+}
+
+.room-entrance-card {
+  display: grid;
+  width: min(25rem, 100%);
+  gap: 1rem;
+}
+
+.room-entrance-card h1,
+.room-entrance-card p {
+  margin: 0;
+}
+
+.room-code-entry > div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.room-code-entry input {
+  min-width: 0;
+  flex: 1;
+}
+
+.room-code-entry button {
+  white-space: nowrap;
+}
+
+.room-scanner {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.room-scanner video {
+  width: 100%;
+  max-height: 45dvh;
+  border-radius: 0.8rem;
+  background: #101621;
+}

@@ -1,3 +1,4 @@
+/** Recover valid room settings from malformed game addresses. */
 import { describe, expect, it } from "vitest";
 import { guessRoom } from "./roomGuess";
 

@@ -2,6 +2,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createRoomShotArchive } from "./matchHistory";
 import type { FinishedMatch } from "./MatchResults";
+import { MobileSetupScreen } from "./LobbyPermissionPrompt";
 import { RoomPanel } from "./RoomPanel";
 import { ConnectingLobby } from "./ConnectingLobby";
 import { useControllerReceiver } from "./PhoneControllerSession";
@@ -17,7 +18,7 @@ import { useRoomGame } from "./useRoomGame";
 import { useShareLocation } from "./useShareLocation";
 import { useRoomAimDirection } from "./useRoomAimDirection";
 import { useCourseSeed } from "./useCourseSeed";
-import { useLobbyDevices } from "./useLobbyDevices";
+import { useRoomDeviceSetup } from "./useRoomDeviceSetup";
 import { useLobbyReadiness } from "./useLobbyReadiness";
 import { useRoomAimResume, useSaveRoomAim, type RoomAimResume } from "./roomAimResume";
 import { localPeerId } from "./peer";
@@ -76,7 +77,6 @@ function useRoomPull(state: RoomState | null, resume: RoomAimResume) {
   const [power, setPower] = useState(resume.power);
   const phase = state?.phase;
   const round = state?.round;
-  // A reload keeps the pull for the round it was set in; every other round starts unloaded.
   const resumedRound = useRef(resume.round);
   useEffect(() => {
     if (phase !== "aim") return;
@@ -90,10 +90,8 @@ function playerLaunchOrigin(state: RoomState, id?: string): { originId?: string 
   return state.allowPlayerOrigins && id ? { originId: id } : {};
 }
 
-function usePlayedRoomCostume(
-  phase: RoomState["phase"] | undefined,
-  costume: string | undefined,
-): void {
+function usePlayedRoomCostume(phase: RoomState["phase"] | undefined, view: RoomView | null): void {
+  const costume = view?.me?.costumeId;
   useEffect(() => {
     if (phase === "aim" && costume) recordPlayedCostume(costume);
   }, [phase, costume]);
@@ -112,13 +110,12 @@ function RoomCapacityMessage({
 
 interface Props {
   code: string;
-  /** The game named in the address, applied when this player starts the room. */
   game?: Game | undefined;
   watchOnly: boolean;
   launch?: MatchLaunch | undefined;
-  /** Fixes the first match's course; absent for a random one. */
   seed?: number | undefined;
   solo?: boolean | undefined;
+  fresh: boolean;
 }
 export function Multiplayer({
   code,
@@ -127,6 +124,7 @@ export function Multiplayer({
   launch,
   seed,
   solo,
+  fresh,
 }: Props): React.JSX.Element {
   const [id] = useState(localPeerId);
   const [name, setName] = useState(storedRoomName);
@@ -142,6 +140,23 @@ export function Multiplayer({
   const [connection, setConnection] = useState("Connecting to room…");
   const [canRetry, setCanRetry] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const { aim, heading, elevation, automaticLoft, onHeading, onElevation, receive } =
+    useRoomAimDirection(resume);
+  const [submittedRound, setSubmittedRound] = useState<number | null>(null);
+  const view = useMemo(
+    () => (state ? roomView(state, id, submittedRound, personalOrigin) : null),
+    [state, id, submittedRound, personalOrigin],
+  );
+  const { devices: lobbyDevices, mayJoin } = useRoomDeviceSetup({
+    state,
+    view,
+    game,
+    fresh,
+    watchOnly,
+    personalOrigin,
+    chooseOrigin: setPersonalOrigin,
+    aim,
+  });
   useEffect(() => {
     const room = new RoomConnection({
       code,
@@ -150,6 +165,7 @@ export function Multiplayer({
       launch,
       id,
       name: wireRoomName(nameRef.current),
+      mayJoin: (known) => mayJoin.current(known),
       onState(next) {
         archive.record(next, personalOriginRef.current);
         if (next.phase === "complete") {
@@ -174,7 +190,7 @@ export function Multiplayer({
       room.close();
       connectionRef.current = null;
     };
-  }, [archive, attempt, code, id, launch, solo, watchOnly]);
+  }, [archive, attempt, code, id, launch, mayJoin, solo, watchOnly]);
   useMatchHandoff(state, id, () => {
     setState(null);
     setAttempt((value) => value + 1);
@@ -193,8 +209,6 @@ export function Multiplayer({
   useShareLocation(state, id, personalOrigin, (body) => connectionRef.current?.send(body));
   const [chosenLauncher, setLauncherId] = useState<string | undefined>(resume.launcherId);
   const launcherId = chosenLauncher ?? startingLauncher(state?.modeId);
-  const { aim, heading, elevation, automaticLoft, onHeading, onElevation, receive } =
-    useRoomAimDirection(resume);
   const [power, setPower] = useRoomPull(state, resume);
   useSaveRoomAim(code, id, state, {
     launcherId: chosenLauncher,
@@ -204,14 +218,8 @@ export function Multiplayer({
     personalOrigin,
   });
   const planner = useFlightPlanner();
-  const [submittedRound, setSubmittedRound] = useState<number | null>(null);
-  const view = useMemo(
-    () => (state ? roomView(state, id, submittedRound, personalOrigin) : null),
-    [state, id, submittedRound, personalOrigin],
-  );
-  usePlayedRoomCostume(state?.phase, view?.me?.costumeId);
-  const lobbyDevices = useLobbyDevices(state, view, personalOrigin, setPersonalOrigin, aim.enable);
-  useLobbyReadiness(state, view, personalOrigin, lobbyDevices.preparing, connectionRef, attempt);
+  usePlayedRoomCostume(state?.phase, view);
+  useLobbyReadiness(state, view, personalOrigin, lobbyDevices.blocked, connectionRef, attempt);
   const previewCostumeWhileConnecting = usePendingWardrobe(state, view, connectionRef);
   async function fire(
     pullPower: number,
@@ -280,6 +288,7 @@ export function Multiplayer({
         />
       </Suspense>
     );
+  if (lobbyDevices.blocked) return <MobileSetupScreen devices={lobbyDevices} />;
   return (
     <main>
       <RoomConnectionStatus
@@ -294,6 +303,7 @@ export function Multiplayer({
             name={name}
             onName={rename}
             onCostume={previewCostumeWhileConnecting}
+            devices={lobbyDevices}
           />
         }
         name={name}
@@ -345,6 +355,7 @@ export function Multiplayer({
             connectionRef.current?.send({ kind: "observer", observing });
           }}
           onStart={() => {
+            if (lobbyDevices.blocked || !view.me) return;
             const publicLobby = Boolean(parsePublicRoom(state.code));
             connectionRef.current?.start(publicLobby, publicLobby ? undefined : takeSeed());
           }}

@@ -34,6 +34,7 @@ interface Props {
   personalOrigin?: string | undefined;
   personalCamera?: boolean | undefined;
   deviceSetup?: React.ReactNode;
+  setupBlocked?: boolean;
   onWardrobeSettled?: ((full: boolean) => void) | undefined;
 }
 function PublicProgress({ state }: { state: RoomState }): React.JSX.Element | null {
@@ -47,7 +48,7 @@ function PublicProgress({ state }: { state: RoomState }): React.JSX.Element | nu
     </p>
   );
 }
-function LobbyActions({ state, onStart, connecting }: Props): React.JSX.Element {
+function LobbyActions({ state, onStart, connecting, setupBlocked, me }: Props): React.JSX.Element {
   return (
     <>
       <PublicProgress state={state} />
@@ -55,7 +56,7 @@ function LobbyActions({ state, onStart, connecting }: Props): React.JSX.Element 
         type="button"
         className="room-lobby-start"
         onClick={onStart}
-        disabled={connecting || !canStartLobby(state)}
+        disabled={connecting || setupBlocked || !me || !canStartLobby(state)}
       >
         Start game
       </button>

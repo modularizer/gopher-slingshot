@@ -78,6 +78,32 @@ describe("solo rooms", () => {
   });
 });
 
+it("does not create or join the room until local setup allows enrollment", () => {
+  vi.useFakeTimers();
+  const states: RoomState[] = [];
+  let prepared = false;
+  const room = new RoomConnection({
+    code: "SETUPROOM",
+    id: "player000001",
+    name: "Gopher",
+    watchOnly: false,
+    solo: true,
+    mayJoin: () => prepared,
+    onState: (value) => states.push(value),
+    onStatus: () => undefined,
+  });
+  try {
+    vi.advanceTimersByTime(8_000);
+    expect(states).toHaveLength(0);
+    prepared = true;
+    vi.advanceTimersByTime(650);
+    expect(states.at(-1)?.players.map(({ id }) => id)).toEqual(["player000001"]);
+  } finally {
+    room.close();
+    vi.useRealTimers();
+  }
+});
+
 describe("seeded starts", () => {
   function course(code: string, seed: number | undefined) {
     const { room, latest } = open(code, true);

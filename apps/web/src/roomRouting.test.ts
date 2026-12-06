@@ -14,13 +14,17 @@ const url = (path: string): URL => new URL(path, "https://example.test");
 const newCode = (): string => "AB23CD45E";
 
 describe("room paths", () => {
-  it("creates fresh codes from root only", () => {
-    expect(readRoute(url("/"), "/", newCode)).toEqual({
+  it("shows the room chooser at the base URL without generating a room code", () => {
+    const unexpectedCode = (): never => {
+      throw new Error("The chooser does not create a room");
+    };
+    expect(readRoute(url("/"), "/", unexpectedCode)).toEqual({ screen: "home" });
+    expect(readRoute(url("/gopher-slingshot/"), "/gopher-slingshot/", unexpectedCode)).toEqual({
+      screen: "home",
+    });
+    expect(readRoute(url("/me/world"), "/", newCode)).toMatchObject({
       screen: "room",
       code: "AB23CD45E",
-      fresh: true,
-    });
-    expect(readRoute(url("/gopher-slingshot/"), "/gopher-slingshot/", newCode)).toMatchObject({
       fresh: true,
     });
   });

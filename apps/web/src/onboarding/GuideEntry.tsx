@@ -16,6 +16,12 @@ import "./guide.css";
 const GuideSteps = lazy(() => import("./GuideSteps"));
 const OpenGuide = createContext<((trigger: HTMLElement) => void) | null>(null);
 
+const GuideIsOpen = createContext(false);
+
+export function useGuideIsOpen(): boolean {
+  return useContext(GuideIsOpen);
+}
+
 function firstRun(): boolean {
   try {
     return needsFirstRunGuide(window.localStorage);
@@ -83,7 +89,7 @@ export function GuideHost({
 
   return (
     <OpenGuide.Provider value={openFrom}>
-      {children}
+      <GuideIsOpen.Provider value={open}>{children}</GuideIsOpen.Provider>
       <dialog
         ref={dialog}
         className="guide-dialog"

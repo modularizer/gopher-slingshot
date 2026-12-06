@@ -10,3 +10,19 @@ export function mobileCameraDevice(userAgent: string, touchPoints: number): bool
       (/Macintosh/i.test(userAgent) && touchPoints > 1))
   );
 }
+
+export function needsLobbySetup(
+  mobile: boolean,
+  lobby: boolean,
+  guideOpen: boolean,
+  needsPhone: boolean,
+  needsLocation: boolean,
+): boolean {
+  return mobile && lobby && (guideOpen || needsPhone || needsLocation);
+}
+
+export function setupLabel(phone: boolean, location: boolean): string | undefined {
+  if (phone && location) return "Set up phone and location";
+  if (phone) return "Set up phone aiming";
+  return location ? "Use my location" : undefined;
+}

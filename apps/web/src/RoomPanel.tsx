@@ -9,6 +9,7 @@ import { findMode, places } from "./locations";
 import { ownsLocation } from "./roomEach";
 import { RoomStandingsHUD } from "./RoomStandingsHUD";
 import { RoomLobby } from "./RoomLobby";
+import { LobbyPermissionPrompt } from "./LobbyPermissionPrompt";
 import { RoomLobbySettings } from "./RoomLobbySettings";
 import { motionAccess } from "./controls";
 import { gameOf } from "./games";
@@ -155,6 +156,7 @@ export function RoomPanel(props: Props): React.JSX.Element {
               personalOrigin={props.personalOrigin}
               personalCamera={personalCamera}
               deviceSetup={<LobbyDeviceAction {...props} />}
+              setupBlocked={props.lobbyDevices.blocked}
             />
           </>
         )}
@@ -208,30 +210,17 @@ function manualOriginFallback({ state, view, personalOrigin }: Props) {
 }
 
 function LobbyDeviceAction(props: Props) {
-  const { label, status, preparing, prepare } = props.lobbyDevices;
-  const fallback = manualOriginFallback(props);
+  const fallback =
+    !props.lobbyDevices.mobile && props.lobbyDevices.locationFailed
+      ? manualOriginFallback(props)
+      : undefined;
   return (
     <>
-      {label && (
-        <button
-          type="button"
-          className="secondary room-lobby-setup"
-          disabled={preparing}
-          onClick={prepare}
-        >
-          {preparing ? "Setting up…" : label}
-        </button>
-      )}
-      {status && (
-        <p className="muted" role="status">
-          {status}
-        </p>
-      )}
+      <LobbyPermissionPrompt devices={props.lobbyDevices} />
       {fallback && (
         <button
           type="button"
           className="secondary"
-          disabled={preparing}
           onClick={() => {
             props.onPersonalOrigin(fallback.id);
           }}
