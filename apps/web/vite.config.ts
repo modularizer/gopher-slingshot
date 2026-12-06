@@ -42,9 +42,19 @@ function buildVersion(): { revision: string | null; updatedAt: string } {
   return { revision: null, updatedAt: new Date().toISOString() };
 }
 
+const build = buildVersion();
+
 export default defineConfig({
+  plugins: [
+    {
+      name: "gopher-build-stamp",
+      transformIndexHtml(html) {
+        return html.replaceAll("__GOPHER_UPDATED_AT__", build.updatedAt);
+      },
+    },
+  ],
   base: process.env.GITHUB_PAGES === "true" ? "/gopher-slingshot/" : "/",
-  define: { __GOPHER_BUILD__: JSON.stringify(buildVersion()) },
+  define: { __GOPHER_BUILD__: JSON.stringify(build) },
   build: {
     outDir: "dist",
     emptyOutDir: true,

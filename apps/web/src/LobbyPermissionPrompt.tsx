@@ -1,4 +1,5 @@
 /** Only show a setup action when a player gesture or retry is actually needed. */
+import { BuildVersion } from "./BuildVersion";
 import { RoomNavigationLink } from "./roomNavigation";
 import type { useLobbyDevices } from "./useLobbyDevices";
 
@@ -40,6 +41,7 @@ export function MobileSetupScreen({ devices }: { devices: ReturnType<typeof useL
         <RoomNavigationLink className="link-button secondary" href={import.meta.env.BASE_URL}>
           Back to room choices
         </RoomNavigationLink>
+        <BuildVersion entry />
       </section>
     </main>
   );

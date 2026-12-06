@@ -1,4 +1,5 @@
 /** The guide survives the connecting lobby being replaced by the live room. */
+import { BuildVersion } from "../BuildVersion";
 import {
   createContext,
   lazy,
@@ -112,6 +113,7 @@ export function GuideHost({
             <GuideSteps doneLabel="Back to lobby" onDone={close} />
           </Suspense>
         )}
+        <BuildVersion entry />
       </dialog>
     </OpenGuide.Provider>
   );

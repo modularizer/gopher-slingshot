@@ -7,9 +7,51 @@
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <meta name="theme-color" content="#10251e" />
+    <style>
+      #root:not(:empty) + #gopher-boot {
+        display: none;
+      }
+      #gopher-boot {
+        box-sizing: border-box;
+        min-height: 95vh;
+        display: grid;
+        place-items: center;
+        padding: 1rem;
+        background: #10251e;
+        color: #f5f1dc;
+        font:
+          1rem/1.45 system-ui,
+          sans-serif;
+      }
+      #gopher-boot section {
+        width: min(100%, 24rem);
+      }
+      #gopher-boot a {
+        display: inline-block;
+        border: 1px solid #d3d4a6;
+        border-radius: 0.65rem;
+        background: #254137;
+        padding: 0.65rem 0.85rem;
+        color: inherit;
+        text-decoration: none;
+      }
+      #gopher-boot small {
+        display: block;
+        margin-top: 1.4rem;
+        color: #b8cfc4;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <main id="gopher-boot">
+      <section>
+        <h1>Gopher Slingshot</h1>
+        <p>Opening the game…</p>
+        <a href="%BASE_URL%street-view-lab/update.html">Game not opening?</a>
+        <small>Updated <time datetime="__GOPHER_UPDATED_AT__">__GOPHER_UPDATED_AT__</time></small>
+      </section>
+    </main>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

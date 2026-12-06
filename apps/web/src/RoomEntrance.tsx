@@ -1,4 +1,5 @@
 /** First stop at the base URL: choose how to get into a room before requesting setup permissions. */
+import { BuildVersion } from "./BuildVersion";
 import { lazy, Suspense, useState } from "react";
 import { defaultGame, gamePath } from "./games";
 import { GuideEntry } from "./onboarding/GuideEntry";
@@ -69,6 +70,7 @@ export function RoomEntrance({ base }: { base: string }): React.JSX.Element {
           </Suspense>
         )}
         <GuideEntry />
+        <BuildVersion entry />
       </section>
     </main>
   );
