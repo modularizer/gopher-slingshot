@@ -1,0 +1,447 @@
+/** Optional cross-browser stress checks for fresh sessions, permissions, and the lobby. */
+import { mkdir } from "node:fs/promises";
+import { join as pathJoin } from "node:path";
+import { pathToFileURL } from "node:url";
+import assert from "node:assert/strict";
+
+const playwright = process.env.PLAYWRIGHT_MODULE;
+const { chromium, firefox, webkit } = await import(
+  playwright ? pathToFileURL(playwright).href : "playwright"
+);
+const screenshotDir = process.env.SCREENSHOTS;
+if (screenshotDir) await mkdir(screenshotDir, { recursive: true });
+
+const root = process.env.GAME_URL ?? "http://127.0.0.1:4173/";
+const url = (suffix = "") => root + suffix;
+const personal = "me/world/5/easy/QAPERM?solo=1";
+const preset = "cities/world/5/easy/QALAYOUT?solo=1";
+const uaAndroid =
+  "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Mobile Safari/537.36";
+const uaApple =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1";
+const cases = [];
+const record = (name, test) => cases.push({ name, test });
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const shown = async (loc, timeout = 9000) => await loc.waitFor({ state: "visible", timeout });
+const errors = [];
+const rows = [];
+const viewport = (width, height) => ({ width, height });
+const context = async (browser, cfg = {}, size = viewport(390, 844), mobile = true) => {
+  const ctx = await browser.newContext({
+    viewport: size,
+    hasTouch: mobile,
+    ...(mobile && {
+      userAgent: cfg.apple ? uaApple + (cfg.google ? " GSA/353.0.744 Mobile" : "") : uaAndroid,
+    }),
+    isMobile: mobile && browser.browserType().name() !== "firefox",
+    reducedMotion: "reduce",
+    deviceScaleFactor: 1,
+  });
+  // Rooms use local solo profiles with synthetic device readings and no real permissions prompt.
+  await ctx.addInitScript(
+    (cfg) => {
+      Object.defineProperty(navigator, "maxTouchPoints", {
+        configurable: true,
+        value: cfg.mobile ? 5 : 0,
+      });
+      const test = (window.__qa = {
+        geo: 0,
+        watches: 0,
+        cleared: 0,
+        camera: 0,
+        motion: 0,
+        location: cfg.location ?? "ok",
+        positionPermission: cfg.location === "denied" ? "denied" : "prompt",
+        motionAllowed: cfg.motionAllowed ?? true,
+        pulse: cfg.pulse ?? true,
+      });
+      if (cfg.overrideGeo !== false) {
+        const locate = (success, failure) => {
+          test.geo++;
+          if (test.location === "never") return;
+          setTimeout(() => {
+            if (test.location === "denied") failure({ code: 1, message: "Denied by QA" });
+            else if (test.location === "timeout") failure({ code: 3, message: "No fix" });
+            else success({ coords: { latitude: 44.06, longitude: -121.31, accuracy: 6 } });
+          }, 80);
+        };
+        const fakeGeo = {
+          getCurrentPosition: locate,
+          watchPosition(...args) {
+            test.watches++;
+            locate(...args);
+            return test.watches;
+          },
+          clearWatch() {
+            test.cleared++;
+          },
+        };
+        Object.defineProperty(navigator, "geolocation", { configurable: true, value: fakeGeo });
+        Object.defineProperty(navigator, "permissions", {
+          configurable: true,
+          value: {
+            query: async ({ name }) => ({
+              state: name === "geolocation" ? test.positionPermission : "denied",
+            }),
+          },
+        });
+      }
+      const devices = {
+        getUserMedia: async () => {
+          test.camera++;
+          throw new DOMException("Denied by QA", "NotAllowedError");
+        },
+      };
+      Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: devices });
+      if (cfg.motion === "absent" || !cfg.motion)
+        Object.defineProperty(window, "DeviceOrientationEvent", {
+          configurable: true,
+          value: undefined,
+        });
+      else {
+        class QAMotion extends Event {}
+        if (cfg.apple)
+          QAMotion.requestPermission = async () => {
+            test.motion++;
+            return test.motionAllowed ? "granted" : "denied";
+          };
+        Object.defineProperty(window, "DeviceOrientationEvent", {
+          configurable: true,
+          value: QAMotion,
+        });
+        setInterval(() => {
+          if (!test.pulse || (cfg.apple && (test.motion === 0 || !test.motionAllowed))) return;
+          const event = new Event("deviceorientation");
+          for (const [key, value] of Object.entries({
+            alpha: 33,
+            beta: 30,
+            gamma: 0,
+            absolute: true,
+            webkitCompassHeading: 327,
+          }))
+            Object.defineProperty(event, key, { value });
+          window.dispatchEvent(event);
+        }, 125);
+      }
+    },
+    { ...cfg, mobile },
+  );
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.setDefaultTimeout(12000);
+  return { ctx, page };
+};
+const read = (page) => page.evaluate(() => ({ ...window.__qa }));
+const guide = (page) => page.locator(".guide-dialog[open]");
+const skipGuide = async (page) => {
+  await shown(guide(page));
+  await guide(page).getByRole("button", { name: "I’ve got it" }).click();
+  await guide(page).waitFor({ state: "hidden" });
+};
+const start = (page) => page.getByRole("button", { name: "Start game", exact: true });
+const assertLayout = async (page, loc) => {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await loc.scrollIntoViewIfNeeded({ timeout: 2400 });
+      break;
+    } catch (e) {
+      if (attempt === 2) throw Error(`${loc.toString()}: ${e.message}`);
+    }
+  }
+  const dims = await loc.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+    return {
+      x: b.x,
+      right: b.right,
+      y: b.y,
+      bottom: b.bottom,
+      height: b.height,
+      w: innerWidth,
+      h: innerHeight,
+      doc: document.documentElement.scrollWidth,
+      hit: el.contains(hit),
+    };
+  });
+  assert(
+    dims.doc <= dims.w + 1 && dims.x >= 0 && dims.right <= dims.w + 1 && dims.hit,
+    JSON.stringify(dims),
+  );
+  return dims;
+};
+const only = process.env.CASE ? new RegExp(process.env.CASE) : /.*/;
+for (const [name, w, h] of [
+  ["compact", 320, 568],
+  ["android", 360, 640],
+  ["iphone", 390, 844],
+  ["large", 430, 932],
+  ["landscape", 844, 390],
+  ["tablet", 768, 1024],
+  ["desktop", 1280, 800],
+]) {
+  record("layout " + name + " " + w + "×" + h, async (browser) => {
+    const { ctx, page } = await context(
+      browser,
+      { apple: name === "iphone" },
+      viewport(w, h),
+      name !== "desktop",
+    );
+    try {
+      await page.goto(url());
+      await shown(guide(page));
+      await assertLayout(page, guide(page).getByRole("button", { name: "I’ve got it" }));
+      assert.equal((await read(page)).geo, 0);
+      await skipGuide(page);
+      const join = page.getByRole("button", { name: "Join room", exact: true });
+      assert(await join.isDisabled());
+      await page.getByLabel("Room code").fill("TEST");
+      assert(await join.isEnabled());
+      await assertLayout(page, join);
+      const qr = page.getByRole("button", { name: "Scan a room QR code" });
+      await assertLayout(page, qr);
+      await page.reload();
+      await shown(page.getByRole("heading", { name: "Gopher Slingshot", exact: true }));
+      assert.equal(await guide(page).count(), 0, "Guide came back after dismissal and reload");
+      await page.goto(url(preset));
+      await shown(start(page), 14000);
+      await assertLayout(page, start(page));
+      const course = page.locator(".course-trigger");
+      await assertLayout(page, course);
+      assert.equal(
+        await course.locator(".course-trigger-current").evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getClientRects().length;
+        }),
+        1,
+        "The default course name wraps inside the picker",
+      );
+      await course.click();
+      const modal = page.locator(".course-sheet[open]");
+      await shown(modal);
+      const card = modal.getByRole("button").filter({ hasText: "Standard" }).first();
+      await assertLayout(page, card);
+      await card.click();
+      assert.equal((await read(page)).geo, 0);
+      assert.equal((await read(page)).camera, 0);
+      if (screenshotDir) {
+        const filename = `${browser.browserType().name()}-${name}.png`;
+        try {
+          await page.screenshot({ path: pathJoin(screenshotDir, filename), fullPage: true });
+        } catch {
+          console.warn(`Could not capture ${filename}`);
+        }
+      }
+      return "guide, join, lobby, course chooser; zero GPS or camera requests";
+    } finally {
+      await ctx.close();
+    }
+  });
+}
+record("Android: GPS denied then granted; camera denied", async (browser) => {
+  const { ctx, page } = await context(browser, { location: "denied", motion: "ready" });
+  try {
+    await page.goto(url(personal));
+    await shown(guide(page));
+    assert.equal((await read(page)).geo, 0);
+    await skipGuide(page);
+    await shown(page.getByRole("button", { name: "Try location again" }));
+    assert.equal(await start(page).count(), 0, "Enrollment while GPS blocked");
+    await shown(page.getByText(/The browser denied location access/));
+    await shown(page.getByText(/In Chrome: menu/));
+    await page.evaluate(() => {
+      window.__qa.location = "ok";
+      window.__qa.positionPermission = "granted";
+    });
+    await page.getByRole("button", { name: "Try location again" }).click();
+    await shown(start(page), 14000);
+    await page.waitForFunction(() => window.__qa.camera > 0);
+    assert.equal((await read(page)).camera, 1);
+    await start(page).click();
+    await shown(page.locator(".aim-scene"));
+    return "blocked with retry and Chrome help; GPS retry entered lobby and aim without camera";
+  } finally {
+    await ctx.close();
+  }
+});
+record("iOS: deny GPS, retry, then separately grant motion", async (browser) => {
+  const { ctx, page } = await context(browser, {
+    apple: true,
+    location: "denied",
+    motion: "ready",
+  });
+  try {
+    await page.goto(url(personal));
+    await shown(guide(page));
+    assert.equal((await read(page)).geo, 0);
+    await skipGuide(page);
+    await shown(page.getByRole("button", { name: "Allow location", exact: true }));
+    assert.equal((await read(page)).geo, 0, "iOS requested GPS before gesture");
+    await page.getByRole("button", { name: "Allow location", exact: true }).click();
+    await shown(page.getByRole("button", { name: "Try location again" }));
+    await shown(page.getByText(/In Safari: Page Menu/));
+    await page.evaluate(() => {
+      window.__qa.location = "ok";
+    });
+    await page.getByRole("button", { name: "Try location again" }).click();
+    const motion = page.getByRole("button", { name: "Set up phone aiming" });
+    await shown(motion);
+    assert.equal((await read(page)).motion, 0);
+    assert.equal((await read(page)).camera, 0);
+    await motion.click();
+    await shown(start(page), 14000);
+    assert.equal((await read(page)).motion, 1);
+    return "separate gestures; Safari-specific help; retry reached lobby";
+  } finally {
+    await ctx.close();
+  }
+});
+record("iOS Google app: unreturned GPS prompt times out and retries", async (browser) => {
+  const { ctx, page } = await context(browser, { apple: true, google: true, location: "never" });
+  try {
+    await page.goto(url(personal));
+    await skipGuide(page);
+    await page.getByRole("button", { name: "Allow location", exact: true }).click();
+    await shown(page.getByText("Finding your location…"));
+    const retry = page.getByRole("button", { name: "Try location again" });
+    await shown(retry, 19500);
+    await shown(page.getByText(/In the Google app/));
+    assert.equal((await read(page)).cleared, 1);
+    await page.evaluate(() => {
+      window.__qa.location = "ok";
+    });
+    await retry.click();
+    await shown(start(page), 14000);
+    assert.equal((await read(page)).watches, 2);
+    return "15-second watchdog cleared the outstanding request; retry entered lobby";
+  } finally {
+    await ctx.close();
+  }
+});
+record("GPS absent: preset playable, personal route blocked", async (browser) => {
+  const { ctx, page } = await context(browser, { location: "denied" });
+  try {
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, "geolocation", { configurable: true, value: undefined }),
+    );
+    await page.goto(url(personal));
+    await skipGuide(page);
+    await shown(page.getByRole("button", { name: "Try location again" }));
+    assert.equal(await start(page).count(), 0);
+    await page.getByText("Back to room choices").click();
+    await shown(page.getByRole("heading", { name: "Gopher Slingshot", exact: true }));
+    await page.goto(url(preset));
+    await shown(start(page), 14000);
+    return "personal mode stays gated; no GPS or sensor required for preset with no motion API";
+  } finally {
+    await ctx.close();
+  }
+});
+record("QR scanner: camera denied, room code still available", async (browser) => {
+  const { ctx, page } = await context(browser);
+  try {
+    await page.goto(url());
+    await skipGuide(page);
+    await page.getByRole("button", { name: "Scan a room QR code" }).click();
+    await shown(page.getByText(/Camera unavailable\. Scan with your phone/));
+    await page.getByRole("button", { name: "Close QR scanner" }).click();
+    await page.getByLabel("Room code").fill("QA42");
+    assert(await page.getByRole("button", { name: "Join room" }).isEnabled());
+    assert.equal((await read(page)).camera, 1);
+    return "graceful explanation, closable scanner, use room code instead";
+  } finally {
+    await ctx.close();
+  }
+});
+record("Preset on phone: motion exists but emits no data", async (browser) => {
+  const { ctx, page } = await context(browser, { motion: "ready", pulse: false });
+  try {
+    await page.goto(url(preset));
+    await skipGuide(page);
+    await shown(page.getByText(/No motion reading yet/), 9500);
+    await pause(2000);
+    if ((await start(page).count()) === 0)
+      return {
+        issue:
+          "Lobby blocked even though no GPS/camera is needed; only retry motion or return home. Manual aim isn’t offered.",
+      };
+    return "manual entry available";
+  } finally {
+    await ctx.close();
+  }
+});
+record("Preset on iOS: motion permission denied", async (browser) => {
+  const { ctx, page } = await context(browser, {
+    apple: true,
+    motion: "ready",
+    motionAllowed: false,
+    pulse: false,
+  });
+  try {
+    await page.goto(url(preset));
+    await skipGuide(page);
+    await page.getByRole("button", { name: "Set up phone aiming" }).click();
+    await shown(page.getByText(/Allow motion in your browser settings/));
+    assert.equal((await read(page)).geo, 0);
+    if ((await start(page).count()) === 0)
+      return {
+        issue:
+          "Denying optional motion traps the user outside even a preset room; manual aim isn’t offered.",
+      };
+    return "manual entry available";
+  } finally {
+    await ctx.close();
+  }
+});
+const configs = { chromium, firefox, webkit };
+for (const name of (process.env.ENGINES ?? "chromium,firefox,webkit").split(",")) {
+  let browser;
+  try {
+    const chromiumOptions =
+      name === "chromium" && process.env.CHROME_BIN
+        ? {
+            executablePath: process.env.CHROME_BIN,
+            args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+          }
+        : {};
+    browser = await configs[name].launch({ timeout: 20000, ...chromiumOptions });
+  } catch (e) {
+    console.log(name, "UNAVAILABLE", String(e).split("\n").slice(0, 8).join("\n"));
+    continue;
+  }
+  for (const { name: scenario, test } of cases.filter((x) => only.test(x.name))) {
+    const i = errors.length;
+    const at = Date.now();
+    try {
+      const result = await test(browser);
+      const row = {
+        name,
+        scenario,
+        status: result?.issue ? "BUG" : "PASS",
+        result,
+        ms: Date.now() - at,
+        errors: errors.slice(i),
+      };
+      rows.push(row);
+      console.log(JSON.stringify(row));
+    } catch (e) {
+      const row = {
+        name,
+        scenario,
+        status: "FAIL",
+        result: String(e),
+        ms: Date.now() - at,
+        errors: errors.slice(i),
+      };
+      rows.push(row);
+      console.log(JSON.stringify(row));
+    }
+  }
+  await browser.close();
+}
+console.log(
+  "SUMMARY",
+  rows.reduce((acc, { status }) => ((acc[status] = (acc[status] ?? 0) + 1), acc), {}),
+);
+
+if (rows.some(({ status }) => status === "FAIL") || !rows.length) process.exitCode = 1;

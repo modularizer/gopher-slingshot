@@ -137,6 +137,7 @@ export function RoomCoursePicker({
       <button
         type="button"
         className="course-trigger secondary"
+        aria-label={`Course: ${selected.label}`}
         aria-haspopup="dialog"
         ref={trigger}
         onClick={() => {
