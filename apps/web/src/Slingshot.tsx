@@ -20,6 +20,7 @@ interface Props {
   action: React.ReactNode;
   compass?: CompassReading | undefined;
   worldHeading?: number | undefined;
+  cameraHeading?: number | undefined;
   cameraStream?: MediaStream | undefined;
   /** A live camera fills the background, so no scenery or panorama is loaded behind it. */
   cameraBacked?: boolean | undefined;
@@ -28,6 +29,7 @@ interface Props {
   power: number;
   elevation: number;
   onPower: (power: number) => void;
+  onCommitPull?: ((power: number) => void) | undefined;
   onLauncher: (id: string) => void;
   /** Surface distance to the target; hides slingshots far too short or long for it. */
   targetMeters?: number | undefined;
@@ -107,6 +109,7 @@ export function Slingshot({
   action,
   compass,
   worldHeading,
+  cameraHeading,
   cameraStream,
   cameraBacked,
   manualDirection,
@@ -114,6 +117,7 @@ export function Slingshot({
   power,
   elevation,
   onPower,
+  onCommitPull,
   onLauncher,
   targetMeters,
   disabled = false,
@@ -136,6 +140,7 @@ export function Slingshot({
     disabled: pullDisabled,
     manual: manualDirection,
     onPower,
+    onCommitPull,
     onAim,
     onLaunchMode: manualDirection
       ? () => {
@@ -159,7 +164,9 @@ export function Slingshot({
           if (!canDrag || event.target !== event.currentTarget) return;
           if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
           event.preventDefault();
-          onPower(clampPull(power + (event.key === "ArrowUp" ? 2 : -2)));
+          const next = clampPull(power + (event.key === "ArrowUp" ? 2 : -2));
+          onPower(next);
+          onCommitPull?.(next);
         }}
         onWheel={(event) => {
           if (manualDirection) gesture.changeZoom(event.deltaY);
@@ -295,6 +302,7 @@ export function Slingshot({
             manualAim={interaction.manualAim}
             compass={compass}
             worldHeading={worldHeading}
+            cameraHeading={cameraHeading}
             cameraStream={cameraStream}
             cameraBacked={cameraBacked}
             aimArc={aimArc}

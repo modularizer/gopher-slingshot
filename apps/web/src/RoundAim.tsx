@@ -38,6 +38,9 @@ export interface RoundAimProps {
   planningMessage: string;
   motionEnabled: boolean;
   motionTracking: boolean;
+  /** Live camera yaw only; a committed phone shot retains its own bearing. */
+  phoneCameraHeading?: number | undefined;
+  onCommitPull?: ((power: number) => void) | undefined;
   /** Preserve automatic loft when a phone or paired controller supplies the aim. */
   automaticLoft?: boolean | undefined;
   motionMessage: string;
@@ -277,6 +280,7 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
         cameraBacked={cameraBacked}
         onAim={aim}
         onPower={load.onPower}
+        onCommitPull={props.onCommitPull}
         onLauncher={props.onLauncher}
         targetMeters={targetMeters}
         action={
@@ -343,6 +347,13 @@ function AimTarget(props: RoundAimProps): React.JSX.Element | null {
   );
 }
 
-function launchOrientation({ motionTracking, heading, elevation }: RoundAimProps) {
-  return motionTracking ? { worldHeading: heading } : { manualDirection: { heading, elevation } };
+function launchOrientation({
+  motionTracking,
+  heading,
+  elevation,
+  phoneCameraHeading,
+}: RoundAimProps) {
+  return motionTracking
+    ? { worldHeading: heading, cameraHeading: phoneCameraHeading }
+    : { manualDirection: { heading, elevation } };
 }

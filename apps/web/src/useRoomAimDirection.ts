@@ -1,33 +1,67 @@
 /** Keep camera direction, shot direction, and local/paired loft policy in one place. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { launchElevationFromTilt } from "./rangeIntent";
+import { aimAfterPull, aimForRound, type AimDirection, type LoadedAim } from "./loadedAim";
+import type { RoomState } from "./room";
+import type { RoomAimResume } from "./roomAimResume";
 import { useDeviceAim } from "./useDeviceAim";
 
-interface AimDirection {
-  heading: number;
-  elevation: number;
+type Round = Pick<RoomState, "phase" | "round"> | null;
+
+function useLoadedAim(initial: RoomAimResume, state: Round) {
+  const round = state?.phase === "aim" ? state.round : undefined;
+  const phase = state?.phase;
+  const [loaded, setLoaded] = useState<LoadedAim | undefined>(() =>
+    initial.locked && initial.power > 0
+      ? { heading: initial.heading, elevation: initial.elevation, round: initial.round }
+      : undefined,
+  );
+  useEffect(() => {
+    if (phase && phase !== "aim") setLoaded(undefined);
+  }, [phase]);
+  return {
+    anchor: aimForRound(loaded, round),
+    clear: (): void => {
+      setLoaded(undefined);
+    },
+    commit: (direction: AimDirection, power: number): void => {
+      if (round !== undefined)
+        setLoaded((previous) => aimAfterPull(previous, round, direction, power));
+    },
+  };
 }
 
 /** Sensor and paired controls preserve automatic loft; manual aiming supplies a preferred pitch. */
-export function useRoomAimDirection(initial: AimDirection) {
+export function useRoomAimDirection(initial: RoomAimResume, state: Round) {
   const [heading, setHeading] = useState(initial.heading);
   const [elevation, setElevation] = useState(initial.elevation);
   const [paired, setPaired] = useState(false);
+  const { anchor, clear, commit } = useLoadedAim(initial, state);
   const aim = useDeviceAim((reading) => {
     setHeading(reading.heading);
     setElevation((previous) => launchElevationFromTilt(previous, reading.elevation));
   }, false);
 
   function takeManualControl(): void {
+    clear();
     aim.disable();
     setPaired(false);
   }
 
   return {
     aim,
-    heading,
-    elevation,
-    automaticLoft: aim.tracking || paired,
+    heading: anchor?.heading ?? heading,
+    elevation: anchor?.elevation ?? elevation,
+    automaticLoft: Boolean(anchor) || aim.tracking || paired,
+    phoneCameraHeading: anchor && aim.tracking ? heading : undefined,
+    locked: Boolean(anchor),
+    commitPull: (power: number): void => {
+      if (aim.tracking) commit({ heading, elevation }, power);
+    },
+    turnOff: (): void => {
+      clear();
+      aim.turnOff();
+    },
     onHeading: (value: number): void => {
       takeManualControl();
       setHeading(value);
@@ -37,7 +71,7 @@ export function useRoomAimDirection(initial: AimDirection) {
       setElevation(value);
     },
     receive: (direction: AimDirection): void => {
-      aim.disable();
+      takeManualControl();
       setPaired(true);
       setHeading(direction.heading);
       setElevation(direction.elevation);

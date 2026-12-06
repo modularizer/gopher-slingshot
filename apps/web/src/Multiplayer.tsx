@@ -51,7 +51,6 @@ function usePendingWardrobe(
     pendingCostume.current = costumeId;
   };
 }
-
 async function loadScoring(onError: (message: string) => void) {
   try {
     return (await import("./roomScoring")).sendScoredShot;
@@ -61,7 +60,6 @@ async function loadScoring(onError: (message: string) => void) {
     return () => false;
   }
 }
-
 function canFireRoom(
   state: RoomState,
   view: RoomView | null,
@@ -86,7 +84,6 @@ function useRoomPull(state: RoomState | null, resume: RoomAimResume) {
   }, [phase, round]);
   return [power, setPower] as const;
 }
-
 function playerLaunchOrigin(state: RoomState, id?: string): { originId?: string } {
   return state.allowPlayerOrigins && id ? { originId: id } : {};
 }
@@ -142,8 +139,8 @@ export function Multiplayer({
   const [connection, setConnection] = useState("Connecting to room…");
   const [canRetry, setCanRetry] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const { aim, heading, elevation, automaticLoft, onHeading, onElevation, receive } =
-    useRoomAimDirection(resume);
+  const direction = useRoomAimDirection(resume, state);
+  const { aim, heading, elevation, automaticLoft, onHeading, onElevation, receive } = direction;
   const [submittedRound, setSubmittedRound] = useState<number | null>(null);
   const view = useMemo(
     () => (state ? roomView(state, id, submittedRound, personalOrigin) : null),
@@ -217,6 +214,7 @@ export function Multiplayer({
     heading,
     elevation,
     power,
+    locked: direction.locked,
     personalOrigin,
   });
   const planner = useFlightPlanner();
@@ -330,6 +328,8 @@ export function Multiplayer({
           heading={heading}
           elevation={elevation}
           power={power}
+          phoneCameraHeading={direction.phoneCameraHeading}
+          onCommitPull={direction.commitPull}
           planning={planner.planning}
           planningMessage={planner.message}
           motionEnabled={aim.enabled}
@@ -377,7 +377,7 @@ export function Multiplayer({
             void fire(value, { heading, elevation }, !automaticLoft);
           }}
           onMotion={() => void aim.enable()}
-          onMotionOff={aim.turnOff}
+          onMotionOff={direction.turnOff}
           phoneManual={aim.manual}
           onReveal={() => {
             if (canContinueEarly(state, Date.now())) {

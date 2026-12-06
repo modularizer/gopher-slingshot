@@ -39,4 +39,24 @@ describe("live launch world alignment", () => {
     expect(alignment.arrange(scene, opts, false)).toBe(false);
     expect(props.rotation.y).toBe(0);
   });
+
+  it("orbits the phone camera while keeping the loaded launcher and beam in world space", () => {
+    const props = new Group();
+    const camera = new PerspectiveCamera();
+    const focus = new Vector3();
+    const scene = new Scene().add(props);
+    const alignment = createWorldAlignment(props, camera, focus);
+    const draw = (heading: number) => {
+      camera.position.set(0, 2, 5);
+      focus.set(0, 1, 0);
+      camera.lookAt(focus);
+      expect(
+        alignment.arrange(scene, { ...opts, worldHeading: 45, cameraHeading: heading }, false),
+      ).toBe(true);
+      expect(props.rotation.y).toBeCloseTo(-Math.PI / 4);
+      expect(alignment.turn()).toBeCloseTo((-heading * Math.PI) / 180);
+      return camera.position.clone();
+    };
+    expect(draw(45).distanceTo(draw(135))).toBeCloseTo(5 * Math.SQRT2);
+  });
 });

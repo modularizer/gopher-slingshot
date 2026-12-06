@@ -23,6 +23,9 @@ export interface RoomRoundProps {
   planningMessage: string;
   motionEnabled: boolean;
   motionTracking: boolean;
+  /** Live camera yaw only; a committed phone shot retains its own bearing. */
+  phoneCameraHeading?: number | undefined;
+  onCommitPull?: ((power: number) => void) | undefined;
   /** Preserve automatic loft when a phone or paired controller supplies the aim. */
   automaticLoft?: boolean | undefined;
   motionMessage: string;

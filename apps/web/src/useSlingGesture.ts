@@ -11,6 +11,7 @@ export interface Gesture {
   x: number;
   y: number;
   power: number;
+  nextPower?: number;
   manual: Direction | undefined;
   mode: Mode;
   digging: boolean;
@@ -24,6 +25,7 @@ interface Options {
   disabled: boolean;
   manual: Direction | undefined;
   onPower: (value: number) => void;
+  onCommitPull?: ((value: number) => void) | undefined;
   onAim: (heading: number, elevation: number) => void;
   /** Called when a downward pull on a dig aim means the player wants an air launch instead. */
   onLaunchMode?: (() => void) | undefined;
@@ -149,7 +151,8 @@ export function useSlingGesture(opts: Options) {
       const aim = orbitAim(state.manual.heading, state.manual.elevation, dx, dy);
       opts.onAim(aim.heading, aim.elevation);
     } else {
-      opts.onPower(loadFromDrag(state.power, dy, state.digging));
+      state.nextPower = loadFromDrag(state.power, dy, state.digging);
+      opts.onPower(state.nextPower);
     }
   }
 
@@ -158,7 +161,9 @@ export function useSlingGesture(opts: Options) {
     if (!current || current.pointer !== pointer) return;
     drag.current = null;
     setHolding(false);
-    if (!commit && current.moved && current.mode === "pull") opts.onPower(current.power);
+    if (!current.moved || current.mode !== "pull") return;
+    if (commit) opts.onCommitPull?.(current.nextPower ?? current.power);
+    else opts.onPower(current.power);
   }
 
   function changeZoom(delta: number): void {

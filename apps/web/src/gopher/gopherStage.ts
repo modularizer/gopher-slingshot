@@ -58,6 +58,7 @@ export interface StageInput {
   launchViewing?: LaunchViewing | undefined;
   manualAim?: ManualAim | undefined;
   worldHeading?: number | undefined;
+  cameraHeading?: number | undefined;
   cameraFeed?: boolean | undefined;
   bare?: boolean | undefined;
   compass?: CompassReading | undefined;

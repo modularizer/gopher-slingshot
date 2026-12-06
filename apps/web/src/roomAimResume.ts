@@ -8,6 +8,7 @@ export interface RoomAimResume {
   heading: number;
   elevation: number;
   power: number;
+  locked?: boolean | undefined;
   personalOrigin: string | undefined;
 }
 
@@ -22,6 +23,7 @@ function validAim(value: unknown): value is RoomAimResume {
     typeof value.heading === "number" &&
     typeof value.elevation === "number" &&
     typeof value.power === "number" &&
+    (value.locked === undefined || typeof value.locked === "boolean") &&
     optionalText(value.launcherId) &&
     optionalText(value.personalOrigin)
   );
@@ -51,7 +53,7 @@ export function useSaveRoomAim(
   aim: Omit<RoomAimResume, "round">,
 ): void {
   const round = state?.round;
-  const { launcherId, heading, elevation, power, personalOrigin } = aim;
+  const { launcherId, heading, elevation, power, locked, personalOrigin } = aim;
   useEffect(() => {
     if (round === undefined) return;
     writeSnapshot(sessionStorage, keyFor(code, id), {
@@ -60,7 +62,8 @@ export function useSaveRoomAim(
       heading,
       elevation,
       power,
+      locked,
       personalOrigin,
     });
-  }, [code, id, round, launcherId, heading, elevation, power, personalOrigin]);
+  }, [code, id, round, launcherId, heading, elevation, power, locked, personalOrigin]);
 }
