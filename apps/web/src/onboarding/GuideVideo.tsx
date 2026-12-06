@@ -35,12 +35,12 @@ export function GuideVideo({
         preload="none"
         onEnded={finishOnEnd ? onDone : undefined}
         poster={media + ".webp"}
-        src={media + ".mp4?v=3"}
+        src={media + ".mp4?v=4"}
         onError={() => {
           setFailed(true);
         }}
       >
-        <track kind="captions" src={media + ".vtt?v=3"} srcLang="en" label="English" default />
+        <track kind="captions" src={media + ".vtt?v=4"} srcLang="en" label="English" default />
       </video>
       {failed && (
         <p role="status">Video unavailable. You can still follow the illustrated steps.</p>

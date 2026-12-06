@@ -63,3 +63,89 @@ loopback mock dashboard and does not connect to the public broker.
 To also test the real dashboard with a fake RTCChat feed, add
 `GOPHER_DIST=/absolute/path/to/apps/web/dist` pointing to a local production
 build made with base `/`. The fake receiver never opens a broker connection.
+
+## Optional private feedback
+
+The feedback receiver is separate from RTCChat counts. It is off by default,
+starts no HTTP server in collector mode, and needs no inbound port unless you
+explicitly enable it. The game can play without it. An unavailable collector
+should leave the report on the player's device and never show a saved receipt.
+
+The same command can also start a separate feedback container published
+**only on host loopback**:
+
+```sh
+FEEDBACK_ENABLED=1 FEEDBACK_ORIGINS=https://modularizer.github.io pnpm telemetry
+curl -fsS -H 'Origin: https://modularizer.github.io' \
+  http://127.0.0.1:7861/feedback/capabilities
+```
+
+For a Node run outside Docker, use the same environment variables and
+`node feedback.mjs`. The default bind is `127.0.0.1:7861`, and the
+default SQLite path is `./data/feedback.sqlite` (in Docker, `/data/feedback.sqlite`).
+The runtime requires Node 24 and uses its built-in SQLite library; no npm
+dependencies are needed for this mode.
+
+For the **HTTPS GitHub Pages app**, use your own HTTPS reverse proxy to
+forward only `/feedback/capabilities` and `/feedback/reports` to the
+loopback listener. Use a different HTTPS origin from the app itself: the
+receiver expects the browser’s cross-origin request to carry an Origin header.
+In GitHub, under **Settings → Secrets and variables → Actions → Variables**,
+set `VITE_FEEDBACK_URL` to the public HTTPS prefix, for example
+`https://feedback.example.net/feedback`, and rerun **Deploy static site to
+GitHub Pages**. For Vite development, a loopback HTTP receiver URL also works.
+Without a configured, reachable, writable receiver, Settings hides the private
+form; the separate public GitHub issue link remains. Do not publish the raw
+receiver or mount its data directory in a web server. Keep access/body
+logging disabled on these proxy routes, and apply a body cap such as **2,121,728
+bytes** plus abuse/rate protection. CORS checks exact browser origins, not
+identities: non-browser clients can spoof an Origin, and Pages repositories on
+the same host share that origin. Use a dedicated origin if you need separation.
+The receiver also rate-limits POSTs globally without tracking addresses.
+
+Only explicitly submitted feedback goes into SQLite. It stores the receipt ID,
+save time, selected category, text, optional allowlisted diagnostics, and
+optional JPEG bytes with metadata stripped. The API doesn't store request
+headers or full diagnostics dumps. It removes recognizable links, addresses,
+coordinate pairs, and key patterns from report text as a backstop, not a guarantee.
+Keep credentials and personal details out of voluntary report text and screenshots;
+metadata removal does not
+erase anything visible in screenshot pixels. Treat this volume and any exports
+as private. Nothing publishes this data to RTCChat. The process does not log
+report bodies or attach IPs to receipts.
+
+Retrieve reports directly on the collector host; there is no public read API:
+
+```sh
+docker exec gopher-feedback sqlite3 -header -column /data/feedback.sqlite \
+  'SELECT id, saved_at, category, summary FROM feedback_reports ORDER BY saved_at DESC LIMIT 25;'
+docker exec gopher-feedback sqlite3 -json /data/feedback.sqlite \
+  'SELECT id, saved_at, category, summary, description, diagnostics FROM feedback_reports;' \
+  > feedback-private.json
+```
+
+To inspect an attachment, substitute its report UUID and keep it local:
+
+```sh
+docker exec gopher-feedback sqlite3 /data/feedback.sqlite \
+  "SELECT writefile('/tmp/feedback.jpg', screenshot_jpeg) FROM feedback_reports WHERE id='REPORT_UUID' AND screenshot_jpeg IS NOT NULL;"
+docker cp gopher-feedback:/tmp/feedback.jpg ./feedback-private.jpg
+docker exec gopher-feedback rm -f /tmp/feedback.jpg
+```
+
+The receiver returns `{ "saved": true, "id": "…" }` only after the report
+has committed to SQLite, or when the identical UUID and payload already
+committed. Retrying the same UUID with different content returns a conflict.
+Keep enough disk space for screenshots and set your own retention policy;
+to stop receiving reports, stop the feedback container. The independent counts
+collector keeps running.
+
+To run the end-to-end feedback check with Node 24 from the repo root:
+
+```sh
+node scripts/smoke-feedback.mjs
+```
+
+It needs Playwright with Chromium installed (or `PLAYWRIGHT_MODULE` and
+`CHROME_BIN` set to local paths). It uses two loopback ports and a temporary
+SQLite file, with no connection to production.

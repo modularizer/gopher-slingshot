@@ -8,10 +8,11 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts
-COPY collect.mjs store.mjs ./
+COPY collect.mjs store.mjs feedback.mjs feedback-wire.mjs feedback-store.mjs ./
 
 ENV CHROMIUM_BIN=/usr/bin/chromium \
-    COLLECTOR_DB=/data/telemetry.sqlite
+    COLLECTOR_DB=/data/telemetry.sqlite \
+    FEEDBACK_DB=/data/feedback.sqlite
 VOLUME ["/data"]
 USER node
 CMD ["flock", "--no-fork", "--nonblock", "/data/.collector.lock", "node", "collect.mjs"]

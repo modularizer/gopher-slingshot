@@ -1,0 +1,32 @@
+name: Report a bug
+description: Tell us what went wrong in Gopher Slingshot.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This report is public.** Don’t include private room links or codes, precise locations, credentials, or raw diagnostics. If you attach a screenshot, crop or blur anything private first.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Include what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How can we see it happen again?
+      placeholder: "1. Open …\n2. Choose …\n3. See …"
+  - type: input
+    id: device
+    attributes:
+      label: Device, browser, and game version
+      placeholder: "Example: Android, Chrome, version from the Updated timestamp"
+  - type: checkboxes
+    id: public
+    attributes:
+      label: Sharing publicly
+      options:
+        - label: I reviewed this report and any attachments for private information.
+          required: true

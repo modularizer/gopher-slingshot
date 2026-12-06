@@ -26,7 +26,7 @@ export function GuideGreeting(): React.JSX.Element {
             <strong>Location:</strong> only for courses that start where you are.
           </li>
           <li>
-            <strong>Camera:</strong> optional live backdrop.
+            <strong>Camera:</strong> aim with the world around you.
           </li>
         </ul>
       </details>

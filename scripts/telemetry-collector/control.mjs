@@ -1,6 +1,7 @@
 /** Two-word entry point for the collector; the container is replaceable, its data volume isn't. */
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { feedbackOrigins } from "./feedback-wire.mjs";
 
 const name = "gopher-telemetry";
 const image = `${name}:latest`;
@@ -21,8 +22,8 @@ function run(args) {
   if (result.status !== 0) throw new Error(`Docker could not ${args.slice(0, 2).join(" ")}.`);
 }
 
-function inspectContainer() {
-  const result = docker(["container", "inspect", name], true);
+function inspectContainer(containerName = name) {
+  const result = docker(["container", "inspect", containerName], true);
   if (result.status !== 0) {
     if (/no such (container|object)/i.test(result.stderr)) return;
     throw new Error(result.stderr.trim() || "Could not inspect the Docker container.");
@@ -85,9 +86,69 @@ function start() {
   console.log("Telemetry collector is running. See counts with pnpm telemetry:report.");
 }
 
+function startFeedback() {
+  const originList = [...feedbackOrigins(process.env.FEEDBACK_ORIGINS)].join(",");
+  const feedbackName = "gopher-feedback";
+  const environment = `FEEDBACK_ORIGINS=${originList}`;
+  const existing = inspectContainer(feedbackName);
+  if (existing) {
+    const ourImage = [name, image].includes(existing.Config.Image);
+    const ourVolume = existing.Mounts?.some(
+      ({ Name, Destination }) => Name === name && Destination === "/data",
+    );
+    if (!ourImage || !ourVolume || existing.Config.Cmd?.join(" ") !== "node feedback.mjs") {
+      throw new Error(
+        `A different container already uses the name ${feedbackName}; it was left alone.`,
+      );
+    }
+    const bindings = existing.HostConfig?.PortBindings?.["7861/tcp"] ?? [];
+    const loopback =
+      bindings.length === 1 &&
+      bindings[0].HostIp === "127.0.0.1" &&
+      bindings[0].HostPort === "7861";
+    if (
+      loopback &&
+      existing.Image === latestImage() &&
+      existing.Config.Env?.includes(environment)
+    ) {
+      if (!existing.State.Running) run(["container", "start", feedbackName]);
+      console.log("Private feedback is bound to host loopback on port 7861.");
+      return;
+    }
+    if (existing.State.Running) run(["container", "stop", feedbackName]);
+    run(["container", "rm", feedbackName]);
+  }
+  run([
+    "run",
+    "-d",
+    "--init",
+    "--name",
+    feedbackName,
+    "--restart",
+    "unless-stopped",
+    "-v",
+    `${name}:/data`,
+    "-p",
+    "127.0.0.1:7861:7861",
+    "-e",
+    "FEEDBACK_ENABLED=1",
+    "-e",
+    "FEEDBACK_HOST=0.0.0.0",
+    "-e",
+    environment,
+    image,
+    "node",
+    "feedback.mjs",
+  ]);
+  console.log("Private feedback is bound to host loopback on port 7861.");
+}
+
 try {
   if (process.argv[2] === "report") run(["exec", name, "node", "collect.mjs", "--report"]);
-  else start();
+  else {
+    start();
+    if (process.env.FEEDBACK_ENABLED === "1") startFeedback();
+  }
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

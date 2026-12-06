@@ -1,0 +1,168 @@
+/* Browser-only feedback UI: the form remains separate from the public GitHub link. */
+.feedback-settings:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.8rem;
+  margin-block: 0.65rem;
+}
+
+.feedback-settings > a {
+  color: #c0ddce;
+  font-size: 0.86rem;
+  padding-block: 0.55rem;
+}
+
+.feedback-dialog {
+  box-sizing: border-box;
+  width: min(36rem, calc(100% - 1rem));
+  max-height: calc(100dvh - 1rem);
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid #658d78;
+  border-radius: 1rem;
+  color: #eef6e9;
+  background: #1b362e;
+}
+
+.feedback-dialog::backdrop {
+  background: #041b17bc;
+}
+
+.feedback-dialog > header,
+.feedback-actions {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.feedback-dialog > header h3 {
+  margin: 0;
+  font-size: 1.23rem;
+}
+
+.feedback-dialog .feedback-close {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+
+.feedback-dialog button {
+  min-height: 44px;
+}
+
+.feedback-dialog form,
+.feedback-dialog fieldset,
+.feedback-attachments {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.feedback-dialog form {
+  margin: 0.6rem 0 0;
+}
+
+.feedback-dialog fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.feedback-dialog p {
+  margin: 0;
+  color: #c9ddd2;
+  line-height: 1.38;
+  font-size: 0.92rem;
+}
+
+.feedback-dialog label:not(.feedback-check) {
+  display: grid;
+  gap: 0.32rem;
+  font-weight: 650;
+}
+
+.feedback-dialog :is(input[type="text"], input[type="file"], textarea, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  min-height: 44px;
+  padding: 0.5rem;
+  border: 1px solid #689180;
+  border-radius: 0.55rem;
+  background: #102a24;
+  color: #eef6e9;
+  font: inherit;
+  font-size: 1rem;
+}
+
+.feedback-dialog textarea {
+  resize: vertical;
+}
+
+.feedback-dialog .feedback-check {
+  display: flex;
+  gap: 0.48rem;
+  align-items: center;
+  min-height: 44px;
+}
+
+.feedback-photo {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+}
+
+.feedback-photo img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 32dvh;
+  border-radius: 0.35rem;
+}
+
+.feedback-preview {
+  display: grid;
+  gap: 0.28rem;
+  margin: 0;
+  padding: 0.55rem;
+  border: 1px solid #4d7360;
+  border-radius: 0.55rem;
+  font-size: 0.86rem;
+}
+
+.feedback-preview > div {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 1fr) 2fr;
+  gap: 0.45rem;
+}
+
+.feedback-preview dt {
+  font-weight: 650;
+}
+
+.feedback-preview dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.feedback-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.feedback-actions button {
+  flex: 1 1 auto;
+}
+
+.feedback-receipt {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+}
+
+.feedback-receipt code {
+  overflow-wrap: anywhere;
+}

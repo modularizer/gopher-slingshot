@@ -1,5 +1,6 @@
 /** Shared lazy diagnostics panel and an independent entry point for blocked room setup. */
 import { lazy, Suspense, useId, useRef, useState } from "react";
+import { FeedbackAccess } from "../feedback/FeedbackAccess";
 import "../settingsModal.css";
 
 const Panel = lazy(async () => ({
@@ -35,8 +36,8 @@ export function DiagnosticsAccess(): React.JSX.Element {
         ref={dialog}
         className="settings-dialog"
         aria-labelledby={title}
-        onClose={() => {
-          setOpen(false);
+        onClose={(event) => {
+          if (event.target === event.currentTarget) setOpen(false);
         }}
         onClick={(event) => {
           if (event.target === event.currentTarget) dialog.current?.close();
@@ -54,6 +55,7 @@ export function DiagnosticsAccess(): React.JSX.Element {
           </button>
         </header>
         {open && <DiagnosticsContent />}
+        <FeedbackAccess active={open} />
       </dialog>
     </>
   );

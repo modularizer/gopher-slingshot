@@ -4,6 +4,7 @@ import { useContext, useId, useRef, useState, type ReactNode } from "react";
 import { BuildVersion, rememberUpdateReturn, updateCheckUrl } from "./BuildVersion";
 import { DiagnosticsContent } from "./diagnostics/DiagnosticsAccess";
 import { SettingsExtras } from "./settingsExtras";
+import { FeedbackAccess } from "./feedback/FeedbackAccess";
 import "./settingsModal.css";
 
 export function SettingsModal({ children }: { children: ReactNode }): React.JSX.Element {
@@ -46,8 +47,10 @@ export function SettingsModal({ children }: { children: ReactNode }): React.JSX.
         className="settings-dialog"
         ref={dialog}
         aria-labelledby={title}
-        onClose={() => {
+        onClose={(event) => {
+          if (event.target !== event.currentTarget) return;
           setDiagnostics(false);
+          setOpened(false);
           trigger.current?.focus();
         }}
         onClick={(event) => {
@@ -100,6 +103,7 @@ export function SettingsModal({ children }: { children: ReactNode }): React.JSX.
             Diagnostics
           </button>
         )}
+        <FeedbackAccess active={opened && !diagnostics} />
         {!diagnostics && <div className="settings-extras" ref={placeExtras} />}
         {opened && !diagnostics && (
           <>

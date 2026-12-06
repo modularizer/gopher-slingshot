@@ -54,3 +54,31 @@ test("handles fresh setup, repeat calls and updates while retaining the volume",
     await rm(temp, { recursive: true, force: true });
   }
 });
+
+test("explicit feedback opt-in adds a second container on host loopback only", async () => {
+  const temp = await mkdtemp(join(tmpdir(), "gopher-feedback-control-"));
+  const log = join(temp, "calls.jsonl");
+  try {
+    await writeFile(join(temp, "docker"), fake, { mode: 0o700 });
+    const env = {
+      ...process.env,
+      MODE: "new",
+      CALLS: log,
+      PATH: temp + delimiter + process.env.PATH,
+      FEEDBACK_ENABLED: "1",
+      FEEDBACK_ORIGINS: "https://example.test",
+    };
+    const result = spawnSync(process.execPath, ["control.mjs"], { env, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    const calls = (await readFile(log, "utf8")).trim().split("\n").map(JSON.parse);
+    const starts = calls.filter(([command]) => command === "run");
+    assert.equal(starts.length, 2);
+    assert.equal(starts[0].includes("-p"), false);
+    assert.ok(starts[1].includes("127.0.0.1:7861:7861"));
+    assert.ok(starts[1].includes("FEEDBACK_ORIGINS=https://example.test"));
+    assert.ok(starts[1].includes("gopher-telemetry:/data"));
+    assert.deepEqual(starts[1].slice(-2), ["node", "feedback.mjs"]);
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});
