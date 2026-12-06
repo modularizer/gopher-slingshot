@@ -64,10 +64,13 @@ const capture = qs.has("capture");
 const canvas = element("canvas");
 if (!(canvas instanceof HTMLCanvasElement)) throw Error("Expected a 3D canvas");
 const status = element("#status");
-const play = element("#play");
-const replay = element("#replay");
-if (!(play instanceof HTMLButtonElement && replay instanceof HTMLButtonElement))
-  throw Error("Expected review controls");
+function button(selector: string): HTMLButtonElement {
+  const found = element(selector);
+  if (!(found instanceof HTMLButtonElement)) throw Error("Expected review control: " + selector);
+  return found;
+}
+const play = button("#play");
+const replay = button("#replay");
 const nav = element("nav");
 const clip = clips[id];
 if (capture) document.documentElement.dataset.capture = "";
