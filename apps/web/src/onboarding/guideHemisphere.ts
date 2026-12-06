@@ -1,4 +1,4 @@
-/** Remember only which hemisphere an already-requested location fix landed in. */
+/** Remember only a coarse latitude band from an already-requested location fix. */
 export type Hemisphere = "north" | "south";
 const key = "gopher-guide-hemisphere-v1";
 
@@ -10,7 +10,9 @@ export function hemisphereAt(latitude: number): Hemisphere | undefined {
 export function rememberGuideHemisphere(latitude: number): void {
   try {
     const hemisphere = hemisphereAt(latitude);
-    if (hemisphere) sessionStorage.setItem(key, hemisphere);
+    if (Number.isFinite(latitude) && Math.abs(latitude) <= 5) {
+      sessionStorage.setItem(key, latitude < 0 ? "equator-south" : "equator-north");
+    } else if (hemisphere) sessionStorage.setItem(key, hemisphere);
     else sessionStorage.removeItem(key);
   } catch {
     // Without tab storage the viewer can still choose either example.
@@ -19,8 +21,18 @@ export function rememberGuideHemisphere(latitude: number): void {
 
 export function guideHemisphere(): Hemisphere {
   try {
-    return sessionStorage.getItem(key) === "south" ? "south" : "north";
+    const saved = sessionStorage.getItem(key);
+    return saved === "south" || saved === "equator-south" ? "south" : "north";
   } catch {
     return "north";
+  }
+}
+
+export function guideNearEquator(): boolean {
+  try {
+    const saved = sessionStorage.getItem(key);
+    return saved === "equator-north" || saved === "equator-south";
+  } catch {
+    return false;
   }
 }

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { PolePathsArt } from "./PolePathsArt";
 import { RouteGlobeArt } from "./RouteGlobeArt";
-import type { Hemisphere } from "./guideHemisphere";
+import { guideNearEquator, type Hemisphere } from "./guideHemisphere";
 
 export function PoleLesson({
   hemisphere,
@@ -54,6 +54,7 @@ export function PoleLesson({
 
 export function GlobeLesson({ hemisphere }: { hemisphere: Hemisphere }): React.JSX.Element {
   const [compare, setCompare] = useState(false);
+  const [nearEquator] = useState(guideNearEquator);
   const south = hemisphere === "south";
   const route = south ? "Cape Town → Sydney" : "San Francisco → Tokyo";
   return (
@@ -86,8 +87,10 @@ export function GlobeLesson({ hemisphere }: { hemisphere: Hemisphere }): React.J
           <strong>Heading</strong> = where you point at launch. You can’t steer in flight.
         </li>
         <li>
-          <strong>Long shots near your latitude:</strong> start{" "}
-          {south ? "SE for east, SW for west" : "NE for east, NW for west"}
+          <strong>Quick tip:</strong>{" "}
+          {nearEquator
+            ? "Near the equator, aiming due east or west stays closer to your latitude."
+            : `In the ${south ? "Southern" : "Northern"} Hemisphere, long shots east or west usually need more ${south ? "south" : "north"} than you’d think.`}
         </li>
         {!south && (
           <li>

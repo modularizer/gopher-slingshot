@@ -260,6 +260,7 @@ record("Five skimmable guide steps at 320px", async (browser) => {
         await bullets.evaluate((element) => parseFloat(getComputedStyle(element).fontSize) >= 16.9),
       );
       if (index === 2) {
+        await shown(bullets.getByText(/Northern Hemisphere, long shots.*more north/));
         const compare = modal.getByRole("button", { name: "Compare due west" });
         await compare.click();
         assert.equal(await compare.getAttribute("aria-pressed"), "true");
@@ -304,11 +305,32 @@ record("Guide mirrors the polar lesson for a known Southern Hemisphere", async (
     await next.click();
     await shown(modal.getByRole("heading", { name: "Sydney is north. Aim southeast." }));
     assert.equal(await modal.getByText(/Cape Town → Sydney/).count(), 1);
+    await shown(modal.getByText(/Southern Hemisphere, long shots.*more south/));
     await modal.getByRole("button", { name: "Compare due east" }).click();
     await shown(modal.getByText("Due east misses", { exact: true }));
     assert.equal((await read(page)).geo, 0);
     if (screenshotDir) await page.screenshot({ path: pathJoin(screenshotDir, "guide-south.png") });
     return "reads the coarse saved side, mirrors the illustrations, and never requests GPS";
+  } finally {
+    await ctx.close();
+  }
+});
+
+record("Guide shows the equator tip for a known near-equator location", async (browser) => {
+  const { ctx, page } = await context(browser, {}, viewport(320, 568));
+  try {
+    await ctx.addInitScript(() =>
+      sessionStorage.setItem("gopher-guide-hemisphere-v1", "equator-south"),
+    );
+    await page.goto(url());
+    const modal = guide(page);
+    const next = modal.getByRole("button", { name: "Next", exact: true });
+    await next.click();
+    await next.click();
+    await shown(modal.getByText(/Near the equator, aiming due east or west/));
+    await assertLayout(page, next);
+    assert.equal((await read(page)).geo, 0);
+    return "shows the equator tip without requesting GPS";
   } finally {
     await ctx.close();
   }
