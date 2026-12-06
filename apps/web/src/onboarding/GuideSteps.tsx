@@ -1,9 +1,26 @@
 /** Picture-led lessons with the unexpected geography up front. */
-import { useEffect, useId, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { GuidePlayPhotos } from "./GuidePlayPhotos";
 import { GuideWelcomeArt } from "./GuideWelcomeArt";
 import { GlobeLesson, PoleLesson } from "./GeographyLessons";
 import { guideHemisphere, type Hemisphere } from "./guideHemisphere";
+
+const ExtendedGuide = lazy(async () => {
+  const { GuideTopics, initialGuideTopic } = await import("./GuideTopics");
+  function ExtendedGuidePage({
+    initialHelp,
+    onBack,
+  }: {
+    initialHelp?: string | undefined;
+    onBack: () => void;
+  }): React.JSX.Element {
+    const [topic, setTopic] = useState(() =>
+      initialHelp ? initialGuideTopic("?help=" + encodeURIComponent(initialHelp)) : undefined,
+    );
+    return <GuideTopics topic={topic} onTopic={setTopic} onBack={onBack} />;
+  }
+  return { default: ExtendedGuidePage };
+});
 
 const lessons = [
   { title: "Meet Jerry", kind: "welcome" },
@@ -84,11 +101,14 @@ function LessonBody({
 export default function GuideSteps({
   onDone,
   doneLabel,
+  initialHelp,
 }: {
   onDone: () => void;
   doneLabel: string;
+  initialHelp?: string | undefined;
 }): React.JSX.Element {
   const [step, setStep] = useState(0);
+  const [showTopics, setShowTopics] = useState(Boolean(initialHelp));
   const [hemisphere, setHemisphere] = useState(guideHemisphere);
   const heading = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
@@ -100,12 +120,26 @@ export default function GuideSteps({
       : lesson.title;
   const navigating = useRef(false);
   useEffect(() => {
-    if (navigating.current) heading.current?.focus();
-  }, [step]);
+    if (navigating.current && !showTopics) heading.current?.focus();
+  }, [step, showTopics]);
 
   function go(next: number): void {
     navigating.current = true;
     setStep(next);
+  }
+
+  if (showTopics) {
+    return (
+      <Suspense fallback={<p role="status">Opening the FAQ…</p>}>
+        <ExtendedGuide
+          initialHelp={initialHelp}
+          onBack={() => {
+            navigating.current = true;
+            setShowTopics(false);
+          }}
+        />
+      </Suspense>
+    );
   }
 
   return (
@@ -127,6 +161,17 @@ export default function GuideSteps({
             }}
           >
             Back
+          </button>
+        )}
+        {last && (
+          <button
+            className="secondary"
+            type="button"
+            onClick={() => {
+              setShowTopics(true);
+            }}
+          >
+            FAQ
           </button>
         )}
         <button

@@ -1,0 +1,133 @@
+/* Optional help fits inside the guide card, with no media or app services to load. */
+.guide-topics {
+  display: grid;
+  gap: 0.7rem;
+  margin-block: 0.7rem 0.85rem;
+}
+
+.guide-topics h2 {
+  margin: 0;
+  color: #f4f7e9;
+  font-size: clamp(1.55rem, 6vw, 2.05rem);
+  line-height: 1.15;
+}
+
+.guide-topics h2:focus {
+  outline: none;
+}
+
+.guide-topic-path a,
+.guide-topic-path button.secondary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 0.15rem 0.25rem;
+  background: transparent;
+  color: #bde7b2;
+  text-decoration: none;
+}
+
+.guide-topic-list,
+.guide-topic-steps {
+  display: grid;
+  gap: 0.42rem;
+  margin: 0;
+}
+
+.guide-topic-list {
+  padding: 0;
+  list-style: none;
+}
+
+.guide-topic-list a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #496c60;
+  border-radius: 0.7rem;
+  background: #1b3a32;
+  color: #eef5e7;
+  text-decoration: none;
+}
+
+.guide-topic-list a:hover,
+.guide-topic-list a:focus-visible {
+  background: #285345;
+  border-color: #8dbf9b;
+}
+
+.guide-topic-list small {
+  display: block;
+  margin-top: 0.14rem;
+  color: #bdd8cc;
+  font-size: 0.83rem;
+  line-height: 1.2;
+}
+
+.guide-topic-list a > span:last-child {
+  color: #c4e5a6;
+  font-size: 1.3rem;
+}
+
+.guide-topic-steps {
+  gap: 0.68rem;
+  padding-inline-start: 1.55rem;
+  font-size: 1rem;
+  line-height: 1.37;
+}
+
+.guide-topic-steps li::marker,
+.guide-topic-steps strong {
+  color: #d7efb9;
+  font-weight: 730;
+}
+
+.guide-topic-extra {
+  min-width: 0;
+  padding: 0.48rem 0.65rem;
+  border: 1px solid #496c60;
+  border-radius: 0.65rem;
+  color: #dce8db;
+  background: #1b3a32;
+  font-size: 0.9rem;
+}
+
+.guide-topic-extra summary {
+  min-height: 32px;
+  cursor: pointer;
+  color: #d7efb9;
+  font-weight: 650;
+}
+
+.guide-topic-extra pre {
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 0.5rem;
+  border-radius: 0.45rem;
+  background: #112b24;
+  font-size: 0.78rem;
+}
+
+.guide-topic-connection {
+  display: block;
+  width: 100%;
+  max-width: 29rem;
+  height: auto;
+  margin-inline: auto;
+  border: 1px solid #496c60;
+  border-radius: 0.7rem;
+  background: #142f28;
+  fill: #eff9e6;
+  font:
+    650 12px system-ui,
+    sans-serif;
+}
+
+.guide-topic-connection .guide-topic-rtc-label {
+  fill: #d3f3a8;
+}

@@ -314,6 +314,37 @@ record("Guide mirrors the polar lesson for a known Southern Hemisphere", async (
   }
 });
 
+record("Guide FAQ opens from the last step and supports direct topic links", async (browser) => {
+  const { ctx, page } = await context(browser, {}, viewport(320, 568));
+  try {
+    await page.goto(url());
+    const modal = guide(page);
+    const next = modal.getByRole("button", { name: "Next", exact: true });
+    for (let i = 0; i < 4; i++) await next.click();
+    await modal.getByRole("button", { name: "FAQ", exact: true }).click();
+    await shown(modal.getByRole("heading", { name: "More help", exact: true }));
+    const makingOf = modal.getByRole("link", { name: /How this was made/ });
+    assert.match(await makingOf.getAttribute("href"), /guide.html\?help=making-of$/);
+    await makingOf.click();
+    await shown(modal.getByRole("heading", { name: "How this was made", exact: true }));
+    await shown(modal.getByText(/haven’t read, written, or edited a single line/));
+    assert.equal(await modal.locator(".settings-build-date").isVisible(), false);
+    await modal.getByRole("link", { name: /All help topics/ }).click();
+    await modal.getByRole("button", { name: /Quick guide/ }).click();
+    await shown(modal.getByRole("heading", { name: "Pull. Lock. Launch.", exact: true }));
+    await page.goto(url("street-view-lab/guide.html?help=connection"));
+    await shown(page.getByRole("heading", { name: "How multiplayer connects", exact: true }));
+    await shown(page.getByRole("img", { name: /MQTT broker.*WebRTC/ }));
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+      false,
+    );
+    return "optional FAQ, founder note, and RTCChat diagram fit at 320px";
+  } finally {
+    await ctx.close();
+  }
+});
+
 record("Volume button enables blocked audio before it can mute", async (browser) => {
   const { ctx, page } = await context(browser, {}, viewport(390, 680));
   try {

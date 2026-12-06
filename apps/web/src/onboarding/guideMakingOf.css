@@ -1,0 +1,77 @@
+.guide-making-of {
+  display: grid;
+  gap: 1rem;
+  color: #e9f1e5;
+}
+
+.guide-making-of blockquote {
+  margin: 0;
+  padding: 0.65rem 0.78rem;
+  background: #23483c;
+  border-left: 3px solid #baec9b;
+  border-radius: 0 0.45rem 0.45rem 0;
+  color: #f5ffe8;
+  font-size: clamp(1.03rem, 4.3vw, 1.27rem);
+  font-weight: 720;
+  line-height: 1.27;
+}
+
+.guide-making-of .guide-maker-credit {
+  margin: 0.32rem 0.1rem 0.8rem;
+  color: #cbded0;
+  font-size: 0.82rem;
+}
+
+.guide-making-process {
+  display: grid;
+  gap: 0.58rem;
+  margin: 0;
+  padding-inline-start: 1.3rem;
+  line-height: 1.35;
+}
+
+.guide-making-process li::marker {
+  color: #bbefad;
+  font-weight: 750;
+}
+
+.guide-making-of h3 {
+  margin: 0 0 0.42rem;
+  font-size: 1.1rem;
+}
+
+.guide-maker-stack {
+  display: grid;
+  gap: 0.42rem;
+  margin: 0;
+}
+
+.guide-maker-stack div {
+  padding: 0.52rem 0.65rem;
+  border: 1px solid #4f766b;
+  border-radius: 0.52rem;
+}
+
+.guide-maker-stack dt {
+  color: #bcdfc1;
+  font-size: 0.76rem;
+}
+
+.guide-maker-stack dt strong {
+  display: block;
+  color: #eef7e3;
+  font-size: 1rem;
+}
+
+.guide-maker-stack dd {
+  margin: 0.17rem 0 0;
+  font-size: 0.9rem;
+}
+
+.guide-maker-source {
+  color: #c6efa6;
+}
+
+.guide-dialog:has(.guide-topics[data-topic="making-of"]) .settings-build-date {
+  display: none;
+}

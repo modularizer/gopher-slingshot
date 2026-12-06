@@ -141,6 +141,7 @@ export function GuidePage({ home }: { home: string }): React.JSX.Element {
       <Suspense fallback={<p role="status">Opening the guide…</p>}>
         <GuideSteps
           doneLabel="Play solo"
+          initialHelp={new URLSearchParams(location.search).get("help") ?? undefined}
           onDone={() => {
             visit(true);
           }}
