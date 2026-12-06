@@ -39,6 +39,7 @@ export function BuildVersion({
         className="build-version-action"
         href={updateCheckUrl}
         aria-label={`Check for updates. ${label} ${displayDate}`}
+        title="Check for updates"
         rel="noopener"
         target="_blank"
         onClick={(event) => {
@@ -47,6 +48,18 @@ export function BuildVersion({
           if (unavailable) event.preventDefault();
         }}
       >
+        <svg
+          aria-hidden="true"
+          className="build-update-icon"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.45"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M13.3 6A5.5 5.5 0 1 0 13 10.6M13.5 2.9v3.5H10" />
+        </svg>
         <span>{label}</span> <time dateTime={build.updatedAt}>{displayDate}</time>
       </a>
       {offline && <span role="status"> · Go online to check.</span>}

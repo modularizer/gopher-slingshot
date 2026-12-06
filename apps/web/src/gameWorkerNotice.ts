@@ -23,7 +23,7 @@ export function createUpdateNotice(onRestart: () => void, onDismiss: () => void)
       message.setAttribute("role", "status");
       const restart = document.createElement("button");
       restart.type = "button";
-      restart.textContent = "Restart now";
+      restart.textContent = "Refresh game";
       restart.addEventListener("click", onRestart);
       const dismiss = document.createElement("button");
       dismiss.type = "button";
@@ -42,7 +42,7 @@ export function createUpdateNotice(onRestart: () => void, onDismiss: () => void)
 }
 
 const updateMessage: Record<UpdateStatus, string> = {
-  waiting: "Update ready. Restart now or close and reopen the game to finish.",
-  activating: "Finishing your update. If it doesn’t restart, close and reopen the game.",
-  deferred: "Update ready. Restart to use the new version.",
+  waiting: "Update ready. Refresh now or keep playing.",
+  activating: "Applying the update…",
+  deferred: "Update ready. Refresh when you’re ready.",
 };

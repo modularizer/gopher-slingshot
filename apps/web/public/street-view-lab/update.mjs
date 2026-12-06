@@ -1,10 +1,17 @@
 /** Ask this browser to update its game without deleting offline data or player settings. */
 const check = document.querySelector("#update-check");
 const status = document.querySelector("#update-status");
+const detail = document.querySelector("#update-detail");
 const latestLabel = document.querySelector("#update-latest");
 const query = new URLSearchParams(location.search);
 const revisionPattern = /^[a-f0-9]{40,64}$/;
 const displayed = query.get("from") ?? "";
+
+function show(title, message = "") {
+  status.textContent = title;
+  detail.textContent = message;
+  detail.hidden = !message;
+}
 
 function waitForActivation(worker) {
   return new Promise((resolve, reject) => {
@@ -37,13 +44,12 @@ async function readBuild(address) {
 }
 
 async function newestBuild() {
-  if (!revisionPattern.test(displayed)) return;
   // The service worker excludes this path, so it identifies the published release.
   return readBuild(new URL("./play-online.html", import.meta.url));
 }
 
 async function installedBuild() {
-  if (!revisionPattern.test(displayed) || !navigator.serviceWorker?.controller) return;
+  if (!navigator.serviceWorker?.controller) return;
   // This path is served through the active game worker, unlike the online recovery page.
   return readBuild(new URL("../index.html", import.meta.url)).catch(() => undefined);
 }
@@ -68,7 +74,7 @@ async function installUpdate() {
       pending = registration.installing ?? registration.waiting ?? observed;
     }
     if (pending) {
-      status.textContent = "Downloading the update…";
+      show("Downloading the update…");
       await waitForActivation(pending);
     }
     return Boolean(pending || (before && registration.active !== before));
@@ -80,12 +86,11 @@ async function installUpdate() {
 async function update() {
   if (check.disabled) return;
   check.disabled = true;
-  status.textContent = "Checking for updates…";
+  show("Looking for an update…");
   const visibleCheck = new Promise((resolve) => window.setTimeout(resolve, 450));
   try {
     const [onlineCheck, installCheck] = await Promise.allSettled([newestBuild(), installUpdate()]);
     const latest = onlineCheck.status === "fulfilled" ? onlineCheck.value : undefined;
-    const downloaded = installCheck.status === "fulfilled" && installCheck.value;
     const installed = await installedBuild();
     await visibleCheck;
     if (latestLabel && latest?.when && Number.isFinite(Date.parse(latest.when))) {
@@ -96,28 +101,27 @@ async function update() {
       latestLabel.textContent = "Latest build: " + date;
       latestLabel.hidden = false;
     }
-    const differentRelease = latest && latest.revision !== displayed;
-    const verified = differentRelease && installed?.revision === latest.revision;
-    if (verified || (!revisionPattern.test(displayed) && downloaded)) {
-      status.textContent =
-        "Yes. A newer build is ready. Reopen the installed game, or open it online below.";
-    } else if (differentRelease) {
-      status.textContent =
-        "Yes. A newer build is online, but it isn’t ready in this install yet. Try again shortly or open it online below.";
-    } else if (latest) {
-      status.textContent =
-        installed && installed.revision !== latest.revision
-          ? "No. This is the latest build online. The installed copy is different; try again shortly."
-          : "No. This is the latest build.";
-    } else if (onlineCheck.status === "rejected" || installCheck.status === "rejected") {
-      throw new Error("Update check did not complete.");
+    if (!latest) {
+      show("Couldn’t verify the latest version.", "Check your connection and try again.");
+    } else if (revisionPattern.test(displayed) && latest.revision === displayed) {
+      if (installed && installed.revision !== latest.revision) {
+        show("You’re playing the latest version.", "The offline copy is still catching up.");
+      } else show("You’re up to date.");
+    } else if (installed?.revision === latest.revision && revisionPattern.test(displayed)) {
+      show("Update ready.", "Return to the game. It usually refreshes on its own.");
+    } else if (installed?.revision === latest.revision) {
+      show("This install is up to date.");
     } else {
-      status.textContent =
-        "No new download was needed. If the installed game still looks old, reopen it or open the latest build online below.";
+      show(
+        "A newer version is online.",
+        installCheck.status === "rejected"
+          ? "This install couldn’t finish updating. Try again or play online."
+          : "This install is still catching up. Check again in a moment.",
+      );
     }
   } catch {
     await visibleCheck;
-    status.textContent = "Couldn’t check for updates. Make sure you’re online and try again.";
+    show("Couldn’t check for updates.", "Check your connection and try again.");
   } finally {
     check.disabled = false;
   }

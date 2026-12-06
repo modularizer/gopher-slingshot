@@ -15,3 +15,12 @@
 .build-version-action:focus-visible {
   outline: 1px solid #eddba6;
 }
+
+.build-update-icon {
+  display: inline-block;
+  margin-inline-end: 0.18em;
+  color: #c6e6a6;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.12em;
+}

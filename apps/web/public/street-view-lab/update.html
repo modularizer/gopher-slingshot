@@ -3,16 +3,26 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#142624" />
-  <title>Update Gopher Slingshot</title>
+  <title>Check for updates · Gopher Slingshot</title>
   <link rel="stylesheet" href="./update.css" />
   <main>
-    <h1>Update Gopher Slingshot</h1>
-    <p id="update-status" role="status">
-      Check for a newer build without clearing your saved data.
-    </p>
-    <p id="update-latest" hidden></p>
-    <button type="button" id="update-check">Check for updates</button>
-    <a href="./play-online.html">Open game online</a>
+    <picture class="update-lookout" aria-hidden="true">
+      <source media="(prefers-reduced-motion: reduce)" srcset="./update-gopher-still.webp" />
+      <img src="./update-gopher.webp" width="360" height="180" alt="" />
+    </picture>
+    <div class="update-content">
+      <p class="update-brand">Gopher Slingshot</p>
+      <h1>Check for updates</h1>
+      <div class="update-result" role="status" aria-atomic="true">
+        <p id="update-status">Ready to look for an update.</p>
+        <p id="update-detail" hidden></p>
+      </div>
+      <p id="update-latest" hidden></p>
+      <div class="update-actions">
+        <button type="button" id="update-check">Check for updates</button>
+        <a href="./play-online.html">Open game online</a>
+      </div>
+    </div>
   </main>
   <script type="module" src="./update.mjs"></script>
 </html>

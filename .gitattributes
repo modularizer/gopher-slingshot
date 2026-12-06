@@ -58,3 +58,7 @@ apps/web/public/guide/jerry-cartwheel*.webp -filter -diff -merge -text
 
 # Compact on-demand game audio. Keep the published files available without LFS.
 apps/web/public/audio/v1/*.mp3 -filter -diff -merge -text
+
+# Small animated and reduced-motion art for the standalone update checker.
+apps/web/public/street-view-lab/update-gopher.webp -filter -diff -merge -text
+apps/web/public/street-view-lab/update-gopher-still.webp -filter -diff -merge -text

@@ -124,7 +124,7 @@ describe("installed app controller changes", () => {
     page.setPhase("lobby");
     expect(page.notice()?.children[0]?.textContent).toContain("Update ready");
     const restart = page.action(0);
-    expect(restart?.textContent).toBe("Restart now");
+    expect(restart?.textContent).toBe("Refresh game");
     restart?.dispatchEvent(new Event("click"));
     expect(page.reload).toHaveBeenCalledTimes(1);
     expect(page.stopped).toHaveBeenCalledTimes(1);
