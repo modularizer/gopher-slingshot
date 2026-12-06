@@ -1,6 +1,6 @@
 /** Keep phone camera movement subtle and abrupt-movement reactions finite. */
 import { describe, expect, it } from "vitest";
-import { createRelativeTilt, createShakeEnvelope } from "./handheldMotion";
+import { createRelativeTilt, createShakeEnvelope, turntableShake } from "./handheldMotion";
 
 const degrees = (value: number) => (value * 180) / Math.PI;
 
@@ -40,5 +40,17 @@ describe("home phone parallax", () => {
     expect(returnWobble.wobble).toBeLessThan(0);
     expect(Math.abs(returnWobble.wobble)).toBeLessThan(0.15);
     expect(shake.at(1300)).toEqual({ wobble: 0, active: false });
+  });
+
+  it("gives the turntable a stronger follow-through without waking the mascot differently", () => {
+    const shake = createShakeEnvelope(turntableShake);
+    expect(shake.bump(0.9, 0)).toBe(true);
+    expect(shake.at(70)).toEqual({ wobble: 0, active: true });
+    expect(shake.bump(0.9, 78)).toBe(false);
+    expect(shake.at(90).wobble).toBeCloseTo(0.096);
+    expect(shake.at(105).wobble).toBeCloseTo(0.192);
+    expect(shake.at(250).wobble).toBeLessThan(0);
+    expect(shake.at(1400).active).toBe(true);
+    expect(shake.at(1575)).toEqual({ wobble: 0, active: false });
   });
 });

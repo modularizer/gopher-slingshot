@@ -1,4 +1,9 @@
 /** Zoom and pan of the wardrobe camera, in normalized device units (frame spans -1..1). */
+/** Match the resting camera and poster at the new, slightly closer framing. */
+export function wardrobeFraming(compact: boolean): number {
+  return compact ? 1.055 : 1.04;
+}
+
 export interface TurntableViewState {
   zoom: number;
   x: number;

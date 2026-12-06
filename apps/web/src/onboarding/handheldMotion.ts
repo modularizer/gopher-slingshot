@@ -6,6 +6,14 @@ const radians = Math.PI / 180;
 const maxTilt = 5 * radians;
 const tiltGain = 0.32;
 const tiltDeadZone = 0.6 * radians;
+const mascotShake = { delayMs: 0, easeInMs: 0, duration: 1.15, damping: 4.8, gain: 1 };
+export const turntableShake = {
+  delayMs: 75,
+  easeInMs: 30,
+  duration: 1.5,
+  damping: 3.8,
+  gain: 1.28,
+};
 const maxWobble = 0.15;
 
 type Tilt = { yaw: number; pitch: number };
@@ -64,20 +72,26 @@ export function createRelativeTilt() {
   };
 }
 
-export function createShakeEnvelope() {
+export function createShakeEnvelope(profile = mascotShake) {
   let start = -Infinity;
   let strength = 0;
   return {
     bump(impulse: number, now: number): boolean {
-      if (impulse < 0.015 || now - start < 75) return false;
+      if (impulse < 0.015 || now - start < 75 + profile.delayMs) return false;
       start = now;
-      strength = Math.min(maxWobble, impulse);
+      strength = Math.min(maxWobble, impulse) * profile.gain;
       return true;
     },
     at(now: number): { wobble: number; active: boolean } {
-      const seconds = Math.max(0, (now - start) / 1000);
-      if (seconds >= 1.15 || strength === 0) return { wobble: 0, active: false };
-      return { wobble: strength * Math.exp(-4.8 * seconds) * Math.cos(21 * seconds), active: true };
+      const elapsed = now - start - profile.delayMs;
+      if (strength === 0 || elapsed >= profile.duration * 1000) return { wobble: 0, active: false };
+      if (elapsed <= 0 && profile.delayMs) return { wobble: 0, active: true };
+      const rise = profile.easeInMs ? Math.min(1, elapsed / profile.easeInMs) : 1;
+      const seconds = Math.max(0, (elapsed - profile.easeInMs) / 1000);
+      return {
+        wobble: strength * rise * Math.exp(-profile.damping * seconds) * Math.cos(21 * seconds),
+        active: true,
+      };
     },
     reset(): void {
       strength = 0;
@@ -122,10 +136,15 @@ function approach(from: number, to: number, easing: number): number {
 
 const restful = { ...still, wobble: 0, moving: false };
 
-export function mountHandheldMotion(host: HTMLElement, wake: () => void, captureTilt = true) {
+export function mountHandheldMotion(
+  host: HTMLElement,
+  wake: () => void,
+  captureTilt = true,
+  shakeProfile = mascotShake,
+) {
   if (motionAccess() !== "ready") return { frame: () => restful, dispose() {} };
   const tilt = createRelativeTilt();
-  const shake = createShakeEnvelope();
+  const shake = createShakeEnvelope(shakeProfile);
   let target = still;
   let current = still;
   let previousFrame = 0;

@@ -1,7 +1,7 @@
 /** WebGL scene for the wardrobe, kept independent of simulation and saved selection. */
 import { ACESFilmicToneMapping, Vector3, WebGLRenderer, type Group } from "three";
 import { backgroundAssetPolicy } from "../backgroundAssetPolicy";
-import { mountHandheldMotion } from "../onboarding/handheldMotion";
+import { mountHandheldMotion, turntableShake } from "../onboarding/handheldMotion";
 import { createRenderPressure, fitRenderBuffer } from "./renderBudget";
 import { visibleFrames } from "./visibleFrames";
 import { costumes } from "./costumes";
@@ -129,7 +129,7 @@ export function mountTurntable(
   const cast = castTurntable(art.slots, repaint, () => frames.visible);
   let handheld: ReturnType<typeof mountHandheldMotion> | undefined;
   function enableHandheld(): void {
-    handheld ??= mountHandheldMotion(canvas, frames.wake, false);
+    handheld ??= mountHandheldMotion(canvas, frames.wake, false, turntableShake);
   }
   if (!parked) enableHandheld();
   function radius(): number {
@@ -312,14 +312,17 @@ export function mountTurntable(
       paint(frameGapMs, false, needed);
       return undefined;
     }
-    const active = animateCast(now, movement, seconds, settled) || moving;
+    const { posing, shakePending } = animateCast(now, movement, seconds, settled);
+    const active = posing || moving;
     paint(frameGapMs, active, needed);
-    return nextWake(now, active);
+    return nextWake(now, active || shakePending);
   }
   function nextWake(now: number, active: boolean): number | undefined {
     return active || spin?.started !== undefined ? 0 : cast.blinkWakeMs(now, reduced.matches);
   }
-  function animateCast(now: number, movement: number, seconds: number, settled: boolean): boolean {
+  function animateCast(now: number, movement: number, seconds: number, settled: boolean) {
+    const shake = handheld?.frame(now);
+    const shakePending = !reduced.matches && shake?.moving === true;
     const working = operator.animate(now);
     const posing = cast.animate(
       wrapStop(Math.round(position), count),
@@ -328,9 +331,9 @@ export function mountTurntable(
       seconds,
       settled,
       reduced.matches,
-      handheld?.frame(now).wobble ?? 0,
+      shake?.wobble ?? 0,
     );
-    return working || posing;
+    return { posing: working || posing, shakePending };
   }
   const lost = (): void => {
     contextLost = true;

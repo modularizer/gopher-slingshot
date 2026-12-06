@@ -1,8 +1,9 @@
 /** The actual first-turntable frame with editable owner plaques over the raster backdrop. */
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type CSSProperties } from "react";
 import { costumes } from "./costumes";
 import { gameStageAsset } from "./stageAssets";
 import { compactWardrobeQuery, wrapStop } from "./turntableMotion";
+import { wardrobeFraming } from "./turntableView";
 
 // Exported from the five real seat anchors with the 360 × 230 mobile camera at rest.
 const mobileAnchors = [
@@ -60,6 +61,7 @@ export function WardrobePoster({
   return (
     <svg
       className="wardrobe-poster"
+      style={{ "--wardrobe-framing": wardrobeFraming(compact) } as CSSProperties}
       viewBox={`0 0 ${width.toString()} ${height.toString()}`}
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"

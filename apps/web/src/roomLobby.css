@@ -193,6 +193,14 @@
   background: #17292f;
 }
 @media (max-width: 660px) {
+  main:has(.room-lobby-landing) {
+    padding-inline: 12px;
+  }
+  .panel:has(.room-lobby-landing) {
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+  }
   .room-lobby-landing {
     grid-template-columns: minmax(0, 1fr);
     /* On a phone the costume picker leads; the name, roster and Ready button follow it. */
