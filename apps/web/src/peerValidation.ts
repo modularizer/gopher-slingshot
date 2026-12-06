@@ -93,13 +93,16 @@ function validConfiguration(value: RecordValue): boolean {
     value.rounds <= 10
   );
 }
+function validReviewIds(value: unknown): boolean {
+  return Array.isArray(value) && value.length <= roomCapacity && value.every(isId);
+}
+
 function validReplayGate(value: unknown): boolean {
   if (value == null) return true;
   return (
     isRecord(value) &&
-    Array.isArray(value.ready) &&
-    value.ready.length <= roomCapacity &&
-    value.ready.every(isId) &&
+    validReviewIds(value.ready) &&
+    (value.skip === undefined || validReviewIds(value.skip)) &&
     (value.bypassAt === null || validTurnDeadline(value.bypassAt))
   );
 }

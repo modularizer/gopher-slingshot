@@ -66,7 +66,10 @@ const bodyChecks: Record<string, (body: RecordValue) => boolean> = {
   shot: (b) => isIndex(b.round) && isRecord(b.scored) && validResult(b.scored),
   expire: (b) => isIndex(b.round),
   early: (b) => isIndex(b.round),
-  review: (b) => isIndex(b.round) && typeof b.ready === "boolean",
+  review: (b) =>
+    isIndex(b.round) &&
+    typeof b.ready === "boolean" &&
+    (b.skip === undefined || typeof b.skip === "boolean"),
   advance: (b) => isIndex(b.round),
   depart: () => true,
   reset: () => true,

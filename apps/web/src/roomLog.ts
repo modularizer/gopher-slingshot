@@ -29,7 +29,7 @@ import { departRoomPlayer } from "./roomDeparture";
 import { setRoomObserver } from "./roomObserver";
 import { handOffLobby } from "./publicLobby";
 import { configureResultDelays, type ResultDelays } from "./resultDelays";
-import { refreshRoomReview, setRoomReviewReady } from "./roomReview";
+import { canSkipPodium, refreshRoomReview, setRoomReviewReady } from "./roomReview";
 import { configurePlaceDisplay, type PlaceDisplay } from "./placeDisplay";
 import { configureRoundGlobe, type RoundGlobeMode } from "./roundGlobeMode";
 import type { TurnLimit } from "./turnTiming";
@@ -62,7 +62,7 @@ export type RoomEventBody =
   | { kind: "shot"; round: number; scored: RoundScore }
   | { kind: "expire"; round: number }
   | { kind: "early"; round: number }
-  | { kind: "review"; round: number; ready: boolean }
+  | { kind: "review"; round: number; ready: boolean; skip?: boolean }
   | { kind: "advance"; round: number }
   | { kind: "depart" }
   | { kind: "reset" }
@@ -166,12 +166,12 @@ const handlers: Handlers = {
     state.round === body.round ? expireRoomTurn(state, at) : state,
   early: (state, _peer, at, body) =>
     state.round === body.round && canContinueEarly(state, at) ? revealRoom(state) : state,
-  review: (state, peer, at, body) => setRoomReviewReady(state, body.round, body.ready, at, peer),
+  review: (state, peer, at, body) =>
+    setRoomReviewReady(state, body.round, body.ready, at, peer, body.skip),
   advance: (state, _peer, at, body) =>
     state.phase === "reveal" &&
     state.round === body.round &&
-    state.revealAdvanceAt != null &&
-    at >= state.revealAdvanceAt
+    (canSkipPodium(state) || (state.revealAdvanceAt != null && at >= state.revealAdvanceAt))
       ? advanceRoom(state, at)
       : state,
   depart: (state, peer) => departRoomPlayer(releaseFirstPlayer(state, peer), peer),

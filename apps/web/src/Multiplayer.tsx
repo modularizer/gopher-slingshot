@@ -384,7 +384,7 @@ export function Multiplayer({
             }
           }}
           onNext={() => {
-            connectionRef.current?.review(state.round);
+            connectionRef.current?.nextRound(state.round);
           }}
           onReviewReady={(ready) => {
             connectionRef.current?.review(state.round, ready);

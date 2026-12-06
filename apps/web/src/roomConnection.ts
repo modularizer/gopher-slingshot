@@ -6,6 +6,7 @@ import { lobbyAutomation } from "./roomLobbyAutomation";
 import { newCode, PeerRoom, senderMatches, type RoomMessage } from "./peer";
 import { maxEventsPerMessage } from "./roomEventWire";
 import { dailySeed } from "./lobbyCourse";
+import { canSkipPodium } from "./roomReview";
 import { foldRoom, mergeEvents, nextEvent, type RoomEvent, type RoomEventBody } from "./roomLog";
 import { loadRoomLog, saveRoomLog } from "./roomLogStore";
 import { settingsEvents } from "./roomSettingsEvents";
@@ -237,7 +238,8 @@ export class RoomConnection {
     if (room.phase === "aim")
       this.reportDeadline(room, room.turnEndsAt, ["start", "advance"], "expire");
     else if (room.phase === "reveal") {
-      this.reportDeadline(room, room.revealAdvanceAt, ["review"], "advance");
+      if (canSkipPodium(room)) this.say({ kind: "advance", round: room.round });
+      else this.reportDeadline(room, room.revealAdvanceAt, ["review"], "advance");
     } else if (room.phase === "lobby") this.lobbyRules(room);
   }
 
@@ -292,6 +294,11 @@ export class RoomConnection {
 
   review(round: number, ready = true): void {
     this.say({ kind: "review", round, ready });
+  }
+
+  nextRound(round: number): void {
+    this.say({ kind: "review", round, ready: true, skip: true });
+    this.automate();
   }
 
   rename(next: string): void {

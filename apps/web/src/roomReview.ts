@@ -6,6 +6,7 @@ const abandonedReviewMs = 60_000;
 export interface ReplayGate {
   ready: string[];
   bypassAt: number | null;
+  skip?: string[];
 }
 
 function requiredReviewersReady(state: RoomState, ready: readonly string[]): boolean {
@@ -36,12 +37,43 @@ function acceptsReview(state: RoomState, playerId: string): boolean {
   return state.players.some((player) => player.id === playerId);
 }
 
-function updatedGate(state: RoomState, playerId: string, ready: boolean, now: number): ReplayGate {
+/** The manual button skips the timer only when every playing member has pressed it. */
+export function canSkipPodium(state: RoomState): boolean {
+  const votes = state.replayGate?.skip;
+  if (!votes) return false;
+  const players = state.players.filter(({ spectator }) => !spectator);
+  return players.length > 0 && players.every(({ id }) => votes.includes(id));
+}
+
+function skipVotes(gate: ReplayGate | null | undefined, playerId: string, vote: boolean): string[] {
+  const previous = gate?.skip ?? [];
+  const votes = previous.filter((id) => id !== playerId);
+  if (vote) votes.push(playerId);
+  return votes;
+}
+
+function updatedGate(
+  state: RoomState,
+  playerId: string,
+  ready: boolean,
+  now: number,
+  skip: boolean,
+): ReplayGate {
   const prior = state.replayGate?.ready ?? [];
-  const ids = ready ? [...prior, playerId] : prior.filter((id) => id !== playerId);
+  const ids = ready ? [...new Set([...prior, playerId])] : prior.filter((id) => id !== playerId);
   // The first player ready starts the clock after which stragglers are no longer awaited.
   const bypassAt = ids.length ? (state.replayGate?.bypassAt ?? now + abandonedReviewMs) : null;
-  return { ready: ids, bypassAt };
+  return { ready: ids, bypassAt, skip: skipVotes(state.replayGate, playerId, ready && skip) };
+}
+
+function reviewChanged(
+  gate: ReplayGate | null | undefined,
+  playerId: string,
+  ready: boolean,
+  skip: boolean,
+): boolean {
+  if (Boolean(gate?.ready.includes(playerId)) !== ready) return true;
+  return skip && ready && !gate?.skip?.includes(playerId);
 }
 
 export function setRoomReviewReady(
@@ -50,15 +82,16 @@ export function setRoomReviewReady(
   ready: boolean,
   now: number,
   playerId = state.hostId,
+  skip = false,
 ): RoomState {
   if (state.phase !== "reveal" || state.round !== round) return state;
   if (!acceptsReview(state, playerId)) return state;
-  if (Boolean(state.replayGate?.ready.includes(playerId)) === ready) return state;
-  const gate = updatedGate(state, playerId, ready, now);
+  if (!reviewChanged(state.replayGate, playerId, ready, skip)) return state;
+  const next = updatedGate(state, playerId, ready, now, skip);
   return {
     ...state,
-    replayGate: gate,
-    revealAdvanceAt: advanceTime(state, gate, now),
+    replayGate: next,
+    revealAdvanceAt: advanceTime(state, next, now),
     revision: state.revision + 1,
   };
 }

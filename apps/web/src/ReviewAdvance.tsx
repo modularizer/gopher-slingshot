@@ -24,11 +24,20 @@ function Countdown({ deadline }: { deadline: number }): React.JSX.Element {
 }
 export function ReviewAdvance({
   state,
+  me,
   onNextRound,
-}: Pick<RoomRoundProps, "state" | "onNextRound">): React.JSX.Element {
+}: Pick<RoomRoundProps, "state" | "me" | "onNextRound">): React.JSX.Element | null {
   const deadline = state.revealAdvanceAt;
   const next = state.round + 1 === state.rounds ? "Finish game" : "Next round";
   const counter = deadline ? <Countdown key={deadline} deadline={deadline} /> : null;
+  const voted = me && state.replayGate?.skip?.includes(me.id);
+  if (me?.spectator) return counter;
+  if (voted)
+    return (
+      <span className="review-guest-clock" role="status">
+        {deadline ? "Ready" : "Waiting for players"} {counter}
+      </span>
+    );
   return (
     <button type="button" className="review-next" onClick={onNextRound} aria-label={next}>
       {next} {counter}

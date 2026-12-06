@@ -117,8 +117,8 @@ try {
     }
     return response.result.value;
   }
-  async function waitFor(expression) {
-    for (let i = 0; i < 300; i++) {
+  async function waitFor(expression, attempts = 300) {
+    for (let i = 0; i < attempts; i++) {
       if (await evaluate(expression)) return;
       await delay(100);
     }
@@ -302,7 +302,7 @@ try {
     'document.querySelector(".guide-lesson h2")?.textContent === "Meet Jerry, your flying gopher"',
   );
   // An old /solo link opens a fresh room of one, which waits in its lobby for "Start game".
-  await command("Page.navigate", { url: base + "/solo" });
+  await command("Page.navigate", { url: base + "/solo?podium=15" });
   await waitFor('Boolean(document.querySelector(".guide-dialog[open]"))');
   await click("I’ve got it");
   await waitFor('!document.querySelector(".guide-dialog[open]")');
@@ -338,8 +338,9 @@ try {
     if (await evaluate(hasButton("Skip to standings"))) await click("Skip to standings");
     await waitFor(reviewPhase("scores"));
     await checkControls();
-    // Each advance button counts down and then moves the room on by itself.
+    // Clicking Next round in a solo room must not just wait out the fifteen-second clock.
     await click(round === 5 ? "Finish game" : "Next round");
+    if (round === 1) await waitFor('document.querySelector("[data-game-phase=aim]") !== null', 30);
   }
   await waitFor('document.body?.innerText.includes("Final standings")');
   const saved = await evaluate(
