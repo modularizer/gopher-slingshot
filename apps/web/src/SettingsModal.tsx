@@ -52,6 +52,14 @@ export function SettingsModal({ children }: { children: ReactNode }): React.JSX.
           <div>
             <h3 id={title}>Settings</h3>
             <BuildVersion />
+            <a
+              href={import.meta.env.BASE_URL + "street-view-lab/update.html"}
+              className="link-button secondary settings-update"
+              target="_blank"
+              rel="noopener"
+            >
+              Check for updates
+            </a>
           </div>
           <button
             type="button"

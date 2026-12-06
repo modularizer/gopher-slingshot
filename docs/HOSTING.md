@@ -25,3 +25,7 @@ By default multiplayer uses a free public MQTT broker and Google STUN servers. T
 GitHub Pages is static hosting only. The initial solo prototype does not require an application server. Future WebRTC multiplayer can use public MQTT signaling, but those services are not offline and are not provided by Pages. If adding client-side routes, implement hash routing or a Pages-compatible fallback before linking to nested paths. Device motion permissions and PWA/offline caching need separate testing and implementation; static hosting by itself does not guarantee offline functionality.
 
 Deployment status has not been verified by a live workflow run.
+
+## Recovering an installed app that missed an update
+
+Open [the update page](https://modularizer.github.io/gopher-slingshot/street-view-lab/update.html) in the browser that installed the game. Select **Check for updates**, then close and reopen the installed app. This does not clear player settings. The page is network-only so it can check for updates even if the installed game is serving an older offline build.

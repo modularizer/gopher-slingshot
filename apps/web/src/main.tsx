@@ -25,6 +25,7 @@ import { RoomEntrance } from "./RoomEntrance";
 import { HomeButton } from "./HomeButton";
 import { DesktopCorners } from "./DesktopCorners";
 import "./styles.css";
+import { registerGameWorker } from "./gameWorker";
 import { LaunchSceneProvider } from "./gopher/LaunchScenePicker";
 import { CostumeProvider } from "./gopher/CostumePicker";
 import { urlCostume } from "./gopher/costumeUrl";
@@ -182,10 +183,7 @@ function AppScreen({ route, guess, launch, watchOnly }: Screen): React.JSX.Eleme
     );
   return <PublicRooms base={base} />;
 }
-/**
- * A new build replaces the cached files this page was loaded from, so an already-open page
- * must reload onto the new build instead of requesting assets that no longer exist.
- */
+/** The room chooser and lobby share one document so warmed assets stay in memory. */
 function App(): React.JSX.Element {
   const [screen, setScreen] = useState(initialScreen);
   const current = screen.route.screen;
@@ -215,47 +213,7 @@ function App(): React.JSX.Element {
   );
 }
 
-function keepBuildFresh(registration: ServiceWorkerRegistration): void {
-  const checkForUpdate = (): void => {
-    void registration.update().catch((error: unknown) => {
-      console.warn("Update check failed", error);
-    });
-  };
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") checkForUpdate();
-  });
-  window.addEventListener("online", checkForUpdate);
-}
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  const hadController = navigator.serviceWorker.controller !== null;
-  let reloading = false;
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    // The first install also claims the page; only a replacement of a running build reloads.
-    if (!hadController || reloading) return;
-    reloading = true;
-    location.reload();
-  });
-  const registerOfflineCache = (): void => {
-    void navigator.serviceWorker
-      .register(base + "sw.js", { updateViaCache: "none" })
-      .then(keepBuildFresh)
-      .catch((error: unknown) => {
-        console.warn("Offline cache unavailable", error);
-      });
-  };
-  if (hadController) registerOfflineCache();
-  else {
-    window.addEventListener(
-      "load",
-      () => {
-        // The first install queues the complete offline cache. Let the interactive lobby and
-        // its selected poster ask for their own files before that background download begins.
-        window.setTimeout(registerOfflineCache, 2_000);
-      },
-      { once: true },
-    );
-  }
-}
+if (import.meta.env.PROD) registerGameWorker(base);
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");
 createRoot(root).render(

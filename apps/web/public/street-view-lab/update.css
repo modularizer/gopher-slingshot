@@ -1,0 +1,46 @@
+/* A small, network-only recovery screen, usable even when the installed game is out of date. */
+:root {
+  color-scheme: dark;
+  font:
+    1rem/1.45 system-ui,
+    sans-serif;
+  background: #142624;
+  color: #f5f1dc;
+}
+
+body {
+  min-height: 86dvh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+main {
+  width: min(100%, 26rem);
+}
+
+button,
+a {
+  display: inline-block;
+  box-sizing: border-box;
+  min-height: 44px;
+  margin: 0.25rem 0.4rem 0 0;
+  border: 1px solid #ead4a2;
+  border-radius: 0.65rem;
+  padding: 0.62rem 0.9rem;
+  background: #ead4a2;
+  color: #172824;
+  font: inherit;
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+}
+
+a {
+  background: #223b36;
+  color: #f5f1dc;
+}
+
+button:disabled {
+  opacity: 0.55;
+}

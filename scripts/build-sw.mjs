@@ -95,23 +95,59 @@ for (const name of assets.sort()) {
   hash.update(await readFile(join(output, name)));
 }
 const version = "gopher-" + hash.digest("hex").slice(0, 16);
+// Losing a poster or map tile must not hold the installed app on an older build.
+const essential = (name) => name === "./index.html" || /^\.\/assets\/.*\.(js|css)$/.test(name);
+const coreFiles = files.filter(essential);
+const optionalFiles = files.filter((name) => !essential(name));
+const indexHTML = await readFile(join(output, "index.html"), "utf8");
+const appEntry = indexHTML.match(/<script type="module" crossorigin src="([^"]+)"/)?.[1];
+if (!appEntry) throw new Error("Vite app entry is missing from index.html");
 const worker = `/* Generated from the actual production build; do not edit directly. */
 const CACHE = ${JSON.stringify(version)};
-const ASSETS = ${JSON.stringify(files)};
+const CORE = ${JSON.stringify(coreFiles)};
+const OPTIONAL = ${JSON.stringify(optionalFiles)};
+const APP_ENTRY = ${JSON.stringify(appEntry)};
+const requestFor = (file, options = {}) =>
+  new Request(new URL(file, self.registration.scope), options);
+async function cacheCore(cache, file) {
+  const request = requestFor(file, { cache: file === "./index.html" ? "reload" : "default" });
+  const response = await fetch(request);
+  if (!response.ok) throw new Error("Could not install " + file + ": " + response.status);
+  // A CDN can briefly serve the old HTML beside the new worker. Never cache that mixed build.
+  if (file === "./index.html" && !(await response.clone().text()).includes(APP_ENTRY)) {
+    throw new Error("The new game HTML has not reached this device yet.");
+  }
+  await cache.put(request, response);
+}
+async function installCore(cache) {
+  for (let offset = 0; offset < CORE.length; offset += 4) {
+    const batch = CORE.slice(offset, offset + 4);
+    const results = await Promise.allSettled(batch.map((file) => cacheCore(cache, file)));
+    const retry = batch.filter((_, idx) => results[idx].status === "rejected");
+    if (!retry.length) continue;
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await Promise.all(retry.map((file) => cacheCore(cache, file)));
+  }
+}
+async function warmOffline(cache) {
+  const deadline = new AbortController();
+  const timeout = setTimeout(() => deadline.abort(), 12_000);
+  try {
+    for (let offset = 0; offset < OPTIONAL.length && !deadline.signal.aborted; offset += 4) {
+      const batch = OPTIONAL.slice(offset, offset + 4);
+      await Promise.allSettled(batch.map((file) =>
+        cache.add(requestFor(file, { priority: "low", signal: deadline.signal }))
+      ));
+    }
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    // Keep the mobile install and local HTTP server from receiving the whole wardrobe at once.
-    for (let offset = 0; offset < ASSETS.length; offset += 3) {
-      const files = ASSETS.slice(offset, offset + 3);
-      try {
-        await cache.addAll(files.map((file) =>
-          new Request(new URL(file, self.registration.scope), { priority: "low" })
-        ));
-      } catch (error) {
-        throw new Error("Offline setup could not cache: " + files.join(", "), { cause: error });
-      }
-    }
+    await installCore(cache);
+    await warmOffline(cache);
     await self.skipWaiting();
   })());
 });
