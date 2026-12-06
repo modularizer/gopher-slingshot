@@ -147,25 +147,23 @@ describe("illustrated launcher art and release motion", () => {
     }
   });
 
-  it("sends the empty sling past the fork and rebounds across it repeatedly", () => {
-    for (const id of launcherIds) {
-      const art = createLauncher(id);
-      const pouch = required(art.root.getObjectByName("Low butt sling"));
-      const detach = launchCue(id).detachSeconds;
-      let previous = 1;
-      let crossings = 0;
-      let leadingEdge = 0;
-      for (let i = 0; i <= 130; i++) {
-        art.update(1, detach + i * 0.005, 0);
-        const delta = pouch.position.z - art.forkDepth;
-        leadingEdge = Math.min(leadingEdge, delta);
-        if (Math.abs(delta) < 0.003) continue;
-        if (Math.sign(delta) !== previous) crossings += 1;
-        previous = Math.sign(delta);
-      }
-      expect(leadingEdge).toBeLessThan(-0.07);
-      expect(crossings).toBeGreaterThanOrEqual(5);
+  it.each(launcherIds)("sends the empty %s sling past the fork and rebounds repeatedly", (id) => {
+    const art = createLauncher(id);
+    const pouch = required(art.root.getObjectByName("Low butt sling"));
+    const detach = launchCue(id).detachSeconds;
+    let previous = 1;
+    let crossings = 0;
+    let leadingEdge = 0;
+    for (let i = 0; i <= 130; i++) {
+      art.update(1, detach + i * 0.005, 0);
+      const delta = pouch.position.z - art.forkDepth;
+      leadingEdge = Math.min(leadingEdge, delta);
+      if (Math.abs(delta) < 0.003) continue;
+      if (Math.sign(delta) !== previous) crossings += 1;
+      previous = Math.sign(delta);
     }
+    expect(leadingEdge).toBeLessThan(-0.07);
+    expect(crossings).toBeGreaterThanOrEqual(5);
   });
 
   it("changes the sling line substantially more than the fork tilt", () => {
