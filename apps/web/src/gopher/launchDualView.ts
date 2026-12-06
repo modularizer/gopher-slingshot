@@ -15,6 +15,7 @@ import {
   type Texture,
   type WebGLRenderer,
 } from "three";
+import { createAimSightline } from "./aimSightline";
 import { launchViewBasis, launchViewLabel } from "./launchViewGeometry";
 import { orthogonalSideDirection } from "./manualAimCamera";
 import type { LaunchViewing } from "./useLaunchView";
@@ -157,6 +158,7 @@ export function createLaunchDualView(
   const main = new PerspectiveCamera(32, 1, 0.08, 38);
   const inset = new PerspectiveCamera(32, 1, 0.08, 38);
   const frame = createInsetFrame();
+  const clearSightline = createAimSightline();
   const look = new Vector3();
   const side = new Vector3();
   let elevation = 0;
@@ -168,12 +170,15 @@ export function createLaunchDualView(
   function renderPair(
     scene: Scene,
     primary: PerspectiveCamera,
+    focus: Vector3,
     w: number,
     h: number,
     corner: ReturnType<typeof cornerViewport>,
   ): void {
     renderer.setViewport(0, 0, w, h);
-    renderer.render(scene, primary);
+    clearSightline(scene, primary.position, focus, () => {
+      renderer.render(scene, primary);
+    });
     const quality = insetQuality(isCompactCanvas(canvas), reducedQuality());
     const ratio = Math.min(renderer.getPixelRatio(), quality.ratio);
     const target = frame.target(corner.width, corner.height, ratio, quality.samples);
@@ -251,7 +256,7 @@ export function createLaunchDualView(
       last = undefined;
       delete canvas.dataset.launchPrimary;
       canvas.dataset.launchInset = "Side";
-      renderPair(scene, primary, w, h, corner);
+      renderPair(scene, primary, focus, w, h, corner);
     },
     draw(
       scene: Scene,
@@ -292,7 +297,7 @@ export function createLaunchDualView(
         yaw,
       );
 
-      renderPair(scene, main, w, h, corner);
+      renderPair(scene, main, focus, w, h, corner);
       return main;
     },
   };

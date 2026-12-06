@@ -9,6 +9,7 @@ import {
   MeshStandardMaterial,
   type BufferGeometry,
 } from "three";
+import { roofRailsName } from "./aimSightline";
 import { contactShadow, floorGrain } from "./dioramaFloor";
 import type { LaunchSceneId } from "./launchScenes";
 
@@ -67,20 +68,27 @@ function roof(root: Group, surface: MeshStandardMaterial, rail: MeshStandardMate
   piece(root, new BoxGeometry(7.6, 0.21, 5.3), surface, 0, -0.13, -0.42);
   const strips = new BoxGeometry(6.95, 0.007, 0.017);
   for (let i = 0; i < 8; i++) piece(root, strips, rail, 0, 0.001, 1.67 - i * 0.59);
+  const rails = new Group();
+  rails.name = roofRailsName;
+  root.add(rails);
   const cap = new BoxGeometry(0.18, 0.13, 4.8);
   const foot = new BoxGeometry(0.3, 0.32, 4.95);
   for (const side of [-1, 1]) {
+    const edge = new Group();
+    rails.add(edge);
     const x = side * 3.56;
     const first = side < 0;
-    piece(root, cap, rail, x, 0.74, -0.41);
-    piece(root, foot, surface, x, 0.09, -0.41);
+    piece(edge, cap, rail, x, 0.74, -0.41);
+    piece(edge, foot, surface, x, 0.09, -0.41);
     for (let i = 0; i < 7; i++)
-      piece(root, new BoxGeometry(0.065, 0.56, 0.06), rail, x, 0.43, 1.77 - i * 0.72);
-    if (first) piece(root, new BoxGeometry(0.36, 0.36, 0.36), rail, -2.83, 0.18, -2.3);
+      piece(edge, new BoxGeometry(0.065, 0.56, 0.06), rail, x, 0.43, 1.77 - i * 0.72);
+    if (first) piece(edge, new BoxGeometry(0.36, 0.36, 0.36), rail, -2.83, 0.18, -2.3);
   }
-  piece(root, new BoxGeometry(6.95, 0.15, 0.2), rail, 0, 0.46, -2.92);
+  const rear = new Group();
+  rails.add(rear);
+  piece(rear, new BoxGeometry(6.95, 0.15, 0.2), rail, 0, 0.46, -2.92);
   for (let i = 0; i < 10; i++)
-    piece(root, new BoxGeometry(0.055, 0.44, 0.055), rail, -3.32 + 0.74 * i, 0.24, -2.92);
+    piece(rear, new BoxGeometry(0.055, 0.44, 0.055), rail, -3.32 + 0.74 * i, 0.24, -2.92);
 }
 
 function summit(root: Group, stone: MeshStandardMaterial, scrub: MeshStandardMaterial): void {
