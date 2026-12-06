@@ -152,7 +152,7 @@ export function RoomLobby(props: Props): React.JSX.Element {
   );
   const sharing = canShareCostumes(state.players);
   return (
-    <div className="room-lobby-landing" data-has-stage={Boolean(me)}>
+    <div className="room-lobby-landing" data-lobby-placements data-has-stage={Boolean(me)}>
       <aside className="room-lobby-roster" aria-label="Room members">
         <RoomNameEditor name={props.name} current={shownName(me)} onSave={props.onName} />
         <RoomRoster state={state} localId={me?.id} />

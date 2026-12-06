@@ -1,5 +1,12 @@
 /** Pure casual room state; transport and React independent. */
-import { defaultCompassRules, normalizeRules, type CompassRules } from "./compassPolicy";
+import type { CompassRules } from "./compassPolicy";
+import {
+  defaultDifficulty,
+  difficultyOf,
+  difficultyRules,
+  difficultyWithLegacy,
+  type Difficulty,
+} from "./roomDifficulty";
 import { turnDeadline, type TurnLimit } from "./turnTiming";
 import type { RoomResultSettings } from "./resultDelays";
 import type { DailyCourseKey } from "./lobbyCourse";
@@ -64,6 +71,7 @@ export interface RoomState extends RoomResultSettings {
   originId: string;
   allowPlayerOrigins?: boolean;
   compassRules?: CompassRules;
+  difficulty?: Difficulty; // Legacy state falls back to its compass rules.
   turnSeconds?: TurnLimit;
   turnEndsAt?: number | null;
   turnTimedOut?: boolean;
@@ -111,7 +119,7 @@ export function createRoom(code: string, hostId: string, hostName: string): Room
     rounds: defaultRounds,
     blind: true,
     toleranceDegrees: 1,
-    compassRules: defaultCompassRules,
+    compassRules: difficultyRules(defaultDifficulty).compass,
     phase: "lobby",
     round: 0,
     targetIds: [],
@@ -190,7 +198,6 @@ export function leaveLobby(state: RoomState, id: string): RoomState {
   if (players.length === state.players.length) return state;
   return change(state, { players: releaseDuplicates(players) });
 }
-
 export function renameRoomPlayer(state: RoomState, id: string, name: string): RoomState {
   const player = state.players.find((member) => member.id === id);
   const cleaned = name.trim();
@@ -232,7 +239,8 @@ export function configureRoom(
   blind: boolean,
   toleranceDegrees = state.toleranceDegrees,
   allowPlayerOrigins = state.allowPlayerOrigins ?? false,
-  compassRules = state.compassRules ?? defaultCompassRules,
+  compassRules = difficultyRules(difficultyOf(state)).compass,
+  difficulty = difficultyWithLegacy(difficultyOf(state), compassRules),
 ): RoomState {
   if (
     state.phase !== "lobby" ||
@@ -248,7 +256,8 @@ export function configureRoom(
     blind,
     toleranceDegrees,
     allowPlayerOrigins,
-    compassRules: normalizeRules(compassRules),
+    difficulty,
+    compassRules: difficultyRules(difficulty).compass,
   });
 }
 /** The targets and launch origins of a match; undefined when the lobby cannot start one yet. */

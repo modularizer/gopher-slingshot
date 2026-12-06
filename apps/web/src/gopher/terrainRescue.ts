@@ -14,7 +14,12 @@ import { fade } from "./cinematicFlight";
 import { buildDryOpenRescue } from "./dryOpenRescue";
 import { buildForestMountainRescue } from "./forestMountainRescue";
 import type { GopherModel } from "./gopherModel";
-import { createOceanRescue, oceanRescueSeconds } from "./oceanRescue";
+import {
+  createOceanRescue,
+  oceanRescueDelay,
+  oceanRescueSeconds,
+  type OceanCameo,
+} from "./oceanRescue";
 import { buildSnowRescue } from "./snowRescue";
 import type { RescueAct } from "./terrainRescueKit";
 import type { WildTerrain } from "./wildLandingTerrain";
@@ -29,9 +34,12 @@ const chapters = {
   snow: "Ski patrol rescue",
 } satisfies Record<WildTerrain, string>;
 
-export function rescueEpilogue(enabled: boolean, terrain?: WildTerrain) {
+export function rescueEpilogue(enabled: boolean, terrain?: WildTerrain, cameo?: OceanCameo) {
   return enabled && terrain
-    ? { extraSeconds: oceanRescueSeconds, chapter: chapters[terrain] }
+    ? {
+        extraSeconds: oceanRescueSeconds + (terrain === "ocean" ? oceanRescueDelay(cameo) : 0),
+        chapter: chapters[terrain],
+      }
     : undefined;
 }
 
@@ -198,14 +206,20 @@ function stageLandRescue(scene: Scene, touchdown: Vector3, terrain: Land) {
   };
 }
 
+interface TerrainRescue {
+  update(seconds: number, gopher: GopherModel, camera: PerspectiveCamera): void;
+  dispose?: () => void;
+}
+
 /** Keep the ocean film intact; land sets only allocate their meshes as the pickup begins. */
 export function createTerrainRescue(
   scene: Scene,
   touchdown: Vector3,
   enabled: boolean,
   terrain?: WildTerrain,
-) {
+  options?: { cameo?: OceanCameo },
+): TerrainRescue | undefined {
   if (!enabled || !terrain) return;
-  if (terrain === "ocean") return createOceanRescue(scene, touchdown);
+  if (terrain === "ocean") return createOceanRescue(scene, touchdown, options);
   return stageLandRescue(scene, touchdown, terrain);
 }

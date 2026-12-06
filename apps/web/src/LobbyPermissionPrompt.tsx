@@ -1,4 +1,6 @@
 /** Only show a setup action when a player gesture or retry is actually needed. */
+import { useEffect } from "react";
+import { entranceCue } from "./audio/gameAudio";
 import { BuildVersion } from "./BuildVersion";
 import { useGuideIsOpen } from "./onboarding/GuideEntry";
 import { RoomNavigationLink } from "./roomNavigation";
@@ -35,6 +37,10 @@ const setupArt = import.meta.env.BASE_URL + "guide/";
 
 export function MobileSetupScreen({ devices }: { devices: ReturnType<typeof useLobbyDevices> }) {
   const guideOpen = useGuideIsOpen();
+  useEffect(() => {
+    if (guideOpen || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    return entranceCue("trick_roll", 0.42);
+  }, [guideOpen]);
   return (
     <main className="room-entrance">
       <section className="panel room-entrance-card" aria-labelledby="setup-title">

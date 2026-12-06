@@ -13,6 +13,8 @@ import { resultFacts } from "./shotFacts";
 import { LaunchPreview } from "./gopher/LaunchPreview";
 import type { RoomRoundProps } from "./RoomRound";
 import type { TolerantResult } from "@gopher/engine";
+import { podiumPillowAllowed } from "./sponsors/podium/podiumPillowPolicy";
+import { cameoForReplay } from "./sponsors/cameoSchedule";
 import { reconstructRoomShot } from "./roomShotReplay";
 
 interface RoomReviewProps extends RoomRoundProps {
@@ -24,19 +26,23 @@ const RoundResultsGlobe = lazy(() => import("./RoundResultsGlobe"));
 
 function useRoomReplay({ state, me, revealed }: RoomReviewProps) {
   const launch = state.results.find(({ playerId }) => playerId === me?.id)?.launch;
+  const { round, rounds, matchSeed } = state;
   return useMemo(() => {
     if (!launch || !revealed || revealed.raw.status === "no-shot") return;
-    return scoredPresentation(
+    const shot = scoredPresentation(
       {
         launcher: launch.launcherId,
         power: launch.power,
         elevation: launch.elevationDeg,
         mode: revealed.raw.mode,
-        scenery: roundScenery(state.round),
+        scenery: roundScenery(round),
       },
       revealed.adjusted,
     );
-  }, [launch, revealed, state.round]);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return shot;
+    const cameo = cameoForReplay(round, rounds, matchSeed ?? 0, shot.mode, shot.arrivalTerrain);
+    return cameo ? { ...shot, cameo } : shot;
+  }, [launch, revealed, round, rounds, matchSeed]);
 }
 
 /** Render the revealed round and reconstruct the local shot only for that review. */
@@ -58,11 +64,16 @@ function reviewPhase(replayFinished: boolean, hasShots: boolean, globeFinished: 
 function useReviewFlow({ state, onReviewReady }: RoomRoundProps, hasReplay: boolean) {
   const [finishedReplay, setFinishedReplay] = useState(false);
   const [watching, setWatching] = useState(false);
+  const [manualReplay, setManualReplay] = useState(0);
   const [globeFinished, setGlobeFinished] = useState(false);
   const [settled, setSettled] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const reported = useRef(false);
-  const phase = reviewPhase(!hasReplay || finishedReplay, state.results.length > 0, globeFinished);
+  const phase = reviewPhase(
+    !hasReplay || (finishedReplay && !watching),
+    state.results.length > 0,
+    globeFinished,
+  );
   useEffect(() => {
     if (!watching) panel.current?.scrollIntoView({ block: "start" });
   }, [phase, watching]);
@@ -74,10 +85,12 @@ function useReviewFlow({ state, onReviewReady }: RoomRoundProps, hasReplay: bool
   return {
     panel,
     phase,
+    manualReplay,
     replayAgain: () => {
       reported.current = false;
       onReviewReady(false);
       setWatching(true);
+      setManualReplay((n) => n + 1);
     },
     completeReplay: () => {
       setFinishedReplay(true);
@@ -119,6 +132,10 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
   const replay = useRoomReplay(props);
   useArrivalSearch(replay);
   const flow = useReviewFlow(props, Boolean(replay));
+  const film = useMemo(
+    () => (flow.manualReplay > 0 && replay?.cameo ? { ...replay, cameo: undefined } : replay),
+    [flow.manualReplay, replay],
+  );
   const { phase, panel } = flow;
   const showGlobe = phase === "globe";
   const showScores = phase === "scores";
@@ -132,11 +149,12 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
       data-review-phase={phase}
     >
       {state.turnTimedOut && <p role="status">Time’s up. Unfired shots score zero.</p>}
-      {replay ? (
+      {film ? (
         <div hidden={showGlobe || showScores}>
           <LaunchPreview
+            key={flow.manualReplay}
             costumeId={props.me?.costumeId}
-            shot={replay}
+            shot={film}
             origin={roomReplayOrigin(props)}
             roundLabel={roundLabel}
             actions={advance}
@@ -160,15 +178,41 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
         <RoundScores
           {...props}
           header={
-            <div className="replay-actions">
-              {roundLabel}
-              {advance}
-            </div>
+            <ReviewActions
+              label={roundLabel}
+              advance={advance}
+              canReplay={Boolean(film)}
+              onReplay={flow.replayAgain}
+            />
           }
           onSettled={flow.completePodium}
         />
       )}
     </section>
+  );
+}
+
+function ReviewActions({
+  label,
+  advance,
+  canReplay,
+  onReplay,
+}: {
+  label: React.ReactNode;
+  advance: React.ReactNode;
+  canReplay: boolean;
+  onReplay: () => void;
+}): React.JSX.Element {
+  return (
+    <div className="replay-actions">
+      {label}
+      {canReplay && (
+        <button type="button" className="secondary" onClick={onReplay}>
+          Watch replay
+        </button>
+      )}
+      {advance}
+    </div>
   );
 }
 
@@ -189,7 +233,16 @@ function RoundScores({
       {header}
       <div className="round-scores-layout">
         <div className="round-scores-podium">
-          <ResultsPodium {...podium} localId={me?.id} onSettled={onSettled} />
+          <ResultsPodium
+            {...podium}
+            localId={me?.id}
+            onSettled={onSettled}
+            pillowFight={podiumPillowAllowed(
+              [state.code, state.matchSeed ?? 0, state.matchSerial ?? 0].join(":"),
+              state.round,
+              state.rounds,
+            )}
+          />
         </div>
         <div className="round-scores-globe">
           {revealed?.adjusted.landing && <LandingPhoto point={revealed.adjusted.landing} />}

@@ -1,5 +1,6 @@
 /** A tiny animated first paint, then a real playable Jerry on the room chooser. */
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { playCue } from "../audio/gameAudio";
 import { backgroundAssetPolicy } from "../backgroundAssetPolicy";
 import { costumes } from "../gopher/costumes";
 import { homeCostumeIndex, swipeCostume, type CostumeDirection } from "./homeCostumeNavigation";
@@ -134,6 +135,10 @@ export function HomeGopher({ active = true }: { active?: boolean }): React.JSX.E
           event.stopPropagation();
         }}
         onClick={() => {
+          playCue(pokes % 3 === 0 ? "home_greet" : pokes % 3 === 1 ? "trick_jump" : "trick_roll", {
+            profile: actor,
+            gain: 0.45,
+          });
           setPokes((value) => value + 1);
         }}
       >

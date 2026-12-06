@@ -143,12 +143,14 @@ describe("rounds and the GitHub Pages base", () => {
   });
 
   it("redirects a bare room to the full default address under the base", () => {
-    expect(roomAddress(pages, "FRIDAY")).toBe("/gopher-slingshot/me/world/5/hc/FRIDAY");
-    expect(roomAddress(pages, "PUBLIC-2-5")).toBe("/gopher-slingshot/me/world/5/hc/PUBLIC-2-5");
+    expect(roomAddress(pages, "FRIDAY")).toBe("/gopher-slingshot/me/world/5/easy/FRIDAY");
+    expect(roomAddress(pages, "PUBLIC-2-5")).toBe("/gopher-slingshot/me/world/5/easy/PUBLIC-2-5");
     expect(roomAddress("/", "ROOM", { origins: "cities", targets: "usa" })).toBe(
-      "/cities/usa/5/hc/ROOM",
+      "/cities/usa/5/easy/ROOM",
     );
-    expect(roomAddress("/", "ROOM", { origins: "each", targets: "nyc" })).toBe("/each/nyc/hc/ROOM");
+    expect(roomAddress("/", "ROOM", { origins: "each", targets: "nyc" })).toBe(
+      "/each/nyc/easy/ROOM",
+    );
   });
 
   it("reads a lowercase public room and builds paths from the base only", () => {
@@ -163,17 +165,17 @@ describe("rounds and the GitHub Pages base", () => {
   });
 });
 
-describe("the compass segment", () => {
+describe("the difficulty segment", () => {
   it("reads nc, hc and hmc after the rounds, or alone, ahead of the room", () => {
     expect(readRoute(url("/me/usa/3/hmc/room"), "/", newCode)).toMatchObject({
       code: "ROOM",
-      game: { origins: "me", targets: "usa", rounds: 3, compass: "hmc" },
+      game: { origins: "me", targets: "usa", rounds: 3, difficulty: "easy" },
     });
     expect(readRoute(url("/me/usa/nc/room"), "/", newCode)).toMatchObject({
-      game: { compass: "nc" },
+      game: { difficulty: "expert" },
     });
     expect(readRoute(url("/each/nyc/HC/room"), "/", newCode)).toMatchObject({
-      game: { origins: "each", targets: "nyc", compass: "hc" },
+      game: { origins: "each", targets: "nyc", difficulty: "hard" },
     });
   });
 
@@ -183,10 +185,10 @@ describe("the compass segment", () => {
     expect(readRoute(url("/me/usa/hc/5/room"), "/", newCode)).toEqual({ screen: "invalid" });
   });
 
-  it("makes a bare room's default address carry hc", () => {
-    expect(roomAddress("/", "ROOM")).toBe("/me/world/5/hc/ROOM");
+  it("makes a bare room's default address carry Easy", () => {
+    expect(roomAddress("/", "ROOM")).toBe("/me/world/5/easy/ROOM");
     expect(roomAddress("/", "ROOM", { origins: "me", targets: "usa", compass: "nc" })).toBe(
-      "/me/usa/5/nc/ROOM",
+      "/me/usa/5/expert/ROOM",
     );
   });
 
@@ -221,13 +223,13 @@ describe("the compass segment", () => {
     it("builds a course link and room query that read back the same", () => {
       const game = { origins: "me", targets: "mountains", rounds: 5 };
       expect(courseAddress("/", game, 0x2a)).toBe(
-        "/me/mountains?rounds=5&compass=hc&seed=0000002a",
+        "/me/mountains?rounds=5&difficulty=easy&seed=0000002a",
       );
       expect(roomQuery({ seed: 0x2a, solo: true })).toBe("?solo=1&seed=0000002a");
       expect(roomQuery({})).toBe("");
       expect(
         readRoute(url("/me/mountains?rounds=5&compass=hc&seed=0000002a"), "/", code),
-      ).toMatchObject({ fresh: true, game: { ...game, compass: "hc" }, seed: 0x2a });
+      ).toMatchObject({ fresh: true, game: { ...game, difficulty: "hard" }, seed: 0x2a });
       expect(readRoute(url("/me/mountains?rounds=11&seed=1"), "/", code)).toEqual({
         screen: "invalid",
       });

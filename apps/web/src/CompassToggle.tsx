@@ -14,12 +14,6 @@ import {
 } from "./compassPolicy";
 
 const key = "gopher-ground-compass-mode";
-let roomStart: CompassMode = defaultCompassMode;
-
-/** The mode a room starts players on until they choose their own (`mc` addresses start on map). */
-export function setRoomStartingMode(mode: CompassMode): void {
-  roomStart = mode;
-}
 const legacyKey = "gopher-ground-compass";
 
 function storedMode(): CompassMode {
@@ -27,9 +21,9 @@ function storedMode(): CompassMode {
     const saved = localStorage.getItem(key);
     if (isCompassMode(saved)) return saved;
     // The old on/off switch: hidden meant none, anything else the full compass.
-    return localStorage.getItem(legacyKey) === "hidden" ? "none" : roomStart;
+    return localStorage.getItem(legacyKey) === "hidden" ? "none" : defaultCompassMode;
   } catch {
-    return roomStart;
+    return defaultCompassMode;
   }
 }
 

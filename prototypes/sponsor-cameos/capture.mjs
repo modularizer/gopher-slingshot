@@ -6,8 +6,10 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 
 const [clip, output, ...stills] = process.argv.slice(2);
-if (!["apex", "sneakers", "rescue"].includes(clip) || !output)
-  throw Error("Usage: node capture.mjs apex|sneakers|rescue output-directory [still-seconds…]");
+if (!["apex", "fizz", "sneakers", "rain", "rescue", "rind", "mint"].includes(clip) || !output)
+  throw Error(
+    "Usage: node capture.mjs apex|fizz|sneakers|rain|rescue|rind|mint output-directory [still-seconds…]",
+  );
 if (!process.env.PUPPETEER_MODULE || !process.env.CHROME_BIN)
   throw Error("Set PUPPETEER_MODULE and CHROME_BIN; see README.");
 const { default: puppeteer } = await import(pathToFileURL(process.env.PUPPETEER_MODULE).href);

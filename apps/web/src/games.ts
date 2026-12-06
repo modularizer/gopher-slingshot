@@ -3,16 +3,16 @@
  * `/<origins>/<destinations>/<rounds>/<room>`: `/me/stadiums/5/ROOM` shoots from each player's
  * own location at stadiums for five rounds. An origins or destinations segment is either a name
  * or a base64url blob of custom places (see `customPlaces.ts`). A game is derived from the
- * room's ordinary settings, so nothing new crosses the wire.
+ * room's ordinary settings. A difficulty segment can follow the rounds.
  */
+import type { CompassCode, CompassRules } from "./compassPolicy";
 import {
-  compassCodeOf,
-  compassRulesOf,
-  defaultCompassCode,
-  defaultCompassRules,
-  type CompassCode,
-  type CompassRules,
-} from "./compassPolicy";
+  defaultDifficulty,
+  difficultyOf,
+  difficultyRules,
+  parseDifficulty,
+  type Difficulty,
+} from "./roomDifficulty";
 import { customDestinationPrefix, customOriginSetPrefix, decodeCustomPlaces } from "./customPlaces";
 import { featuredOrigins } from "./featuredOrigins";
 import { eachDestination, eachModeId, modes, places } from "./locations";
@@ -40,8 +40,14 @@ export interface Game {
   targets: string;
   /** Rounds, 1 to 10; absent when the game decides (everyone's locations, or the room's own). */
   rounds?: number;
-  /** Which compasses the room allows: `nc`, `hc` or `hmc` (and `mc`, map only). */
+  /** Room-wide aiming aids preset. */
+  difficulty?: Difficulty;
+  /** Old links are supported; new routes and room state use difficulty instead. */
   compass?: CompassCode;
+}
+
+function namedDifficulty(game: Game): Difficulty | undefined {
+  return game.difficulty ?? parseDifficulty(game.compass);
 }
 
 export const defaultGame: Game = { origins: "me", targets: "world" };
@@ -55,7 +61,7 @@ export function withDefaults(game: Game): Game {
   return {
     ...game,
     ...(rounds !== undefined && { rounds }),
-    compass: game.compass ?? defaultCompassCode,
+    difficulty: namedDifficulty(game) ?? defaultDifficulty,
   };
 }
 
@@ -98,23 +104,24 @@ export function parseGame(
   origins: string,
   targets: string,
   rounds?: number,
-  compass?: CompassCode,
+  preset?: Difficulty | CompassCode,
 ): Game | undefined {
   const origin = originSegment(origins);
   const target = targetSegment(targets);
   if (origin === undefined || !knownTargets(origin, target)) return undefined;
   if (rounds !== undefined && !validRounds(rounds)) return undefined;
+  const difficulty = parseDifficulty(preset);
   return {
     origins: origin,
     targets: target,
     ...(rounds !== undefined && origin !== "each" && { rounds }),
-    ...(compass !== undefined && { compass }),
+    ...(difficulty !== undefined && { difficulty }),
   };
 }
 
 /** `me/stadiums/5`: the address segments for a game. */
 export function gamePath(game: Game): string {
-  return [game.origins, game.targets, game.rounds, game.compass]
+  return [game.origins, game.targets, game.rounds, namedDifficulty(game)]
     .filter((part) => part !== undefined)
     .join("/");
 }
@@ -125,6 +132,7 @@ export interface GameSettings {
   allowPlayerOrigins: boolean;
   rounds?: number;
   compassRules?: CompassRules;
+  difficulty?: Difficulty;
 }
 
 interface RoomGameFields {
@@ -132,6 +140,7 @@ interface RoomGameFields {
   originId?: string | undefined;
   allowPlayerOrigins?: boolean | undefined;
   rounds?: number | undefined;
+  difficulty?: Difficulty | undefined;
   compassRules?: CompassRules | undefined;
 }
 
@@ -144,13 +153,13 @@ function originsOf(room: RoomGameFields): string {
 
 /** The game a room is currently playing. */
 export function gameOf(room: RoomGameFields): Game {
-  const compass = compassCodeOf(room.compassRules ?? defaultCompassRules);
+  const difficulty = difficultyOf(room);
   const single = eachDestination(room.modeId);
-  if (single) return { origins: "each", targets: single, compass };
+  if (single) return { origins: "each", targets: single, difficulty };
   const targets = room.modeId.startsWith(customDestinationPrefix)
     ? room.modeId.slice(customDestinationPrefix.length)
     : room.modeId;
-  const game: Game = { origins: originsOf(room), targets, compass };
+  const game: Game = { origins: originsOf(room), targets, difficulty };
   return room.rounds === undefined ? game : { ...game, rounds: room.rounds };
 }
 
@@ -162,6 +171,7 @@ export function settingsFor(game: Game, currentOriginId: string): GameSettings {
   const featured = featuredOrigins();
   const custom = isOriginSet(game.origins) ? undefined : customOriginSetPrefix + game.origins;
   const keep = featured.some(({ id }) => id === currentOriginId);
+  const difficulty = namedDifficulty(game);
   const modeId =
     game.origins === "each"
       ? eachModeId(game.targets)
@@ -173,7 +183,10 @@ export function settingsFor(game: Game, currentOriginId: string): GameSettings {
     allowPlayerOrigins: game.origins === "me",
     originId: custom ?? (keep ? currentOriginId : (featured[0]?.id ?? currentOriginId)),
     ...(game.rounds !== undefined && { rounds: game.rounds }),
-    ...(game.compass !== undefined && { compassRules: compassRulesOf(game.compass) }),
+    ...(difficulty !== undefined && {
+      difficulty,
+      compassRules: difficultyRules(difficulty).compass,
+    }),
   };
 }
 

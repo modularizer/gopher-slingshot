@@ -814,10 +814,17 @@ body:has(.round-aim) {
   display: block;
 }
 
-.ground-compass-toggle {
+.round-aim {
+  --aim-tool-bottom: calc(var(--round-bottom) + 0.31rem);
+}
+.round-aim:has(.launcher-nudge[data-side="bigger"]) {
+  --aim-tool-bottom: calc(var(--round-bottom) + var(--launcher-tile) + 0.6rem);
+}
+.ground-compass-toggle,
+.aim-globe-toggle {
   position: absolute;
   z-index: 3;
-  bottom: calc(var(--round-bottom) + 0.31rem);
+  bottom: var(--aim-tool-bottom);
   right: var(--round-right);
   display: grid;
   place-items: center;
@@ -829,7 +836,12 @@ body:has(.round-aim) {
   color: #fff6d8;
 }
 
-.ground-compass-toggle svg {
+/* Keep the learning tool immediately above the compass and clear of the launcher tile. */
+.aim-globe-toggle {
+  bottom: calc(var(--aim-tool-bottom) + 45px);
+}
+.ground-compass-toggle svg,
+.aim-globe-toggle svg {
   width: 23px;
   height: 23px;
 }
@@ -837,7 +849,7 @@ body:has(.round-aim) {
 .ground-compass-options {
   position: absolute;
   z-index: 4;
-  bottom: calc(var(--round-bottom) + 0.31rem + 44px);
+  bottom: calc(var(--aim-tool-bottom) + 44px);
   right: var(--round-right);
   display: grid;
   gap: 0.25rem;
@@ -857,8 +869,19 @@ body:has(.round-aim) {
   background: #c8e791;
   color: #11241b;
 }
-.round-aim:has(.launcher-nudge[data-side="bigger"]) .ground-compass-options {
-  bottom: calc(var(--round-bottom) + var(--launcher-tile) + 0.6rem + 44px);
+.round-aim:has(.aim-globe-toggle) .ground-compass-options {
+  bottom: calc(var(--aim-tool-bottom) + 89px);
+}
+
+.aim-globe-wait {
+  position: absolute;
+  z-index: 4;
+  right: calc(var(--round-right) + 45px);
+  bottom: calc(var(--aim-tool-bottom) + 50px);
+  padding: 0.3rem 0.65rem;
+  border-radius: 1rem;
+  background: #102a2bef;
+  color: #fff6d8;
 }
 .ground-compass-options .ground-compass-info {
   margin-top: 0.15rem;
@@ -891,11 +914,6 @@ body:has(.round-aim) {
 .slingshot-control[data-loading="true"] .round-aim-actions > button:not(.round-aim-compass-control),
 .phone-play-controls:has(.phone-pull-pad[data-loading="true"]) .phone-fire {
   display: none;
-}
-
-/* The compass sits at the far right, lifted clear of a launcher thumbnail on that side. */
-.round-aim:has(.launcher-nudge[data-side="bigger"]) .ground-compass-toggle {
-  bottom: calc(var(--round-bottom) + var(--launcher-tile) + 0.6rem);
 }
 
 .round-aim:has(.round-aim-compass-control[data-compact-motion="true"]:focus-visible) .pull-hud {

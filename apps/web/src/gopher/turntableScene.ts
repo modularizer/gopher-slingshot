@@ -127,7 +127,7 @@ export function mountTurntable(
     reported = value;
     actions.status(value);
   }
-  const cast = castTurntable(art.slots, repaint, () => frames.visible);
+  const cast = castTurntable(art.slots, repaint, () => frames.visible, canvas);
   let handheld: ReturnType<typeof mountHandheldMotion> | undefined;
   function enableHandheld(): void {
     handheld ??= mountHandheldMotion(canvas, frames.wake, false, turntableShake);

@@ -6,8 +6,6 @@ import { Multiplayer } from "./Multiplayer";
 import { usesDeviceOrigin } from "./lobbyDevicePolicy";
 import { PhoneControllerProvider } from "./PhoneControllerSession";
 import { newCode } from "./peer";
-import { setRoomStartingMode } from "./CompassToggle";
-import { startingMode } from "./compassPolicy";
 import { urlCalibrationStep } from "./calibrationUrl";
 import { formatSeed, seedParam } from "./courseSeed";
 import { readRoute, roomAddress, type AppRoute } from "./roomRouting";
@@ -62,7 +60,6 @@ interface Screen {
 }
 
 function writeRoomAddress(route: Extract<AppRoute, { screen: "room" }>, watchOnly: boolean): void {
-  setRoomStartingMode(startingMode(route.game?.compass));
   const params = new URLSearchParams(watchOnly ? { watch: "1" } : {});
   if (route.solo) params.set("solo", "1");
   if (route.seed !== undefined) params.set(seedParam, formatSeed(route.seed));

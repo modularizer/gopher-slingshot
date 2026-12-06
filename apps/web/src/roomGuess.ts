@@ -3,7 +3,7 @@
  * code that cannot be used, but the settings in front of it are fine, so the builder opens with
  * them filled in instead of making the person choose again.
  */
-import { isCompassCode } from "./compassPolicy";
+import { parseDifficulty } from "./roomDifficulty";
 import { formatSeed, parseSeed, seedParam } from "./courseSeed";
 import {
   destinations,
@@ -38,7 +38,7 @@ interface Found {
   origins?: string;
   targets?: string;
   rounds?: number;
-  compass?: Game["compass"];
+  difficulty?: Game["difficulty"];
   visibility?: RoomVisibility;
   players?: PublicRules;
 }
@@ -58,9 +58,10 @@ const readOrigins: Reader = ({ text, lower, index }, found) => {
   else return false;
   return true;
 };
-const readCompass: Reader = ({ lower }, found) => {
-  if (!isCompassCode(lower)) return false;
-  found.compass = lower;
+const readDifficulty: Reader = ({ lower }, found) => {
+  const difficulty = parseDifficulty(lower);
+  if (!difficulty) return false;
+  found.difficulty = difficulty;
   return true;
 };
 // The last segment is the room, so a code made of digits is not a number of rounds.
@@ -90,7 +91,7 @@ const readPublic: Reader = ({ text }, found) => {
 };
 const readers: readonly Reader[] = [
   readOrigins,
-  readCompass,
+  readDifficulty,
   readRounds,
   readSolo,
   readTargets,
@@ -105,6 +106,8 @@ function readPath(url: URL, base: string): Found {
     const segment = { text, lower: text.toLowerCase(), index, last: index === parts.length - 1 };
     readers.some((read) => read(segment, found));
   });
+  const difficulty = parseDifficulty(url.searchParams.get("difficulty")?.toLowerCase());
+  if (difficulty !== undefined) found.difficulty ??= difficulty;
   if (url.searchParams.get("solo") === "1") found.visibility = "solo";
   return found;
 }
@@ -115,7 +118,7 @@ function gameOf(found: Found): Game {
     origins,
     targets: targetsFor(origins, found.targets ?? "world"),
     ...(found.rounds !== undefined && origins !== "each" && { rounds: found.rounds }),
-    ...(found.compass !== undefined && { compass: found.compass }),
+    ...(found.difficulty !== undefined && { difficulty: found.difficulty }),
   };
 }
 

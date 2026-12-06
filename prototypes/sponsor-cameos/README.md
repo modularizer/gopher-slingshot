@@ -1,43 +1,41 @@
-# Unsolicited commercials
+# Gopher cameos
 
-Three **fictional, unsponsored** product placements for review only. The regular
-game never enters the commercial review route. The props are original Three.js
-models, staged with the game's gopher and real scene components, not effects
-painted onto a still. The branch preserves the timing and rescue behavior of
-normal matches.
+These are fictional, unsponsored props and play fights for the review branch.
+There are no product end cards. Product markings exist only on the modeled
+props. Cameos never change the shot, score, player order or rules.
 
-Start the game dev server, then open
-`/street-view-lab/sponsor-cameos.html`. Each spot is independently seekable for
-review or frame capture and renders only when selected. Add
-`?capture=1&clip=apex` (or `sneakers`, `rescue`) to mount without chrome and expose
-a deterministic `window.commercial.seek(seconds)` API.
+- **Lobby:** The real turntable rotates through Rain Hat, Moon Loam, and playful
+  pillow, food, and snowball scenes only after it has been idle for a while.
+  An input gesture interrupts the gag so the stage stays usable; lobby gags
+  do not play in hidden tabs or with reduced motion.
+- **Rounds:** Round one is clean in a standard five-round match. Exactly two
+  nonadjacent rounds are scheduled using the shared match seed. A local shot
+  gets the cameo that fits: Burrow Bar or Acorn Fizz at the apex, a sandwich
+  or Rind Ride for ocean rescue, or Dirt Mints on a land dig. An unfired shot
+  gets no cameo. Skip remains available, and Watch replay plays the clean
+  version. Cameos are brief extensions of existing scenes, never separate ads.
+- **Podium:** The ordinary takeover stays. At most one round per match can use a
+  pillow-bonk variation, and only when someone is actually displaced. Reduced
+  motion is unchanged.
+
+Start the game dev server and enter a lobby or play a five-round game to see
+the timing. For direct previews open `/street-view-lab/sponsor-cameos.html`.
+Each product scene is independently seekable. Add `?capture=1&clip=apex` (other
+options: `fizz`, `sneakers`, `rain`, `rescue`, `rind`, `mint`) to render
+without controls. `window.commercial.seek(seconds)` sets its time explicitly.
 
 ## Render a review video
 
-Start Vite on port 4178. With FFmpeg, Chromium, and an absolute path to a
-`puppeteer-core` module available:
+Start Vite on port 4178 with `CAMEO_CAPTURE=1` to prevent reloads during capture.
+With FFmpeg, Chromium, and an absolute path to a `puppeteer-core` module:
 
 ```sh
 CHROME_BIN=/path/to/chromium \
 PUPPETEER_MODULE=/path/to/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js \
 node prototypes/sponsor-cameos/capture.mjs apex /tmp/sponsor-review
-```
-
-Passing extra numeric arguments writes stills at those times instead. Repeat
-for `sneakers` and `rescue`. There are no new game dependencies.
-
-The finished review cut uses the rendered scene, separate Foley, and a fictional
-product end slate. Python requires Pillow, NumPy, SciPy and the Lato font:
-
-```sh
 python3 prototypes/sponsor-cameos/cut.py apex --directory /tmp/sponsor-review
 ```
 
-## If a cameo graduates to the game
-
-These are extended commercial cuts, not gameplay cutscenes. The current apex
-hold is much shorter. Start that version with the wrapper already in Jerry's
-paws and let the chocolate drift off as descent begins. Reuse the usual rescue
-beats for the sandwich reveal. Keep cameos opt-in for a playtest, rare in normal
-use, and irrelevant to scoring. Do not delay a multiplayer turn or replace the
-usual replay with a compulsory ad.
+Pass extra numeric arguments to the capture command for stills instead of
+video. The optional Python mixer uses NumPy, SciPy, FFmpeg and the
+game's existing cue bank. It preserves the scene length and adds no slate.

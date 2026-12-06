@@ -22,7 +22,7 @@ import { cinematicContactSeconds, fade } from "../../gopher/cinematicFlight";
 import { loadGopher } from "../../gopher/gopherModel";
 import { landingPhotoSurface } from "../../gopher/landingPhotoSurface";
 import { oceanLandingImpact } from "../../gopher/oceanLandingImpact";
-import { createOceanRescue } from "../../gopher/oceanRescue";
+import { createOceanRescue, type OceanCameo } from "../../gopher/oceanRescue";
 import { wildLandingBackdrop } from "../../gopher/wildLandingBackdrop";
 
 export const rescueSplash = 0.52;
@@ -101,7 +101,7 @@ function destroyGeometry(scene: Scene): void {
   });
 }
 
-export async function mountRescueCameo(canvas: HTMLCanvasElement) {
+export async function mountRescueCameo(canvas: HTMLCanvasElement, cameo: OceanCameo = "sandwich") {
   const backdrop = wildLandingBackdrop("ocean");
   const [gopher, pano] = await Promise.all([
     loadGopher("classic", undefined, true),
@@ -138,7 +138,7 @@ export async function mountRescueCameo(canvas: HTMLCanvasElement) {
   const touchdown = new Vector3(0, 0.19, 0);
   const anchor = { point: new Vector3(0, 0, 0), rotationY: 0 };
   const spray = oceanLandingImpact(scene, touchdown);
-  const rescue = createOceanRescue(scene, touchdown, { sandwich: true });
+  const rescue = createOceanRescue(scene, touchdown, { cameo });
   const target = new Vector3();
 
   return {

@@ -1,4 +1,7 @@
 /** The flight film: continuous pose, camera, weather and impact choreography. */
+import { extendApex, type ApexCameoId } from "../sponsors/apex/apexGagTiming";
+import { mountReplayGag } from "../sponsors/apex/apexReplayGag";
+import type { OceanCameo } from "./oceanRescue";
 import { flightReplayAudio } from "../audio/flightReplayAudio";
 import { createScoredCinematicRoute } from "./scoredCinematicRoute";
 import {
@@ -177,14 +180,22 @@ function disposableScene(scene: Scene): void {
 export function createCinematicReplay(
   gopher: GopherModel,
   handoff: CinematicHandoff,
-  input: GeographicFlight & { arrivalTerrain?: WildTerrain; rescuePreview?: boolean },
+  input: GeographicFlight & {
+    arrivalTerrain?: WildTerrain;
+    rescuePreview?: boolean;
+    apexCameo?: ApexCameoId | undefined;
+    oceanCameo?: OceanCameo | undefined;
+  },
   cameraFov: number,
   launchScene: Scene,
   launcherRoot: Object3D,
 ) {
-  const route = input.track
-    ? createScoredCinematicRoute(handoff.position, input.track)
-    : createCinematicRoute(handoff.position, input);
+  const route = extendApex(
+    input.track
+      ? createScoredCinematicRoute(handoff.position, input.track)
+      : createCinematicRoute(handoff.position, input),
+    input.apexCameo,
+  );
   const scene = new Scene();
   scene.background = launchScene.background;
   scene.backgroundRotation.copy(launchScene.backgroundRotation);
@@ -218,7 +229,9 @@ export function createCinematicReplay(
     route.touchdown,
     Boolean(route.scored || input.rescuePreview),
     input.arrivalTerrain,
+    input.oceanCameo ? { cameo: input.oceanCameo } : undefined,
   );
+  const cameo = input.apexCameo && mountReplayGag(input.apexCameo, gopher, scene, route);
   const impactAt = route.playbackTime(cinematicContactSeconds);
   const audio = flightReplayAudio(route, input.arrivalTerrain, Boolean(rescue), impactAt);
   const approach = cinematicApproach(scene, route, input.arrivalTerrain);
@@ -281,6 +294,7 @@ export function createCinematicReplay(
       syncLaunchBackground();
       shoot(camera, frame, seconds, gopher.root.position, tangent, angle, globe);
       const flash = weather.update(pathTime, gopher.root.position, camera, globe);
+      cameo?.update(seconds, camera);
       audio.update(seconds, frame, height);
       const storm =
         fade(heightBands.storm, 25, height) * (1 - fade(33, heightBands.atmosphere, height));
@@ -295,7 +309,9 @@ export function createCinematicReplay(
       );
     },
     dispose(): void {
+      rescue?.dispose?.();
       audio.dispose();
+      cameo?.dispose();
       scene.remove(gopher.root, borrowed);
       launcherParent?.add(launcherRoot);
       earth?.dispose();

@@ -81,7 +81,7 @@ describe("custom games", () => {
       origins,
       targets,
       rounds: 4,
-      compass: "hc",
+      difficulty: "easy",
     });
   });
 

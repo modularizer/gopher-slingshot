@@ -8,13 +8,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { mapBearingDegrees } from "./bearing";
 import type { AimCalibrator } from "./aimCalibrator";
 import { usePedestalNudge } from "./pedestalNudge";
-import { CompassMenu, useCompassPreference } from "./CompassToggle";
+import { useCompassPreference } from "./CompassToggle";
 import { motionAccess, wrapHeading } from "./controls";
 import { useCameraAttempt } from "./useCameraFeed";
 import { effectiveCompassMode, type CompassMode, type CompassRules } from "./compassPolicy";
 import { aimDirection, approximateAimEndpoint } from "./aimTrajectory";
 import type { CompassReading } from "./gopher/groundCompass";
 import { AimCompass } from "./AimCompass";
+import { RoundStudyTools } from "./RoundStudyTools";
 import { Slingshot } from "./Slingshot";
 import { ShotFireButton } from "./ShotIntentControls";
 import { launchers, type Place } from "./locations";
@@ -33,6 +34,7 @@ export interface RoundAimProps {
   launcherId: string;
   costumeId: string | undefined;
   compassRules: CompassRules;
+  aimGlobe: "reveal" | "explore" | "off";
   heading: number;
   elevation: number;
   power: number;
@@ -230,7 +232,10 @@ function MotionRecovery({ props }: { props: RoundAimProps }): React.JSX.Element 
 
 export function RoundAim(props: RoundAimProps): React.JSX.Element {
   const { preferred, choose } = useCompassPreference();
-  const compassMode = effectiveCompassMode(props.compassRules, preferred);
+  const compassMode = effectiveCompassMode(
+    props.compassRules,
+    preferred === "map" && !props.compassRules.map ? "heading" : preferred,
+  );
   const { nudge, pending, confirm, menu } = useHeadingTrim(props, compassMode);
   const origin = props.origin.point;
   const target = props.target.point;
@@ -305,10 +310,10 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
         onConfirm={confirm}
         onCancel={nudge.clear}
       />
-      <CompassMenu
-        rules={props.compassRules}
-        mode={compassMode}
-        {...menu}
+      <RoundStudyTools
+        props={props}
+        compassMode={compassMode}
+        menu={menu}
         onCalibrating={(open) => {
           if (open) nudge.clear();
           setCalibrating(open);

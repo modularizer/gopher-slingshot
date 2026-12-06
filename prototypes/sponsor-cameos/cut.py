@@ -1,33 +1,35 @@
-"""Final cards and prop Foley for the three WebGL sponsor review cuts."""
+"""Mix Foley into unbroken WebGL cameo captures. No intro title or end card."""
 from pathlib import Path
 import argparse, subprocess, json, math
 import numpy as np
 from scipy.signal import butter,sosfilt
 from scipy.io.wavfile import write
-from PIL import Image,ImageDraw,ImageFont
 
 p=argparse.ArgumentParser()
-p.add_argument("clip", choices=["apex","sneakers","rescue"])
+p.add_argument("clip", choices=["apex","fizz","sneakers","rain","rescue","rind","mint"])
 p.add_argument("--check",action="store_true")
 p.add_argument("--directory",type=Path,default=Path.cwd())
 p.add_argument("--beats", default=None)
 opts=p.parse_args()
 root=opts.directory.resolve()
 bank=Path(__file__).resolve().parents[2] / "apps/web/public/audio/v1"
-details={
- "apex": ("01","BURROW BAR","Now with extra wrapper.","Zero‑G Replay","#ffcd89","#361922","Burrow Bar - Zero-G Snack.mp4"),
- "sneakers": ("02","MOON LOAM","All traction sold separately.","Lobby Turntable","#d5f5a4","#193925","Moon Loam - All Traction Sold Separately.mp4"),
- "rescue": ("03","SUB AQUATIC","Delivery guaranteed. Rescue pending.","Ocean Rescue","#adf0eb","#104144","Sub Aquatic - Air-Dropped Fresh.mp4"),
+titles={
+ "apex":"Burrow Bar",
+ "fizz":"Acorn Fizz",
+ "sneakers":"Moon Loam",
+ "rain":"Dry Dirt",
+ "rescue":"Sub Aquatic",
+ "rind":"Rind Ride",
+ "mint":"Dirt Mints",
 }
-n,title,tag,stage,accent,ink,outfile=details[opts.clip]
+outfile=titles[opts.clip]+" - In-scene gag.mp4"
 beats=json.loads(opts.beats) if opts.beats else {}
 scene=root/(opts.clip+"-scene.mp4")
 def cmd(*a):return subprocess.check_output(a)
 def duration(file):return float(cmd("ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",str(file)).strip())
 end=duration(scene) if scene.exists() else 9.4
 R=48000
-hold=1.72
-total=end+hold
+total=end
 x=np.zeros((round(R*total),2))
 rng=np.random.default_rng(2047)
 def time(d):return np.arange(round(R*d))/R
@@ -90,15 +92,14 @@ if opts.clip=="apex":
  sample(.06,"weightless_bell",.49)
  bed("loop_air",0,.86,.11,.43)
  chime(.97,81,.28,.070,-.12)
- foil(cue("tear",1.8)-.09,.61,.31)
- chime(cue("float",2.6),86,.46,.12,.34)
- chime(cue("float",2.6)+.12,91,.46,.075,.38)
- sample(cue("reach",3.8),"spotlight_out",.46,-.1,.75)
- foil(cue("bite",5.8)-.18,.72,.32)
- crunch(cue("bite",5.8),.26,.22,720)
- foil(cue("bite",5.8)+.31,.42,.16,.01)
- sample(cue("reaction",6.6),"podium_sulk",.25)
- for i,m in enumerate([75,79,83,82]):chime(end+.14*i,m,.41,.16,-.21+.14*i,.6)
+ foil(cue("tear",.99)-.09,.61,.31)
+ chime(cue("float",1.21),86,.46,.12,.34)
+ chime(cue("float",1.21)+.12,91,.46,.075,.38)
+ sample(cue("reach",1.83),"spotlight_out",.46,-.1,.75)
+ foil(cue("bite",2.45)-.18,.72,.32)
+ crunch(cue("bite",2.45),.26,.22,720)
+ foil(cue("bite",2.45)+.31,.42,.16,.01)
+ sample(cue("reaction",2.95),"podium_sulk",.25)
 elif opts.clip=="sneakers":
  bed("music_poppa",0,min(3.18,end),.36,.35)
  sample(cue("pride",2.25),"spotlight_in",.36)
@@ -113,71 +114,58 @@ elif opts.clip=="sneakers":
  sample(cue("trip",5.8)+.29,"podium_thud",.35)
  wob(cue("hang",6.2)+.07,.44)
  sample(cue("hang",6.2)+.72,"spotlight_out",.28,.1,.69)
- for i,m in enumerate([61,73,66,61]):chime(end+.11*i,m,.32,.15,.14-.11*i,.3)
-else:
+elif opts.clip in ["rescue","rind"]:
  bed("loop_water",0,end,.55,.34)
  sample(cue("splash",.52),"sea_hit",.72)
  helicopter(cue("rotor",.94),min(8.37,end-.4))
  sample(cue("reveal",2.85)-.46,"rescue_rope",.37,-.10,.55)
  chime(cue("reveal",2.85),79,.34,.16,-.11)
  chime(cue("reveal",2.85)+.138,83,.36,.10,.14)
- sample(cue("grab",3.57),"grip",.50,-.06)
- foil(cue("bite",4.14)-.19,.45,.16,-.08)
- crunch(cue("bite",4.14),.31,.29)
- sample(cue("reaction",4.58),"spotlight_in",.42,-.10,.72)
- sample(cue("ring",6.96),"sea_hit",.36,-.10,.68)
- sample(cue("ring",6.96)+.18,"rescue_hoist",.53,.08)
+ if opts.clip=="rind":
+  squeeze=cue("squeeze",3.61)
+  sample(squeeze,"podium_bumped",.40,.05)
+  glide(squeeze+.04,.45,.24,True)
+  t=time(1.10)
+  mix(squeeze+.04,noise(1.10,500,4150)*np.sin(np.pi*t/1.10)**.8,.11,.25)
+ else:
+  sample(cue("grab",3.57),"grip",.50,-.06)
+  foil(cue("bite",4.14)-.19,.45,.16,-.08)
+  crunch(cue("bite",4.14),.31,.29)
+  sample(cue("reaction",4.58),"spotlight_in",.42,-.10,.72)
+ ring=cue("ring",6.13 if opts.clip=="rind" else 6.96)
+ sample(ring,"sea_hit",.36,-.10,.68)
+ sample(ring+.18,"rescue_hoist",.53,.08)
  sample(cue("lift",8.35),"rescued",.38,.06)
- for i,m in enumerate([60,67,69,74]):chime(end+.14*i,m,.38,.17,.05-.09*i,.28)
+elif opts.clip=="fizz":
+ sample(.13,"weightless_bell",.43)
+ sample(cue("tab",1.00),"grip",.37)
+ crunch(cue("tab",1.00),.13,.14,1850)
+ t=time(1.75)
+ burst=noise(1.75,900,7300)*np.sin(np.pi*t/1.75)**.7*(.75+.25*np.sin(t*44))
+ mix(cue("foam",1.13),np.tanh(burst),.19,.12)
+ sample(cue("recoil",1.29),"tumble_gasp",.57,-.23)
+ glide(cue("foam",1.13)+.74,.31,.12)
+elif opts.clip=="rain":
+ sample(cue("opens",1.3)-.12,"shuffle_lever",.35)
+ foil(cue("opens",1.3),.38,.25)
+ sample(cue("lifts",2.42),"trick_jump",.55,-.1)
+ sample(cue("inverts",3.33),"tumble_gasp",.49,.17)
+ foil(cue("inverts",3.33),.40,.21)
+ sample(cue("lands",4.25),"podium_thud",.44)
+ sample(cue("lands",4.25)+.30,"wobble_jolt",.36)
+elif opts.clip=="mint":
+ sample(cue("emerge",.53),"soil_pop",.53)
+ chime(2.21,72,.21,.15,.14,.6)
+ chime(3.94,64,.16,.09,.11,.7)
+ foil(cue("snap",2.36),.22,.16)
+ crunch(cue("knock",2.95),.23,.26,1350)
+ sample(cue("knock",2.95),"podium_bumped",.43)
 x=.89*np.tanh(x*1.28)
 x[-3600:]*=np.linspace(1,0,3600)[:,None]
 wave=root/(opts.clip+"-mix.wav")
 write(wave,R,np.int16(32767*x))
 if opts.check:raise SystemExit(0)
 
-W,H=960,600
-font="/usr/share/fonts/truetype/lato/Lato-"
-def ft(s,w="Heavy"):return ImageFont.truetype(font+w+".ttf",s)
-# The open is a small film slate; leave the product and stage completely readable.
-badge=Image.new("RGBA",(W,H))
-d=ImageDraw.Draw(badge)
-d.rounded_rectangle((25,25,266,85),radius=12,fill="#1a121eec",outline=accent,width=1)
-d.ellipse((39,39,61,61),fill=accent)
-d.text((50,50),n,font=ft(11),anchor="mm",fill=ink)
-d.text((70,35),"UNSOLICITED COMMERCIALS",font=ft(12),fill=accent)
-d.text((70,54),stage,font=ft(16,"Regular"),fill="#fff7e7")
-badge.save(root/(opts.clip+"-slate.png"))
-# Pack card is a designed two-color title treatment, not a substitute for the hero shot.
-finish=Image.new("RGBA",(W,H),ink)
-d=ImageDraw.Draw(finish)
-for c in range(12):
- z=124+c*29
- d.arc((480-z,300-z,480+z,300+z),13,165,fill=accent+"19",width=1)
- d.arc((480-z,300-z,480+z,300+z),193,347,fill=accent+"19",width=1)
-d.rounded_rectangle((349,83,611,112),radius=15, fill=accent)
-d.text((480,97),"FICTIONAL PRODUCT   /   "+n,font=ft(13),anchor="mm",fill=ink)
-if opts.clip=="apex":
- for i in range(3):
-  x0=454+i*20; y0=176+((-1)**i)*5
-  d.rounded_rectangle((x0,y0,x0+14,y0+26),radius=4,fill=accent)
-elif opts.clip=="sneakers":
- d.ellipse((452,155,508,211),fill=accent)
- d.ellipse((474,151,521,200),fill=ink)
- for j in range(3):d.line((436,185+7*j,451,185+7*j),fill=accent,width=2)
-else:
- for j in range(3):
-  for k in range(3): d.arc((437+k*29,171+j*10,469+k*29,185+j*10),5,175,fill=accent,width=4)
-d.text((480,277),title,font=ft(100 if opts.clip!="rescue" else 89),anchor="mm",fill=accent,stroke_width=1)
-d.line((341,340,619,340),fill=accent,width=2)
-d.text((480,381),tag,font=ft(27,"SemiboldItalic"),anchor="mm",fill="#fff7e7")
-d.text((480,531),"GOPHER SLINGSHOT    /    REVIEW CUT    /    NOT SPONSORED",font=ft(13),anchor="mm",fill=accent)
-finish.save(root/(opts.clip+"-end.png"))
-filter_complex=(
- "[1:v]format=rgba[title];[0:v][title]overlay=0:0:enable='lt(t,1.28)'[spot];"
- f"[2:v]trim=duration={hold},setpts=PTS-STARTPTS,format=yuv420p[end];"
- "[spot][end]concat=n=2:v=1:a=0[v]"
-)
-subprocess.run(["ffmpeg","-y","-loglevel","error","-i",str(scene),"-i",str(root/(opts.clip+"-slate.png")),
-                "-loop","1","-framerate","24","-i",str(root/(opts.clip+"-end.png")),"-i",str(wave),
-                "-filter_complex",filter_complex,"-map","[v]","-map","3:a","-c:v","libx264","-preset","medium",
-                "-crf","18","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",str(root/outfile)],check=True)
+subprocess.run(["ffmpeg","-y","-loglevel","error","-i",str(scene),"-i",str(wave),
+                "-map","0:v","-map","1:a","-c:v","copy","-c:a","aac","-b:a","128k",
+                "-shortest","-movflags","+faststart",str(root/outfile)],check=True)

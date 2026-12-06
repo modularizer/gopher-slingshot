@@ -37,11 +37,6 @@ export function compassRulesOf(code: CompassCode): CompassRules {
   return { heading: code !== "nc", map: code === "mc" || code === "hmc" };
 }
 
-/** What a player sees until they choose: `mc` starts on the map compass, the rest as before. */
-export function startingMode(code: CompassCode | undefined): CompassMode {
-  return code === "mc" ? "map" : defaultCompassMode;
-}
-
 export function isCompassRules(value: unknown): value is CompassRules {
   return (
     typeof value === "object" &&
@@ -62,7 +57,7 @@ export const compassModes = [
 ] as const;
 
 export type CompassMode = (typeof compassModes)[number]["id"];
-export const defaultCompassMode: CompassMode = "both";
+export const defaultCompassMode: CompassMode = "heading";
 
 export function isCompassMode(value: unknown): value is CompassMode {
   return compassModes.some(({ id }) => id === value);

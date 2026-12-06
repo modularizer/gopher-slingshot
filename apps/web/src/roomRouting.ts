@@ -1,5 +1,5 @@
 /** Canonical room paths, compatible with static project subpaths and old invite links. */
-import { isCompassCode, type CompassCode } from "./compassPolicy";
+import { defaultDifficulty, parseDifficulty, type Difficulty } from "./roomDifficulty";
 import { formatSeed, parseSeed, seedParam } from "./courseSeed";
 import { dailyChallenge, utcDate, validDailyNumber, validDate } from "./dailyChallenge";
 import { defaultGame, gamePath, parseGame, withDefaults, type Game } from "./games";
@@ -47,15 +47,15 @@ export function roomAddress(base: string, code: string, game?: Game): string {
 }
 
 /**
- * A link to one specific course: `base/<origins>/<destinations>?rounds=5&compass=hc&seed=<hex>`
- * opens a fresh room for that game whose first match is the seeded course. Rounds and compass ride
+ * A link to one specific course: `base/<origins>/<destinations>?rounds=5&difficulty=easy&seed=<hex>`
+ * opens a fresh room for that game whose first match is the seeded course. Rounds and difficulty ride
  * in the query because a fresh room's address has no room segment to anchor them in the path.
  */
 export function courseAddress(base: string, game: Game, seed: number): string {
-  const { origins, targets, rounds, compass } = withDefaults(game);
+  const { origins, targets, rounds, difficulty } = withDefaults(game);
   const params = new URLSearchParams();
   if (rounds !== undefined) params.set("rounds", rounds.toString());
-  if (compass !== undefined) params.set("compass", compass);
+  params.set("difficulty", difficulty ?? defaultDifficulty);
   params.set(seedParam, formatSeed(seed));
   return `${base}${origins}/${targets}?${params.toString()}`;
 }
@@ -113,19 +113,19 @@ interface GameParts {
   origins: string;
   targets: string;
   rounds: number | undefined;
-  compass: CompassCode | undefined;
+  difficulty: Difficulty | undefined;
   /** Undefined for a fresh room, which has no room segment. */
   room: string | undefined;
 }
 
-/** What sits between the destinations and the room: optional rounds, then an optional compass. */
+/** What sits between the destinations and the room: optional rounds, then an optional difficulty (or legacy compass code). */
 function optionsOf(middle: readonly string[]) {
   const rounds = roundsSegment(middle[0]);
   const rest = rounds === undefined ? middle : middle.slice(1);
   const word = rest[0]?.toLowerCase();
-  const compass = isCompassCode(word) ? word : undefined;
-  const clean = rest.length === 0 || (rest.length === 1 && compass !== undefined);
-  return clean ? { rounds, compass } : undefined;
+  const difficulty = parseDifficulty(word);
+  const clean = rest.length === 0 || (rest.length === 1 && difficulty !== undefined);
+  return clean ? { rounds, difficulty } : undefined;
 }
 
 function gameParts(segment: string): GameParts | undefined {
@@ -137,14 +137,16 @@ function gameParts(segment: string): GameParts | undefined {
   return { origins: parts[0] ?? "", targets: parts[1] ?? "", ...options, room };
 }
 
-/** A fresh room has no room segment, so it takes rounds and compass from the query instead. */
+/** A fresh room has no room segment, so it takes rounds and difficulty from the query instead. */
 function freshOptions(parts: GameParts, searchParams: URLSearchParams) {
   if (parts.room !== undefined) return parts;
-  const queryCompass = searchParams.get("compass")?.toLowerCase();
+  const queryDifficulty =
+    parseDifficulty(searchParams.get("difficulty")?.toLowerCase()) ??
+    parseDifficulty(searchParams.get("compass")?.toLowerCase());
   return {
     ...parts,
     rounds: parts.rounds ?? roundsSegment(searchParams.get("rounds") ?? undefined),
-    compass: parts.compass ?? (isCompassCode(queryCompass) ? queryCompass : undefined),
+    difficulty: parts.difficulty ?? queryDifficulty,
   };
 }
 
@@ -152,7 +154,7 @@ function gameRoute(segment: string, makeCode: () => string, url: URL): AppRoute 
   const { hash, searchParams } = url;
   const found = gameParts(segment);
   const parts = found && freshOptions(found, searchParams);
-  const game = parts && parseGame(parts.origins, parts.targets, parts.rounds, parts.compass);
+  const game = parts && parseGame(parts.origins, parts.targets, parts.rounds, parts.difficulty);
   if (!parts || !game) return undefined;
   if (parts.room === undefined) return { screen: "room", code: makeCode(), fresh: true, game };
   const controller = controllerRoute(parts.room, hash, game.origins);

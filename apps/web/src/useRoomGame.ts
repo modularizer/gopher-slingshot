@@ -10,6 +10,7 @@ import { gameOf, type Game } from "./games";
 import { parsePublicRoom } from "./publicLobby";
 import { type RoomState } from "./room";
 import { roomWithDraft, type RoomRuleDraft } from "./roomRuleQuery";
+import { difficultyOf } from "./roomDifficulty";
 import { roomPath } from "./roomRouting";
 
 export function useRoomGame(
@@ -40,9 +41,7 @@ export function useRoomGame(
   const personal = state?.allowPlayerOrigins ?? false;
   const originId = state?.originId;
   const rounds = state?.rounds;
-  const compassRules = state?.compassRules;
-  const heading = compassRules?.heading;
-  const map = compassRules?.map;
+  const difficulty = state ? difficultyOf(state) : undefined;
   useEffect(() => {
     if (!code || modeId === undefined || parsePublicRoom(code)) return;
     const path = roomPath(
@@ -53,12 +52,10 @@ export function useRoomGame(
         originId,
         allowPlayerOrigins: personal,
         rounds,
-        compassRules: { heading: heading ?? true, map: map ?? false },
+        difficulty,
       }),
     );
-    // `mc` allows what `hmc` allows, so an address that says `mc` already describes this room.
-    const asMapStart = path.replace("/hmc/", "/mc/");
-    if (location.pathname === path || location.pathname === asMapStart) return;
+    if (location.pathname === path) return;
     history.replaceState(null, "", path + location.search);
-  }, [code, modeId, originId, personal, rounds, heading, map]);
+  }, [code, modeId, originId, personal, rounds, difficulty]);
 }

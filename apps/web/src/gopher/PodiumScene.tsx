@@ -1,5 +1,6 @@
 /** Responsive award stage using the same rigged wardrobe models as the game. */
 import { podiumAudio } from "../audio/podiumAudio";
+import { mountPodiumPillows, pillowTakeover } from "../sponsors/podium/podiumPillowFight";
 import { releaseRenderer } from "./releaseRenderer";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -35,12 +36,12 @@ import {
 import { turntableBlink } from "./turntableReactions";
 import "./podiumScene.css";
 import { fitRenderBuffer, isCompactCanvas } from "./renderBudget";
-
 export type { PodiumEntrant } from "./podiumChoreography";
 interface Props {
   before: readonly PodiumEntrant[];
   after: readonly PodiumEntrant[];
   onSettled?: (() => void) | undefined;
+  pillowFight?: boolean | undefined;
 }
 const metal = [0xc69238, 0x82a5b6, 0xb97556];
 const lit = [0xffe08b, 0xc4edff, 0xffc7a3];
@@ -214,6 +215,7 @@ function mountPodium(
   after: Props["after"],
   report: (ready: boolean) => void,
   settled: () => void,
+  pillowFight: boolean,
 ): () => void {
   const renderer = new WebGLRenderer({
     canvas,
@@ -235,13 +237,23 @@ function mountPodium(
   let disposed = false;
   let elapsed = 0;
   const audio = podiumAudio(actors);
+  const beat = pillowFight ? pillowTakeover(actors) : undefined;
+  const pillow =
+    beat &&
+    mountPodiumPillows(
+      scene,
+      beat,
+      (actor) => cast.find((entry) => entry.actor === actor)?.model.root,
+    );
   let frame = 0;
   let start: number | undefined;
   let loaded = false;
   let visible = false;
   canvas.dataset.podiumBump = String(actors.some(({ bumped }) => bumped));
+  canvas.dataset.podiumPillowFight = String(pillow !== undefined && !motion.matches);
   function paint(): void {
     if (document.hidden || (loaded && !visible)) return;
+    pillow?.restore();
     for (const [index, { actor, model }] of cast.entries()) {
       const pose = podiumFrame(actor, elapsed, motion.matches);
       model.root.visible = pose.visible;
@@ -252,6 +264,7 @@ function mountPodium(
       model.pose(pose.clip, pose.pose, undefined, blink);
       if (pose.sulk > 0) model.expressSulk(pose.sulk);
     }
+    pillow?.paint(elapsed, motion.matches);
     renderer.render(scene, camera);
   }
   function tick(now: number): void {
@@ -318,11 +331,11 @@ function mountPodium(
     cast.forEach(({ model }) => {
       model.dispose();
     });
+    pillow?.dispose();
     disposeArt();
     releaseRenderer(renderer, canvas);
   };
 }
-
 function Portrait({ person }: { person: PodiumEntrant }): React.JSX.Element {
   const index = Math.max(
     0,
@@ -338,8 +351,12 @@ function Portrait({ person }: { person: PodiumEntrant }): React.JSX.Element {
     />
   );
 }
-
-export default function PodiumScene({ before, after, onSettled }: Props): React.JSX.Element | null {
+export default function PodiumScene({
+  before,
+  after,
+  onSettled,
+  pillowFight = false,
+}: Props): React.JSX.Element | null {
   const ref = useRef<HTMLCanvasElement>(null);
   const complete = useRef(onSettled);
   complete.current = onSettled;
@@ -348,14 +365,21 @@ export default function PodiumScene({ before, after, onSettled }: Props): React.
     if (!ref.current) return;
     setReady(false);
     try {
-      return mountPodium(ref.current, before, after, setReady, () => {
-        complete.current?.();
-      });
+      return mountPodium(
+        ref.current,
+        before,
+        after,
+        setReady,
+        () => {
+          complete.current?.();
+        },
+        pillowFight,
+      );
     } catch {
       complete.current?.();
       return;
     }
-  }, [before, after]);
+  }, [before, after, pillowFight]);
   if (!after.length) return null;
   return (
     <div className="podium-visual" aria-hidden="true" data-podium={ready ? "ready" : "fallback"}>

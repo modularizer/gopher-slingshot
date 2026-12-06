@@ -1,4 +1,5 @@
 /** Near-camera choreography only. Geographic motion is rendered by the engine replay separately. */
+import type { ReplayCameo } from "../sponsors/cameoSchedule";
 import type { GeoPoint } from "@gopher/engine";
 import type { CinematicOptions } from "./cinematicFlight";
 import type { WildTerrain } from "./wildLandingTerrain";
@@ -17,6 +18,8 @@ export interface LaunchPresentation {
   arrivalTerrain?: WildTerrain;
   /** Animation Studio can stage a rescue without a geographic or scored shot. */
   rescuePreview?: boolean;
+  /** Review-branch prop gag, selected once per scheduled round. Never affects the shot. */
+  cameo?: ReplayCameo | undefined;
 }
 export interface ExitPose {
   lift: number;

@@ -1,5 +1,5 @@
 /** Turns "the settings as the lobby now wants them" into the events that change the room to match. */
-import { defaultCompassRules } from "./compassPolicy";
+import { difficultyOf, difficultyRules } from "./roomDifficulty";
 import { resultDelaysFor } from "./resultDelays";
 import type { RoomState } from "./room";
 import type { RoomEventBody } from "./roomLog";
@@ -16,13 +16,14 @@ const configSettings: readonly Setting[] = [
   (room) => room.blind,
   (room) => room.toleranceDegrees,
   (room) => room.allowPlayerOrigins ?? false,
-  (room) => room.compassRules ?? defaultCompassRules,
   (room) => room.dailyCourse,
+  difficultyOf,
 ];
 const configChanged = (from: RoomState, to: RoomState): boolean =>
   configSettings.some((read) => !sameJson(read(from), read(to)));
 
-function configEvent(to: RoomState): RoomEventBody {
+function configEvent(from: RoomState, to: RoomState): RoomEventBody {
+  const difficulty = difficultyOf(to);
   return {
     kind: "config",
     modeId: to.modeId,
@@ -31,8 +32,9 @@ function configEvent(to: RoomState): RoomEventBody {
     blind: to.blind,
     toleranceDegrees: to.toleranceDegrees,
     allowPlayerOrigins: to.allowPlayerOrigins ?? false,
-    compassRules: to.compassRules ?? defaultCompassRules,
+    compassRules: difficultyRules(difficulty).compass,
     dailyCourse: to.dailyCourse ?? null,
+    ...(difficulty !== difficultyOf(from) && { difficulty }),
   };
 }
 
@@ -41,7 +43,7 @@ const globeOf = (room: RoomState): RoundGlobeMode => room.roundGlobeMode ?? defa
 /** Events for every lobby setting that differs between `from` and `to`; none when nothing changed. */
 export function settingsEvents(from: RoomState, to: RoomState): RoomEventBody[] {
   const events: (RoomEventBody | false)[] = [
-    configChanged(from, to) && configEvent(to),
+    configChanged(from, to) && configEvent(from, to),
     (from.turnSeconds ?? 0) !== (to.turnSeconds ?? 0) && {
       kind: "turn-limit",
       seconds: to.turnSeconds ?? 0,

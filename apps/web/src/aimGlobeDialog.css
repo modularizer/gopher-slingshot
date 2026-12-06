@@ -1,0 +1,193 @@
+/* Aiming globe overlay, scoped to the aiming stage. */
+.aim-globe-dialog {
+  --aim-globe-origin: #79f6c0;
+  --aim-globe-target: #ffbd73;
+  inline-size: min(56rem, calc(100% - 2rem));
+  max-inline-size: none;
+  block-size: min(48rem, calc(100dvh - 2rem));
+  max-block-size: none;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid #36726a;
+  border-radius: 1.2rem;
+  color: #f4ead7;
+  background: #0c2428;
+  box-shadow: 0 20px 70px #000b;
+  overflow: auto;
+}
+
+.aim-globe-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(9rem, 1fr) auto auto;
+}
+
+.aim-globe-dialog::backdrop {
+  background: #030e16d9;
+  backdrop-filter: blur(5px);
+}
+
+.aim-globe-header,
+.aim-globe-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1.1rem;
+}
+
+.aim-globe-header h2,
+.aim-globe-header p {
+  margin: 0;
+}
+
+.aim-globe-header h2 {
+  font-size: clamp(1.2rem, 4vw, 1.65rem);
+}
+
+.aim-globe-header p,
+.aim-globe-route-info,
+.aim-globe-unavailable {
+  color: #c6dfd9;
+  font-size: 0.86rem;
+}
+
+.aim-globe-dialog .aim-globe-close {
+  inline-size: 44px;
+  block-size: 44px;
+  flex: none;
+  padding: 0;
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.aim-globe-viewport {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(ellipse, #22484a 0%, #142d32 42%, #081920 83%);
+}
+
+.aim-globe-viewport canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.aim-globe-viewport canvas:active {
+  cursor: grabbing;
+}
+
+.aim-globe-viewport canvas:focus-visible {
+  outline: 2px solid #aed9ce;
+  outline-offset: -4px;
+}
+
+.aim-globe-pin {
+  position: absolute;
+  padding: 0.22rem 0.42rem;
+  border: 1px solid currentColor;
+  transform: translate(-50%, -100%);
+  border-radius: 0.42rem;
+  background: #0a2226ef;
+  pointer-events: none;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.aim-globe-dialog .is-origin {
+  color: var(--aim-globe-origin);
+}
+
+.aim-globe-dialog .is-target {
+  color: var(--aim-globe-target);
+}
+
+.aim-globe-unavailable {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 1.25rem;
+  margin: 0;
+  background: #102b31;
+}
+
+.aim-globe-places {
+  padding: 0.8rem 1.1rem 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+
+.aim-globe-place {
+  min-inline-size: 0;
+}
+
+.aim-globe-place button,
+.aim-globe-place > div {
+  inline-size: 100%;
+  padding: 0.48rem 0.6rem;
+  border-radius: 0.55rem;
+  text-align: start;
+  color: inherit;
+}
+
+.aim-globe-place small,
+.aim-globe-place strong,
+.aim-globe-place span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.aim-globe-place strong {
+  white-space: nowrap;
+  color: #f4ead7;
+  padding-block: 0.2rem;
+}
+
+.aim-globe-route-info {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.aim-globe-dots {
+  display: inline-block;
+  border-block-start: 3px dotted #ddffdb;
+  inline-size: 1.15rem;
+  flex: none;
+}
+
+.aim-globe-footer .aim-globe-reveal {
+  min-block-size: 44px;
+}
+
+@media (max-width: 540px) {
+  .aim-globe-dialog {
+    inline-size: calc(100% - 0.5rem);
+    block-size: calc(100dvh - max(1rem, env(safe-area-inset-top)) - env(safe-area-inset-bottom));
+    border-radius: 0.95rem;
+  }
+
+  .aim-globe-header,
+  .aim-globe-footer,
+  .aim-globe-places {
+    padding-inline: 0.65rem;
+  }
+
+  .aim-globe-footer {
+    flex-wrap: wrap;
+  }
+}
+
+.aim-globe-dialog[data-allow-reveal="false"] .aim-globe-places {
+  padding-block-end: 0.8rem;
+}

@@ -1,5 +1,6 @@
 /** Strict validation of room events and sync messages received from untrusted peers. */
 import { isDailyCourseKey } from "./lobbyCourse";
+import { isDifficulty } from "./roomDifficulty";
 import { isCompassRules } from "./compassPolicy";
 import { validOriginId } from "./launchOrigins";
 import { findMode } from "./locations";
@@ -35,6 +36,13 @@ const isName = (value: unknown): value is string =>
   typeof value === "string" && value.length >= 1 && value.length <= maxName;
 const isIndex = (value: unknown): value is number => isSafeIndex(value) && value >= 0;
 
+function validOptionalConfig(body: RecordValue): boolean {
+  return (
+    (body.dailyCourse == null || isDailyCourseKey(body.dailyCourse)) &&
+    (body.difficulty === undefined || isDifficulty(body.difficulty))
+  );
+}
+
 function validConfig(body: RecordValue): boolean {
   return (
     typeof body.modeId === "string" &&
@@ -45,7 +53,7 @@ function validConfig(body: RecordValue): boolean {
     isNumber(body.toleranceDegrees) &&
     typeof body.allowPlayerOrigins === "boolean" &&
     isCompassRules(body.compassRules) &&
-    (body.dailyCourse == null || isDailyCourseKey(body.dailyCourse))
+    validOptionalConfig(body)
   );
 }
 

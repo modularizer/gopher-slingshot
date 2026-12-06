@@ -15,6 +15,7 @@ interface PodiumProps {
   onSelect?: ((id: string) => void) | undefined;
   selectedId?: string | undefined;
   onSettled?: (() => void) | undefined;
+  pillowFight?: boolean | undefined;
 }
 
 function usePodiumChange({ before, after }: PodiumProps) {
@@ -87,6 +88,7 @@ export function ResultsPodium(props: PodiumProps): React.JSX.Element | null {
           before={motion.before}
           after={motion.after}
           onSettled={onSettled}
+          pillowFight={props.pillowFight}
         />
       </Suspense>
       {!props.hideRows && (
