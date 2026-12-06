@@ -70,13 +70,23 @@ export function useDeviceAim(
   const handler = useRef(onReading);
   handler.current = onReading;
 
+  const optedOut = useRef(storedManualAiming());
+  const permissionAttempt = useRef(0);
+  const [manual, setManual] = useState(optedOut.current);
+  const enableNow = useRef<() => Promise<boolean>>(() => Promise.resolve(false));
+  const listening = !manual && (enabled || recover) && motionAccess() === "ready";
+  const rebind = useRef<(() => void) | undefined>(undefined);
+
   useEffect(() => {
-    if (!enabled) return;
-    return listenPhoneMotion((event, value) => {
+    if (!listening) return;
+    let stop: (() => void) | undefined;
+    const read: Parameters<typeof listenPhoneMotion>[0] = (event, value) => {
+      if (document.hidden || optedOut.current) return;
       const now = performance.now();
-      if (last.current && now - last.current.at < 70) return;
+      if (liveReading.current && last.current && now - last.current.at < 70) return;
       if (!liveReading.current) {
         liveReading.current = true;
+        setEnabled(true);
         setTracking(true);
         setStatus("Motion aiming active. Calibrate against a known direction for better heading.");
       }
@@ -89,37 +99,59 @@ export function useDeviceAim(
         heading: correctHeading(offset.current, swing.current, value.heading),
         elevation: Math.max(-90, Math.min(90, value.elevation + elevationOffset.current)),
       });
-    });
-  }, [enabled]);
+    };
+    const bind = (): void => {
+      stop?.();
+      stop = listenPhoneMotion(read);
+    };
+    rebind.current = bind;
+    bind();
+    return () => {
+      rebind.current = undefined;
+      stop?.();
+    };
+  }, [listening]);
 
   useEffect(() => {
-    if (!enabled || !recover) return;
-    return watchPhoneMotion(
+    if (!listening || !recover) return;
+    let active = true;
+    let renewing = false;
+    const reconnect = (): void => {
+      rebind.current?.();
+      // An existing grant can be refreshed silently. A new grant requires a user gesture,
+      // so never do this while handling a tap or treat an unsuccessful refresh as denial.
+      if (renewing || (navigator as Partial<Navigator>).userActivation?.isActive) return;
+      if (typeof Reflect.get(DeviceOrientationEvent, "requestPermission") !== "function") return;
+      renewing = true;
+      const previous = last.current;
+      void requestOrientation()
+        .then((granted) => {
+          if (granted && active && !document.hidden && last.current === previous)
+            rebind.current?.();
+        })
+        .catch(() => {})
+        .finally(() => {
+          renewing = false;
+        });
+    };
+    // A round can become active while focus never changed (lobby or results).
+    rebind.current?.();
+    const stop = watchPhoneMotion(
       () => last.current?.at,
+      reconnect,
       () => {
         liveReading.current = false;
         setTracking(false);
         setStatus(motionInterrupted);
       },
     );
-  }, [enabled, recover]);
-
-  // Motion aiming is the default. Android needs no permission, so it starts at once; iOS only
-  // allows the permission prompt from a tap, so the first tap anywhere starts it.
-  const optedOut = useRef(storedManualAiming());
-  // Mirrors `optedOut` for the screen: manual aiming chosen, so the camera still shows.
-  const [manual, setManual] = useState(optedOut.current);
-  const enableNow = useRef<(alreadyReading?: boolean) => Promise<boolean>>(() =>
-    Promise.resolve(false),
-  );
-  useEffect(() => {
-    if (enabled || !recover || optedOut.current || motionAccess() !== "ready") return;
-    const stop = listenPhoneMotion(() => {
+    return () => {
+      active = false;
       stop();
-      void enableNow.current(true);
-    });
-    return stop;
-  }, [enabled, recover]);
+    };
+  }, [listening, recover]);
+
+  // On Apple browsers a new permission grant must be requested from a tap.
   useEffect(() => {
     if (!autoAsk || motionAccess() !== "ready") return;
     const start = (): void => {
@@ -137,6 +169,7 @@ export function useDeviceAim(
   }, [autoAsk]);
 
   async function enable(alreadyReading = false): Promise<boolean> {
+    const attempt = ++permissionAttempt.current;
     optedOut.current = false;
     setManual(false);
     rememberManualAiming(false);
@@ -148,17 +181,18 @@ export function useDeviceAim(
     // A device with no motion sensors has nothing to enable; manual aiming stays in charge.
     if (access === "none") return false;
     try {
-      if (alreadyReading || (await requestOrientation())) {
-        last.current = undefined;
-        liveReading.current = false;
-        setTracking(false);
+      const allowed = alreadyReading || (await requestOrientation());
+      if (attempt !== permissionAttempt.current) return false;
+      if (allowed) {
+        rebind.current?.();
         setEnabled(true);
-        setStatus("Waiting for a motion reading…");
+        if (!liveReading.current && !recover) setStatus("Waiting for a motion reading…");
         return true;
       } else {
         setStatus("Motion permission denied. Use manual aiming.");
       }
     } catch {
+      if (attempt !== permissionAttempt.current) return false;
       setStatus("Motion could not be enabled. Use manual aiming.");
     }
     liveReading.current = false;
@@ -169,6 +203,7 @@ export function useDeviceAim(
 
   /** Stop using the sensors for now. */
   function disable(): void {
+    permissionAttempt.current++;
     optedOut.current = true;
     setManual(true);
     liveReading.current = false;

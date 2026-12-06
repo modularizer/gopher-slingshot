@@ -30,25 +30,38 @@ export function listenPhoneMotion(
   };
 }
 
-/** Wait after returning to the foreground rather than counting time in another app. */
-export function watchPhoneMotion(last: () => number | undefined, pause: () => void): () => void {
+/** Renew the listener on foreground entry and once per interruption, without prompting. */
+export function watchPhoneMotion(
+  last: () => number | undefined,
+  reconnect: () => void,
+  pause: () => void,
+): () => void {
   let visibleSince = performance.now();
   let reported = -1;
+  let lastResume = -Infinity;
   const resume = (): void => {
-    if (!document.hidden) visibleSince = performance.now();
+    if (document.hidden) return;
+    const now = performance.now();
+    // visibilitychange, pageshow and focus can all describe the same resume.
+    if (now - lastResume < 150) return;
+    lastResume = visibleSince = now;
+    reconnect();
   };
   document.addEventListener("visibilitychange", resume);
   window.addEventListener("pageshow", resume);
+  window.addEventListener("focus", resume);
   const timer = window.setInterval(() => {
     if (document.hidden) return;
     const since = Math.max(visibleSince, last() ?? visibleSince);
     if (reported === since || performance.now() - since < motionSilenceMs) return;
     reported = since;
+    reconnect();
     pause();
   }, 500);
   return () => {
     window.clearInterval(timer);
     document.removeEventListener("visibilitychange", resume);
     window.removeEventListener("pageshow", resume);
+    window.removeEventListener("focus", resume);
   };
 }

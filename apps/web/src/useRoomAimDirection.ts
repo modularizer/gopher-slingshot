@@ -48,7 +48,7 @@ export function useRoomAimDirection(initial: RoomAimResume, state: Round) {
 
   function takeManualControl(): void {
     clear();
-    aim.disable();
+    // A drag during a sensor outage is not an opt-out. Keep listening so phone aim resumes.
     setPaired(false);
   }
 
@@ -60,7 +60,7 @@ export function useRoomAimDirection(initial: RoomAimResume, state: Round) {
     phoneCameraHeading: anchor && aim.tracking ? heading : undefined,
     locked: Boolean(anchor),
     commitPull: (power: number): void => {
-      if (aim.tracking) commit({ heading, elevation }, power);
+      if (aim.enabled && !aim.manual) commit({ heading, elevation }, power);
     },
     turnOff: (): void => {
       clear();
@@ -76,6 +76,7 @@ export function useRoomAimDirection(initial: RoomAimResume, state: Round) {
     },
     receive: (direction: AimDirection): void => {
       takeManualControl();
+      aim.disable();
       setPaired(true);
       setHeading(direction.heading);
       setElevation(direction.elevation);

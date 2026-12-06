@@ -33,12 +33,16 @@ describe("phone motion", () => {
     vi.stubGlobal("window", window);
     let last = 0;
     const pause = vi.fn();
-    const stop = watchPhoneMotion(() => last, pause);
+    const reconnect = vi.fn();
+    const stop = watchPhoneMotion(() => last, reconnect, pause);
     document.hidden = true;
     vi.advanceTimersByTime(motionSilenceMs * 2);
     expect(pause).not.toHaveBeenCalled();
+    expect(reconnect).not.toHaveBeenCalled();
     document.hidden = false;
     document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("pageshow"));
+    expect(reconnect).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(motionSilenceMs - 500);
     expect(pause).not.toHaveBeenCalled();
     last = performance.now();
@@ -46,6 +50,14 @@ describe("phone motion", () => {
     expect(pause).not.toHaveBeenCalled();
     vi.advanceTimersByTime(500);
     expect(pause).toHaveBeenCalledOnce();
+    expect(reconnect).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(motionSilenceMs * 2);
+    expect(reconnect).toHaveBeenCalledTimes(2);
+    // After a valid reading, a second loss gets a fresh recovery attempt.
+    last = performance.now();
+    vi.advanceTimersByTime(motionSilenceMs);
+    expect(reconnect).toHaveBeenCalledTimes(3);
+    expect(pause).toHaveBeenCalledTimes(2);
     stop();
     expect(vi.getTimerCount()).toBe(0);
   });
