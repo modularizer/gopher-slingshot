@@ -15,6 +15,21 @@ export function GuideGreeting(): React.JSX.Element {
       <p className="guide-greeting-caption">
         Welcome to Gopher Slingshot! I’m Jerry. Want me to show you the ropes?
       </p>
+      <details className="guide-device-note">
+        <summary>Phone permissions</summary>
+        <p>Tap Allow when asked, or open Device setup in the lobby.</p>
+        <ul>
+          <li>
+            <strong>Motion:</strong> aim by moving your phone.
+          </li>
+          <li>
+            <strong>Location:</strong> only for courses that start where you are.
+          </li>
+          <li>
+            <strong>Camera:</strong> optional live backdrop.
+          </li>
+        </ul>
+      </details>
     </>
   );
 }

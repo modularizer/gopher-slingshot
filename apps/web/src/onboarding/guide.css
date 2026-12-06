@@ -282,3 +282,22 @@ button.guide-skip {
   background: #0a181a;
   aspect-ratio: 90 / 157;
 }
+
+.guide-device-note {
+  margin: 0 0 0.85rem;
+  color: var(--guide-soft);
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+.guide-device-note summary {
+  cursor: pointer;
+  width: fit-content;
+  padding-block: 0.25rem;
+}
+.guide-device-note p,
+.guide-device-note ul {
+  margin-block: 0.25rem;
+}
+.guide-device-note ul {
+  padding-inline-start: 1.15rem;
+}
