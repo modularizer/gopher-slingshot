@@ -43,6 +43,7 @@ export function castTurntable(
   let disposed = false;
   let spotlight = -1;
   let wobble = 0;
+  let handheldWobble = 0;
   let trickCount = 0;
   let started: number | undefined;
 
@@ -204,7 +205,9 @@ export function castTurntable(
   function paint(actor: Performer, index: number, now: number, reduced: boolean): boolean {
     const { act, model, pivot } = actor;
     const wobbleNow = wobble * Math.sin(now / 126 + index * 0.83);
-    pivot.rotation.set(wobble * 0.26, 0, wobbleNow);
+    // Shake shifts the cast, not the stage; vary each gopher's response slightly.
+    const shake = handheldWobble * (0.76 + 0.24 * Math.sin(index * 2.39));
+    pivot.rotation.set(wobble * 0.26 + shake * 0.3, 0, wobbleNow + shake);
     pivot.position.y = podiumHeight + balanceHeight;
     const blink = reduced ? undefined : turntableBlink(index, (now - (started ?? now)) / 1000);
     const blinkChanged = blink !== undefined || actor.blinking === true;
@@ -227,6 +230,20 @@ export function castTurntable(
     pivot.rotation.y = gesture.yaw;
     pivot.rotation.z += gesture.roll;
     return true;
+  }
+
+  function updateSpinWobble(turning: number, dt: number, reduced: boolean): boolean {
+    const goal = reduced ? 0 : Math.min(0.19, Math.max(-0.19, turning * 0.026));
+    const previous = wobble;
+    wobble += (goal - wobble) * (1 - Math.exp(-8 * dt));
+    if (Math.abs(wobble) < 0.001 && !goal) wobble = 0;
+    return previous !== wobble;
+  }
+
+  function updateHandheldWobble(shake: number, reduced: boolean): boolean {
+    const previous = handheldWobble;
+    handheldWobble = reduced ? 0 : shake;
+    return previous !== handheldWobble;
   }
 
   return {
@@ -263,14 +280,12 @@ export function castTurntable(
       dt: number,
       settled: boolean,
       reduced: boolean,
+      shake: number,
     ): boolean {
       started ??= now;
       updateFocus(front, settled, now, reduced);
-      const goal = reduced ? 0 : Math.min(0.19, Math.max(-0.19, turning * 0.026));
-      const previous = wobble;
-      wobble += (goal - wobble) * (1 - Math.exp(-8 * dt));
-      if (Math.abs(wobble) < 0.001 && !goal) wobble = 0;
-      let dirty = previous !== wobble;
+      let dirty = updateHandheldWobble(shake, reduced);
+      if (updateSpinWobble(turning, dt, reduced)) dirty = true;
       for (const [index, actor] of models) {
         if (actor.pivot.visible && actor.pivot.parent?.visible && paint(actor, index, now, reduced))
           dirty = true;

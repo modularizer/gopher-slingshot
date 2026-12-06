@@ -1,18 +1,12 @@
 /** WebGL scene for the wardrobe, kept independent of simulation and saved selection. */
-import {
-  ACESFilmicToneMapping,
-  Mesh,
-  Texture,
-  Vector3,
-  WebGLRenderer,
-  type Group,
-  type Object3D,
-} from "three";
+import { ACESFilmicToneMapping, Vector3, WebGLRenderer, type Group } from "three";
 import { backgroundAssetPolicy } from "../backgroundAssetPolicy";
+import { mountHandheldMotion } from "../onboarding/handheldMotion";
 import { createRenderPressure, fitRenderBuffer } from "./renderBudget";
 import { visibleFrames } from "./visibleFrames";
 import { costumes } from "./costumes";
 import { buildTurntable } from "./turntableArt";
+import { disposeTurntableArt } from "./disposeTurntableArt";
 import { turntableLayout } from "./turntableLayout";
 import { castTurntable } from "./turntableCast";
 import { buildClaimPlaques } from "./turntableClaims";
@@ -41,20 +35,6 @@ export interface TurntableView {
   zoomBy(factor: number): void;
   resetView(): void;
   dispose(): void;
-}
-function isMesh(node: Object3D): node is Mesh {
-  return node instanceof Mesh;
-}
-function disposeArt(root: Object3D): void {
-  root.traverse((node) => {
-    if (!isMesh(node)) return;
-    node.geometry.dispose();
-    const materials = Array.isArray(node.material) ? node.material : [node.material];
-    for (const material of materials) {
-      if ("map" in material && material.map instanceof Texture) material.map.dispose();
-      material.dispose();
-    }
-  });
 }
 function tapSlot(
   slots: readonly Group[],
@@ -147,6 +127,11 @@ export function mountTurntable(
     actions.status(value);
   }
   const cast = castTurntable(art.slots, repaint, () => frames.visible);
+  let handheld: ReturnType<typeof mountHandheldMotion> | undefined;
+  function enableHandheld(): void {
+    handheld ??= mountHandheldMotion(canvas, frames.wake, false);
+  }
+  if (!parked) enableHandheld();
   function radius(): number {
     return layout.isCompact() ? compactSeatRadius : 3;
   }
@@ -343,11 +328,14 @@ export function mountTurntable(
       seconds,
       settled,
       reduced.matches,
+      handheld?.frame(now).wobble ?? 0,
     );
     return working || posing;
   }
   const lost = (): void => {
     contextLost = true;
+    handheld?.dispose();
+    handheld = undefined;
     report("unavailable");
     if (!settledReport) actions.settled?.(false);
   };
@@ -358,6 +346,7 @@ export function mountTurntable(
     aim,
     reveal(index: number): void {
       parked = false;
+      if (!contextLost) enableHandheld();
       settledReport = false;
       reported = undefined;
       aim(index);
@@ -388,11 +377,12 @@ export function mountTurntable(
       resize.disconnect();
       unwatchLayout();
       reduced.removeEventListener("change", repaint);
+      handheld?.dispose();
       frames.dispose();
       canvas.removeEventListener("webglcontextlost", lost);
       cast.dispose();
       plaques.dispose();
-      disposeArt(art.scene);
+      disposeTurntableArt(art.scene);
       renderer.dispose();
       renderer.forceContextLoss();
     },

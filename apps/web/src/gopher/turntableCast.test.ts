@@ -17,6 +17,40 @@ describe("turntable cast", () => {
     loader.mockReset();
   });
 
+  it("wobbles visible gophers together and settles without disturbing the stage", async () => {
+    const slots = Array.from({ length: 4 }, () => new Group());
+    const work = Array.from({ length: 4 }, () => Promise.resolve(model()));
+    loader.mockImplementation(() => work.shift());
+    const cast = castTurntable(slots, vi.fn(), () => true);
+    cast.startStarters([0, 1, 2]);
+    await Promise.resolve();
+    cast.startStarters([3]);
+    await Promise.resolve();
+    for (const index of [0, 1, 2]) cast.show(index, true);
+    const hidden = slots[2];
+    if (!hidden) throw new Error("Missing hidden seat fixture");
+    hidden.visible = false;
+    const rotations = () => slots.map((slot) => slot.children[0]?.rotation.z);
+    const frame = (shake: number, reduced = false) =>
+      cast.animate(0, 100, 0, 0.032, false, reduced, shake);
+
+    expect(frame(0.15)).toBe(true);
+    const [front, neighbor] = rotations();
+    expect(front).toBeGreaterThan(0.08);
+    expect(neighbor).toBeGreaterThan(front ?? 0);
+    expect(rotations().slice(2)).toEqual([0, 0]);
+    expect(slots.map((slot) => slot.rotation.z)).toEqual([0, 0, 0, 0]);
+
+    frame(-0.04);
+    expect(rotations()[0]).toBeLessThan(0);
+    expect(frame(0)).toBe(true);
+    expect(rotations()).toEqual([0, 0, 0, 0]);
+    expect(frame(0)).toBe(false);
+    expect(frame(0.15, true)).toBe(false);
+    expect(rotations()).toEqual([0, 0, 0, 0]);
+    cast.dispose();
+  });
+
   it("waits for the group and swaps a detailed costume into the same seat", async () => {
     const slots = [new Group(), new Group()];
     const small = [model(), model()];

@@ -10,6 +10,8 @@ import {
   OrthographicCamera,
   Quaternion,
   Scene,
+  Spherical,
+  Vector3,
   WebGLRenderer,
 } from "three";
 import { loadGopher, type GopherModel } from "../gopher/gopherModel";
@@ -18,14 +20,16 @@ import { starterStageAsset } from "../gopher/stageAssets";
 import { visibleFrames } from "../gopher/visibleFrames";
 import { classicWelcomeWave } from "./GuideWelcomeWave";
 import { landingTongue, mountHomePlay } from "./HomeGopherMotion";
+import { mountHandheldMotion } from "./handheldMotion";
 
 const waveDurationMs = 2_000;
 const introHoldMs = 400;
+const focus = new Vector3(0, 0.49, 0);
 
 function stage(camera: OrthographicCamera) {
   const scene = new Scene();
   camera.position.set(0.31, 0.85, 3.7);
-  camera.lookAt(0, 0.49, 0);
+  camera.lookAt(focus);
   const key = new DirectionalLight(0xffe0ab, 3.4);
   key.position.set(-2, 4, 2);
   const rim = new DirectionalLight(0xb8ffd0, 2.3);
@@ -72,7 +76,13 @@ function playWave(model: GopherModel) {
   };
 }
 
-function nextWaveFrame(progress: number, elapsed: number): number | undefined {
+function nextWaveFrame(
+  progress: number,
+  elapsed: number,
+  playing = false,
+  moving = false,
+): number | undefined {
+  if (playing || moving) return 0;
   return progress >= 1 ? undefined : Math.max(0, -elapsed);
 }
 
@@ -90,6 +100,24 @@ function rendererFor(canvas: HTMLCanvasElement): WebGLRenderer | undefined {
   } catch {
     return undefined;
   }
+}
+
+function homeCamera(camera: OrthographicCamera, canvas: HTMLCanvasElement) {
+  const neutral = new Spherical().setFromVector3(camera.position.clone().sub(focus));
+  const orbit = new Spherical();
+  const previous = { yaw: 0, pitch: 0 };
+  return (yaw: number, pitch: number): void => {
+    if (previous.yaw === yaw && previous.pitch === pitch) return;
+    previous.yaw = yaw;
+    previous.pitch = pitch;
+    orbit.copy(neutral);
+    orbit.theta += yaw;
+    orbit.phi -= pitch;
+    camera.position.setFromSpherical(orbit).add(focus);
+    camera.lookAt(focus);
+    const sample = yaw.toFixed(4) + "," + pitch.toFixed(4);
+    if (canvas.dataset.homeTilt !== sample) canvas.dataset.homeTilt = sample;
+  };
 }
 
 /** Mount the stage asynchronously; keep the poster if anything prevents a completed paint. */
@@ -111,6 +139,8 @@ export function mountGuideWelcome(
   let lastPaint = 0;
   const frames = visibleFrames(canvas, draw);
   const play = playHost ? mountHomePlay(playHost, frames.wake) : undefined;
+  const handheld = playHost ? mountHandheldMotion(playHost, frames.wake) : undefined;
+  const angle = homeCamera(camera, canvas);
   let tongue: ReturnType<typeof landingTongue>;
 
   function resize(): void {
@@ -135,10 +165,21 @@ export function mountGuideWelcome(
     const progress = Math.max(0, Math.min(1, elapsed / waveDurationMs));
     wave(progress);
     const playing = play?.pose(model, now, tongue);
+    const moving = applyHandheld(now, model);
     renderer.render(art.scene, camera);
     canvas.dataset.welcomeWave = progress.toFixed(2);
     if (first) readiness(true);
-    return playing ? 0 : nextWaveFrame(progress, elapsed);
+    return nextWaveFrame(progress, elapsed, playing, moving);
+  }
+
+  function applyHandheld(now: number, actor: GopherModel): boolean {
+    const pose = handheld?.frame(now);
+    if (!pose) return false;
+    angle(pose.yaw, pose.pitch);
+    actor.root.rotation.z += pose.wobble;
+    const wobble = pose.wobble.toFixed(4);
+    if (canvas.dataset.homeWobble !== wobble) canvas.dataset.homeWobble = wobble;
+    return pose.moving;
   }
 
   function fail(): void {
@@ -170,6 +211,9 @@ export function mountGuideWelcome(
     disposed = true;
     observer.disconnect();
     frames.dispose();
+    handheld?.dispose();
+    delete canvas.dataset.homeTilt;
+    delete canvas.dataset.homeWobble;
     canvas.removeEventListener("webglcontextlost", fail);
     play?.dispose();
     tongue?.dispose();
