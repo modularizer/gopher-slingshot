@@ -1,9 +1,9 @@
 /** The actual first-turntable frame with editable owner plaques over the raster backdrop. */
-import { useSyncExternalStore, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { costumes } from "./costumes";
 import { gameStageAsset } from "./stageAssets";
 import { compactWardrobeQuery, wrapStop } from "./turntableMotion";
-import { wardrobeFraming } from "./turntableView";
+import { compactPosterAspect, compactPosterFraming, wardrobeFraming } from "./turntableView";
 
 // Exported from the five real seat anchors with the 360 × 230 mobile camera at rest.
 const mobileAnchors = [
@@ -42,6 +42,26 @@ function displayName(value: string, limit: number): string {
   return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : value;
 }
 
+function usePosterAspect(compact: boolean) {
+  const poster = useRef<SVGSVGElement>(null);
+  const [aspect, setAspect] = useState(compactPosterAspect);
+  useLayoutEffect(() => {
+    const element = poster.current;
+    if (!element || !compact) return;
+    function update(): void {
+      if (!element || !element.clientWidth || !element.clientHeight) return;
+      setAspect(element.clientWidth / element.clientHeight);
+    }
+    const resize = new ResizeObserver(update);
+    resize.observe(element);
+    update();
+    return () => {
+      resize.disconnect();
+    };
+  }, [compact]);
+  return { poster, aspect };
+}
+
 export function WardrobePoster({
   index,
   claims,
@@ -52,6 +72,8 @@ export function WardrobePoster({
   onSettled?: (() => void) | undefined;
 }): React.JSX.Element | null {
   const compact = useCompactWardrobe();
+  const { poster, aspect } = usePosterAspect(compact);
+  const framing = compact ? compactPosterFraming(aspect) : wardrobeFraming(false);
   const anchors = compact ? mobileAnchors : desktopAnchors;
   const nameLimit = compact ? 12 : 15;
   const width = compact ? 360 : 820;
@@ -61,8 +83,9 @@ export function WardrobePoster({
   if (!costume) return null;
   return (
     <svg
+      ref={poster}
       className="wardrobe-poster"
-      style={{ "--wardrobe-framing": wardrobeFraming(compact) } as CSSProperties}
+      style={{ "--wardrobe-framing": framing } as CSSProperties}
       viewBox={`0 0 ${width.toString()} ${height.toString()}`}
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"

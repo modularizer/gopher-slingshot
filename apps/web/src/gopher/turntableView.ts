@@ -4,6 +4,22 @@ export function wardrobeFraming(compact: boolean): number {
   return compact ? 1.13 : 1.04;
 }
 
+const defaultHalfTangent = Math.tan((39 * Math.PI) / 360);
+export const compactPosterAspect = 360 / 230;
+
+/** Preserve enough horizontal room for the whole deck on narrow, taller stages. */
+export function wardrobeHalfTangent(compact: boolean, aspect: number): number {
+  return Math.max(defaultHalfTangent, (compact ? 0.52 : 0.61) / aspect);
+}
+
+/** Undo fixed-raster SVG slice where the live mobile camera instead widens its FOV. */
+export function compactPosterFraming(aspect: number): number {
+  const rasterSlice = Math.max(1, aspect / compactPosterAspect);
+  return (
+    (wardrobeFraming(true) * defaultHalfTangent) / (wardrobeHalfTangent(true, aspect) * rasterSlice)
+  );
+}
+
 export interface TurntableViewState {
   zoom: number;
   x: number;

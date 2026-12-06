@@ -2,7 +2,12 @@
 import { Matrix4, type Group } from "three";
 import { turntableRadius, type buildTurntable } from "./turntableArt";
 import { compactSeatOffset, compactWardrobeQuery } from "./turntableMotion";
-import { idleView, wardrobeFraming, type TurntableViewState } from "./turntableView";
+import {
+  idleView,
+  wardrobeFraming,
+  wardrobeHalfTangent,
+  type TurntableViewState,
+} from "./turntableView";
 
 const compactRadius = 2.6;
 const compactStep = 0.425;
@@ -63,9 +68,7 @@ export function turntableLayout(art: ReturnType<typeof buildTurntable>, operator
       camera.position.set(0.48, 2.2, 9.1);
       camera.lookAt(compact ? 0.29 : 0.44, 0.66, compact ? 1.64 : 1.25);
       camera.aspect = Math.max(1, width) / Math.max(1, height);
-      const half = Math.atan(
-        Math.max(Math.tan((39 * Math.PI) / 360), (compact ? 0.52 : 0.61) / camera.aspect),
-      );
+      const half = Math.atan(wardrobeHalfTangent(compact, camera.aspect));
       camera.fov = (half * 360) / Math.PI;
       applyView();
     },
