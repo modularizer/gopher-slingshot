@@ -10,7 +10,7 @@
   color: #fff0bf;
   overflow: hidden;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: pan-y pinch-zoom;
 }
 
 @media (max-width: 660px) {
@@ -109,4 +109,46 @@
   .home-gopher-poke {
     animation: none;
   }
+}
+
+.home-gopher-stage {
+  position: relative;
+  min-width: 0;
+  /* The tall stage must not set the room card's intrinsic width on narrow screens. */
+  contain: inline-size;
+}
+
+.home-costume-poster.guide-welcome-poster {
+  object-fit: contain;
+}
+
+.home-costume-arrow {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(7 20 16 / 58%);
+  color: #fff0bf;
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.home-costume-arrow:hover,
+.home-costume-arrow:focus-visible {
+  background: #37574b;
+}
+
+.home-costume-previous {
+  left: 0.3rem;
+}
+
+.home-costume-next {
+  right: 0.3rem;
 }

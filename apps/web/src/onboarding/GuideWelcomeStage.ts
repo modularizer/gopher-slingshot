@@ -128,6 +128,7 @@ export function mountGuideWelcome(
   readiness: (ready: boolean) => void,
   playHost?: HTMLElement,
   onHomeActor?: (costume: string) => void,
+  onHomeBrowse?: (step: (direction: -1 | 1) => void) => void,
 ): () => void {
   const activeRenderer = rendererFor(canvas);
   if (!activeRenderer) return () => undefined;
@@ -137,7 +138,6 @@ export function mountGuideWelcome(
   let model: GopherModel | undefined;
   let wave: ReturnType<typeof playWave> | undefined;
   let began: number | undefined;
-  let finishedWave = false;
   let disposed = false;
   let unavailable = false;
   let lastPaint = 0;
@@ -158,6 +158,7 @@ export function mountGuideWelcome(
           model?.root.removeFromParent();
           model?.dispose();
           model = actor;
+          wave = undefined;
           tongue = landingTongue(actor);
           onHomeActor?.(costume);
         },
@@ -189,10 +190,8 @@ export function mountGuideWelcome(
   }
 
   function animate(actor: GopherModel, now: number, progress: number) {
-    if (!finishedWave) {
-      wave?.(progress);
-      finishedWave = progress >= 1;
-    }
+    wave?.(progress);
+    if (progress >= 1) wave = undefined;
     const playing = play?.pose(actor, now, tongue) ?? false;
     const moving = applyHandheld(now, actor);
     const entering = parade?.frame(actor, now, playing || progress < 1);
@@ -201,11 +200,15 @@ export function mountGuideWelcome(
 
   function firstPaint(): void {
     readiness(true);
-    parade?.ready();
+    if (!parade) return;
+    parade.ready();
+    onHomeBrowse?.((direction) => {
+      parade.step(direction);
+    });
   }
 
   function draw(now: number): number | undefined {
-    if (!model || !wave || unavailable) return undefined;
+    if (!model || unavailable) return undefined;
     if (lastPaint && now - lastPaint < 31) return 0;
     lastPaint = now;
     const first = began === undefined;

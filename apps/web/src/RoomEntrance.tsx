@@ -124,7 +124,7 @@ export function RoomEntrance({ base }: { base: string }): React.JSX.Element {
             className="link-button room-quick-start"
             href={base + gamePath(defaultGame)}
           >
-            Start a random room
+            Start New Game
           </RoomNavigationLink>
           <RoomBuilder
             base={base}

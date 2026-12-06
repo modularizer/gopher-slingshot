@@ -1,6 +1,8 @@
 /** The entrant makes contact before the outgoing gopher moves, then takes the center spot. */
 import { describe, expect, it } from "vitest";
-import { paradeBeat } from "./HomeGopherParade";
+import { costumes } from "../gopher/costumes";
+import { nextHomeCostume, paradeBeat } from "./HomeGopherParade";
+import { homeCostumeIndex, swipeCostume } from "./homeCostumeNavigation";
 
 describe("home gopher parade", () => {
   it("has a visible approach, shoulder-check and clean handoff", () => {
@@ -23,5 +25,27 @@ describe("home gopher parade", () => {
     expect(a.entrantX).toBeCloseTo(-b.entrantX);
     expect(a.entrantY).toBeLessThan(b.entrantY);
     expect(a.entrantYaw).not.toBeCloseTo(c.entrantYaw);
+  });
+});
+
+describe("home wardrobe navigation", () => {
+  it("visits every costume once and stops instead of running all night", () => {
+    const shown = new Set([0]);
+    let current = 0;
+    for (let index = 1; index < costumes.length; index++) {
+      current = nextHomeCostume(current, shown) ?? 0;
+      expect(current).toBe(index);
+      shown.add(current);
+    }
+    expect(nextHomeCostume(current, shown)).toBeUndefined();
+  });
+
+  it("wraps both ways and recognizes horizontal swipes without taking over scroll", () => {
+    expect(homeCostumeIndex(0, -1)).toBe(costumes.length - 1);
+    expect(homeCostumeIndex(costumes.length - 1, 1)).toBe(0);
+    expect(swipeCostume(-64, 8)).toBe(1);
+    expect(swipeCostume(64, 8)).toBe(-1);
+    expect(swipeCostume(40, 60)).toBeUndefined();
+    expect(swipeCostume(8, 0)).toBeUndefined();
   });
 });
