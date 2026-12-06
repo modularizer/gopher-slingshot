@@ -1,6 +1,6 @@
 /** Replayable local 3D release preview shown above the authoritative shot trajectory. */
 import type { GeoPoint } from "@gopher/engine";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { LaunchPresentation } from "./launchPresentation";
 import { useLaunchScene } from "./LaunchScenePicker";
 import { useCostume } from "./CostumePicker";
@@ -31,12 +31,17 @@ export function LaunchPreview({
   const scenery = shot.scenery ?? preferred;
   const [replay, setReplay] = useState(0);
   const [finished, setFinished] = useState(false);
+  const standardReplay = useMemo(() => (shot.cameo ? { ...shot, cameo: undefined } : shot), [shot]);
   const figure = useRef<HTMLElement>(null);
   useEffect(() => {
     if (replay > 0) figure.current?.scrollIntoView({ block: "nearest" });
   }, [replay]);
   return (
-    <figure className="launch-preview" ref={figure}>
+    <figure
+      className="launch-preview"
+      ref={figure}
+      data-cameo={replay === 0 ? shot.cameo : undefined}
+    >
       {!finished && (
         <div
           className="scene-frame replay-scene-frame"
@@ -59,7 +64,7 @@ export function LaunchPreview({
               costume={costume}
               power={shot.power}
               holding={false}
-              presentation={shot}
+              presentation={replay === 0 ? shot : standardReplay}
               onPlaybackEnd={() => {
                 setFinished(true);
                 onResult();

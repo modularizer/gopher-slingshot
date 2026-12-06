@@ -1,5 +1,7 @@
 /** Follow the growing tunnel, then reuse the terrain pickup after the exit. */
 import { tunnelReplayAudio } from "../audio/tunnelReplayAudio";
+import { createMintCameo } from "../sponsors/dig/mintCameo";
+import { DIG_CAMEO_EXTRA_SECONDS } from "../sponsors/dig/mintTiming";
 import {
   AmbientLight,
   Color,
@@ -27,6 +29,7 @@ import {
   oceanDigSurfaceSeconds,
 } from "./oceanDigEmergence";
 import { createTerrainRescue } from "./terrainRescue";
+import type { OceanCameo } from "./oceanRescue";
 import type { WildTerrain } from "./wildLandingTerrain";
 import { createTunnelEffects } from "./cinematicTunnelEffects";
 import { createTunnelGround } from "./cinematicTunnelGround";
@@ -37,6 +40,7 @@ import {
   tunnelFade,
   tunnelLandSeconds,
   tunnelPopSeconds,
+  type TunnelRoute,
 } from "./cinematicTunnelPath";
 
 export { cinematicTunnelSeconds, tunnelChapter } from "./cinematicTunnelPath";
@@ -217,6 +221,40 @@ function lightScene(scene: Scene): PointLight {
   return lantern;
 }
 
+function landExit(
+  route: TunnelRoute,
+  terrain: WildTerrain | undefined,
+  cameo: "mint" | OceanCameo | undefined,
+) {
+  if (!terrain || terrain === "ocean") return { exit: undefined, mint: undefined };
+  const exit = createDigExitSet(route, terrain);
+  const anchor = new Vector3(route.end.x, route.surface, route.end.z);
+  return { exit, mint: cameo === "mint" ? createMintCameo(anchor, route.exit) : undefined };
+}
+
+function tunnelExitArt(
+  scene: Scene,
+  route: TunnelRoute,
+  gopher: GopherModel,
+  terrain: WildTerrain | undefined,
+  cameo: "mint" | OceanCameo | undefined,
+) {
+  const ocean = terrain === "ocean" ? createOceanDigEmergence(route, gopher) : undefined;
+  const touchdown = ocean?.touchdown ?? new Vector3(route.end.x, route.surface + 0.19, route.end.z);
+  const { exit, mint } = landExit(route, terrain, cameo);
+  const rescue = createTerrainRescue(
+    scene,
+    touchdown,
+    true,
+    terrain,
+    cameo && cameo !== "mint" ? { cameo } : undefined,
+  );
+  if (ocean) scene.add(ocean.root);
+  if (exit) scene.add(exit.root);
+  if (mint) scene.add(mint.root);
+  return { ocean, touchdown, exit, rescue, mint };
+}
+
 /** Prepare the cutaway once; updates are deterministic and can be scrubbed or replayed. */
 export function createCinematicTunnel(
   gopher: GopherModel,
@@ -224,6 +262,7 @@ export function createCinematicTunnel(
   terrain?: WildTerrain,
   cameraFov = 37,
   cameraFar = 38,
+  cameo?: "mint" | OceanCameo,
 ) {
   const scene = new Scene();
   scene.background = new Color(0xb3c2b4);
@@ -232,17 +271,19 @@ export function createCinematicTunnel(
   const lantern = lightScene(scene);
   const route = createTunnelRoute(handoff.position, handoff.velocity);
   const ground = createTunnelGround(route, handoff.position);
-  const ocean = terrain === "ocean" ? createOceanDigEmergence(route, gopher) : undefined;
-  const touchdown = ocean?.touchdown ?? new Vector3(route.end.x, route.surface + 0.19, route.end.z);
+  const { ocean, touchdown, exit, rescue, mint } = tunnelExitArt(
+    scene,
+    route,
+    gopher,
+    terrain,
+    cameo,
+  );
   const contact = digRescueContact(terrain);
   const audio = tunnelReplayAudio(terrain, contact);
-  const exit = terrain && terrain !== "ocean" ? createDigExitSet(route, terrain) : undefined;
-  const rescue = createTerrainRescue(scene, touchdown, true, terrain);
+  const rescueDelay = mint ? DIG_CAMEO_EXTRA_SECONDS : 0;
   const cool = new Color(0x176179);
   const exitOffset = new Vector3();
   const exitFocus = new Vector3();
-  if (ocean) scene.add(ocean.root);
-  if (exit) scene.add(exit.root);
   const effects = createTunnelEffects(route);
   const rider = createRider(handoff, gopher);
   const updateCamera = makeCameraUpdate(handoff);
@@ -298,7 +339,8 @@ export function createCinematicTunnel(
       if (ocean) updateWater(ocean, seconds, camera);
       else if (terrain) {
         frameExit(camera, rider.point, seconds, exitOffset, exitFocus);
-        rescue?.update(seconds - contact, gopher, camera);
+        mint?.update(seconds - contact, gopher, camera);
+        rescue?.update(seconds - contact - rescueDelay, gopher, camera);
       }
       const height = gopher.root.position.y - route.surface;
       shadow.visible = (!ocean || seconds < oceanDigBreachSeconds - 0.15) && height >= 0;
@@ -307,6 +349,8 @@ export function createCinematicTunnel(
     },
     dispose(): void {
       audio.dispose();
+      mint?.dispose();
+      rescue?.dispose?.();
       if (gopher.root.parent === scene) scene.remove(gopher.root);
       if (ocean) {
         ocean.root.removeFromParent();

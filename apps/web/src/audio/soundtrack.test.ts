@@ -17,9 +17,9 @@ describe("lobby soundtrack", () => {
     expect(nextTrack(1, 0.99)).toBe(0);
     expect(nextTrack(0, 0)).toBe(1);
   });
-  it("leaves 45–90 seconds of silence after a song ends", () => {
-    expect(quietGapMs(0)).toBe(45_000);
-    expect(quietGapMs(0.999)).toBeLessThan(90_000);
+  it("leaves 8–16 seconds of silence after a song ends", () => {
+    expect(quietGapMs(0)).toBe(8_000);
+    expect(quietGapMs(0.999)).toBeLessThan(16_000);
   });
 });
 

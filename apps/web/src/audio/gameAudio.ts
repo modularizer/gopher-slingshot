@@ -1,6 +1,14 @@
 /** User-gesture audio unlock, bounded decode cache, and scoped game playback. */
 import type { CueId } from "./cueIds";
-import { lobbyTracks, nextTrack, quietGapMs } from "./soundtrack";
+import {
+  audioOutput,
+  effectsBoost,
+  fadeMusic,
+  musicEnvelope,
+  stopVoice as stop,
+  type MusicVoice,
+} from "./soundtrackMix";
+import { lobbyTracks, nextTrack, quietGapMs, type MusicZone } from "./soundtrack";
 
 type Channel = "music" | "effects" | "subtitles";
 export type AudioPrefs = Record<Channel, boolean>;
@@ -24,13 +32,12 @@ const soundscape = new Set<() => void>();
 const captionListeners = new Set<(text: string) => void>();
 let captionTimer = 0;
 let musicTimer = 0;
-let musicSource: AudioBufferSourceNode | undefined;
-let musicPlaying = false;
+let musicVoice: MusicVoice | undefined;
 let musicStarting = false;
 let musicTicket = 0;
-let lobbyCount = 0;
+const musicLeases = new Map<symbol, MusicZone>();
+let zone: MusicZone | undefined;
 let lastTrack: number | undefined;
-let didKickoff = false;
 
 function active(): AudioContext | undefined {
   return typeof document !== "undefined" && !document.hidden && context?.state === "running"
@@ -74,14 +81,6 @@ function gainAt(ctx: AudioContext, gain: GainNode, value: number): void {
   gain.gain.setTargetAtTime(value, ctx.currentTime, 0.035);
 }
 
-function stop(source: AudioBufferSourceNode): void {
-  try {
-    source.stop();
-  } catch {
-    // Already ended or interrupted.
-  }
-}
-
 function voiceRate(profile?: number): number {
   return profile === undefined ? 1 : 0.89 + ((profile * 7) % 20) * 0.012;
 }
@@ -121,8 +120,8 @@ async function beginCue(
       src.buffer = buffer;
       src.playbackRate.value = voiceRate(options.profile);
       const gain = ctx.createGain();
-      gain.gain.value = options.gain ?? 0.48;
-      src.connect(gain).connect(ctx.destination);
+      gain.gain.value = Math.min(1, (options.gain ?? 0.48) * effectsBoost);
+      src.connect(gain).connect(audioOutput(ctx));
       playing.add(src);
       src.onended = () => playing.delete(src);
       src.start();
@@ -147,11 +146,10 @@ export function subscribeCaption(listener: (text: string) => void): () => void {
 }
 
 function maybeMusic(delay = 0): void {
-  if (!active() || !prefs.music || !lobbyCount || musicPlaying || musicStarting || musicTimer)
-    return;
+  if (!active() || !prefs.music || !zone || musicVoice || musicStarting || musicTimer) return;
   musicTimer = window.setTimeout(() => {
     musicTimer = 0;
-    if (active() && prefs.music && lobbyCount) startMusic();
+    if (active() && prefs.music && zone) startMusic();
   }, delay);
 }
 
@@ -163,29 +161,33 @@ function startMusic(): void {
   const track = lobbyTracks[i];
   if (!track) return;
   musicStarting = true;
+  let failed = false;
   void load(ctx, track)
     .then((buffer) => {
-      if (ticket !== musicTicket || !active() || !prefs.music || !lobbyCount) return;
-      lastTrack = i;
-      didKickoff = musicPlaying = true;
-      const src = ctx.createBufferSource();
-      musicSource = src;
+      if (ticket !== musicTicket || !active() || !prefs.music || !zone) return;
+      const source = ctx.createBufferSource();
       const gain = ctx.createGain();
-      gain.gain.value = 0;
-      gainAt(ctx, gain, 0.26);
-      src.buffer = buffer;
-      src.connect(gain).connect(ctx.destination);
-      src.onended = () => {
-        if (musicSource !== src) return;
-        musicSource = undefined;
-        musicPlaying = false;
+      musicVoice = { source, gain };
+      source.buffer = buffer;
+      musicEnvelope(ctx, gain, buffer.duration, track);
+      source.connect(gain).connect(audioOutput(ctx));
+      source.onended = () => {
+        source.disconnect();
+        gain.disconnect();
+        if (musicVoice?.source !== source) return;
+        musicVoice = undefined;
         maybeMusic(quietGapMs(Math.random()));
       };
-      src.start();
+      source.start();
+      lastTrack = i;
     })
-    .catch(() => undefined)
+    .catch(() => {
+      failed = true;
+    })
     .finally(() => {
-      if (ticket === musicTicket) musicStarting = false;
+      if (ticket !== musicTicket) return;
+      musicStarting = false;
+      if (failed) maybeMusic(quietGapMs(Math.random()));
     });
 }
 
@@ -193,17 +195,28 @@ function stopMusic(): void {
   window.clearTimeout(musicTimer);
   musicTimer = 0;
   ++musicTicket;
-  const src = musicSource;
-  musicSource = undefined;
-  musicPlaying = musicStarting = false;
-  if (src) stop(src);
+  const voice = musicVoice;
+  musicVoice = undefined;
+  musicStarting = false;
+  if (voice) fadeMusic(active(), voice);
 }
 
-export function lobbyMusic(): () => void {
-  ++lobbyCount;
-  maybeMusic(didKickoff ? quietGapMs(Math.random()) : 0);
+function syncMusicZone(): void {
+  const next = [...musicLeases.values()].at(-1);
+  if (next === zone) return;
+  stopMusic();
+  zone = next;
+  // A new screen starts promptly. Only songs within the same screen take a gap.
+  maybeMusic();
+}
+
+export function lobbyMusic(next: MusicZone): () => void {
+  const lease = Symbol(next);
+  musicLeases.set(lease, next);
+  syncMusicZone();
   return () => {
-    if (--lobbyCount === 0) stopMusic();
+    musicLeases.delete(lease);
+    syncMusicZone();
   };
 }
 
@@ -230,7 +243,7 @@ export function entranceCue(id: CueId, gain: number): () => void {
 
 function notifyAudioReady(): void {
   if (!active()) return;
-  maybeMusic(didKickoff ? quietGapMs(Math.random()) : 0);
+  maybeMusic();
   for (const ready of audioReady) ready();
 }
 
@@ -324,7 +337,7 @@ export function sceneBed(id: CueId) {
     globalThis.clearTimeout(timer);
     timer = window.setTimeout(clear, 300);
     if (loop) {
-      gainAt(ctx, loop.gain, volume);
+      gainAt(ctx, loop.gain, volume * effectsBoost);
       loop.filter.frequency.setTargetAtTime(cutoff, ctx.currentTime, 0.08);
     } else if (!pending) {
       pending = true;
@@ -337,10 +350,10 @@ export function sceneBed(id: CueId) {
           filter.type = "lowpass";
           filter.frequency.value = cutoff;
           gain.gain.value = 0;
-          gainAt(ctx, gain, volume);
+          gainAt(ctx, gain, volume * effectsBoost);
           source.buffer = buffer;
           source.loop = true;
-          source.connect(filter).connect(gain).connect(ctx.destination);
+          source.connect(filter).connect(gain).connect(audioOutput(ctx));
           loop = { source, filter, gain };
           source.start();
         })

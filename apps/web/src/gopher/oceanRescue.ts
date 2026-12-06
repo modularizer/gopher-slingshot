@@ -19,9 +19,17 @@ import {
   type Scene,
 } from "three";
 import { fade } from "./cinematicFlight";
+import { ringStart, sandwichDelay, stageSandwich } from "../sponsors/rescue/stageSandwich";
+import { rindDelay, rindRingStart, stageRind } from "../sponsors/rescue/stageRind";
 import type { GopherModel } from "./gopherModel";
 
 export const oceanRescueSeconds = 4.65;
+export type OceanCameo = "sandwich" | "rind";
+export function oceanRescueDelay(cameo?: OceanCameo): number {
+  if (cameo === "sandwich") return sandwichDelay;
+  if (cameo === "rind") return rindDelay;
+  return 0;
+}
 export const scoredOceanRescue = (scored: boolean, terrain: string | undefined) =>
   scored && terrain === "ocean";
 
@@ -147,7 +155,11 @@ function createBuoy(root: Group) {
 
 const up = new Vector3(0, 1, 0);
 
-export function createOceanRescue(scene: Scene, touchdown: Vector3) {
+export function createOceanRescue(
+  scene: Scene,
+  touchdown: Vector3,
+  options?: { cameo?: OceanCameo },
+) {
   const root = new Group();
   root.name = "Ocean rescue helicopter and winch";
   root.position.set(touchdown.x, touchdown.y - 0.19, touchdown.z);
@@ -155,6 +167,12 @@ export function createOceanRescue(scene: Scene, touchdown: Vector3) {
   scene.add(root);
   const helicopter = createHelicopter(root);
   const lifeRing = createBuoy(root);
+  const cameo = options?.cameo;
+  const sponsor =
+    cameo === "sandwich" ? stageSandwich(root) : cameo === "rind" ? stageRind(root) : undefined;
+  const genuineRingAt = cameo === "sandwich" ? ringStart : rindRingStart;
+  const ringClock = (t: number) =>
+    sponsor ? Math.min(t, 1.35) + Math.max(0, t - genuineRingAt) : t;
   const cableMaterial = new MeshStandardMaterial({ color: 0xdfe1d5, roughness: 0.76 });
   const cableGeometry = new CylinderGeometry(0.017, 0.017, 1, 6);
   const tether = () => piece(root, cableGeometry, cableMaterial, [0, 0, 0]);
@@ -196,7 +214,7 @@ export function createOceanRescue(scene: Scene, touchdown: Vector3) {
     target.copy(rider).add(vector.set(0, 0.33, 0));
     camera.lookAt(target.lerp(fallbackTarget, 1 - seaward));
     const mix = fade(0.45, 1.58, t);
-    const climb = fade(2.9, 5.05, t);
+    const climb = fade(2.9, 5.05, ringClock(t));
     const arc = fade(1.65, 5.6, t);
     const portraitRoom = Math.max(0, 0.9 / camera.aspect - 1) * 4.9;
     eye
@@ -215,7 +233,9 @@ export function createOceanRescue(scene: Scene, touchdown: Vector3) {
   function stage(t: number, gopher: GopherModel) {
     root.visible = t >= 0.42;
     if (!root.visible) return;
-    const { entrance, lower, hoist, clear } = rescueTiming(t);
+    const { entrance } = rescueTiming(t);
+    const ringTime = ringClock(t);
+    const { lower, hoist, clear } = rescueTiming(ringTime);
     const wave = Math.sin(t * 5.9);
     helicopter.body.position.set(
       -9 * (1 - entrance) + 0.49 + 2.2 * clear,
@@ -239,7 +259,7 @@ export function createOceanRescue(scene: Scene, touchdown: Vector3) {
     lifeRing.position.x += 0.12 * Math.sin(t * 4) * lower * (1 - hoist);
     lifeRing.position.z += 0.09 * wave * lower * (1 - hoist);
     lifeRing.rotation.set((1 - lower) * 0.28 + wave * 0.07, t * 0.28, wave * 0.045);
-    lifeRing.visible = t > 1.21;
+    lifeRing.visible = sponsor ? t >= genuineRingAt : t > 1.21;
     junction.copy(lifeRing.position);
     junction.y = Math.min(hook.y - 0.02, lifeRing.position.y + 0.47);
     bridge(mainCable, hook, junction);
@@ -256,11 +276,11 @@ export function createOceanRescue(scene: Scene, touchdown: Vector3) {
       ripple.position.x = hook.x;
       ripple.position.z = hook.z;
       ripple.scale.setScalar(0.75 + cycle * 2.15);
-      ripple.material.opacity = entrance * (1 - clear) * (1 - cycle) * 0.39;
+      ripple.material.opacity = entrance * (1 - clear) * (1 - cycle) * (sponsor ? 0.095 : 0.39);
     });
 
     const afloat = fade(0.44, 1.13, t);
-    const grab = fade(2.57, 3.03, t);
+    const grab = fade(2.57, 3.03, ringTime);
     gopher.root.position.y += afloat * (0.3 + wave * 0.048);
     gopher.root.position.lerp(
       end
@@ -275,11 +295,21 @@ export function createOceanRescue(scene: Scene, touchdown: Vector3) {
       weight: 1 - afloat,
     });
     gopher.root.quaternion.slerp(upright, afloat);
+    const serving = sponsor?.update(t, hook, gopher, mainCable, bridge) ?? false;
+    if (serving)
+      slings.forEach((cable) => {
+        cable.visible = false;
+      });
   }
   return {
+    duration: oceanRescueSeconds + oceanRescueDelay(cameo),
     update(t: number, gopher: GopherModel, camera: PerspectiveCamera) {
       stage(t, gopher);
       if (t > -0.82) updateCamera(camera, t, gopher.root.position);
+      sponsor?.camera(camera, t, gopher);
+    },
+    dispose(): void {
+      sponsor?.dispose();
     },
   };
 }

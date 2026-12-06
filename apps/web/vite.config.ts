@@ -65,11 +65,21 @@ export default defineConfig({
     rollupOptions: {
       input: {
         app: fileURLToPath(new URL("./index.html", import.meta.url)),
+        // The game includes the short gags, not the standalone studio review page.
+        ...(process.env.CAMEO_REVIEW === "1" && {
+          commercialReview: fileURLToPath(
+            new URL("./street-view-lab/sponsor-cameos.html", import.meta.url),
+          ),
+        }),
         // Every shipped worker lets this prefix load directly from the network.
         guide: fileURLToPath(new URL("./street-view-lab/guide.html", import.meta.url)),
       },
     },
   },
-  server: { allowedHosts, ...(https && { https }) },
+  server: {
+    allowedHosts,
+    ...(https && { https }),
+    ...(process.env.CAMEO_CAPTURE && { hmr: false }),
+  },
   preview: { allowedHosts, ...(https && { https }) },
 });

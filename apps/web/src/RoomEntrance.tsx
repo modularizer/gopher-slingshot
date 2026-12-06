@@ -55,7 +55,7 @@ function QrButton({
 export function RoomEntrance({ base }: { base: string }): React.JSX.Element {
   const navigate = useRoomNavigation();
   const guideOpen = useGuideIsOpen();
-  useLobbyMusic(!guideOpen);
+  useLobbyMusic("home", !guideOpen);
   const scannerId = useId();
   const [code, setCode] = useState("");
   const [scanning, setScanning] = useState(false);

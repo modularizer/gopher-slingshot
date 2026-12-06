@@ -2,7 +2,8 @@
 
 Gopher Slingshot starts silent until a tap, click, or key press. The lobby
 alternates **Ding Ding a Poppa** and **Under the Turntable**, with a randomized
-45–90 seconds of silence between songs. Both music and effects can be turned
+8–16 seconds of silence between songs. Entering the lobby starts its own
+song without inheriting the home page’s gap. Songs fade in and out. Both music and effects can be turned
 off separately in lobby Settings. Jerry responds when tapped on the home screen,
 and the setup cartwheel has a one-shot cue after the browser allows playback.
 Gopher subtitles have their own switch and

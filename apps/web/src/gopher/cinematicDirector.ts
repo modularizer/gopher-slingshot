@@ -1,4 +1,7 @@
 /** Handoff from the live launcher into an authored film, with a practical cloud or dust wipe. */
+import { apexCameoOf, oceanCameoOf } from "../sponsors/cameoSchedule";
+import { APEX_GAG_EXTRA_SECONDS } from "../sponsors/apex/apexGagTiming";
+import { DIG_CAMEO_EXTRA_SECONDS } from "../sponsors/dig/mintTiming";
 import { Vector3, type Object3D, type PerspectiveCamera, type Scene } from "three";
 import {
   flightRuntime,
@@ -57,17 +60,26 @@ function rescueEnabled(shot: LaunchPresentation): boolean {
 
 export function presentationSeconds(cue: LaunchCue, shot: LaunchPresentation): number {
   if (!shot.cinematic) return spliceSeconds(cue, shot);
-  const rescue = rescueEpilogue(rescueEnabled(shot), shot.arrivalTerrain);
+  const rescue = rescueEpilogue(rescueEnabled(shot), shot.arrivalTerrain, oceanCameoOf(shot.cameo));
   const tunnel = shot.mode === "tunnel";
   const film =
     tunnel && rescue
       ? digRescueContact(shot.arrivalTerrain) + cinematicFlightSeconds - cinematicContactSeconds
       : filmSeconds(shot.mode, { ...shot, ...shot.cinematic });
-  return spliceSeconds(cue, shot) + film + (rescue?.extraSeconds ?? 0);
+  return spliceSeconds(cue, shot) + film + (rescue?.extraSeconds ?? 0) + cameoSeconds(shot);
 }
 
-function digChapter(seconds: number, terrain: LaunchPresentation["arrivalTerrain"]): string {
-  const rescue = rescueChapter(true, terrain, seconds - digRescueContact(terrain));
+function cameoSeconds(shot: LaunchPresentation): number {
+  if (shot.mode === "tunnel") return shot.cameo === "mint" ? DIG_CAMEO_EXTRA_SECONDS : 0;
+  return apexCameoOf(shot.cameo) ? APEX_GAG_EXTRA_SECONDS : 0;
+}
+
+function digChapter(
+  seconds: number,
+  terrain: LaunchPresentation["arrivalTerrain"],
+  extra: number,
+): string {
+  const rescue = rescueChapter(true, terrain, seconds - digRescueContact(terrain) - extra);
   if (rescue) return rescue;
   if (terrain === "ocean") {
     if (seconds >= oceanDigSurfaceSeconds) return "At the surface";
@@ -137,14 +149,26 @@ export function mountJourney(
     : createCinematicReplay(
         gopher,
         handoff,
-        { ...shot, ...film },
+        {
+          ...shot,
+          ...film,
+          apexCameo: apexCameoOf(shot.cameo),
+          oceanCameo: oceanCameoOf(shot.cameo),
+        },
         originalFov,
         launchScene,
         launcherRoot,
       );
   const terrain = rescueEnabled(shot) ? shot.arrivalTerrain : undefined;
   const dug = tunnel
-    ? createCinematicTunnel(gopher, handoff, terrain, originalFov, originalFar)
+    ? createCinematicTunnel(
+        gopher,
+        handoff,
+        terrain,
+        originalFov,
+        originalFar,
+        shot.cameo === "mint" ? "mint" : oceanCameoOf(shot.cameo),
+      )
     : undefined;
   const replay = flight ?? dug;
   if (!replay) throw new Error("Missing replay scene");
@@ -163,7 +187,7 @@ export function mountJourney(
                 shot.arrivalTerrain,
                 seconds - flightPhotoContact(flight.route),
               ) ?? flightChapter(flight.route, frame))
-            : digChapter(seconds, terrain),
+            : digChapter(seconds, terrain, cameoSeconds(shot)),
         opacity: tunnel ? journeyVeil(seconds, true) : 0,
         veil: tunnel ? "#554232" : "#e4e5db",
         arrival: arrivalFrame(seconds),

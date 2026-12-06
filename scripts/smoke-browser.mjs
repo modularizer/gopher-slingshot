@@ -384,6 +384,8 @@ try {
   }
 
   const scenery = ["street", "forest", "empire", "summit"];
+  const cameosSeen = [];
+  const cameoMode = process.env.TEST_CAMEOS === "1";
   for (let round = 1; round <= 5; round++) {
     await waitFor(
       `document.querySelector(".round-aim-target")?.innerText.includes("Round ${round}/5")`,
@@ -417,6 +419,13 @@ try {
     await waitFor(hasButton("Skip to results"));
     if (desktopAim) await assertDesktopFire(desktopAim);
     await waitFor(reviewPhase("replay"));
+    if (cameoMode) {
+      const cameo = await evaluate('document.querySelector(".launch-preview")?.dataset.cameo');
+      if (cameo) {
+        cameosSeen.push({ round, cameo });
+        await waitFor(hasStage(".launch-preview"));
+      }
+    }
     if (await evaluate(reviewPhase("scores")))
       throw new Error("Scores shown before the replay or skip");
     if (round <= 2) {
@@ -443,10 +452,33 @@ try {
     await waitFor(hasButton("Skip to standings") + " || " + reviewPhase("scores"));
     if (await evaluate(hasButton("Skip to standings"))) await click("Skip to standings");
     await waitFor(reviewPhase("scores"));
+    if (cameoMode && cameosSeen[0]?.round === round) {
+      await evaluate(
+        `[...document.querySelectorAll(".replay-actions button")]
+          .find(button => button.textContent.trim() === "Watch replay" && button.getClientRects().length)?.click()`,
+      );
+      await waitFor(reviewPhase("replay"));
+      await waitFor(hasStage(".launch-preview"));
+      if (await evaluate('Boolean(document.querySelector(".launch-preview[data-cameo]"))'))
+        throw new Error("The manually requested replay must be free of cameos");
+      await click("Skip to results");
+      await waitFor(reviewPhase("scores"));
+    }
     await checkControls();
     // Clicking Next round in a solo room must not just wait out the fifteen-second clock.
     await click(round === 5 ? "Finish game" : "Next round");
     if (round === 1) await waitFor('document.querySelector("[data-game-phase=aim]") !== null', 30);
+  }
+  if (cameoMode) {
+    if (
+      cameosSeen.length !== 2 ||
+      cameosSeen[0].round === 1 ||
+      cameosSeen[1].round - cameosSeen[0].round < 2
+    )
+      throw new Error(
+        "Expected two nonadjacent cameos after round one: " + JSON.stringify(cameosSeen),
+      );
+    console.log("PASS: two spaced cameos, and manually rewatching is clean", cameosSeen);
   }
   await waitFor('document.body?.innerText.includes("Final standings")');
   const saved = await evaluate(

@@ -1,10 +1,11 @@
 /** Playback preferences and gopher-only subtitles, independent of room rules. */
 import { useEffect, useState } from "react";
 import { audioPrefs, installAudio, lobbyMusic, setAudioPref, subscribeCaption } from "./gameAudio";
+import type { MusicZone } from "./soundtrack";
 import "./audio.css";
 
-export function useLobbyMusic(enabled = true): void {
-  useEffect(() => (enabled ? lobbyMusic() : undefined), [enabled]);
+export function useLobbyMusic(zone: MusicZone, enabled = true): void {
+  useEffect(() => (enabled ? lobbyMusic(zone) : undefined), [enabled, zone]);
 }
 
 export function AudioUi(): React.JSX.Element {

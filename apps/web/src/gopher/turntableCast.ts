@@ -1,5 +1,6 @@
 /** Load actual wardrobe GLBs in front-first order without blocking the turntable. */
 import { playCue } from "../audio/gameAudio";
+import { idleLobbyCameos } from "../sponsors/lobby/idleLobbyCameos";
 import { Group } from "three";
 import { costumes } from "./costumes";
 import { loadGopher, type GopherModel } from "./gopherModel";
@@ -20,10 +21,15 @@ function compactWardrobeAsset(path: string): string {
   return gameStageAsset(path === "gopher/classic.glb" ? "wardrobe-starter/classic.glb" : path);
 }
 
+function stillEnough(settled: boolean, reduced: boolean, turning: number, shake: number): boolean {
+  return settled && !reduced && Math.abs(shake) < 0.03 && Math.abs(turning) < 0.02;
+}
+
 export function castTurntable(
   slots: readonly Group[],
   changed: () => void,
   mayLoad: () => boolean,
+  canvas?: HTMLCanvasElement,
 ) {
   type Performer = {
     base: GopherModel;
@@ -33,6 +39,7 @@ export function castTurntable(
     act?: { kind: TurntableReaction; start: number };
     blinking?: boolean;
   };
+  let cameos: ReturnType<typeof idleLobbyCameos>;
   const balanceHeight = 0.44;
   const models = new Map<number, Performer>();
   const failures = new Set<number>();
@@ -270,6 +277,24 @@ export function castTurntable(
     return previous !== handheldWobble;
   }
 
+  function cameoPair(front: number): GopherModel | undefined {
+    const count = slots.length;
+    for (const index of [(front + 1) % count, (front + count - 1) % count]) {
+      const rival = models.get(index);
+      if (rival?.pivot.visible && !rival.act) return rival.model;
+    }
+    return undefined;
+  }
+
+  function drawCameo(front: number, now: number, quiet: boolean): boolean {
+    if (!canvas?.closest("[data-lobby-placements]")) return false;
+    cameos ??= idleLobbyCameos(changed, mayLoad, canvas);
+    if (!cameos) return false;
+    const star = models.get(front);
+    if (!quiet || star?.act) return cameos.frame(now, undefined);
+    return cameos.frame(now, star?.model, cameoPair(front));
+  }
+
   return {
     startStarters,
     keepDetail,
@@ -314,9 +339,11 @@ export function castTurntable(
         if (actor.pivot.visible && actor.pivot.parent?.visible && paint(actor, index, now, reduced))
           dirty = true;
       }
-      return dirty;
+      const cameoDraw = drawCameo(front, now, stillEnough(settled, reduced, turning, shake));
+      return dirty || cameoDraw;
     },
     dispose(): void {
+      cameos?.dispose();
       disposed = true;
       for (const actor of models.values()) {
         actor.pivot.removeFromParent();
