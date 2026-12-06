@@ -9,7 +9,7 @@ import { wardrobeFraming } from "./turntableView";
 const mobileAnchors = [
   [69, 89],
   [104, 93],
-  [161, 95],
+  [161, 80],
   [221, 94],
   [261, 89],
 ] as const;
@@ -37,9 +37,9 @@ export function useCompactWardrobe(): boolean {
   return useSyncExternalStore(subscribe, small, server);
 }
 
-function displayName(value: string): string {
+function displayName(value: string, limit: number): string {
   const chars = Array.from(value);
-  return chars.length > 15 ? chars.slice(0, 14).join("") + "…" : value;
+  return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : value;
 }
 
 export function WardrobePoster({
@@ -53,6 +53,7 @@ export function WardrobePoster({
 }): React.JSX.Element | null {
   const compact = useCompactWardrobe();
   const anchors = compact ? mobileAnchors : desktopAnchors;
+  const nameLimit = compact ? 12 : 15;
   const width = compact ? 360 : 820;
   const height = compact ? 230 : 450;
   const path = "wardrobe-posters/" + (compact ? "" : "desktop/");
@@ -99,10 +100,10 @@ export function WardrobePoster({
               fill="#fff2ca"
               textAnchor="middle"
               dominantBaseline="central"
-              fontSize={compact ? 6 : 10}
+              fontSize={compact ? 7.2 : 11}
               fontWeight="700"
             >
-              {displayName(owner)}
+              {displayName(owner, nameLimit)}
             </text>
           </g>
         );

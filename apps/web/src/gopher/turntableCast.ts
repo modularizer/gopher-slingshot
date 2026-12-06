@@ -304,10 +304,11 @@ export function castTurntable(
     anyFailed: (indices: readonly number[]): boolean =>
       indices.some((index) => failures.has(index)),
     count: (): number => models.size,
-    show(index: number, visible: boolean): boolean {
+    show(index: number, visible: boolean, scale = 1): boolean {
       const actor = models.get(index);
       if (!actor) return false;
       actor.pivot.visible = visible;
+      actor.model.root.scale.setScalar(scale);
       return visible;
     },
     blinkWakeMs(now: number, reduced: boolean): number | undefined {

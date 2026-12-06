@@ -55,3 +55,10 @@ export function turntableDetailWindow(index: number, count: number, radius: numb
   for (let distance = 1; distance <= radius; distance++) offsets.push(distance, -distance);
   return [...new Set(offsets.map((offset) => wrapStop(index + offset, count)))];
 }
+
+/** Only the nearest seat grows as it enters the handheld spotlight. */
+export function compactSpotlightScale(position: number, index: number, count: number): number {
+  const distance = Math.abs(closestStop(position, index, count) - position);
+  const strength = Math.max(0, 1 - 2 * distance);
+  return 1 + 0.27 * strength * strength * (3 - 2 * strength);
+}

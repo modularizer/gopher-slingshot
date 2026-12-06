@@ -215,3 +215,30 @@
   visibility: hidden;
   pointer-events: none;
 }
+
+/* DOM text stays sharp even when the WebGL framebuffer is downscaled. */
+.wardrobe-claims {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.wardrobe-view:not([data-preview="ready"]) .wardrobe-claims {
+  visibility: hidden;
+}
+.wardrobe-claim {
+  box-sizing: content-box;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  max-width: min(15%, 90px);
+  padding: 1px 4px 2px;
+  overflow: hidden;
+  border: 1px solid #ffd998;
+  border-radius: 5px;
+  background: #132526;
+  color: #fff2ca;
+  font:
+    750 clamp(9px, 1.25vw, 12px) / 1 system-ui,
+    sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

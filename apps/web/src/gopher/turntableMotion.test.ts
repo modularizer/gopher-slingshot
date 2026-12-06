@@ -4,6 +4,7 @@ import {
   approachStop,
   closestStop,
   compactSeatOffset,
+  compactSpotlightScale,
   dragStops,
   fullSpinGoal,
   randomStop,
@@ -61,6 +62,13 @@ describe("compact wardrobe window", () => {
     expect(visible(20.5)).toEqual([0, 1, 2, 3, 19]);
     expect(visible(-20)).toEqual(visible(0));
     expect(new Set(Array.from({ length: 20 }, (_, i) => visible(i)).flat()).size).toBe(20);
+  });
+  it("enlarges just the centered gopher, easing back to normal between seats", () => {
+    expect(compactSpotlightScale(0, 0, 20)).toBeCloseTo(1.27);
+    expect(compactSpotlightScale(0, 1, 20)).toBe(1);
+    expect(compactSpotlightScale(0, 19, 20)).toBe(1);
+    expect(compactSpotlightScale(19.75, 0, 20)).toBeCloseTo(1.135);
+    expect(compactSpotlightScale(19.5, 0, 20)).toBe(1);
   });
   it("keeps seats moving smoothly across the roster seam", () => {
     expect(compactSeatOffset(19.9, 0, 20)).toBeCloseTo(0.1);

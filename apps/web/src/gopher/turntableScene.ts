@@ -16,6 +16,7 @@ import {
   approachStop,
   closestStop,
   compactSeatRadius,
+  compactSpotlightScale,
   fullSpinGoal,
   turntableDetailWindow,
   spinPosition,
@@ -43,6 +44,7 @@ function tapSlot(
   canvas: HTMLCanvasElement,
   x: number,
   y: number,
+  compactPosition?: number,
 ): number | undefined {
   const bounds = canvas.getBoundingClientRect();
   const point = new Vector3();
@@ -52,7 +54,9 @@ function tapSlot(
     if (!slot.visible) continue;
     slot.getWorldPosition(point);
     if (point.z < 0.55) continue;
-    point.y += 0.61;
+    const scale =
+      compactPosition === undefined ? 1 : compactSpotlightScale(compactPosition, i, slots.length);
+    point.y += 0.61 + (scale - 1) * 0.44;
     point.project(art.camera);
     const distance = Math.hypot(
       bounds.left + ((point.x + 1) * bounds.width) / 2 - x,
@@ -87,7 +91,7 @@ export function mountTurntable(
   renderer.toneMappingExposure = 1.34;
   const pressure = createRenderPressure();
   const art = buildTurntable(count);
-  const plaques = buildClaimPlaques(art.slots);
+  const plaques = buildClaimPlaques(canvas, art.slots, art.camera);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const operator = buildTurntableOperator(actions.spinRandomly);
   art.scene.add(operator.root);
@@ -194,7 +198,7 @@ export function mountTurntable(
         operate();
         return;
       }
-      const hit = tapSlot(art.slots, art, canvas, x, y);
+      const hit = tapSlot(art.slots, art, canvas, x, y, layout.isCompact() ? position : undefined);
       if (hit === undefined) return;
       if (hit === requested) {
         cast.trick(hit);
@@ -247,11 +251,13 @@ export function mountTurntable(
   function updateSeats(next: number, needed: readonly number[], moving: boolean): void {
     if (dirty || moving || wasMoving) {
       layout.place(next);
+      art.camera.updateMatrixWorld();
       canvas.dataset.seats = String(art.slots.filter((slot) => slot.visible).length);
       for (const [i, silhouette] of art.shadows.entries()) {
         const visible = needed.includes(i);
-        plaques.show(i, visible);
-        silhouette.visible = !cast.show(i, visible);
+        const scale = layout.isCompact() ? compactSpotlightScale(next, i, count) : 1;
+        plaques.show(i, visible, scale);
+        silhouette.visible = !cast.show(i, visible, scale);
       }
       dirty = true;
     }
