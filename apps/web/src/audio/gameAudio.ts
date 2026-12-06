@@ -1,4 +1,6 @@
 /** User-gesture audio unlock, bounded decode cache, and scoped game playback. */
+import { setCaption } from "./gameAudioCaptions";
+export { subscribeCaption } from "./gameAudioCaptions";
 import { currentAudioStatus, reportAudioStatus } from "./audioStatusEvents";
 import type { CueId } from "./cueIds";
 import { masterMuted, setMasterMutePreference } from "./masterMutePreference";
@@ -33,8 +35,6 @@ export const audioStatus = () =>
 const cache = new Map<CueId, Promise<AudioBuffer>>();
 const playing = new Set<AudioBufferSourceNode>();
 const soundscape = new Set<() => void>();
-const captionListeners = new Set<(text: string) => void>();
-let captionTimer = 0;
 let musicTimer = 0;
 let musicVoice: MusicVoice | undefined;
 let musicStarting = false;
@@ -42,6 +42,12 @@ let musicTicket = 0;
 const musicLeases = new Map<symbol, MusicZone>();
 let zone: MusicZone | undefined;
 let lastTrack: number | undefined;
+
+/** Hint only when this scene actually has music or an entrance cue waiting to play. */
+export function sceneAudioNeedsUnlock(): boolean {
+  const needsOutput = (prefs.music && zone !== undefined) || (prefs.effects && audioReady.size > 0);
+  return typeof AudioContext !== "undefined" && needsOutput && audioStatus() === "Tap to enable";
+}
 
 function active(): AudioContext | undefined {
   return typeof document !== "undefined" &&
@@ -136,22 +142,6 @@ async function beginCue(
     .catch(() => undefined);
 }
 
-function setCaption(value: string): void {
-  window.clearTimeout(captionTimer);
-  for (const listener of captionListeners) listener(value);
-  if (value)
-    captionTimer = window.setTimeout(() => {
-      setCaption("");
-    }, 1550);
-}
-
-export function subscribeCaption(listener: (text: string) => void): () => void {
-  captionListeners.add(listener);
-  return () => {
-    captionListeners.delete(listener);
-  };
-}
-
 function maybeMusic(delay = 0): void {
   if (!active() || !prefs.music || !zone || musicVoice || musicStarting || musicTimer) return;
   musicTimer = window.setTimeout(() => {
@@ -213,6 +203,7 @@ function syncMusicZone(): void {
   if (next === zone) return;
   stopMusic();
   zone = next;
+  reportAudioStatus();
   // A new screen starts promptly. Only songs within the same screen take a gap.
   maybeMusic();
 }
@@ -241,10 +232,13 @@ export function entranceCue(id: CueId, gain: number): () => void {
     if (prefs.effects) void beginCue(id, { gain }, 750, () => !cancelled);
   }
   if (active()) speak();
-  else if (!masterMuted()) audioReady.add(speak);
+  else if (!masterMuted()) {
+    audioReady.add(speak);
+    reportAudioStatus();
+  }
   return () => {
     cancelled = true;
-    audioReady.delete(speak);
+    if (audioReady.delete(speak)) reportAudioStatus();
   };
 }
 
@@ -296,6 +290,10 @@ export function toggleMasterMute(): void {
 
 export function installAudio(): () => void {
   function unlock(event: Event): void {
+    // The scene control chooses between enabling audio and muting it. Let its click
+    // handle the gesture so a capture-phase unlock cannot turn that same click into mute.
+    if (event.target instanceof Element && event.target.closest("[data-scene-audio-toggle]"))
+      return;
     if (event.isTrusted) unlockAudio();
   }
   function visibility(): void {

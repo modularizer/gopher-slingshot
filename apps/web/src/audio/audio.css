@@ -57,3 +57,31 @@
   left: 60px;
   max-width: calc(100% - 70px);
 }
+
+.scene-audio-toggle[data-awaiting-tap] {
+  border-color: #dbecaa;
+  color: #e7f4c0;
+}
+
+.scene-audio-toggle[data-awaiting-tap] > svg:first-child {
+  translate: 0 -3px;
+}
+
+.scene-audio-wave {
+  position: absolute;
+  inset-block-end: 4px;
+  color: #c8ee8c;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene-audio-wave {
+    animation: scene-audio-breathe 1.6s ease-in-out 3;
+  }
+}
+
+@keyframes scene-audio-breathe {
+  50% {
+    transform: scaleY(1.28);
+  }
+}

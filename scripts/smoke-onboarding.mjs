@@ -254,7 +254,7 @@ record("Four skimmable guide steps at 320px", async (browser) => {
     ].entries()) {
       await shown(modal.getByRole("heading", { name: title, exact: true }));
       const bullets = modal.locator(".guide-copy");
-      assert.equal(await bullets.getByRole("listitem").count(), index === 3 ? 3 : 2);
+      assert.equal(await bullets.getByRole("listitem").count(), index >= 2 ? 3 : 2);
       assert(
         await bullets.evaluate((element) => parseFloat(getComputedStyle(element).fontSize) >= 16.9),
       );
@@ -281,6 +281,38 @@ record("Four skimmable guide steps at 320px", async (browser) => {
     }
     assert.equal(await modal.count(), 0);
     return "two or three large bullets per step, comparison and next controls fit, skip behavior retained";
+  } finally {
+    await ctx.close();
+  }
+});
+
+record("Volume button enables blocked audio before it can mute", async (browser) => {
+  const { ctx, page } = await context(browser, {}, viewport(390, 680));
+  try {
+    await ctx.addInitScript(() => {
+      localStorage.setItem("gopher-guide-completed-v2", "yes");
+    });
+    await page.goto(url());
+    const enable = page.getByRole("button", { name: "Enable game audio", exact: true });
+    await shown(enable.locator(".scene-audio-wave"));
+    assert.equal(
+      await enable
+        .locator(".scene-audio-wave")
+        .evaluate((wave) => getComputedStyle(wave).animationName),
+      "none",
+    );
+    await enable.click();
+    const mute = page.getByRole("button", { name: "Mute game audio", exact: true });
+    await shown(mute);
+    assert.equal(await mute.getAttribute("aria-pressed"), "false");
+    await mute.click();
+    assert.equal(await mute.getAttribute("aria-pressed"), "true");
+    assert.equal(await page.locator(".scene-audio-wave").count(), 0);
+    await page.reload();
+    await shown(mute);
+    assert.equal(await mute.getAttribute("aria-pressed"), "true");
+    assert.equal(await page.locator(".scene-audio-wave").count(), 0);
+    return "first click unlocks instead of muting; muted and reduced-motion states respected";
   } finally {
     await ctx.close();
   }

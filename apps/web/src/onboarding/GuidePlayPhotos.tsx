@@ -15,13 +15,13 @@ const photos = {
   launch: [
     {
       image: "pull",
-      label: "Pull for distance",
-      alt: "The sling is stretched back and the live distance reads 10,725 miles.",
+      label: "Pull down",
+      alt: "A yellow down arrow marks where to grab and pull the sling.",
     },
     {
       image: "launch",
       label: "Let go. Tap Launch.",
-      alt: "The loaded shot has a green Launch button below the sling.",
+      alt: "The loaded shot shows its blue trajectory beam in the side view and a green Launch button marked 624 miles.",
     },
   ],
 } as const;

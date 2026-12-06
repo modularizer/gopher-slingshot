@@ -55,10 +55,13 @@ const quickTips = {
   ],
   aim: [
     <>
-      <strong>Phone:</strong> point up to fly, down to dig
+      <strong>AR:</strong> screen toward you, phone’s top edge toward the target
     </>,
     <>
-      <strong>Mouse or touch:</strong> drag the scenery
+      <strong>Manual aim:</strong> drag the scenery
+    </>,
+    <>
+      <strong>Wrong heading?</strong> Compass (bottom right) → Calibrate compass
     </>,
   ],
   launch: [
