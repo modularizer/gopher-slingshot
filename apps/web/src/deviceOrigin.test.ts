@@ -43,4 +43,40 @@ describe("device location setup", () => {
     expect(knownDeviceOrigin()?.point.latitudeDeg).toBe(44);
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it("cancels the native watch on timeout so the next user tap starts a clean request", async () => {
+    vi.useFakeTimers();
+    const watches = new Map<number, PositionCallback>();
+    let watchId = 0;
+    const clearWatch = vi.fn((id: number) => {
+      watches.delete(id);
+    });
+    const watchPosition = vi.fn((read: PositionCallback) => {
+      // Model a host that won't answer a second location request until the first is released.
+      if (watches.size === 0) watches.set(++watchId, read);
+      return watchId;
+    });
+    vi.stubGlobal("navigator", { geolocation: { clearWatch, watchPosition } });
+    const failed = expect(readDeviceOrigin({ cancellable: true })).rejects.toThrow(
+      "didn’t come through",
+    );
+    await vi.advanceTimersByTimeAsync(locationSetupTimeoutMs);
+    await failed;
+    expect(clearWatch).toHaveBeenCalledWith(1);
+
+    const retry = readDeviceOrigin({ cancellable: true });
+    watches.get(2)?.(position(45));
+    await expect(retry).resolves.toMatchObject({ place: { point: { latitudeDeg: 45 } } });
+    expect(clearWatch).toHaveBeenCalledWith(2);
+    expect(watches.size).toBe(0);
+
+    const controller = new AbortController();
+    const leaving = expect(
+      readDeviceOrigin({ cancellable: true, signal: controller.signal }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    controller.abort();
+    await leaving;
+    expect(clearWatch).toHaveBeenCalledWith(3);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

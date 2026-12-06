@@ -32,7 +32,17 @@ function measure(coords: GeolocationCoordinates): MeasuredOrigin | undefined {
   };
 }
 
-export function readDeviceOrigin(): Promise<MeasuredOrigin> {
+interface LocationRead {
+  signal?: AbortSignal;
+  cancellable?: boolean;
+}
+
+const options: PositionOptions = { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 };
+
+export function readDeviceOrigin({
+  signal,
+  cancellable,
+}: LocationRead = {}): Promise<MeasuredOrigin> {
   return new Promise((resolve, reject) => {
     const location = Reflect.get(navigator, "geolocation") as Geolocation | undefined;
     if (!location) {
@@ -40,6 +50,7 @@ export function readDeviceOrigin(): Promise<MeasuredOrigin> {
       return;
     }
     let pending = true;
+    let watch: number | undefined;
     // The browser's acquisition timeout does not cover waiting for the permission prompt.
     const timer = setTimeout(() => {
       if (finish()) reject(new Error("Location didn’t come through. Try again."));
@@ -48,25 +59,37 @@ export function readDeviceOrigin(): Promise<MeasuredOrigin> {
       if (!pending) return false;
       pending = false;
       clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+      if (watch !== undefined) location?.clearWatch(watch);
       return true;
     }
+    function abort(): void {
+      if (finish()) reject(new DOMException("Location request canceled.", "AbortError"));
+    }
+    if (signal?.aborted) {
+      abort();
+      return;
+    }
+    signal?.addEventListener("abort", abort, { once: true });
+    const success: PositionCallback = ({ coords }) => {
+      if (!finish()) return;
+      const fix = measure(coords);
+      if (!fix) {
+        reject(new Error("The location reading was invalid."));
+        return;
+      }
+      lastFix = fix;
+      resolve(fix);
+    };
+    const failure: PositionErrorCallback = (error) => {
+      if (finish()) reject(unavailable(error));
+    };
     try {
-      location.getCurrentPosition(
-        ({ coords }) => {
-          if (!finish()) return;
-          const fix = measure(coords);
-          if (!fix) {
-            reject(new Error("The location reading was invalid."));
-            return;
-          }
-          lastFix = fix;
-          resolve(fix);
-        },
-        (error) => {
-          if (finish()) reject(unavailable(error));
-        },
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 },
-      );
+      if (cancellable) {
+        // Still a one-shot read: release the native watch on the first callback, timeout,
+        // or navigation so a retry does not reuse an outstanding request.
+        watch = location.watchPosition(success, failure, options);
+      } else location.getCurrentPosition(success, failure, options);
     } catch (error) {
       if (finish()) reject(error instanceof Error ? error : new Error("Location unavailable."));
     }

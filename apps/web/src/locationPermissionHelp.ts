@@ -1,6 +1,7 @@
 /** Show a recovery path for the browser that actually holds the location permission. */
+const googleApp = /GSA\//i;
 const browserTokens: ReadonlyArray<readonly [RegExp, string]> = [
-  [/GSA\//i, "Google app"],
+  [googleApp, "Google app"],
   [/Edg(?:iOS|A|e)?\//i, "Edge"],
   [/FxiOS\/|Firefox\//i, "Firefox"],
   [/SamsungBrowser\//i, "Samsung Internet"],
@@ -13,6 +14,10 @@ const browserTokens: ReadonlyArray<readonly [RegExp, string]> = [
 
 export function appleLocationDevice(mobile: boolean, ua: string): boolean {
   return mobile && /iPhone|iPad|iPod|Macintosh/i.test(ua);
+}
+
+export function usesGoogleAppLocation(ua: string, mobile: boolean): boolean {
+  return appleLocationDevice(mobile, ua) && googleApp.test(ua);
 }
 
 function appleMobileHelp(brand: string | undefined, installed: boolean): string {

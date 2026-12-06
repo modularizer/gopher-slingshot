@@ -7,7 +7,11 @@ import {
   needsLobbySetup,
   setupLabel,
 } from "./lobbyDevicePolicy";
-import { appleLocationDevice, locationPermissionHelp } from "./locationPermissionHelp";
+import {
+  appleLocationDevice,
+  locationPermissionHelp,
+  usesGoogleAppLocation,
+} from "./locationPermissionHelp";
 import type { useDeviceAim } from "./useDeviceAim";
 import { useLobbyLocationRequest } from "./useAppleLocationPermission";
 import { useDetectedOrigin } from "./useDetectedOrigin";
@@ -32,7 +36,7 @@ export function useLobbyDevices(options: Options) {
   const access = motionAccess();
   const phone = mobile && access === "ready";
   const active = lobby && !guideOpen;
-  const location = useDetectedOrigin(chooseOrigin);
+  const location = useDetectedOrigin(chooseOrigin, usesGoogleAppLocation(ua, mobile));
   const gesture = requiresMotionGesture(phone);
   const camera = useSetupCamera(options, phone, location.located, gesture);
   const needsPhone = phone && !aim.tracking;
@@ -170,15 +174,17 @@ function locationMessage(
 ): string {
   if (!needed) return "";
   if (location.locating) return location.status;
-  if (permissionBlocked) return "Location is blocked.";
   if (mobile && location.failed) return locationRetryMessage(location.status);
+  if (permissionBlocked) return "Location is blocked.";
   return location.status;
 }
 
 function locationRetryMessage(status: string): string {
-  return status.startsWith("Location permission denied")
-    ? "Location is blocked."
-    : "Location didn’t come through.";
+  if (status.startsWith("Location permission denied")) return "The browser denied location access.";
+  if (status.startsWith("Location didn’t come through"))
+    return "The browser didn’t answer the location request.";
+  if (status.startsWith("No location fix")) return "The browser couldn’t get a location fix.";
+  return "Location is unavailable.";
 }
 
 function motionMessage(
