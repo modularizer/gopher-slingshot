@@ -2,6 +2,7 @@
 import { defaultCompassRules, normalizeRules, type CompassRules } from "./compassPolicy";
 import { turnDeadline, type TurnLimit } from "./turnTiming";
 import type { RoomResultSettings } from "./resultDelays";
+import type { DailyCourseKey } from "./lobbyCourse";
 import type { ReplayGate } from "./roomReview";
 export { revealRoom } from "./roomReview";
 import { expireRoomTurn } from "./roomTurn";
@@ -75,6 +76,8 @@ export interface RoomState extends RoomResultSettings {
   placeDisplay?: PlaceDisplay;
   /** The 32-bit seed that fixed this match's targets and launch origins; it makes a course link. */
   matchSeed?: number;
+  /** The daily course selected in the lobby, shared by all players. */
+  dailyCourse?: DailyCourseKey | undefined;
   /** Set on a full public lobby: its players move to this private room. */
   handoff?: { code: string; players: string[] };
   rounds: number;

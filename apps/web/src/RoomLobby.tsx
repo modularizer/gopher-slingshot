@@ -9,6 +9,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { RoomNameEditor } from "./RoomNameEditor";
 import { shownName } from "./roomNames";
 import { RoomObserverToggle } from "./RoomObserverToggle";
+import { RoomCoursePicker } from "./RoomCoursePicker";
 import { RoomRoster } from "./RoomRoster";
 import { canShareCostumes, lobbyWardrobeAllocation } from "./roomCostumes";
 import { costumeHistory, savedRoomPick, storeRoomPick } from "./gopher/costumeHistory";
@@ -154,6 +155,9 @@ export function RoomLobby(props: Props): React.JSX.Element {
         <RoomRoster state={state} localId={me?.id} />
         {sharing && <p className="muted room-lobby-wait">Costumes can be shared in this room.</p>}
         {props.deviceSetup}
+        {me && !props.connecting && (
+          <RoomCoursePicker state={state} onSettings={props.onSettings} />
+        )}
         <LobbyActions {...props} />
         <GuideEntry />
         <RoomBuilder base={import.meta.env.BASE_URL} />

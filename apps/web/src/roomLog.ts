@@ -3,6 +3,7 @@
  * player's browser is the host. Any set of events merges into one agreed order, and the room is
  * rebuilt from that order using the same pure rules as before.
  */
+import { applyDailyMarker, dailySeed, type DailyCourseKey } from "./lobbyCourse";
 import type { CompassRules } from "./compassPolicy";
 import {
   advanceRoom,
@@ -51,6 +52,7 @@ export type RoomEventBody =
       toleranceDegrees: number;
       allowPlayerOrigins: boolean;
       compassRules: CompassRules;
+      dailyCourse?: DailyCourseKey | null;
     }
   | { kind: "turn-limit"; seconds: TurnLimit }
   | { kind: "result-delays"; delays: ResultDelays }
@@ -135,8 +137,8 @@ const handlers: Handlers = {
   preview: (state, peer, _at, body) => previewRoomCostume(state, peer, body.preferences),
   rename: (state, peer, _at, body) => renameRoomPlayer(state, peer, body.name),
   observer: (state, peer, _at, body) => setRoomObserver(state, peer, body.observing),
-  config: (state, _peer, _at, body) =>
-    configureRoom(
+  config: (state, _peer, _at, body) => {
+    const next = configureRoom(
       state,
       body.modeId,
       body.originId,
@@ -145,12 +147,18 @@ const handlers: Handlers = {
       body.toleranceDegrees,
       body.allowPlayerOrigins,
       body.compassRules,
-    ),
+    );
+    if (next === state) return state;
+    const selected =
+      body.dailyCourse === null ? undefined : (body.dailyCourse ?? state.dailyCourse);
+    return applyDailyMarker(next, selected);
+  },
   "turn-limit": (state, _peer, _at, body) => configureRoomTurnLimit(state, body.seconds),
   "result-delays": (state, _peer, _at, body) => configureResultDelays(state, body.delays),
   "globe-mode": (state, _peer, _at, body) => configureRoundGlobe(state, body.mode),
   "place-display": (state, _peer, _at, body) => configurePlaceDisplay(state, body.display),
-  start: (state, _peer, at, body) => startRoom(state, body.seed, at),
+  start: (state, _peer, at, body) =>
+    startRoom(state, dailySeed(state.dailyCourse) ?? body.seed, at),
   // A shot only counts for its own sender, so one player cannot score for another.
   shot: (state, peer, at, body) =>
     body.scored.playerId === peer ? submitScored(state, body.scored, body.round, at) : state,

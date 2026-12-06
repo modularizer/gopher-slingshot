@@ -103,6 +103,7 @@ function MatchResults({
               name={state.players.find(({ id }) => id === localId)?.name ?? ""}
               tolerance={state.toleranceDegrees}
               rounds={state.rounds}
+              selectedDaily={state.dailyCourse}
               shots={allShots.filter(({ playerId }) => (playerId ?? localId) === localId)}
             />
           )

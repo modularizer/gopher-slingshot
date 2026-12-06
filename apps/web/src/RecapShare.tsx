@@ -1,5 +1,6 @@
 /** Share the finished match as a recap link, when its shots are all from bundled places. */
 import { useContext, useState } from "react";
+import type { DailyCourseKey } from "./lobbyCourse";
 import { DailyContext } from "./dailyContext";
 import { playsDaily } from "./dailyCourse";
 import type { ArchivedShot } from "./matchHistory";
@@ -10,13 +11,16 @@ export function RecapShare({
   tolerance,
   rounds,
   shots,
+  selectedDaily,
 }: {
   name: string;
   tolerance: number;
   rounds: number;
   shots: readonly ArchivedShot[];
+  selectedDaily?: DailyCourseKey | undefined;
 }): React.JSX.Element | null {
-  const claimed = useContext(DailyContext);
+  const fromAddress = useContext(DailyContext);
+  const claimed = selectedDaily ?? fromAddress;
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const plain = recapFromShots({ name, tolerance, rounds, shots });
   if (!plain) return null;

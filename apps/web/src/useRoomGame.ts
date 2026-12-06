@@ -3,7 +3,9 @@
  * fresh room on that game; everyone's address then follows the room's actual game, so the link
  * they copy always names what is being played.
  */
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
+import { DailyContext } from "./dailyContext";
+import { applyDailyMarker } from "./lobbyCourse";
 import { gameOf, type Game } from "./games";
 import { parsePublicRoom } from "./publicLobby";
 import { type RoomState } from "./room";
@@ -17,6 +19,7 @@ export function useRoomGame(
   publish: (next: RoomState) => void,
   rules?: RoomRuleDraft,
 ): void {
+  const daily = useContext(DailyContext);
   const applied = useRef(false);
   const settings = useRef(publish);
   settings.current = publish;
@@ -25,8 +28,13 @@ export function useRoomGame(
     applied.current = true;
     const fresh = state.hostId === playerId && state.phase === "lobby" && state.revision === 0;
     if (!fresh) return;
-    settings.current(roomWithDraft(state, wanted, parsePublicRoom(state.code) ? undefined : rules));
-  }, [state, playerId, wanted, rules]);
+    const configured = roomWithDraft(
+      state,
+      wanted,
+      parsePublicRoom(state.code) ? undefined : rules,
+    );
+    settings.current(daily ? applyDailyMarker(configured, daily) : configured);
+  }, [state, playerId, wanted, rules, daily]);
   const code = state?.code;
   const modeId = state?.modeId;
   const personal = state?.allowPlayerOrigins ?? false;

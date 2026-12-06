@@ -17,6 +17,7 @@ const configSettings: readonly Setting[] = [
   (room) => room.toleranceDegrees,
   (room) => room.allowPlayerOrigins ?? false,
   (room) => room.compassRules ?? defaultCompassRules,
+  (room) => room.dailyCourse,
 ];
 const configChanged = (from: RoomState, to: RoomState): boolean =>
   configSettings.some((read) => !sameJson(read(from), read(to)));
@@ -31,6 +32,7 @@ function configEvent(to: RoomState): RoomEventBody {
     toleranceDegrees: to.toleranceDegrees,
     allowPlayerOrigins: to.allowPlayerOrigins ?? false,
     compassRules: to.compassRules ?? defaultCompassRules,
+    dailyCourse: to.dailyCourse ?? null,
   };
 }
 

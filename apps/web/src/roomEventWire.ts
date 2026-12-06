@@ -1,4 +1,5 @@
 /** Strict validation of room events and sync messages received from untrusted peers. */
+import { isDailyCourseKey } from "./lobbyCourse";
 import { isCompassRules } from "./compassPolicy";
 import { validOriginId } from "./launchOrigins";
 import { findMode } from "./locations";
@@ -43,7 +44,8 @@ function validConfig(body: RecordValue): boolean {
     typeof body.blind === "boolean" &&
     isNumber(body.toleranceDegrees) &&
     typeof body.allowPlayerOrigins === "boolean" &&
-    isCompassRules(body.compassRules)
+    isCompassRules(body.compassRules) &&
+    (body.dailyCourse == null || isDailyCourseKey(body.dailyCourse))
   );
 }
 

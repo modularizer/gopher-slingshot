@@ -5,6 +5,7 @@
 import { lobbyAutomation } from "./roomLobbyAutomation";
 import { newCode, PeerRoom, senderMatches, type RoomMessage } from "./peer";
 import { maxEventsPerMessage } from "./roomEventWire";
+import { dailySeed } from "./lobbyCourse";
 import { foldRoom, mergeEvents, nextEvent, type RoomEvent, type RoomEventBody } from "./roomLog";
 import { loadRoomLog, saveRoomLog } from "./roomLogStore";
 import { settingsEvents } from "./roomSettingsEvents";
@@ -285,7 +286,7 @@ export class RoomConnection {
     this.say(
       publicLobby
         ? { kind: "handoff", code: newCode() }
-        : { kind: "start", seed: seed ?? randomSeed() },
+        : { kind: "start", seed: dailySeed(this.room?.dailyCourse) ?? seed ?? randomSeed() },
     );
   }
 
