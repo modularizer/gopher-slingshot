@@ -1,5 +1,6 @@
 /** Show a recovery path for the browser that actually holds the location permission. */
 const browserTokens: ReadonlyArray<readonly [RegExp, string]> = [
+  [/GSA\//i, "Google app"],
   [/Edg(?:iOS|A|e)?\//i, "Edge"],
   [/FxiOS\/|Firefox\//i, "Firefox"],
   [/SamsungBrowser\//i, "Samsung Internet"],
@@ -17,6 +18,8 @@ export function appleLocationDevice(mobile: boolean, ua: string): boolean {
 function appleMobileHelp(brand: string | undefined, installed: boolean): string {
   if (installed)
     return "Open iPhone Settings → Privacy & Security → Location Services. Allow Gopher Slingshot or its browser if listed, then reopen the game and retry.";
+  if (brand === "Google app")
+    return "In the Google app, tap Share → Open in your browser. Or use Copy URL and paste this room link into your browser. Then tap Allow location in that browser.";
   if (brand === "Safari")
     return "In Safari: Page Menu → Website Settings → Location → Allow. If it’s still blocked, check iPhone Settings → Privacy & Security → Location Services.";
   return `Open iPhone Settings → Privacy & Security → Location Services → ${brand ?? "your browser"}. Choose While Using the App, then return to the game and try again.`;

@@ -23,6 +23,13 @@ describe("location permission recovery", () => {
     expect(locationPermissionHelp(ios, true)).toContain("your browser");
   });
 
+  it("takes the Google Search app out of its in-app browser, not to Safari settings", () => {
+    const help = locationPermissionHelp(`${ios} GSA/447.9.1016606130${tail}`, true);
+    expect(help).toContain("Share → Open in your browser");
+    expect(help).toContain("this room link");
+    expect(help).not.toContain("Website Settings");
+  });
+
   it("uses Chrome’s Android site permission path", () => {
     expect(
       locationPermissionHelp("Mozilla/5.0 (Linux; Android 14) Chrome/140.0 Mobile", true),
