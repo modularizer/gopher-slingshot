@@ -2,8 +2,7 @@
 import { Group } from "three";
 import { costumes } from "./costumes";
 import { loadGopher, type GopherModel } from "./gopherModel";
-import { gameStageAsset } from "./stageAssets";
-import { turntableDetailWindow } from "./turntableMotion";
+import { gameStageAsset, starterStageAsset } from "./stageAssets";
 import { podiumHeight } from "./turntableArt";
 import {
   nextTrick,
@@ -26,6 +25,8 @@ export function castTurntable(
   mayLoad: () => boolean,
 ) {
   type Performer = {
+    base: GopherModel;
+    detail?: GopherModel;
     model: GopherModel;
     pivot: Group;
     act?: { kind: TurntableReaction; start: number };
@@ -34,8 +35,10 @@ export function castTurntable(
   const balanceHeight = 0.44;
   const models = new Map<number, Performer>();
   const failures = new Set<number>();
-  let window: readonly number[] = [];
-  let pending = false;
+  const detailFailures = new Set<number>();
+  const fetching = new Set<number>();
+  let detailWindow: readonly number[] = [];
+  let detailPending = false;
   let compact = false;
   let disposed = false;
   let spotlight = -1;
@@ -43,61 +46,127 @@ export function castTurntable(
   let trickCount = 0;
   let started: number | undefined;
 
-  function remove(index: number, actor: Performer): void {
-    actor.pivot.removeFromParent();
-    actor.model.dispose();
-    models.delete(index);
+  function sit(model: GopherModel): void {
+    model.root.position.y = -balanceHeight;
+    model.pose("Idle", 0.15);
   }
 
-  function retain(index: number, model: GopherModel, slot: Group, compactSource: boolean): void {
-    if (disposed || !window.includes(index) || compact !== compactSource) {
+  function enroll(index: number, model: GopherModel, slot: Group): void {
+    if (disposed) {
       model.dispose();
       return;
     }
     const pivot = new Group();
-    pivot.visible = false; // Reveal only after the current motion settles.
+    pivot.visible = false;
     pivot.position.y = podiumHeight + balanceHeight;
-    model.root.position.y = -balanceHeight;
+    sit(model);
     pivot.add(model.root);
-    model.pose("Idle", (index % 7) / 8);
-    models.set(index, { model, pivot });
+    models.set(index, { base: model, model, pivot });
     slot.add(pivot);
-    changed();
   }
 
-  async function load(index: number): Promise<void> {
+  function downgrade(actor: Performer): void {
+    if (!actor.detail) return;
+    actor.detail.root.removeFromParent();
+    actor.detail.dispose();
+    delete actor.detail;
+    actor.pivot.add(actor.base.root);
+    actor.model = actor.base;
+  }
+
+  async function loadStarter(index: number): Promise<void> {
     const costume = costumes[index];
     const slot = slots[index];
     if (!costume || !slot) return;
-    pending = true;
-    const compactSource = compact;
-    const asset = compactSource ? compactWardrobeAsset : gameStageAsset;
+    fetching.add(index);
     try {
-      retain(index, await loadGopher(costume.id, asset, true), slot, compactSource);
+      enroll(index, await loadGopher(costume.id, starterStageAsset, true), slot);
     } catch (error) {
-      if (disposed) return;
       failures.add(index);
-      console.warn("Could not load turntable costume", costume.id, error);
-      changed();
+      if (!disposed) console.debug("Starter costume unavailable", costume.id, error);
     } finally {
-      pending = false;
-      changed(); // Queue the next costume after painting the winner.
+      fetching.delete(index);
+      if (!disposed) changed();
     }
   }
 
-  function pump(): void {
-    if (disposed || pending || !mayLoad()) return;
-    const next = window.find((index) => !models.has(index) && !failures.has(index));
-    if (next !== undefined) void load(next);
+  function startStarters(priority: readonly number[]): void {
+    if (disposed || !mayLoad()) return;
+    for (const index of priority) {
+      if (fetching.size >= 3) return;
+      if (!models.has(index) && !fetching.has(index) && !failures.has(index))
+        void loadStarter(index);
+    }
   }
 
-  function keepWindow(index: number, radius: number, nextCompact: boolean): void {
-    window = turntableDetailWindow(index, costumes.length, radius);
+  async function upgrade(index: number, actor: Performer): Promise<void> {
+    const costume = costumes[index];
+    if (!costume) return;
+    const source = compact;
+    if (compact && costume.id === "classic") return;
+    detailPending = true;
+    try {
+      const model = await loadGopher(
+        costume.id,
+        source ? compactWardrobeAsset : gameStageAsset,
+        true,
+      );
+      installDetail(index, model, actor, source);
+    } catch (error) {
+      if (compact === source) detailFailures.add(index);
+      if (!disposed) console.debug("Detailed costume unavailable", costume.id, error);
+    } finally {
+      detailPending = false;
+      if (!disposed) changed();
+    }
+  }
+
+  function installDetail(
+    index: number,
+    model: GopherModel,
+    actor: Performer,
+    source: boolean,
+  ): void {
+    if (disposed || compact !== source || !detailWindow.includes(index)) {
+      model.dispose();
+      return;
+    }
+    sit(model);
+    actor.base.root.removeFromParent();
+    actor.detail = actor.model = model;
+    actor.pivot.add(model.root);
+  }
+
+  function isDetailed(index: number): boolean {
+    return (
+      models.has(index) &&
+      (models.get(index)?.detail !== undefined || (compact && costumes[index]?.id === "classic"))
+    );
+  }
+
+  function keepDetail(
+    indices: readonly number[],
+    visible: readonly number[],
+    nextCompact: boolean,
+  ): void {
+    detailWindow = indices;
     for (const [id, actor] of models) {
-      if (compact !== nextCompact || !window.includes(id)) remove(id, actor);
+      if (compact !== nextCompact || (!indices.includes(id) && !visible.includes(id)))
+        downgrade(actor);
     }
-    if (compact !== nextCompact) failures.clear();
+    if (compact !== nextCompact) detailFailures.clear();
     compact = nextCompact;
+  }
+
+  function pumpDetail(): void {
+    if (disposed || detailPending || !mayLoad()) return;
+    for (const index of detailWindow) {
+      const actor = models.get(index);
+      if (actor && !isDetailed(index) && !detailFailures.has(index)) {
+        void upgrade(index, actor);
+        return;
+      }
+    }
   }
 
   function begin(index: number, kind: TurntableReaction, now: number): void {
@@ -119,9 +188,10 @@ export function castTurntable(
     gesture: ReturnType<typeof turntableFrame>,
     blend: number,
     blink: number | undefined,
+    hasFullRig: boolean,
   ): void {
     // Compact bodies contain Idle/Blink only. The pivot still performs the reaction.
-    if (compact) model.pose("Idle", 0.15, undefined, blink);
+    if (compact || !hasFullRig) model.pose("Idle", 0.15, undefined, blink);
     else
       model.pose(
         gesture.clip,
@@ -151,7 +221,7 @@ export function castTurntable(
     }
     const gesture = turntableFrame(act.kind, phase);
     const blend = Math.max(0, 1 - phase / 0.11, (phase - 0.85) / 0.15);
-    poseReaction(model, gesture, blend, blink);
+    poseReaction(model, gesture, blend, blink, actor.detail !== undefined);
     if (gesture.slump > 0) model.expressSulk(gesture.slump);
     pivot.position.y += gesture.hop;
     pivot.rotation.y = gesture.yaw;
@@ -160,16 +230,19 @@ export function castTurntable(
   }
 
   return {
-    pump,
-    keepWindow,
-    ready: (index: number): boolean => models.has(index),
-    failed: (index: number): boolean => failures.has(index),
+    startStarters,
+    keepDetail,
+    pumpDetail,
+    isDetailed,
+    hasAll: (indices: readonly number[]): boolean => indices.every((index) => models.has(index)),
+    anyFailed: (indices: readonly number[]): boolean =>
+      indices.some((index) => failures.has(index)),
     count: (): number => models.size,
-    detail(index: number, visible: boolean, moving: boolean): boolean {
+    show(index: number, visible: boolean): boolean {
       const actor = models.get(index);
       if (!actor) return false;
-      actor.pivot.visible = visible && (!moving || actor.pivot.visible);
-      return actor.pivot.visible;
+      actor.pivot.visible = visible;
+      return visible;
     },
     blinkWakeMs(now: number, reduced: boolean): number | undefined {
       if (reduced) return undefined;
@@ -206,7 +279,12 @@ export function castTurntable(
     },
     dispose(): void {
       disposed = true;
-      for (const [index, actor] of models) remove(index, actor);
+      for (const actor of models.values()) {
+        actor.pivot.removeFromParent();
+        actor.detail?.dispose();
+        actor.base.dispose();
+      }
+      models.clear();
     },
   };
 }

@@ -82,6 +82,10 @@ const keepPreview = new Set([
   "wardrobe-posters/classic.webp",
   "wardrobe-posters/desktop/classic.webp",
   "wardrobe-starter/classic.glb",
+  "wardrobe-starter/02-pilot.glb",
+  "wardrobe-starter/03-engineer.glb",
+  "wardrobe-starter/19-pirate.glb",
+  "wardrobe-starter/20-athlete.glb",
   "mapillary-scenes/times-square.webp",
   "launch-scenes/street-360.webp",
 ]);
@@ -190,6 +194,9 @@ async function previousAsset(request, url) {
 }
 self.addEventListener("activate", (event) => {
   event.waitUntil(keepPreviousBuild().then(() => self.clients.claim()));
+});
+self.addEventListener("message", (event) => {
+  if (event.data === "GOPHER_ACTIVATE_UPDATE") event.waitUntil(self.skipWaiting());
 });
 self.addEventListener("fetch", (event) => {
   const request = event.request;

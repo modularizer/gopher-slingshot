@@ -1,0 +1,32 @@
+/* Keep the restart action reachable without replacing the game with a dialog. */
+.game-update-notice {
+  position: fixed;
+  top: max(0.7rem, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 32;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  box-sizing: border-box;
+  width: min(31rem, calc(100% - 1.5rem));
+  padding: 0.65rem 0.75rem;
+  transform: translateX(-50%);
+  border: 1px solid #759486;
+  border-radius: 0.85rem;
+  background: #142f26;
+  color: #f2faf4;
+  box-shadow: 0 0.4rem 1.2rem #0008;
+}
+
+.game-update-notice p {
+  flex: 1;
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.25;
+}
+
+.game-update-notice button {
+  flex-shrink: 0;
+  margin: 0;
+  white-space: nowrap;
+}

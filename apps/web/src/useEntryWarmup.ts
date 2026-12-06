@@ -1,34 +1,45 @@
-/** Warm just one poster and the compact selected rig while the guide or room chooser is up. */
+/** Start constructing the lightweight wardrobe as soon as the player lands. */
 import { useEffect } from "react";
-import { backgroundAssetPolicy } from "./backgroundAssetPolicy";
 import { costumeHistory } from "./gopher/costumeHistory";
+import { costumes } from "./gopher/costumes";
 import { urlCostume } from "./gopher/costumeUrl";
 import { gameStageAsset } from "./gopher/stageAssets";
-import { compactWardrobeQuery } from "./gopher/turntableMotion";
-import { runIdleAssetQueue } from "./idleAssetQueue";
+import { compactWardrobeQuery, turntableDetailWindow } from "./gopher/turntableMotion";
+import { warmWardrobe } from "./gopher/wardrobeDock";
 
-export function useEntryWarmup(enabled: boolean): void {
+function warmPosters(index: number, compact: boolean): void {
+  const folder = compact ? "wardrobe-posters/" : "wardrobe-posters/desktop/";
+  const costume = costumes[index]?.id ?? "classic";
+  const poster = new Image();
+  poster.fetchPriority = "low";
+  poster.src = gameStageAsset(folder + costume + ".webp");
+}
+
+function warmRigs(index: number): void {
+  void import("./gopher/gopherModel")
+    .then(async ({ warmStarterGopher }) => {
+      const nearby = turntableDetailWindow(index, costumes.length, 2);
+      for (const seat of nearby) {
+        const costume = costumes[seat];
+        if (costume) await warmStarterGopher(costume.id).catch(() => undefined);
+      }
+    })
+    .catch(() => undefined);
+}
+
+export function useEntryWarmup(screen: string): void {
   useEffect(() => {
-    if (!enabled) return;
-    let started = false;
-    return runIdleAssetQueue((signal) => {
-      if (signal.aborted || started) return;
-      const policy = backgroundAssetPolicy();
-      if (policy === "off") return;
-      started = true;
-      const costume = urlCostume() ?? costumeHistory()[0] ?? "classic";
-      const layout = matchMedia(compactWardrobeQuery).matches ? "" : "desktop/";
-      const poster = new Image();
-      poster.fetchPriority = "low";
-      poster.src = gameStageAsset("wardrobe-posters/" + layout + costume + ".webp");
-      if (policy !== "full") return;
-      void import("./gopher/gopherModel")
-        .then(async ({ warmStarterGopher }) => {
-          if (!signal.aborted) await warmStarterGopher(costume);
-        })
-        .catch((error: unknown) => {
-          console.debug("Starter wardrobe not preloaded.", error);
-        });
-    }, 180);
-  }, [enabled]);
+    if (screen === "controller") return;
+    const costume = urlCostume() ?? costumeHistory()[0] ?? "classic";
+    const index = Math.max(
+      0,
+      costumes.findIndex(({ id }) => id === costume),
+    );
+    if (screen !== "home" && screen !== "room") {
+      warmRigs(index);
+      return;
+    }
+    warmPosters(index, matchMedia(compactWardrobeQuery).matches);
+    warmWardrobe(index);
+  }, [screen]);
 }

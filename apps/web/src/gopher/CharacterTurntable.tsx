@@ -72,7 +72,7 @@ function initialStop(
 
 /** Plus, minus, and zero move the camera; returns whether the key was one of them. */
 function zoomStage(
-  event: KeyboardEvent<HTMLCanvasElement>,
+  event: KeyboardEvent<HTMLDivElement>,
   stage: TurntableView | undefined,
 ): boolean {
   const zoom = zoomKeyFactor(event.key);
@@ -117,10 +117,6 @@ function WardrobeFallback({
       </button>
     </div>
   );
-}
-
-function posterIndexFor(hasRendered: boolean, current: number): number | undefined {
-  return hasRendered ? undefined : current;
 }
 
 /** Keep `c=<character>` in the address while the lobby turntable is browsing. */
@@ -203,11 +199,10 @@ export default function CharacterTurntable({
     onClose,
   });
   const [preview, setPreview] = useState<"loading" | "ready" | "unavailable">("loading");
-  const [hasRendered, setHasRendered] = useState(false);
   const onLever = useRef(shuffle);
   onLever.current = shuffle;
   const dialog = useRef<HTMLDialogElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const host = useRef<HTMLDivElement>(null);
   const title = useId();
   const help = useId();
   const option = costumes[index];
@@ -224,17 +219,15 @@ export default function CharacterTurntable({
     };
   }, []);
 
-  const { view, posterDidSettle } = useWardrobeStage({
+  const view = useWardrobeStage({
     enabled: stageEnabled !== false,
-    canvas,
+    host,
     index,
+    description: help,
     claims,
     onSettled,
     select: setIndex,
-    status(next) {
-      setPreview(next);
-      if (next === "ready") setHasRendered(true);
-    },
+    status: setPreview,
     onLever,
   });
 
@@ -254,7 +247,7 @@ export default function CharacterTurntable({
     onClose?.();
   }
 
-  function keyboard(event: KeyboardEvent<HTMLCanvasElement>): void {
+  function keyboard(event: KeyboardEvent<HTMLDivElement>): void {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       view.current?.trick();
@@ -294,18 +287,10 @@ export default function CharacterTurntable({
       <WardrobeStageFrame
         preview={preview}
         stageControl={stageControl}
-        posterIndex={posterIndexFor(hasRendered, index)}
-        onPosterSettled={posterDidSettle}
+        posterIndex={preview === "ready" ? undefined : index}
         claims={claims}
       >
-        <canvas
-          ref={canvas}
-          tabIndex={0}
-          aria-label="Rotating character turntable"
-          aria-keyshortcuts="R"
-          aria-describedby={help}
-          onKeyDown={keyboard}
-        />
+        <div className="wardrobe-canvas-host" ref={host} onKeyDown={keyboard} />
         {onClose && (
           <button
             type="button"

@@ -127,7 +127,7 @@ export function RoomPanel(props: Props): React.JSX.Element {
   const playing = state.phase === "aim" || state.phase === "reveal";
   return (
     <LobbyCameraContext.Provider value={props.lobbyDevices.camera}>
-      <section className="panel">
+      <section className="panel" data-game-phase={state.phase}>
         <ActiveRoomStandings state={state} me={view.me} />
         {!playing && (
           <RoomMembers

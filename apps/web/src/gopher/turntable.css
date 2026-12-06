@@ -190,3 +190,19 @@
   bottom: 10px;
   left: 10px;
 }
+
+.wardrobe-canvas-host {
+  position: absolute;
+  inset: 0;
+}
+
+.wardrobe-parking {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: min(100%, 820px);
+  height: clamp(210px, 45vh, 460px);
+  visibility: hidden;
+  pointer-events: none;
+}

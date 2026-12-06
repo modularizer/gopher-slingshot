@@ -1,87 +1,80 @@
-/** Postpone turntable WebGL until the lightweight poster has painted. */
-import { useEffect, useRef, useState, type RefObject } from "react";
+/** Connect a previously built turntable to the selected wardrobe without remounting WebGL. */
+import { useEffect, useRef, type RefObject } from "react";
 import type { TurntableView } from "./turntableScene";
+import { takeWardrobe } from "./wardrobeDock";
 
-/** Let the static poster paint before measuring or downloading the WebGL stage. */
 export function useWardrobeStage({
   enabled,
-  canvas,
+  host,
   index,
   claims,
+  description,
   onSettled,
   select,
   status,
   onLever,
 }: {
   enabled: boolean;
-  canvas: RefObject<HTMLCanvasElement | null>;
+  host: RefObject<HTMLDivElement | null>;
   index: number;
   claims: ReadonlyMap<string, string> | undefined;
+  description: string;
   onSettled: ((full: boolean) => void) | undefined;
   select: (index: number) => void;
   status: (next: "loading" | "ready" | "unavailable") => void;
   onLever: RefObject<() => void>;
 }) {
-  const [posterSettled, setPosterSettled] = useState(false);
   const latest = useRef({ index, claims, onSettled, status });
   latest.current = { index, claims, onSettled, status };
   const view = useRef<TurntableView | undefined>(undefined);
   useEffect(() => {
-    if (!enabled || posterSettled) return;
-    // A failed/missing SVG load must not trap the picker on its static fallback.
-    const timer = window.setTimeout(() => {
-      setPosterSettled(true);
-    }, 3_000);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [enabled, posterSettled]);
-
-  useEffect(() => {
-    if (!enabled || !posterSettled) return;
-    const element = canvas.current;
-    if (!element) return;
+    const element = host.current;
+    if (!enabled || !element) return;
     let active = true;
-    let start = requestAnimationFrame(() => {
-      start = requestAnimationFrame(openStage);
-    });
-    function openStage(): void {
-      if (!element) return;
-      void import("./turntableScene")
-        .then(({ mountTurntable }) => {
-          if (!active) return;
-          const { index: openingIndex, claims: openingClaims } = latest.current;
-          const stage = mountTurntable(element, openingIndex, {
-            select,
-            status(next) {
-              latest.current.status(next);
-            },
-            settled: (full) => latest.current.onSettled?.(full),
-            spinRandomly: () => {
-              onLever.current();
-            },
-          });
-          view.current = stage;
-          stage.setClaims(openingClaims);
-        })
-        .catch((error: unknown) => {
-          if (!active) return;
-          console.warn("3D costume turntable unavailable", error);
+    let dispose: (() => void) | undefined;
+    latest.current.status("loading");
+    void takeWardrobe(latest.current.index)
+      .then((dock) => {
+        if (!active) {
+          dock.dispose();
+          return;
+        }
+        const { index: openingIndex, claims: openingClaims } = latest.current;
+        const canvas = dock.canvas;
+        canvas.tabIndex = 0;
+        canvas.setAttribute("aria-label", "Rotating character turntable");
+        canvas.setAttribute("aria-keyshortcuts", "R");
+        canvas.setAttribute("aria-describedby", description);
+        dock.attach(element, openingIndex, {
+          select,
+          status(next) {
+            latest.current.status(next);
+          },
+          settled(full) {
+            latest.current.onSettled?.(full);
+          },
+          spinRandomly() {
+            onLever.current();
+          },
+        });
+        view.current = dock.stage;
+        dispose = () => {
+          dock.dispose();
+        };
+        dock.stage.setClaims(openingClaims);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          console.debug("3D costume turntable unavailable", error);
           latest.current.status("unavailable");
           latest.current.onSettled?.(false);
-        });
-    }
+        }
+      });
     return () => {
       active = false;
-      cancelAnimationFrame(start);
-      view.current?.dispose();
+      dispose?.();
       view.current = undefined;
     };
-  }, [canvas, enabled, onLever, posterSettled, select]);
-  return {
-    view,
-    posterDidSettle: () => {
-      setPosterSettled(true);
-    },
-  };
+  }, [description, enabled, host, onLever, select]);
+  return view;
 }

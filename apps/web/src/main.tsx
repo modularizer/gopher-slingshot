@@ -188,7 +188,7 @@ function App(): React.JSX.Element {
   const [screen, setScreen] = useState(initialScreen);
   const current = screen.route.screen;
   const gameEntry = current === "home" || current === "room";
-  useEntryWarmup(gameEntry);
+  useEntryWarmup(current);
   useEffect(() => {
     function restore(): void {
       setScreen(identifyScreen());
