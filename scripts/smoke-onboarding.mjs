@@ -394,6 +394,35 @@ record("Guide greets and offers an optional narrated video", async (browser) => 
   }
 });
 
+record("Guide selects a smaller video before downloading on a slow link", async (browser) => {
+  const { ctx, page } = await context(browser, {}, viewport(320, 568));
+  try {
+    await ctx.addInitScript(() => {
+      Object.defineProperty(navigator, "connection", {
+        configurable: true,
+        value: { saveData: true, effectiveType: "3g", downlink: 0.4 },
+      });
+    });
+    const videos = [];
+    page.on("request", (request) => {
+      if (/guide-tour.*\.mp4/.test(request.url())) videos.push(request.url());
+    });
+    await page.goto(url());
+    const modal = guide(page);
+    await shown(modal.getByRole("button", { name: "Watch the video" }));
+    assert.equal(videos.length, 0);
+    await modal.getByRole("button", { name: "Watch the video" }).click();
+    const video = modal.locator("video");
+    await shown(video);
+    assert.match(await video.getAttribute("src"), /guide-tour-lite\.mp4/);
+    assert.match(await video.locator("track[default]").getAttribute("src"), /guide-tour\.vtt/);
+    assert(!videos.some((url) => /guide-tour\.mp4/.test(url)));
+    return "no video before the tap, then only the smaller source with the same captions";
+  } finally {
+    await ctx.close();
+  }
+});
+
 record(
   "First-time invited guest appears as in tutorial and stays in the invited room",
   async (browser) => {

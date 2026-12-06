@@ -301,3 +301,10 @@ button.guide-skip {
 .guide-device-note ul {
   padding-inline-start: 1.15rem;
 }
+
+button.guide-video-lite {
+  display: block;
+  width: auto;
+  min-height: 44px;
+  margin: 0 auto 0.55rem;
+}
