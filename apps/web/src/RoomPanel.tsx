@@ -103,15 +103,7 @@ function RoomMembers({
   state,
   actions,
 }: Pick<Props, "state"> & { actions?: React.ReactNode }): React.JSX.Element {
-  return (
-    <RoomInvite
-      key={state.code}
-      code={state.code}
-      game={gameOf(state)}
-      courseSeed={state.matchSeed}
-      actions={actions}
-    />
-  );
+  return <RoomInvite key={state.code} code={state.code} game={gameOf(state)} actions={actions} />;
 }
 
 export function RoomPanel(props: Props): React.JSX.Element {

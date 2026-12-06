@@ -189,7 +189,7 @@ export default function RoundGlobeReveal({
           ))}
         </div>
       )}
-      <div className="round-globe-controls">
+      <div className="round-review-controls">
         {numbered !== undefined && (
           <small aria-hidden="true">
             {cue.index + 1} / {numbered}

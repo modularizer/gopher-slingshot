@@ -49,17 +49,6 @@
 .round-globe-points small {
   font-size: 0.65rem;
 }
-.round-globe-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-.round-globe-controls button {
-  margin-inline-start: auto;
-}
-
 .round-globe-active {
   position: absolute;
   inset: 0.85rem 0.85rem auto;

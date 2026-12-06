@@ -4,13 +4,13 @@ import { createPortal } from "react-dom";
 import { parsePublicRoom } from "./publicLobby";
 import type { Game } from "./games";
 import { plainRoomCode } from "./publicLobby";
-import { courseAddress, roomAddress } from "./roomRouting";
+import { roomAddress } from "./roomRouting";
 import { SoloContext } from "./soloContext";
 import { RoomCodeEditor } from "./RoomCodeEditor";
 import { RoomQRCodes } from "./RoomQRCodes";
 import { SettingsExtras } from "./settingsExtras";
 
-type CopyKind = "code" | "link" | "course";
+type CopyKind = "code" | "link";
 type CopyFeedback = { kind: CopyKind; success: boolean; text: string };
 const icons = {
   code: "M8 8h12v12H8zM16 4H4v12",
@@ -56,7 +56,6 @@ function ClipboardFeedback({ feedback }: { feedback: CopyFeedback | null }): Rea
   const success = {
     code: "Room code copied.",
     link: "Invite link copied.",
-    course: "Course link copied.",
   }[feedback?.kind ?? "link"];
   return (
     <span className="room-copy-status" role="status">
@@ -90,21 +89,15 @@ function RoomPrivacyLink({
   return slot ? createPortal(link, slot) : link;
 }
 
-function courseUrl(game: Game, seed: number): string {
-  return new URL(courseAddress(import.meta.env.BASE_URL, game, seed), window.location.origin).href;
-}
-
 interface InviteProps {
   /** The room's game, so the copied link reads `/<origins>/<targets>/<room>`. */
   game?: Game | undefined;
   code: string;
-  /** The seed of the match in this room, which makes a link to the same course. */
-  courseSeed?: number | undefined;
   actions?: React.ReactNode;
 }
 
 /** What each copy button puts on the clipboard, and what the page says about the attempt. */
-function useCopy({ code, game, courseSeed }: InviteProps) {
+function useCopy({ code, game }: InviteProps) {
   const [feedback, setFeedback] = useState<CopyFeedback | null>(null);
   useEffect(() => {
     if (!feedback) return;
@@ -119,14 +112,8 @@ function useCopy({ code, game, courseSeed }: InviteProps) {
       window.clearTimeout(timeout);
     };
   }, [feedback]);
-  const hasCourse = game !== undefined && game.origins !== "each" && courseSeed !== undefined;
   async function copy(kind: CopyKind): Promise<void> {
-    const text =
-      kind === "code"
-        ? code
-        : kind === "course" && hasCourse
-          ? courseUrl(game, courseSeed)
-          : inviteUrl(code, game);
+    const text = kind === "code" ? code : inviteUrl(code, game);
     try {
       await navigator.clipboard.writeText(text);
       setFeedback({ kind, success: true, text });
@@ -135,43 +122,18 @@ function useCopy({ code, game, courseSeed }: InviteProps) {
     }
   }
   const copied = (kind: CopyKind): boolean => feedback?.kind === kind && feedback.success;
-  return { feedback, copy, copied, hasCourse };
-}
-
-function CourseButton({ done, onCopy }: { done: boolean; onCopy: () => void }): React.JSX.Element {
-  return (
-    <button
-      type="button"
-      className="secondary room-invite-link"
-      aria-label="Copy course link"
-      title="Copy a link to this exact course"
-      onClick={onCopy}
-    >
-      <CopyIcon kind={done ? "check" : "link"} />
-      <span>Course</span>
-    </button>
-  );
+  return { feedback, copy, copied };
 }
 
 const ignoreExtras = (): void => undefined;
 
-/** A solo room has no peers: nothing to invite, pair or discover, only the course to share. */
+/** A solo room has no peers: nothing to invite, pair or discover. */
 function SoloInvite(props: InviteProps): React.JSX.Element {
-  const { feedback, copy, copied, hasCourse } = useCopy(props);
   return (
     <header className="room-invite">
       <h2>
         <span className="room-invite-label">Solo</span> <span>offline, this browser only</span>
       </h2>
-      {hasCourse && (
-        <CourseButton
-          done={copied("course")}
-          onCopy={() => {
-            void copy("course");
-          }}
-        />
-      )}
-      <ClipboardFeedback feedback={feedback} />
       <SettingsExtras.Provider value={ignoreExtras}>{props.actions}</SettingsExtras.Provider>
     </header>
   );
@@ -179,7 +141,7 @@ function SoloInvite(props: InviteProps): React.JSX.Element {
 
 function SharedInvite(props: InviteProps): React.JSX.Element {
   const { code, game } = props;
-  const { feedback, copy, copied, hasCourse } = useCopy(props);
+  const { feedback, copy, copied } = useCopy(props);
   const [extras, setExtras] = useState<HTMLElement | null>(null);
   return (
     <header className="room-invite">
@@ -205,14 +167,6 @@ function SharedInvite(props: InviteProps): React.JSX.Element {
       >
         <CopyIcon kind={copied("link") ? "check" : "link"} />
       </button>
-      {hasCourse && (
-        <CourseButton
-          done={copied("course")}
-          onCopy={() => {
-            void copy("course");
-          }}
-        />
-      )}
       <RoomQRCodes roomURL={inviteUrl(code, game)} controllerSlot={extras} />
       <ClipboardFeedback feedback={feedback} />
       <SettingsExtras.Provider value={setExtras}>{props.actions}</SettingsExtras.Provider>

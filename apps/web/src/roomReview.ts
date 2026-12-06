@@ -1,6 +1,6 @@
 /** One shared countdown starts after players finish their own reviews. */
 import type { RoomState } from "./room";
-import { resultDelaysFor } from "./resultDelays";
+import { podiumHoldSeconds } from "./resultDelays";
 const abandonedReviewMs = 60_000;
 
 export interface ReplayGate {
@@ -21,7 +21,7 @@ function advanceTime(state: RoomState, gate: ReplayGate, now: number): number | 
   if (!gate.ready.length) return null;
   const expired = gate.bypassAt !== null && now >= gate.bypassAt;
   if (!expired && !requiredReviewersReady(state, gate.ready)) return null;
-  const seconds = resultDelaysFor(state).podiumSeconds;
+  const seconds = podiumHoldSeconds(state);
   return state.revealAdvanceAt ?? now + seconds * 1000;
 }
 

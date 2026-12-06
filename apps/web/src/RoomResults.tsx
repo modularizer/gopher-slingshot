@@ -140,7 +140,6 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
   const showGlobe = phase === "globe";
   const showScores = phase === "scores";
   const roundLabel = <ReviewRoundLabel round={state.round} count={state.rounds} />;
-  const advance = showScores ? <ReviewAdvance {...props} /> : null;
   return (
     <section
       ref={panel}
@@ -157,16 +156,12 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
             shot={film}
             origin={roomReplayOrigin(props)}
             roundLabel={roundLabel}
-            actions={advance}
             onReplay={flow.replayAgain}
             onResult={flow.completeReplay}
           />
         </div>
       ) : (
-        <div className="replay-actions">
-          {roundLabel}
-          {advance}
-        </div>
+        <div className="replay-actions">{roundLabel}</div>
       )}
       {!showScores && <PersonalRoomScore {...props} />}
       {showGlobe && (
@@ -180,7 +175,6 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
           header={
             <ReviewActions
               label={roundLabel}
-              advance={advance}
               canReplay={Boolean(film)}
               onReplay={flow.replayAgain}
             />
@@ -194,12 +188,10 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
 
 function ReviewActions({
   label,
-  advance,
   canReplay,
   onReplay,
 }: {
   label: React.ReactNode;
-  advance: React.ReactNode;
   canReplay: boolean;
   onReplay: () => void;
 }): React.JSX.Element {
@@ -211,7 +203,6 @@ function ReviewActions({
           Watch replay
         </button>
       )}
-      {advance}
     </div>
   );
 }
@@ -221,6 +212,7 @@ function RoundScores({
   revealed,
   target,
   me,
+  onNextRound,
   header,
   onSettled,
 }: RoomReviewProps & {
@@ -250,6 +242,9 @@ function RoundScores({
             <RoundResultsGlobe state={state} target={target} />
           </Suspense>
         </div>
+      </div>
+      <div className="round-review-controls">
+        <ReviewAdvance state={state} me={me} onNextRound={onNextRound} />
       </div>
     </>
   );

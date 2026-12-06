@@ -7,7 +7,7 @@ const podiumDelays = [2, 5, 10, 15, 30, 60] as const;
 
 export interface ResultDelays {
   globeSeconds: (typeof globeDelays)[number];
-  podiumSeconds: (typeof podiumDelays)[number];
+  podiumSeconds: "auto" | (typeof podiumDelays)[number];
 }
 
 export interface RoomResultSettings {
@@ -17,7 +17,7 @@ export interface RoomResultSettings {
 
 export const defaultResultDelays: Readonly<ResultDelays> = {
   globeSeconds: 10,
-  podiumSeconds: 15,
+  podiumSeconds: "auto",
 };
 
 const toChoice = <T extends number>(id: T) => ({
@@ -25,7 +25,18 @@ const toChoice = <T extends number>(id: T) => ({
   label: `${id.toString()} sec`,
 });
 export const globeDelayChoices = globeDelays.map(toChoice);
-export const podiumDelayChoices = podiumDelays.map(toChoice);
+export const podiumDelayChoices = [
+  { id: "auto" as const, label: "Auto" },
+  ...podiumDelays.map(toChoice),
+];
+
+/** Keep the default podium moving in small rooms without changing explicit holds. */
+export function podiumHoldSeconds(state: RoomState): number {
+  const setting = resultDelaysFor(state).podiumSeconds;
+  if (setting !== "auto") return setting;
+  const players = state.players.filter(({ spectator }) => !spectator).length;
+  return players <= 1 ? 10 : players === 2 ? 12 : 15;
+}
 
 export function validResultDelays(value: unknown): value is ResultDelays {
   if (typeof value !== "object" || value === null) return false;
@@ -33,7 +44,7 @@ export function validResultDelays(value: unknown): value is ResultDelays {
   const { globeSeconds, podiumSeconds } = value;
   return (
     globeDelays.some((seconds) => globeSeconds === seconds) &&
-    podiumDelays.some((seconds) => podiumSeconds === seconds)
+    (podiumSeconds === "auto" || podiumDelays.some((seconds) => podiumSeconds === seconds))
   );
 }
 

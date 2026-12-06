@@ -146,6 +146,25 @@ try {
     `[...document.querySelectorAll("button")].some(button => button.textContent?.trim().startsWith(${JSON.stringify(label)}))`;
   const reviewPhase = (phase) =>
     `Boolean(document.querySelector('[data-review-phase="${phase}"]'))`;
+  async function setReviewViewport(phone) {
+    await command("Emulation.setDeviceMetricsOverride", {
+      width: phone ? 390 : 1100,
+      height: phone ? 740 : 760,
+      deviceScaleFactor: 1,
+      mobile: phone,
+    });
+  }
+  async function checkThumbAction(label) {
+    const position = `(() => {
+      const button = document.querySelector(".round-review-controls button");
+      if (!button?.textContent.trim().startsWith(${JSON.stringify(label)})) return false;
+      const rect = button.getBoundingClientRect();
+      return innerWidth - rect.right <= 20 && innerHeight - rect.bottom <= 20 &&
+        rect.height >= 44 && button.contains(document.elementFromPoint(
+          rect.left + rect.width / 2, rect.top + rect.height / 2));
+    })()`;
+    await waitFor(position, 20);
+  }
   async function checkControls(read = evaluate) {
     if (await read(hasDropdownOrSlider)) throw new Error("Found a dropdown or slider in the game");
   }
@@ -291,12 +310,7 @@ try {
   await command("Page.enable");
   await command("Runtime.enable");
   await command("Page.addScriptToEvaluateOnNewDocument", { source: traceAimWorker });
-  await command("Emulation.setDeviceMetricsOverride", {
-    width: 1100,
-    height: 760,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
+  await setReviewViewport(false);
   if (process.env.TEST_AUDIO === "1") {
     await command("Page.addScriptToEvaluateOnNewDocument", {
       source: String.raw`(() => {
@@ -330,11 +344,20 @@ try {
     'document.querySelector(".guide-lesson h2")?.textContent === "Meet Jerry, your flying gopher"',
   );
   // An old /solo link opens a fresh room of one, which waits in its lobby for "Start game".
-  await command("Page.navigate", { url: base + "/solo?podium=15" });
+  await command("Page.navigate", { url: base + "/solo?seed=2a" });
   await waitFor('Boolean(document.querySelector(".guide-dialog[open]"))');
   await click("I’ve got it");
   await waitFor('!document.querySelector(".guide-dialog[open]")');
   await waitFor(hasButton("Start game"));
+  await setReviewViewport(true);
+  await waitFor(
+    'document.querySelectorAll(".course-trigger").length === 1 && ' +
+      `!document.querySelector('.room-invite [aria-label="Copy course link"]')`,
+  );
+  await evaluate('document.querySelector(".course-trigger").click()');
+  await waitFor('Boolean(document.querySelector(".course-sheet[open]"))');
+  await evaluate('document.querySelector(".course-sheet").close()');
+  await setReviewViewport(false);
   if (process.env.TEST_AUDIO === "1") {
     // A real key event opens the browser audio gate; synthetic button clicks do not.
     await command("Input.dispatchKeyEvent", { type: "keyDown", key: "q", code: "KeyQ" });
@@ -450,7 +473,12 @@ try {
     await waitFor('!document.querySelector(".launch-preview canvas")');
     // The globe reveal can be skipped on to the standings.
     await waitFor(hasButton("Skip to standings") + " || " + reviewPhase("scores"));
-    if (await evaluate(hasButton("Skip to standings"))) await click("Skip to standings");
+    const checkPhone = round === 1 || round === 5;
+    if (checkPhone) await setReviewViewport(true);
+    if (await evaluate(hasButton("Skip to standings"))) {
+      if (checkPhone) await checkThumbAction("Skip to standings");
+      await click("Skip to standings");
+    }
     await waitFor(reviewPhase("scores"));
     if (cameoMode && cameosSeen[0]?.round === round) {
       await evaluate(
@@ -465,9 +493,18 @@ try {
       await waitFor(reviewPhase("scores"));
     }
     await checkControls();
-    // Clicking Next round in a solo room must not just wait out the fifteen-second clock.
-    await click(round === 5 ? "Finish game" : "Next round");
-    if (round === 1) await waitFor('document.querySelector("[data-game-phase=aim]") !== null', 30);
+    if (checkPhone) await checkThumbAction(round === 5 ? "Finish game" : "Next round");
+    if (round === 5) {
+      // Last round uses the same countdown and reaches final results without a click.
+      await waitFor('Boolean(document.querySelector(".round-review-controls .review-countdown"))');
+      await waitFor('document.body?.innerText.includes("Final standings")', 115);
+    } else {
+      await click("Next round");
+    }
+    if (round === 1) {
+      await waitFor('document.querySelector("[data-game-phase=aim]") !== null', 30);
+      await setReviewViewport(false);
+    }
   }
   if (cameoMode) {
     if (
@@ -481,6 +518,7 @@ try {
     console.log("PASS: two spaced cameos, and manually rewatching is clean", cameosSeen);
   }
   await waitFor('document.body?.innerText.includes("Final standings")');
+  await setReviewViewport(false);
   const saved = await evaluate(
     `Object.keys(sessionStorage).some((key) => key.startsWith("gopher-room-log-v1:"))`,
   );
