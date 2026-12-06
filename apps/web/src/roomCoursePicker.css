@@ -2,7 +2,6 @@
 .course-trigger.secondary {
   width: 100%;
   min-width: 0;
-  height: 44px;
   min-height: 44px;
   display: grid;
   grid-template-columns: 35px auto minmax(0, 1fr) 16px;
@@ -24,9 +23,8 @@
   font-weight: 600;
 }
 .course-trigger-current {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .course-chevron {
   color: #a6cdb5;

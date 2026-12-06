@@ -91,7 +91,8 @@
   white-space: nowrap;
 }
 .room-lobby-roster > .room-lobby-start,
-.room-lobby-roster > .room-lobby-setup {
+.room-lobby-roster > .room-lobby-setup,
+.room-lobby-roster > .course-trigger {
   grid-column: 1 / -1;
 }
 .room-lobby-wait {
