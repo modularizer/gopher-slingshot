@@ -378,7 +378,7 @@ record("Guide greets and offers an optional narrated video", async (browser) => 
     const video = modal.locator("video");
     await shown(video);
     await shown(modal.getByRole("heading", { name: "Watch a round" }));
-    assert.match(await video.getAttribute("src"), /guide-tour\.mp4$/);
+    assert.match(await video.getAttribute("src"), /guide-tour\.mp4(?:\?.*)?$/);
     assert.equal(await video.locator("track[default]").getAttribute("srclang"), "en");
     assert.equal(
       await video.evaluate((element) => element.getBoundingClientRect().right <= innerWidth),
