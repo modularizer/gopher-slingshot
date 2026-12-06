@@ -286,6 +286,36 @@ record("Four skimmable guide steps at 320px", async (browser) => {
   }
 });
 
+record("Guide video plays on demand and returns to illustrated steps", async (browser) => {
+  const { ctx, page } = await context(browser, {}, viewport(320, 568));
+  try {
+    let requests = 0;
+    page.on("request", (request) => {
+      if (request.url().endsWith("/guide-tour.mp4")) requests++;
+    });
+    await page.goto(url());
+    const modal = guide(page);
+    const watch = modal.getByRole("button", { name: "Watch video", exact: true });
+    await shown(watch);
+    assert.equal(requests, 0, "The regular guide fetched the optional video");
+    await watch.click();
+    const video = modal.locator("video");
+    await shown(video);
+    await video.evaluate(async (element) => {
+      element.muted = true;
+      await element.play();
+    });
+    const size = await video.evaluate((element) => [element.videoWidth, element.duration]);
+    assert(size[0] > 0 && size[1] > 40 && requests > 0);
+    await modal.getByRole("button", { name: "Back to steps", exact: true }).click();
+    await shown(modal.getByRole("heading", { name: "Meet Jerry", exact: true }));
+    assert.equal(await video.count(), 0);
+    return "no default video download; actual MP4 plays and can return to the guide";
+  } finally {
+    await ctx.close();
+  }
+});
+
 record("Volume button enables blocked audio before it can mute", async (browser) => {
   const { ctx, page } = await context(browser, {}, viewport(390, 680));
   try {

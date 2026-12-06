@@ -217,3 +217,18 @@ button.guide-skip {
   font-weight: 740;
   line-height: 1.15;
 }
+
+.guide-actions .guide-watch-button {
+  margin-inline-end: auto;
+}
+
+.guide-walkthrough {
+  display: block;
+  width: auto;
+  height: min(58dvh, 460px);
+  max-width: 100%;
+  margin: 0 auto 0.7rem;
+  aspect-ratio: 1 / 2;
+  border-radius: 0.65rem;
+  background: #0f2822;
+}

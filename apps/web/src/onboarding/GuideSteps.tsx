@@ -1,5 +1,6 @@
 /** Four short lessons with the counterintuitive geography up front. */
 import { useEffect, useId, useRef, useState } from "react";
+import { GuideVideo } from "./GuideVideo";
 import { GuidePlayPhotos } from "./GuidePlayPhotos";
 import { GuideWelcomeArt } from "./GuideWelcomeArt";
 import { RouteGlobeArt } from "./RouteGlobeArt";
@@ -95,18 +96,31 @@ export default function GuideSteps({
   doneLabel: string;
 }): React.JSX.Element {
   const [step, setStep] = useState(0);
+  const [video, setVideo] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
   const lesson = lessons[step] ?? lessons[0];
   const last = step === lessons.length - 1;
   const navigating = useRef(false);
   useEffect(() => {
-    if (navigating.current) heading.current?.focus();
-  }, [step]);
+    if (navigating.current && !video) heading.current?.focus();
+  }, [step, video]);
 
   function go(next: number): void {
     navigating.current = true;
     setStep(next);
+  }
+
+  if (video) {
+    return (
+      <GuideVideo
+        doneLabel={doneLabel}
+        onDone={onDone}
+        onBack={() => {
+          setVideo(false);
+        }}
+      />
+    );
   }
 
   return (
@@ -132,6 +146,18 @@ export default function GuideSteps({
         </>
       )}
       <div className="guide-actions">
+        {step === 0 && (
+          <button
+            className="secondary guide-watch-button"
+            type="button"
+            onClick={() => {
+              navigating.current = true;
+              setVideo(true);
+            }}
+          >
+            Watch video
+          </button>
+        )}
         {step > 0 && (
           <button
             className="secondary"

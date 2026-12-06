@@ -63,3 +63,6 @@ apps/web/public/audio/v1/*.mp3 -filter -diff -merge -text
 # Small animated and reduced-motion art for the standalone update checker.
 apps/web/public/street-view-lab/update-gopher.webp -filter -diff -merge -text
 apps/web/public/street-view-lab/update-gopher-still.webp -filter -diff -merge -text
+
+# The optional tutorial is streamed only from its video view, not during install.
+apps/web/public/street-view-lab/guide-tour.* -filter -diff -merge -text
