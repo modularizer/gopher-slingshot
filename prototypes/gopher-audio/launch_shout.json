@@ -1,0 +1,11 @@
+{
+  "id": "launch_shout",
+  "event": "sling_release",
+  "trigger": "When the sling snaps forward to launch the gopher, once per shot. Do not use on pullback or when the player merely locks a shot.",
+  "scope": "all_playable_characters",
+  "subtitle": "Yikahooo!",
+  "phonemes": "jɪkəˈhuː!",
+  "delivery": "Burst on the snap, then hold the oo into the first moment of flight.",
+  "subtitleAlphabetException": true,
+  "variantsAreAvailableFor": "Ordinary release dialogue only. Do not layer an ordinary release line over this shout."
+}

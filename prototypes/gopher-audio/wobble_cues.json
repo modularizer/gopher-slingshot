@@ -1,0 +1,11 @@
+{
+  "id": "stage_wobble",
+  "event": "character_wobble",
+  "surfaces": ["landing_stage", "room_lobby"],
+  "startWhen": "A new visible wobble begins after a nudge, bump, or phone shake.",
+  "dedupe": "One reaction per wobble episode; rearm only once the character settles. Quiet residual motion is not a new wobble.",
+  "variants": [
+    {"id":"single_jolt","subtitle":"Walo!","phonemes":"wɑˈlO!","direction":"Short, surprised recovery."},
+    {"id":"sustained_wobble","subtitle":"Walowalo!","phonemes":"wɑˌlOwɑˈlO!","direction":"Run both beats together, with a rising second beat as they try to steady themselves."}
+  ]
+}
