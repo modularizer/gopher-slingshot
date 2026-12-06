@@ -3,44 +3,41 @@ import { EquirectangularReflectionMapping, SRGBColorSpace, Texture, type Scene }
 import { GroundedSkybox } from "three/addons/objects/GroundedSkybox.js";
 import { stagePhotoBytes, type ScenePhoto } from "../mapillaryPhotos";
 import { photoNorthU, rotationForNorthU } from "../panoramaNorth";
+import { panoramaBitmap } from "./panoramaBitmap";
 import { contactShadow } from "./dioramaFloor";
 
 export interface StagePhotoRequest {
   load(): Promise<ScenePhoto | null>;
   show(photo: ScenePhoto): void;
 }
-/**
- * Decoded panoramas stay for the last few stages: swapping the launcher or costume rebuilds
- * the stage in the same place, and that should not download and decode the same photo again.
- */
-const decoded = new Map<string, Promise<ImageBitmap>>();
-const decodedLimit = 3;
-const decodeTimeoutMs = 8000;
-function panoramaImage(photo: ScenePhoto): Promise<ImageBitmap> {
-  const found = decoded.get(photo.id);
-  if (found) {
-    decoded.delete(photo.id);
-    decoded.set(photo.id, found);
-    return found;
+/** Only live scenes own decoded images. The existing byte cache still serves repeat downloads. */
+const decoded = new Map<string, { users: number; value: Promise<ImageBitmap> }>();
+
+function holdPanorama(photo: ScenePhoto) {
+  let entry = decoded.get(photo.id);
+  if (!entry) {
+    const value = stagePhotoBytes(photo, AbortSignal.timeout(8000)).then(panoramaBitmap);
+    entry = { users: 0, value };
+    decoded.set(photo.id, entry);
   }
-  // Shared by every stage that wants this photo, so one stage leaving must not cancel it.
-  const request = stagePhotoBytes(photo, AbortSignal.timeout(decodeTimeoutMs)).then((blob) =>
-    createImageBitmap(blob, { imageOrientation: "flipY" }),
-  );
-  // A failed or canceled load must not poison later attempts.
-  request.catch(() => decoded.delete(photo.id));
-  decoded.set(photo.id, request);
-  for (const [id, old] of decoded) {
-    if (decoded.size <= decodedLimit) break;
-    decoded.delete(id);
-    void old.then(
-      (bitmap) => {
-        bitmap.close();
-      },
-      () => undefined,
-    );
-  }
-  return request;
+  entry.users++;
+  const lease = entry;
+  let released = false;
+  return {
+    value: lease.value,
+    release(): void {
+      if (released) return;
+      released = true;
+      if (--lease.users !== 0) return;
+      decoded.delete(photo.id);
+      void lease.value.then(
+        (bitmap) => {
+          bitmap.close();
+        },
+        () => undefined,
+      );
+    },
+  };
 }
 
 export async function mountPhotoGround(
@@ -51,12 +48,17 @@ export async function mountPhotoGround(
   const northU = photoNorthU(photo);
   if (northU === undefined)
     throw new Error("Panorama has no known north; refusing to misalign it.");
-  const image = await panoramaImage(photo);
-  if (signal.aborted) throw new Error("Panorama load canceled.");
-  if (image.width < 900 || Math.abs(image.width / image.height - 2) > 0.035) {
-    decoded.delete(photo.id);
-    image.close();
-    throw new Error("Image is not a usable spherical panorama.");
+  signal.throwIfAborted();
+  const lease = holdPanorama(photo);
+  let image: ImageBitmap;
+  try {
+    image = await lease.value;
+    signal.throwIfAborted();
+    if (image.width < 900 || Math.abs(image.width / image.height - 2) > 0.035)
+      throw new Error("Image is not a usable spherical panorama.");
+  } catch (error) {
+    lease.release();
+    throw error;
   }
   const texture = new Texture(image);
   texture.flipY = false;
@@ -79,6 +81,7 @@ export async function mountPhotoGround(
     disposeGround?.();
     shadow.dispose();
     texture.dispose();
+    lease.release();
   };
 }
 

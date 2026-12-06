@@ -114,6 +114,7 @@ export function stageRider({ initial, view, props, canvas, scenery, wake, unavai
 function canUpgradeRider(): boolean {
   const hints: Navigator & { deviceMemory?: number } = navigator;
   return (
+    !(typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches) &&
     hints.onLine &&
     hints.hardwareConcurrency >= 4 &&
     (hints.deviceMemory ?? 4) >= 4 &&

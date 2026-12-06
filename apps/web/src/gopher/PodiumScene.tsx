@@ -22,7 +22,7 @@ import {
   type Material,
 } from "three";
 import { costumes } from "./costumes";
-import { loadGopher } from "./gopherModel";
+import { loadGopher, loadReplayGopher } from "./gopherModel";
 import {
   marks,
   podiumCast,
@@ -199,9 +199,10 @@ function fit(camera: OrthographicCamera, renderer: WebGLRenderer, canvas: HTMLCa
   fitRenderBuffer(renderer, canvas);
 }
 
-async function castActor(actor: Actor) {
+async function castActor(actor: Actor, compact: boolean) {
   const costume = actor.person.costumeId ?? "classic";
-  const model = await loadGopher(costume).catch(() => loadGopher("classic"));
+  const load = compact ? loadReplayGopher : loadGopher;
+  const model = await load(costume).catch(() => load("classic"));
   model.root.scale.setScalar(1.07);
   return { actor, model };
 }
@@ -283,7 +284,7 @@ function mountPodium(
     settled();
   };
   canvas.addEventListener("webglcontextlost", unavailable);
-  void Promise.allSettled(actors.map(castActor))
+  void Promise.allSettled(actors.map((actor) => castActor(actor, isCompactCanvas(canvas))))
     .then((results) => {
       for (const result of results) {
         if (result.status !== "fulfilled") continue;

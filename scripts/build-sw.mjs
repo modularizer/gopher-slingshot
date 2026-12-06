@@ -110,13 +110,24 @@ const indexHTML = await readFile(join(output, "index.html"), "utf8");
 // begin at its regular address without requiring a second navigation through that worker.
 const repair = join(output, "street-view-lab", "play-online.html");
 await mkdir(dirname(repair), { recursive: true });
-await writeFile(
-  repair,
-  indexHTML.replace(
-    "<head>",
-    '<head><script>history.replaceState(null, "", new URL("../", location.href));</script>',
-  ),
-);
+const resumeRoom = `<script>
+  (() => {
+    const base = new URL("../", location.href);
+    const resume = new URL(location.href).searchParams.get("resume");
+    let target = base;
+    try {
+      const room = resume && new URL(resume, base);
+      const lab = new URL("street-view-lab/", base);
+      if (room && room.origin === base.origin && room.pathname.startsWith(base.pathname) &&
+          !room.pathname.startsWith(lab.pathname)) target = room;
+    } catch {
+      // A malformed retry URL opens the home screen rather than navigating away.
+    }
+    document.documentElement.setAttribute("data-boot-recovery", "");
+    history.replaceState(null, "", target);
+  })();
+</script>`;
+await writeFile(repair, indexHTML.replace("<head>", "<head>" + resumeRoom));
 const appEntry = indexHTML.match(/<script type="module" crossorigin src="([^"]+)"/)?.[1];
 if (!appEntry) throw new Error("Vite app entry is missing from index.html");
 const worker = `/* Generated from the actual production build; do not edit directly. */

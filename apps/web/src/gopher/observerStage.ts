@@ -18,7 +18,7 @@ import {
   type Object3D,
   type Material,
 } from "three";
-import { loadGopher, type GopherModel } from "./gopherModel";
+import { loadGopher, loadStarterGopher, type GopherModel } from "./gopherModel";
 import { attachObserverGlasses } from "./observerGlasses";
 import { nextTurntableBlinkMs, turntableBlink } from "./turntableReactions";
 import { fitRenderBuffer, isCompactCanvas } from "./renderBudget";
@@ -133,7 +133,8 @@ export function mountObserverStage(
     return blink === undefined ? nextTurntableBlinkMs(3, age) : 0;
   }
 
-  void loadGopher("classic")
+  const load = isCompactCanvas(canvas) ? loadStarterGopher : loadGopher;
+  void load("classic")
     .then((model) => {
       if (disposed) {
         model.dispose();

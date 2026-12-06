@@ -102,6 +102,19 @@ describe("starter-first aim", () => {
     scene.dispose();
   });
 
+  it("keeps a compact rider on phones even when the connection is fast", async () => {
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: true }) });
+    const light = rig();
+    vi.mocked(loadStarterGopher).mockResolvedValue(light);
+    const { scene } = fixture();
+    await vi.waitFor(() => {
+      expect(scene.current()).toBe(light);
+    });
+    scene.afterPaint(false);
+    expect(loadGopher).not.toHaveBeenCalled();
+    scene.dispose();
+  });
+
   it("keeps the lightweight rig on a slow connection", async () => {
     vi.stubGlobal("navigator", {
       onLine: true,

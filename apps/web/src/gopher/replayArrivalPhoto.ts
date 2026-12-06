@@ -15,6 +15,7 @@ import { panoramaApi, photoPoint, type ScenePhoto } from "../mapillaryPhotos";
 import { photoNorthU, rotationForNorthU } from "../panoramaNorth";
 import { fade } from "./cinematicFlight";
 import type { StageInput } from "./gopherStage";
+import { panoramaBitmap } from "./panoramaBitmap";
 import { landingPhotoSurface } from "./landingPhotoSurface";
 import type { LandingPhotoFrame } from "./landingPhotoFrame";
 import {
@@ -59,7 +60,7 @@ function prepareSurface(
 }
 
 async function checkedImage(input: Blob | HTMLCanvasElement, signal: AbortSignal) {
-  const image = await createImageBitmap(input, { imageOrientation: "flipY" });
+  const image = await panoramaBitmap(input);
   if (signal.aborted || image.width < 900 || Math.abs(image.width / image.height - 2) > 0.035) {
     image.close();
     return undefined;
@@ -72,11 +73,17 @@ async function loadPhoto(point: GeoPoint, radius: number, signal: AbortSignal) {
   if (!loaded) return;
   const northU = photoNorthU(loaded.photo);
   if (northU === undefined) return;
-  signal.throwIfAborted();
-  const image = await checkedImage(
-    loaded.canvas ?? (await (await panoramaApi()).photoBytes(loaded.photo, signal)),
-    signal,
-  );
+  let image: ImageBitmap | undefined;
+  const canvas = loaded.canvas;
+  try {
+    signal.throwIfAborted();
+    image = await checkedImage(
+      canvas ?? (await (await panoramaApi()).photoBytes(loaded.photo, signal)),
+      signal,
+    );
+  } finally {
+    if (canvas) canvas.width = canvas.height = 0;
+  }
   if (!image) return;
   return prepareSurface(
     image,
@@ -116,8 +123,14 @@ function prepareArrival(
   let lookingForPhoto = Boolean(point && terrain !== "ocean");
 
   function keep(value: Prepared | undefined, kind: "exact" | "fallback"): void {
-    if (lifetime.signal.aborted) value?.dispose();
-    else if (kind === "exact") exact = value;
+    if (!value) return;
+    if (lifetime.signal.aborted || (kind === "exact" && photoDeadline.signal.aborted))
+      value.dispose();
+    else if (kind === "exact") {
+      exact = value;
+      fallback?.dispose();
+      fallback = undefined;
+    } else if (exact) value.dispose();
     else fallback = value;
   }
 

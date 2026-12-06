@@ -55,8 +55,8 @@
     <main id="gopher-boot">
       <section>
         <h1>Gopher Slingshot</h1>
-        <p>Opening the game…</p>
-        <a href="%BASE_URL%street-view-lab/update.html">Game not opening?</a>
+        <p id="gopher-opening" role="status">Opening the game…</p>
+        <a id="gopher-retry" href="%BASE_URL%street-view-lab/update.html">Game not opening?</a>
         <small>
           <a
             href="%BASE_URL%street-view-lab/update.html?check=1&amp;from=__GOPHER_BUILD_REVISION__"
@@ -67,6 +67,59 @@
         </small>
       </section>
     </main>
+    <script>
+      (() => {
+        const root = document.getElementById("root");
+        const opening = document.getElementById("gopher-opening");
+        const link = document.getElementById("gopher-retry");
+        const destination = new URL("%BASE_URL%street-view-lab/play-online.html", location.href);
+        destination.searchParams.set("resume", location.pathname + location.search + location.hash);
+        link.href = destination.href;
+        const key = "gopher-boot-retry";
+        let started = false;
+        let recovered = document.documentElement.hasAttribute("data-boot-recovery");
+        try {
+          recovered ||= sessionStorage.getItem(key) === destination.href;
+        } catch {
+          // The recovery document itself also prevents a second retry.
+        }
+        function retry() {
+          if (root.hasChildNodes() || started) return;
+          if (recovered || !navigator.onLine) {
+            opening.textContent = navigator.onLine
+              ? "The game couldn’t open. Try again to reconnect."
+              : "You’re offline. Try again when you’re connected.";
+            link.textContent = "Try again";
+            return;
+          }
+          started = true;
+          try {
+            sessionStorage.setItem(key, destination.href);
+          } catch {
+            // Navigation is still safe when tab storage is disabled.
+          }
+          opening.textContent = "Reconnecting to your game…";
+          location.replace(destination.href);
+        }
+        const timer = setTimeout(retry, 9000);
+        function onError(event) {
+          if (event.target instanceof HTMLScriptElement && event.target.type === "module") retry();
+        }
+        window.addEventListener("error", onError, true);
+        const watch = new MutationObserver(() => {
+          if (!root.hasChildNodes()) return;
+          clearTimeout(timer);
+          watch.disconnect();
+          window.removeEventListener("error", onError, true);
+          try {
+            sessionStorage.removeItem(key);
+          } catch {
+            // The app has started; no cleanup is required.
+          }
+        });
+        watch.observe(root, { childList: true });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

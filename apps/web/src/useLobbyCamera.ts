@@ -65,7 +65,12 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean): LobbyCamera
       if (failed.current && !(await hasCameraPermission())) return;
       if (!mayOpen(ticket)) return;
       const opened = await devices.getUserMedia({
-        video: { facingMode: "environment" },
+        video: {
+          facingMode: "environment",
+          width: { ideal: 1280, max: 1280 },
+          height: { ideal: 720, max: 720 },
+          frameRate: { ideal: 24, max: 30 },
+        },
         audio: false,
       });
       accept(opened, ticket);
