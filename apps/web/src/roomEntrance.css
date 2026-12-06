@@ -16,6 +16,18 @@
   margin: 0;
 }
 
+.room-setup-art {
+  display: block;
+  overflow: hidden;
+  border-radius: 0.8rem;
+  background: radial-gradient(ellipse at 48% 70%, #456145, #18372d 62%, #132821);
+}
+.room-setup-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .room-entrance-intro {
   display: grid;
   gap: 0.3rem;

@@ -1,5 +1,6 @@
 /** Only show a setup action when a player gesture or retry is actually needed. */
 import { BuildVersion } from "./BuildVersion";
+import { useGuideIsOpen } from "./onboarding/GuideEntry";
 import { RoomNavigationLink } from "./roomNavigation";
 import type { useLobbyDevices } from "./useLobbyDevices";
 
@@ -29,11 +30,23 @@ export function LobbyPermissionPrompt({
   );
 }
 
+const setupArt = import.meta.env.BASE_URL + "guide/";
+
 export function MobileSetupScreen({ devices }: { devices: ReturnType<typeof useLobbyDevices> }) {
+  const guideOpen = useGuideIsOpen();
   return (
     <main className="room-entrance">
       <section className="panel room-entrance-card" aria-labelledby="setup-title">
         <h1 id="setup-title">Get ready to play</h1>
+        {!guideOpen && (
+          <picture className="room-setup-art" aria-hidden="true">
+            <source
+              media="(prefers-reduced-motion: no-preference)"
+              srcSet={setupArt + "jerry-cartwheel.webp"}
+            />
+            <img src={setupArt + "jerry-cartwheel-still.webp"} width={320} height={150} alt="" />
+          </picture>
+        )}
         <LobbyPermissionPrompt devices={devices} />
         {!devices.label && !devices.status && !devices.motionStatus && (
           <p role="status">Checking your phone…</p>
