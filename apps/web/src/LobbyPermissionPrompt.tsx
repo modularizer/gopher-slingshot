@@ -1,6 +1,7 @@
 /** Only show a setup action when a player gesture or retry is actually needed. */
 import { useEffect } from "react";
 import { entranceCue } from "./audio/gameAudio";
+import { DiagnosticsAccess } from "./diagnostics/DiagnosticsAccess";
 import { BuildVersion } from "./BuildVersion";
 import { useGuideIsOpen } from "./onboarding/GuideEntry";
 import { RoomNavigationLink } from "./roomNavigation";
@@ -61,6 +62,9 @@ export function MobileSetupScreen({ devices }: { devices: ReturnType<typeof useL
         <RoomNavigationLink className="link-button secondary" href={import.meta.env.BASE_URL}>
           Back to room choices
         </RoomNavigationLink>
+        {(devices.locationHelp || devices.status || devices.motionStatus || devices.label) && (
+          <DiagnosticsAccess />
+        )}
         <BuildVersion entry />
       </section>
     </main>

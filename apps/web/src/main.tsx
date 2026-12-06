@@ -1,4 +1,5 @@
 /** React entry point: room-first URLs, and Animation Studio. */
+import "./diagnostics/diagnosticErrors";
 import { AudioUi } from "./audio/AudioUi";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";

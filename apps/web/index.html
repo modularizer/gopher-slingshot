@@ -103,7 +103,14 @@
         }
         const timer = setTimeout(retry, 9000);
         function onError(event) {
-          if (event.target instanceof HTMLScriptElement && event.target.type === "module") retry();
+          if (!(event.target instanceof HTMLScriptElement && event.target.type === "module"))
+            return;
+          try {
+            sessionStorage.setItem("gopher-diagnostic-boot", "module-load");
+          } catch {
+            // Do not retain any URLs, script names or error details.
+          }
+          retry();
         }
         window.addEventListener("error", onError, true);
         const watch = new MutationObserver(() => {

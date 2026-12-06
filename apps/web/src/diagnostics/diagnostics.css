@@ -1,0 +1,41 @@
+/* A mobile-friendly, scannable status sheet inside Settings. */
+.game-diagnostics {
+  display: grid;
+  gap: 0.8rem;
+}
+.game-diagnostics > section {
+  border: 1px solid #46665a;
+  border-radius: 0.55rem;
+  padding: 0.7rem;
+}
+.game-diagnostics h4,
+.game-diagnostics p,
+.game-diagnostics dl {
+  margin: 0;
+}
+.game-diagnostics p {
+  color: #c0d2cb;
+  font-size: 0.85rem;
+  margin-block: 0.2rem 0.5rem;
+}
+.game-diagnostics dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.65rem;
+  border-top: 1px solid #46665a;
+  padding-block: 0.35rem;
+}
+.game-diagnostics dd {
+  text-align: end;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.game-diagnostics-actions {
+  display: flex;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+.game-diagnostics textarea {
+  width: 100%;
+  min-height: 10rem;
+}

@@ -2,6 +2,7 @@
 import { AudioSettings } from "./audio/AudioUi";
 import { useContext, useId, useRef, useState, type ReactNode } from "react";
 import { BuildVersion, updateCheckUrl } from "./BuildVersion";
+import { DiagnosticsContent } from "./diagnostics/DiagnosticsAccess";
 import { SettingsExtras } from "./settingsExtras";
 import "./settingsModal.css";
 
@@ -10,6 +11,7 @@ export function SettingsModal({ children }: { children: ReactNode }): React.JSX.
   const trigger = useRef<HTMLButtonElement>(null);
   const title = useId();
   const [opened, setOpened] = useState(false);
+  const [diagnostics, setDiagnostics] = useState(false);
   const placeExtras = useContext(SettingsExtras);
   return (
     <>
@@ -44,14 +46,17 @@ export function SettingsModal({ children }: { children: ReactNode }): React.JSX.
         className="settings-dialog"
         ref={dialog}
         aria-labelledby={title}
-        onClose={() => trigger.current?.focus()}
+        onClose={() => {
+          setDiagnostics(false);
+          trigger.current?.focus();
+        }}
         onClick={(event) => {
           if (event.target === event.currentTarget) dialog.current?.close();
         }}
       >
         <header>
           <div>
-            <h3 id={title}>Settings</h3>
+            <h3 id={title}>{diagnostics ? "Diagnostics" : "Settings"}</h3>
             <BuildVersion />
             <a
               href={updateCheckUrl}
@@ -72,8 +77,32 @@ export function SettingsModal({ children }: { children: ReactNode }): React.JSX.
             ×
           </button>
         </header>
-        <div className="settings-extras" ref={placeExtras} />
-        {opened && (
+        {diagnostics ? (
+          <>
+            <button
+              type="button"
+              className="secondary settings-update"
+              onClick={() => {
+                setDiagnostics(false);
+              }}
+            >
+              Back to settings
+            </button>
+            <DiagnosticsContent />
+          </>
+        ) : (
+          <button
+            type="button"
+            className="secondary settings-update"
+            onClick={() => {
+              setDiagnostics(true);
+            }}
+          >
+            Diagnostics
+          </button>
+        )}
+        {!diagnostics && <div className="settings-extras" ref={placeExtras} />}
+        {opened && !diagnostics && (
           <>
             <AudioSettings />
             {children}
