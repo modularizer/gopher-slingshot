@@ -9,6 +9,7 @@ import type { CompassReading } from "./gopher/groundCompass";
 import type { ManualAim } from "./gopher/manualAimCamera";
 import type { LaunchSceneId } from "./gopher/launchScenes";
 import { LauncherNudge } from "./LauncherNudge";
+import { SlingGrip } from "./SlingGrip";
 import { useCostume } from "./gopher/CostumePicker";
 
 interface Props {
@@ -34,7 +35,7 @@ interface Props {
   preparing?: boolean | undefined;
   pullLabel?: string | undefined;
   aimArc?: AimTrajectory | undefined;
-  /** Drag-on-the-pedestal heading trim; takes the press before the sling gesture does. */
+  /** Heading trim is only active after it is explicitly selected in the compass menu. */
   nudge?: ReturnType<typeof usePedestalNudge> | undefined;
 }
 function pullHud(
@@ -90,6 +91,13 @@ function stageInteraction(
   };
 }
 
+function slingInput(disabled: boolean, elevation: number, manual: boolean, adjusting: boolean) {
+  const digging = elevation < 0;
+  const manualDig = digging && manual;
+  const pullDisabled = disabled || adjusting;
+  return { digging, manualDig, pullDisabled, canDrag: !pullDisabled && (!digging || manualDig) };
+}
+
 export function Slingshot({
   launcherId,
   preparing,
@@ -115,14 +123,17 @@ export function Slingshot({
 }: Props): React.JSX.Element {
   const preferredCostume = useCostume();
   const costume = costumeId ?? preferredCostume;
-  const digging = elevation < 0;
-  const manualDig = digging && manualDirection !== undefined;
-  const canDrag = !disabled && (!digging || manualDig);
+  const { digging, manualDig, pullDisabled, canDrag } = slingInput(
+    disabled,
+    elevation,
+    Boolean(manualDirection),
+    Boolean(nudge?.adjusting),
+  );
   const fallbackDraw = power * (0.66 + 0.73 * Math.sin((elevation * Math.PI) / 180));
   const gesture = useSlingGesture({
     power,
     digging,
-    disabled,
+    disabled: pullDisabled,
     manual: manualDirection,
     onPower,
     onAim,
@@ -157,7 +168,8 @@ export function Slingshot({
           if (manualDirection) event.preventDefault();
         }}
         onPointerDown={(event) => {
-          if (!nudge?.start(event)) gesture.start(event);
+          if (nudge?.adjusting) nudge.start(event);
+          else gesture.start(event);
         }}
         onPointerMove={(event) => {
           if (!nudge?.move(event)) gesture.move(event);
@@ -288,6 +300,7 @@ export function Slingshot({
             aimArc={aimArc}
           />
         </Suspense>
+        {canDrag && <SlingGrip digging={digging} holding={holding} />}
         <DistancePill label={hud} holding={holding} />
       </div>
       {action}

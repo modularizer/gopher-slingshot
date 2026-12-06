@@ -51,6 +51,7 @@ function gestureMode(
   if (event.button === 2 && manual) return "orbit";
   if (event.button !== 0) return;
   if (!manual) return digging ? undefined : "pull";
+  if (grabsSlingGrip(event.target)) return "pull";
   const { currentTarget, clientX, clientY } = event;
   const grabbed =
     grabbedRider(currentTarget, clientX, clientY) || grabbedInset(currentTarget, clientX, clientY);
@@ -59,6 +60,10 @@ function gestureMode(
 
 function insetGrab(event: PointerEvent<HTMLDivElement>): boolean {
   return grabbedInset(event.currentTarget, event.clientX, event.clientY);
+}
+
+function grabsSlingGrip(target: EventTarget): boolean {
+  return target instanceof Element && target.closest("[data-sling-grip]") !== null;
 }
 
 function isControl(target: EventTarget): boolean {
@@ -110,7 +115,7 @@ export function useSlingGesture(opts: Options) {
       y: event.clientY,
       power: opts.power,
       moved: false,
-      pullOnly: mode === "pull" && opts.manual !== undefined && insetGrab(event),
+      pullOnly: grabsSlingGrip(event.target) || (mode === "pull" && insetGrab(event)),
       manual: opts.manual,
       mode,
       digging: opts.digging,

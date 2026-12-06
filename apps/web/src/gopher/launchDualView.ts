@@ -262,7 +262,7 @@ export function createLaunchDualView(
       reduced: boolean,
       showingGuide = false,
       yaw = 0,
-    ): void {
+    ): PerspectiveCamera | undefined {
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       if (w < 1 || h < 1) return;
@@ -293,6 +293,7 @@ export function createLaunchDualView(
       );
 
       renderPair(scene, main, w, h, corner);
+      return main;
     },
   };
 }

@@ -176,51 +176,28 @@ function compassFor(
   return { bearing: props.heading, elevation: props.elevation, mapBearing, show: mode, trim };
 }
 
-function CompassButtons({
-  rules,
-  mode,
-  calibrator,
-  phone,
-  onCalibrating,
-  onChoose,
-}: {
-  rules: CompassRules;
-  mode: CompassMode;
-  onCalibrating: (open: boolean) => void;
-  calibrator: AimCalibrator | undefined;
-  phone: { on: boolean; toggle: () => void } | undefined;
-  onChoose: (mode: CompassMode) => void;
-}): React.JSX.Element {
-  return (
-    <CompassMenu
-      mode={mode}
-      rules={rules}
-      calibrator={calibrator}
-      phone={phone}
-      onCalibrating={onCalibrating}
-      onChoose={onChoose}
-    />
-  );
-}
-
 /** The pending pedestal trim, shown until confirmed or cancelled. */
 function NudgeBar({
+  adjusting,
   degrees,
   onConfirm,
   onCancel,
 }: {
+  adjusting: boolean;
   degrees: number;
   onConfirm: () => void;
   onCancel: () => void;
 }): React.JSX.Element | null {
-  if (Math.abs(degrees) < 0.5) return null;
+  if (!adjusting) return null;
+  const turned = Math.abs(degrees) >= 0.5;
   return (
     <div className="nudge-bar" role="group" aria-label="Heading adjustment">
       <span>
-        Compass turned {Math.abs(degrees).toFixed(1)}°{" "}
-        {degrees > 0 ? "clockwise" : "counter-clockwise"}. Pink marks the old north.
+        {turned
+          ? `Compass turned ${Math.abs(degrees).toFixed(1)}° ${degrees > 0 ? "clockwise" : "counter-clockwise"}.`
+          : "Drag the compass ring to adjust heading."}
       </span>
-      <button type="button" onClick={onConfirm}>
+      <button type="button" disabled={!turned} onClick={onConfirm}>
         Confirm
       </button>
       <button type="button" className="secondary" onClick={onCancel}>
@@ -230,10 +207,6 @@ function NudgeBar({
   );
 }
 
-/**
- * The pedestal trim: while a drag is pending the whole screen previews the turned heading and
- * firing waits; confirming folds it into the saved correction.
- */
 /** The compass menu's phone-sensor switch; only phones with motion sensors have one. */
 function phoneSwitch(raw: RoundAimProps): { on: boolean; toggle: () => void } | undefined {
   if (motionAccess() === "none") return undefined;
@@ -265,12 +238,9 @@ function useHeadingTrim(raw: RoundAimProps, compassMode: CompassMode) {
   const { calibrator } = raw;
   const nudge = usePedestalNudge(raw.motionTracking && compassMode !== "none" && !!calibrator);
   const pending = nudge.pending;
-  const props: RoundAimProps = {
-    ...raw,
-    planning: raw.planning || Math.abs(pending) >= 0.5,
-  };
+
   function confirm(): void {
-    if (!calibrator) return;
+    if (!calibrator || Math.abs(pending) < 0.5) return;
     const { correction } = calibrator;
     calibrator.apply({
       ...correction,
@@ -283,14 +253,15 @@ function useHeadingTrim(raw: RoundAimProps, compassMode: CompassMode) {
   const menu = {
     calibrator: raw.motionEnabled ? calibrator : undefined,
     phone: phoneSwitch(raw),
+    onAdjust: nudge.begin,
   };
-  return { props, nudge, pending, confirm, menu };
+  return { nudge, pending, confirm, menu };
 }
 
-export function RoundAim(raw: RoundAimProps): React.JSX.Element {
+export function RoundAim(props: RoundAimProps): React.JSX.Element {
   const { preferred, choose } = useCompassPreference();
-  const compassMode = effectiveCompassMode(raw.compassRules, preferred);
-  const { props, nudge, pending, confirm, menu } = useHeadingTrim(raw, compassMode);
+  const compassMode = effectiveCompassMode(props.compassRules, preferred);
+  const { nudge, pending, confirm, menu } = useHeadingTrim(props, compassMode);
   const targetMeters = surfaceDistanceMeters(props.origin.point, props.target.point);
   const launcherId = useAutoLauncher(props, targetMeters);
   const launcher = launchers.find(({ id }) => id === launcherId) ?? launchers[0];
@@ -342,22 +313,35 @@ export function RoundAim(raw: RoundAimProps): React.JSX.Element {
         onLauncher={props.onLauncher}
         targetMeters={targetMeters}
         action={
-          <RoundAimActions
-            props={props}
-            distance={distance}
-            digging={digging}
-            onAim={aim}
-            load={load}
-          />
+          !nudge.adjusting && (
+            <RoundAimActions
+              props={props}
+              distance={distance}
+              digging={digging}
+              onAim={aim}
+              load={load}
+            />
+          )
         }
       />
-      <NudgeBar degrees={pending} onConfirm={confirm} onCancel={nudge.clear} />
-      <CompassButtons
+      <NudgeBar
+        adjusting={nudge.adjusting}
+        degrees={pending}
+        onConfirm={confirm}
+        onCancel={nudge.clear}
+      />
+      <CompassMenu
         rules={props.compassRules}
         mode={compassMode}
         {...menu}
-        onCalibrating={setCalibrating}
-        onChoose={choose}
+        onCalibrating={(open) => {
+          if (open) nudge.clear();
+          setCalibrating(open);
+        }}
+        onChoose={(mode) => {
+          nudge.clear();
+          choose(mode);
+        }}
       />
       {status && (
         <p className="round-aim-status" role="status">

@@ -2,7 +2,7 @@
  * Drag the compass pedestal round its axis to nudge the heading by a few degrees. The turn is
  * only previewed until the player confirms it; confirming folds it into the saved correction.
  */
-import { useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { angleDifference } from "./aimCalibrationFit";
 import { compassRing } from "./manualOrbitGesture";
 
@@ -46,20 +46,38 @@ function pointerAngle(grab: Grab, event: PointerEvent<HTMLElement>): number {
 /** Pending clockwise nudge in degrees and the pointer handlers that grow it. */
 export function usePedestalNudge(enabled: boolean) {
   const [pending, setPending] = useState(0);
+  const [armed, arm] = useState(false);
   const grab = useRef<Grab | undefined>(undefined);
   const total = useRef(0);
   function set(value: number): void {
     total.current = value;
     setPending(value);
   }
+  useEffect(() => {
+    if (enabled) return;
+    arm(false);
+    grab.current = undefined;
+    total.current = 0;
+    setPending(0);
+  }, [enabled]);
+  const adjusting = enabled && armed;
   return {
-    pending,
+    pending: adjusting ? pending : 0,
+    adjusting,
+    begin: enabled
+      ? () => {
+          arm(true);
+        }
+      : undefined,
     clear: () => {
+      arm(false);
+      grab.current = undefined;
       set(0);
     },
     /** Returns true when the press landed on the pedestal and the scene should not also act. */
     start(event: PointerEvent<HTMLElement>): boolean {
-      if (!enabled || event.button !== 0) return false;
+      if (!adjusting || !event.isPrimary || event.button !== 0 || grab.current) return false;
+      if (event.target instanceof Element && event.target.closest("button")) return false;
       const hit = onPedestal(event.currentTarget, event.clientX, event.clientY);
       if (!hit) return false;
       grab.current = { ...hit, pointer: event.pointerId };

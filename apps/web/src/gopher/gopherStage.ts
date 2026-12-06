@@ -7,13 +7,13 @@ import {
   WebGLRenderer,
   Vector3,
 } from "three";
+import { createSlingGripProjection } from "./slingGripProjection";
 import { createManualAimCamera, frameDefaultCamera, type ManualAim } from "./manualAimCamera";
 import { createGroundCompass, type CompassReading } from "./groundCompass";
 import type { AimTrajectory } from "../aimTrajectory";
 import { createLaunchAimArc } from "./launchAimArc";
 import { createLaunchDualView } from "./launchDualView";
 import type { LaunchViewing } from "./useLaunchView";
-import type { CinematicAngle, CinematicRoute } from "./cinematicFlight";
 import {
   advanceReplay,
   journeyVeil,
@@ -35,7 +35,8 @@ import {
   type ReplayPhotoCredit,
 } from "./replayArrivalPhoto";
 import type { StagePhotoRequest } from "./photoGround";
-import type { StageAsset } from "./stageAssets";
+import type { StageView } from "./gopherStageView";
+export type { StageView } from "./gopherStageView";
 import { debris } from "./stageEnvironment";
 import { stageScenes } from "./stageScenes";
 import { createWorldAlignment } from "./worldAlignment";
@@ -63,22 +64,6 @@ export interface StageInput {
   aimArc?: AimTrajectory | undefined;
   onPlaybackEnd?: (() => void) | undefined;
 }
-export interface StageView {
-  angle?(): CinematicAngle;
-  speed?(): number;
-  guide?(title: string, opacity: number, veil: string): void;
-  flightRoute?(route: CinematicRoute): void;
-  asset: StageAsset;
-  progress(ratio: number): void;
-  connect(
-    camera: PerspectiveCamera,
-    canvas: HTMLCanvasElement,
-    targets: () => { pouch: Vector3; rider: Vector3 | undefined },
-  ): {
-    update(travel: Vector3): void;
-    dispose(): void;
-  };
-}
 const sceneryGraceMs = 350;
 export const stageInvalidateEvent = "gopher-stage-invalidate";
 export function mountStage(
@@ -101,6 +86,7 @@ export function mountStage(
   const pressure = createRenderPressure();
   const camera = new PerspectiveCamera(view ? 37 : 32, 1, 0.08, initial.photo ? 90 : 38);
   const dual = createLaunchDualView(renderer, canvas, () => pressure.reduced);
+  const positionGrip = createSlingGripProjection(canvas);
   const focus = new Vector3();
   const restSeat = new Vector3();
   const props = new Group();
@@ -247,32 +233,43 @@ export function mountStage(
     const manualFocus = manualCamera(opts.manualAim, stayPut ?? gopher.root.position);
     const aligned = world.arrange(scene, opts, manualFocus !== undefined);
     groundCompass.update(scene, opts.compass, aligned);
-    groundCompass.publishRing(camera, canvas);
-    drawAim(scene, opts, gopher.root.position, manualFocus);
+    const primary = drawAim(scene, opts, gopher.root.position, manualFocus);
+    groundCompass.publishRing(primary, canvas);
+    positionGrip(gopher.root, primary, Boolean(shot), Boolean(view));
   }
   function drawAim(
     scene: Scene,
     opts: StageInput,
     rider: Vector3,
     manualFocus: Vector3 | undefined,
-  ): void {
+  ): PerspectiveCamera {
     const guide = opts.presentation || opts.elevation < 0 ? undefined : opts.aimArc;
     const showingGuide = aimArc(guide, rider);
-    if (manualFocus) dual.drawManual(scene, camera, manualFocus);
-    else renderScene(scene, opts.launchViewing, opts.reducedMotion, showingGuide);
+    if (!manualFocus)
+      return renderScene(scene, opts.launchViewing, opts.reducedMotion, showingGuide) ?? camera;
+    dual.drawManual(scene, camera, manualFocus);
+    return camera;
   }
   function renderScene(
     scene: Scene,
     viewing: LaunchViewing | undefined,
     reduced: boolean,
     showingGuide = false,
-  ): void {
+  ): PerspectiveCamera | undefined {
     if (viewing)
-      dual.draw(scene, camera, focus, viewing, viewTime, reduced, showingGuide, world.turn());
-    else {
-      dual.hide();
-      renderer.render(scene, camera);
-    }
+      return dual.draw(
+        scene,
+        camera,
+        focus,
+        viewing,
+        viewTime,
+        reduced,
+        showingGuide,
+        world.turn(),
+      );
+    dual.hide();
+    renderer.render(scene, camera);
+    return camera;
   }
   function renderPose(gopher: GopherModel, opts: StageInput): void {
     const shot = opts.presentation;

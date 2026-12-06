@@ -1,0 +1,54 @@
+/* The physical-looking insert is small; the interaction target is thumb sized. */
+[data-sling-grip] {
+  position: absolute;
+  z-index: 2;
+  left: var(--sling-grip-x, 50%);
+  top: var(--sling-grip-y, 46%);
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -25%);
+  cursor: grab;
+  touch-action: none;
+}
+
+[data-sling-grip] svg {
+  width: 36px;
+  height: 30px;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px #000b);
+}
+
+.sling-grip-tab {
+  fill: #172820ef;
+  stroke: #fbe0a7;
+  stroke-width: 1.6px;
+}
+
+.sling-grip-ridges,
+.sling-grip-arrow {
+  stroke: #fff0bf;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[data-sling-grip][data-digging="true"] > svg {
+  transform: rotate(180deg);
+}
+
+[data-sling-grip][data-holding="true"] {
+  cursor: grabbing;
+}
+
+[data-sling-grip][data-holding="true"] .sling-grip-tab {
+  fill: #ffdb7e;
+  stroke: #fff6d4;
+  filter: drop-shadow(0 0 5px #fac64fab);
+}
+
+[data-sling-grip][data-holding="true"] .sling-grip-ridges {
+  stroke: #4c321b;
+}

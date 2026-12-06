@@ -37,7 +37,7 @@ export function MobileSetupScreen({ devices }: { devices: ReturnType<typeof useL
         {!devices.label && !devices.status && !devices.motionStatus && (
           <p role="status">Checking your phone…</p>
         )}
-        <RoomNavigationLink href={import.meta.env.BASE_URL}>
+        <RoomNavigationLink className="link-button secondary" href={import.meta.env.BASE_URL}>
           Back to room choices
         </RoomNavigationLink>
       </section>

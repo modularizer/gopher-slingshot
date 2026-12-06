@@ -75,6 +75,7 @@ interface OptionsProps {
   hasCalibrator: boolean;
   onChoose: (mode: CompassMode) => void;
   onCalibrate: () => void;
+  onAdjust: (() => void) | undefined;
   onLesson: () => void;
   onClose: () => void;
 }
@@ -114,6 +115,7 @@ function MenuOptions(props: OptionsProps): React.JSX.Element {
           onPick={then(props.phone.toggle)}
         />
       )}
+      {props.onAdjust && <MenuAction label="Adjust heading…" onPick={then(props.onAdjust)} />}
       {props.hasCalibrator && (
         <MenuAction label="Calibrate compass…" dialog onPick={then(props.onCalibrate)} />
       )}
@@ -130,12 +132,14 @@ export function CompassMenu({
   calibrator,
   phone,
   onCalibrating,
+  onAdjust,
   onChoose,
 }: {
   mode: CompassMode;
   rules: CompassRules;
   /** Told whenever the calibration screen opens or closes, so the scene behind it can rest. */
   onCalibrating?: ((open: boolean) => void) | undefined;
+  onAdjust?: (() => void) | undefined;
   /** Offered only where phone motion is available. */
   calibrator?: AimCalibrator | undefined;
   /** The phone-sensor switch: on uses compass and gyro, off aims by hand as on a desktop. */
@@ -161,6 +165,7 @@ export function CompassMenu({
           phone={phone}
           hasCalibrator={calibrator !== undefined}
           onChoose={onChoose}
+          onAdjust={onAdjust}
           onCalibrate={() => {
             setCalibrating(true);
           }}
