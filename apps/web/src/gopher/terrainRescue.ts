@@ -40,11 +40,11 @@ export function rescueChapter(enabled: boolean, terrain: WildTerrain | undefined
 }
 
 const cameraRail = {
-  forest: [-4.5, 2.8, 8.2],
-  dry: [-3.6, 2.65, 8.3],
-  open: [-4.1, 2.9, 8.7],
-  mountain: [-3.6, 3.6, 9.2],
-  snow: [-4.2, 2.6, 8.4],
+  forest: [-3.9, 2.25, 6.2],
+  dry: [-3.15, 1.95, 5.7],
+  open: [-3.05, 1.95, 5.35],
+  mountain: [-3.2, 3.2, 7.45],
+  snow: [-3.7, 2.05, 6.6],
 } as const;
 
 type Land = keyof typeof cameraRail;
@@ -162,18 +162,20 @@ function stageLandRescue(scene: Scene, touchdown: Vector3, terrain: Land) {
       const [x, y, z] = cameraRail[terrain];
       const settle = fade(0.75, 3.2, elapsed);
       const cameraBlend = fade(0.52, 1.55, elapsed);
-      const follow = fade(3.35, 5.95, elapsed) * 0.68;
+      const follow = fade(3.3, 5.4, elapsed) * 0.95;
       const isMountain = terrain === "mountain";
+      const portrait = camera.aspect < 0.88;
+      const farmProfile = portrait && terrain === "open" ? fade(1.45, 2.65, elapsed) : 0;
       eye
         .set(
-          x + settle * 1.85 + proxy.position.x * follow * 0.73,
+          x + settle * 1.45 + proxy.position.x * follow - 1.42 * farmProfile,
           y + Math.max(0, proxy.position.y) * (isMountain ? 0.61 : 0.31),
           z + proxy.position.z * follow,
         )
         .add(touchdown);
       target
         .set(
-          proxy.position.x * (0.15 + follow),
+          proxy.position.x * (0.15 + follow) + 0.84 * farmProfile,
           (isMountain ? 1.23 : 0.66) + Math.max(0, proxy.position.y) * 0.73,
           proxy.position.z * (0.15 + follow),
         )
@@ -182,9 +184,8 @@ function stageLandRescue(scene: Scene, touchdown: Vector3, terrain: Land) {
       look.lookAt(target);
       camera.position.lerp(eye, cameraBlend);
       camera.quaternion.slerp(look.quaternion, cameraBlend);
-      const portrait = camera.aspect < 0.88;
-      const fov = isMountain ? 53 : 47;
-      camera.fov += (fov + (portrait ? 16 : 0) - camera.fov) * cameraBlend;
+      const fov = isMountain ? 49 : 38;
+      camera.fov += (fov + (portrait ? 8 : 0) - camera.fov) * cameraBlend;
       camera.updateProjectionMatrix();
     },
   };

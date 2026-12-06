@@ -144,7 +144,7 @@ function cinematographer(handoff: CinematicHandoff, fov: number) {
     target.y += intro * 0.26;
     camera.position.copy(eye);
     camera.lookAt(target);
-    const lens = (angle === "Wide" ? 48 : 39 - contact * 4.5) + earth * 5;
+    const lens = (angle === "Wide" ? 48 : 39 - contact * 4.5) + earth * 6;
     camera.fov += (fov + (lens - fov) * intro - camera.fov) * damping;
     camera.far = 174;
     camera.updateProjectionMatrix();
@@ -189,9 +189,10 @@ export function createCinematicReplay(
   scene.backgroundRotation.copy(launchScene.backgroundRotation);
   scene.backgroundIntensity = launchScene.backgroundIntensity;
   const borrowed = new Group();
-  for (const node of launchScene.children) {
-    if (node.name.endsWith("diorama foreground")) borrowed.add(node.clone(true));
-  }
+  const foreground = launchScene.children.find((node) => node.name.endsWith("diorama foreground"));
+  const borrowedGround = foreground?.clone(true);
+  if (borrowedGround) borrowed.add(borrowedGround);
+
   const launcherParent = launcherRoot.parent;
   borrowed.add(launcherRoot);
   scene.add(borrowed);
@@ -203,7 +204,12 @@ export function createCinematicReplay(
   const rim = new DirectionalLight(0xb7ddff, 1.5);
   rim.position.set(4, 4, -5);
   scene.add(ambient, sky, key, rim);
-  const earth = route.apexHeight >= 4.5 ? cinematicEarth(scene, input) : undefined;
+  const launchHeight = route.altitude(0);
+  const landingHeight = route.altitude(cinematicContactSeconds);
+  const earth =
+    route.apexHeight - Math.min(launchHeight, landingHeight) >= 0.35
+      ? cinematicEarth(scene, input)
+      : undefined;
   const weather = cinematicWeather(scene, route);
   const water = input.arrivalTerrain === "ocean";
   const rescue = createTerrainRescue(
@@ -222,6 +228,13 @@ export function createCinematicReplay(
   });
   const attitude = new Euler(0, Math.PI, 0, "YXZ");
   const rotation = new Quaternion();
+  function syncLaunchBackground(): void {
+    // A late panorama can still replace the launch fallback during the low part of the film.
+    scene.background = launchScene.background;
+    scene.backgroundRotation.copy(launchScene.backgroundRotation);
+    scene.backgroundIntensity = launchScene.backgroundIntensity;
+    if (borrowedGround && foreground) borrowedGround.visible = foreground.visible;
+  }
   return {
     scene,
     route,
@@ -259,7 +272,11 @@ export function createCinematicReplay(
         gopher.aimHeadAlong(tangent, sample.gaze * (1 - hover) * fade(0.06, 0.42, seconds));
       }
       const height = route.altitude(pathTime);
-      const globe = earth?.update(pathTime, height, gopher.root.position) ?? 0;
+      // The real geography follows the engine track; altitude clearance controls only the cut.
+      const t = Math.min(1, pathTime / cinematicContactSeconds);
+      const separation = height - (launchHeight + (landingHeight - launchHeight) * t);
+      const globe = earth?.update(pathTime, height, separation, gopher.root.position) ?? 0;
+      syncLaunchBackground();
       shoot(camera, frame, seconds, gopher.root.position, tangent, angle, globe);
       const flash = weather.update(pathTime, gopher.root.position, camera, globe);
       const storm =

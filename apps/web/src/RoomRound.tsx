@@ -7,6 +7,7 @@ import type { RoomPlayer, RoomState } from "./room";
 import { TurnCountdown } from "./TurnCountdown";
 import { useTurnExpired } from "./useTurnDeadline";
 import { RoomAimControls } from "./RoomAimControls";
+import { useAimReplayWarmup } from "./useRoundAssetWarmup";
 const RoomResults = lazy(() => import("./RoomResults"));
 
 export interface RoomRoundProps {
@@ -49,6 +50,7 @@ export interface RoomRoundProps {
 export function RoomRound(props: RoomRoundProps): React.JSX.Element {
   const { state } = props;
   const aiming = state.phase === "aim";
+  useRoomReplayPreparation(props, aiming);
   const [reviewedRound, setReviewedRound] = useState<number>();
   const expired = useTurnExpired(aiming ? state.turnEndsAt : null);
   const showSummary = showRoundSummary(props, aiming, expired);
@@ -86,6 +88,10 @@ export function RoomRound(props: RoomRoundProps): React.JSX.Element {
       )}
     </>
   );
+}
+
+function useRoomReplayPreparation({ me, myShotSent }: RoomRoundProps, aiming: boolean): void {
+  useAimReplayWarmup(me?.costumeId, aiming && !myShotSent && !me?.spectator);
 }
 
 function showRoundSummary(

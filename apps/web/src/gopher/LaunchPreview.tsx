@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { LaunchPresentation } from "./launchPresentation";
 import { useLaunchScene } from "./LaunchScenePicker";
 import { useCostume } from "./CostumePicker";
+import { gameStageAsset } from "./stageAssets";
 
 export const GopherScene = lazy(() => import("./GopherScene"));
 
@@ -38,13 +39,17 @@ export function LaunchPreview({
     <figure className="launch-preview" ref={figure}>
       {!finished && (
         <div
-          className="scene-frame"
+          className="scene-frame replay-scene-frame"
           role="group"
           aria-label={
             shot.mode === "tunnel" ? "3D digging animation" : "3D slingshot launch animation"
           }
         >
-          <Suspense fallback={<span className="scene-status">Loading 3D replay…</span>}>
+          <div className="replay-poster" role="status">
+            <img src={gameStageAsset("launch-scenes/" + scenery + ".webp")} alt="" />
+            <span className="scene-status">Preparing replay…</span>
+          </div>
+          <Suspense fallback={null}>
             <GopherScene
               key={replay}
               scenery={scenery}

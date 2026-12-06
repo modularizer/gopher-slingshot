@@ -84,6 +84,7 @@ export default function GopherScene(props: GopherSceneProps): React.JSX.Element 
     }
   }, [costume, launcher, presentation, scenery, viewInput, photo, bare]);
   const invalidate = useStageInvalidation(canvas, props);
+  const aiming = showAimControls(status, presentation);
   return (
     <div
       className="gopher-webgl"
@@ -97,7 +98,7 @@ export default function GopherScene(props: GopherSceneProps): React.JSX.Element 
       <CameraFeed stream={props.cameraStream} />
       <canvas ref={canvas} aria-hidden="true" />
       <ReplayCredit arrival={arrival} launch={credit} />
-      {status === "ready" && props.manualAim && (
+      {aiming && props.manualAim && (
         <div className="launch-angle-controls">
           <span
             className="launch-angle-inset launch-angle-fixed"
@@ -108,18 +109,18 @@ export default function GopherScene(props: GopherSceneProps): React.JSX.Element 
           </span>
         </div>
       )}
-      {status === "ready" && !props.manualAim && (
-        <LaunchAngleControls
-          viewing={viewing}
-          offerTilt={presentation !== undefined}
-          invalidate={invalidate}
-        />
+      {aiming && !props.manualAim && (
+        <LaunchAngleControls viewing={viewing} invalidate={invalidate} />
       )}
       {status === "unavailable" && (
         <small className="scene-status">3D unavailable on this device</small>
       )}
     </div>
   );
+}
+
+function showAimControls(status: string, presentation: StageInput["presentation"]): boolean {
+  return status === "ready" && presentation === undefined;
 }
 
 function useStageInvalidation(
@@ -196,11 +197,9 @@ function ReplayCredit({
 
 function LaunchAngleControls({
   viewing,
-  offerTilt,
   invalidate,
 }: {
   viewing: ReturnType<typeof useLaunchView>;
-  offerTilt: boolean;
   invalidate: () => void;
 }): React.JSX.Element {
   return (
@@ -231,18 +230,17 @@ function LaunchAngleControls({
         </span>
         <span aria-hidden="true">⇄</span>
       </button>
-      {(viewing.hasTilt || viewing.canEnable) &&
-        (viewing.manual || (offerTilt && !viewing.hasTilt)) && (
-          <button
-            type="button"
-            className="launch-tilt-enable"
-            onClick={() => {
-              void viewing.enable();
-            }}
-          >
-            Use phone tilt
-          </button>
-        )}
+      {(viewing.hasTilt || viewing.canEnable) && viewing.manual && (
+        <button
+          type="button"
+          className="launch-tilt-enable"
+          onClick={() => {
+            void viewing.enable();
+          }}
+        >
+          Use phone tilt
+        </button>
+      )}
       {viewing.status && (
         <output className="launch-tilt-status" aria-live="polite">
           {viewing.status}

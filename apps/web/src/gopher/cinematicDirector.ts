@@ -202,7 +202,7 @@ function journeyArrivalFrame(
   dug: ReturnType<typeof createCinematicTunnel> | undefined,
 ) {
   if (!route) return digArrivalFrame(shot, dug);
-  if (!shot.arrival && !shot.rescuePreview) return () => ({ amount: 0, mayBegin: false });
+  if (!shot.arrival && !shot.arrivalTerrain) return () => ({ amount: 0, mayBegin: false });
   const approach = new Vector3();
   route.sample(cinematicContactSeconds, new Vector3(), approach);
   const anchor = landingPhotoAnchor(

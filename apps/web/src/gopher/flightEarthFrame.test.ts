@@ -1,10 +1,17 @@
 /** The relief underneath a shot follows the same geographic samples as scoring. */
 import { Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
+import { earthReveal } from "./cinematicEarth";
 import { cinematicContactSeconds } from "./cinematicFlight";
 import { earthOrientation, flightSurface } from "./flightEarthFrame";
 
 describe("Earth beneath the flight film", () => {
+  it("reveals the sphere on ordinary climbs, but not at launch or contact", () => {
+    expect(earthReveal(0)).toBe(0);
+    expect(earthReveal(1.5)).toBeGreaterThan(0.55);
+    expect(earthReveal(3)).toBe(1);
+  });
+
   it("takes the short way across the antimeridian and north bearing", () => {
     const track = {
       durationSeconds: 20,

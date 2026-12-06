@@ -27,6 +27,7 @@ export function stageScenes(initial: StageInput, props: Group, view?: StageView)
     view?.asset,
     initial.photo,
     initial.bare === true && !tunnel,
+    Boolean(initial.presentation),
   );
   const cutaway = view ? new Scene() : scene;
   const cutawayEnvironment = view

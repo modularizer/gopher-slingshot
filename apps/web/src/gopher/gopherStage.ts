@@ -205,11 +205,9 @@ export function mountStage(
     view?.guide?.(frame.title, frame.opacity, frame.veil);
     focus.copy(gopher.root.position);
     focus.y += 0.38;
-    renderScene(
-      frame.scene,
-      shot.mode === "tunnel" ? undefined : opts.launchViewing,
-      opts.reducedMotion,
-    );
+    // The authored follow camera frames the Earth, flybys and pickup. Orthogonal aiming
+    // cameras would override this shot and draw the film twice on phones.
+    renderScene(frame.scene, undefined, opts.reducedMotion);
   }
   function renderCloseup(
     gopher: GopherModel,
@@ -247,7 +245,14 @@ export function mountStage(
     const guide = opts.presentation || opts.elevation < 0 ? undefined : opts.aimArc;
     const showingGuide = aimArc(guide, rider);
     if (!manualFocus)
-      return renderScene(scene, opts.launchViewing, opts.reducedMotion, showingGuide) ?? camera;
+      return (
+        renderScene(
+          scene,
+          opts.presentation ? undefined : opts.launchViewing,
+          opts.reducedMotion,
+          showingGuide,
+        ) ?? camera
+      );
     dual.drawManual(scene, camera, manualFocus);
     return camera;
   }

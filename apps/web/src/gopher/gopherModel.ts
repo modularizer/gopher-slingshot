@@ -22,7 +22,12 @@ import { disposeGopherSkeletons, disposeGopherSource } from "./gopherModelResour
 import { gopherSulk } from "./gopherSulk";
 import { createSeatSupport } from "./gopherSeatSupport";
 
-import { gameStageAsset, starterStageAsset, type StageAsset } from "./stageAssets";
+import {
+  gameStageAsset,
+  replayStageAsset,
+  starterStageAsset,
+  type StageAsset,
+} from "./stageAssets";
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const assets = gopherAssetPool((url) => loader.loadAsync(url), disposeGopherSource, 8);
 function isSkinned(node: Object3D): node is SkinnedMesh {
@@ -236,14 +241,23 @@ function gopherAssets(costume: string, asset: StageAsset, keep: boolean) {
   };
 }
 
-/** Keep only the small, shared first-frame rig ready for launch. */
-export async function warmStarterGopher(costume: string): Promise<void> {
-  const selection = gopherAssets(costume, starterStageAsset, true);
+async function warmGopherAssets(costume: string, asset: StageAsset): Promise<void> {
+  const selection = gopherAssets(costume, asset, true);
   try {
     await selection.value;
   } finally {
     selection.release();
   }
+}
+
+/** Keep the small, shared first-frame rig ready for launch. */
+export function warmStarterGopher(costume: string): Promise<void> {
+  return warmGopherAssets(costume, starterStageAsset);
+}
+
+/** Parse the compact animated replay rig in the lobby, without cloning or rendering it. */
+export function warmReplayGopher(costume: string): Promise<void> {
+  return warmGopherAssets(costume, replayStageAsset);
 }
 
 function createGopher(source: GLTF, outfit: GLTF | undefined, release: () => void): GopherModel {
@@ -308,6 +322,15 @@ export async function loadStageGopher(
   } catch (error) {
     if (viewAsset || navigator.onLine) throw error;
     return loadStarterGopher("classic");
+  }
+}
+
+/** Use authored replay clips on a compact skin; offline caches may only have the idle starter. */
+export async function loadReplayGopher(costume: string): Promise<GopherModel> {
+  try {
+    return await loadGopher(costume, replayStageAsset);
+  } catch {
+    return loadStarterGopher(costume).catch(() => loadStarterGopher("classic"));
   }
 }
 

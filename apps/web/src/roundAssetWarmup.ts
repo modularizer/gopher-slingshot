@@ -1,4 +1,4 @@
-/** Warm only launch assets, in reusable loader caches, without playing or looking up a landing. */
+/** Warm launch assets and the compact flight rig in reusable caches. */
 import { gameStageAsset } from "./gopher/stageAssets";
 import { resolveOrigin } from "./launchOrigins";
 import { localStagePhoto, photoPoint, stagePhotoBytes } from "./mapillaryPhotos";
@@ -45,24 +45,36 @@ export async function warmRoundAssets(
   steps: readonly RoundWarmStep[],
   signal: AbortSignal,
   primaryCostume?: string,
+  warmFilm = false,
 ): Promise<void> {
   if (signal.aborted) return;
   const photos = new Map<string, boolean>();
-  let initial = primaryCostume;
-  await runWarmPlan(steps, signal, async (step, active) => {
-    const outfit = initial;
-    initial = undefined;
-    await warmScene(step, active, photos);
-    if (!outfit || active.aborted) return;
-    await Promise.allSettled([
+  const preparation =
+    primaryCostume &&
+    Promise.allSettled([
       import("./RoomRound"),
       import("./gopher/GopherScene"),
-      warmCostume(outfit, active),
+      warmCostume(primaryCostume, signal, warmFilm),
     ]);
-  });
+  await runWarmPlan(steps, signal, (step, active) => warmScene(step, active, photos));
+  await preparation;
 }
 
-async function warmCostume(outfit: string, signal: AbortSignal): Promise<void> {
-  const { warmStarterGopher } = await import("./gopher/gopherModel");
-  if (!signal.aborted) await warmStarterGopher(outfit);
+export async function warmCostume(
+  outfit: string,
+  signal: AbortSignal,
+  warmFilm: boolean,
+): Promise<void> {
+  const { warmReplayGopher, warmStarterGopher } = await import("./gopher/gopherModel");
+  if (signal.aborted) return;
+  const rider = warmStarterGopher(outfit);
+  if (!warmFilm) {
+    await rider;
+    return;
+  }
+  const earth = import("./gopher/cinematicEarth").then(({ warmCinematicEarth }) => {
+    if (!signal.aborted) return warmCinematicEarth();
+    return undefined;
+  });
+  await Promise.allSettled([rider, earth, warmReplayGopher(outfit), import("./RoomResults")]);
 }

@@ -47,10 +47,10 @@ function idleTask(
           if (policy === "off" || (!lobby && policy === "first-round")) return;
           const planned = readPlan();
           const plan = planned.plan.slice(0, policy === "first-round" ? 1 : undefined);
-          const outfit = lobby && policy === "full" ? (planned.costume ?? "classic") : undefined;
-          if (!plan.length) return;
+          const outfit = lobby ? (planned.costume ?? "classic") : undefined;
+          if (!plan.length && !outfit) return;
           void import("./roundAssetWarmup")
-            .then(({ warmRoundAssets }) => warmRoundAssets(plan, signal, outfit))
+            .then(({ warmRoundAssets }) => warmRoundAssets(plan, signal, outfit, lobby))
             .catch((error: unknown) => {
               if (!signal.aborted) console.debug("Round assets not preloaded.", error);
             });
@@ -65,4 +65,35 @@ function idleTask(
     disposed = true;
     cleanup?.();
   };
+}
+
+/** A quick lobby departure can skip wardrobe warmup; retry during an idle aim screen. */
+export function useAimReplayWarmup(costume: string | undefined, enabled: boolean): void {
+  useEffect(() => {
+    if (!enabled || !costume || backgroundAssetPolicy() === "off") return;
+    let canceled = false;
+    let cleanup: (() => void) | undefined;
+    void import("./idleAssetQueue")
+      .then(({ runIdleAssetQueue }) => {
+        if (canceled) return;
+        let started = false;
+        cleanup = runIdleAssetQueue((signal) => {
+          if (started || signal.aborted) return;
+          started = true;
+          void import("./roundAssetWarmup")
+            .then(async ({ warmCostume }) => {
+              signal.throwIfAborted();
+              await warmCostume(costume, signal, true);
+            })
+            .catch(() => {
+              started = false;
+            });
+        }, 500);
+      })
+      .catch(() => undefined);
+    return () => {
+      canceled = true;
+      cleanup?.();
+    };
+  }, [costume, enabled]);
 }

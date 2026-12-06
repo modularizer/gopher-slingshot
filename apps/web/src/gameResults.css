@@ -348,3 +348,18 @@
     height: clamp(22rem, 68dvh, 46rem);
   }
 }
+
+.replay-poster,
+.replay-poster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.replay-poster img {
+  object-fit: cover;
+  filter: brightness(0.72);
+}
+.replay-scene-frame:has([data-scene="ready"]) .replay-poster {
+  display: none;
+}

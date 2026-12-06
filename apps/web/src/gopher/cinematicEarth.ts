@@ -15,6 +15,7 @@ import { earthOrientation, flightSurface } from "./flightEarthFrame";
 import type { FlightSurface } from "./engineFlightTrack";
 import type { LaunchSceneId } from "./launchScenes";
 import { gameStageAsset } from "./stageAssets";
+import { flightEarthPreview } from "./flightEarthPreview";
 
 export type GeographicFlight = CinematicLaunch & { scenery?: LaunchSceneId };
 const radius = 33;
@@ -26,13 +27,44 @@ const studio: Record<LaunchSceneId, FlightSurface> = {
 };
 
 /** Display geography after leaving the immediate launch surroundings. */
-export function earthReveal(height: number): number {
-  return fade(4.5, 11, height);
+export function earthReveal(separation: number): number {
+  return fade(0.35, 2.35, separation);
+}
+
+let earthMap: Promise<Texture> | undefined;
+let previewMap: Promise<Texture> | undefined;
+
+function setEarthColor(texture: Texture): Texture {
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+function earthThumbnail(): Promise<Texture> {
+  previewMap ??= new TextureLoader().loadAsync(flightEarthPreview).then(setEarthColor);
+  return previewMap;
+}
+
+/** One decoded, shared globe; a replay never needs to wait for a provider or tile fetch. */
+function earthTexture(): Promise<Texture> {
+  earthMap ??= new TextureLoader()
+    .loadAsync(gameStageAsset("launch-scenes/flight-earth.webp"))
+    .then(setEarthColor)
+    .catch((error: unknown) => {
+      earthMap = undefined;
+      throw error;
+    });
+  return earthMap;
+}
+
+export async function warmCinematicEarth(): Promise<void> {
+  await Promise.all([earthThumbnail(), earthTexture()]);
 }
 
 function earthMaterial() {
   const uniforms = {
     relief: { value: null as Texture | null },
+    mapped: { value: false },
     opacity: { value: 0 },
     light: { value: new Vector3(0.36, 0.73, 0.58).normalize() },
     air: { value: new Color("#4ca7ee") },
@@ -54,6 +86,7 @@ function earthMaterial() {
       }`,
     fragmentShader: `
       uniform sampler2D relief;
+      uniform bool mapped;
       uniform float opacity;
       uniform vec3 light, air;
       varying vec2 coords;
@@ -62,7 +95,8 @@ function earthMaterial() {
         vec3 n = normalize(surfaceNormal);
         float daylight = smoothstep(-.35, .82, dot(n, light));
         float limb = pow(1. - clamp(dot(n, normalize(eye)), .0, 1.), 3.6);
-        vec3 color = texture2D(relief, coords).rgb * mix(.40, 1.34, daylight);
+        vec3 surface = mapped ? texture2D(relief, coords).rgb : vec3(.035, .15, .24);
+        vec3 color = surface * mix(.55, 1.42, daylight);
         color = mix(color, air * mix(.43, 1., daylight), limb * .88);
         gl_FragColor = vec4(color, opacity);
         #include <colorspace_fragment>
@@ -77,31 +111,31 @@ export function cinematicEarth(scene: Scene, input: GeographicFlight) {
   const align = earthOrientation();
   const origin = studio[input.scenery ?? "street"];
   let disposed = false;
-  let map: Texture | undefined;
   sphere.visible = false;
   sphere.renderOrder = -71; // Behind clouds and the subject; in front of the atmospheric backdrop.
   scene.add(sphere);
-  new TextureLoader().load(
-    gameStageAsset("launch-scenes/flight-earth.webp"),
-    (texture) => {
-      if (disposed) {
-        texture.dispose();
-        return;
-      }
-      texture.colorSpace = SRGBColorSpace;
-      texture.anisotropy = 4;
-      map = texture;
-      uniforms.relief.value = texture;
+  void earthThumbnail().then(
+    (thumbnail) => {
+      if (disposed || uniforms.mapped.value) return;
+      uniforms.relief.value = thumbnail;
+      uniforms.mapped.value = true;
     },
-    undefined,
+    () => undefined,
+  );
+  void earthTexture().then(
+    (map) => {
+      if (disposed) return;
+      uniforms.relief.value = map;
+      uniforms.mapped.value = true;
+    },
     (error: unknown) => {
-      console.debug("Earth texture unavailable in flight replay.", error);
+      if (!disposed) console.debug("Earth texture unavailable in flight replay.", error);
     },
   );
 
   return {
-    update(seconds: number, height: number, subject: Vector3): number {
-      const opacity = map ? earthReveal(height) : 0;
+    update(seconds: number, height: number, separation: number, subject: Vector3): number {
+      const opacity = earthReveal(separation);
       sphere.visible = opacity > 0;
       if (!sphere.visible) return 0;
       const surface = input.track ? flightSurface(input.track, seconds) : undefined;
@@ -119,7 +153,6 @@ export function cinematicEarth(scene: Scene, input: GeographicFlight) {
     },
     dispose(): void {
       disposed = true;
-      map?.dispose();
     },
   };
 }

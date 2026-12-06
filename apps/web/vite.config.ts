@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { replayRig } from "./replayRig";
 
 // Vite refuses requests addressed to an unknown hostname. Let this machine be reached by its own
 // name from elsewhere on the network (IP addresses and localhost are always accepted).
@@ -46,6 +47,7 @@ const build = buildVersion();
 
 export default defineConfig({
   plugins: [
+    replayRig(),
     {
       name: "gopher-build-stamp",
       transformIndexHtml(html) {

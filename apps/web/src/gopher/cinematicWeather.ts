@@ -22,7 +22,13 @@ import {
   SRGBColorSpace,
   Vector3,
 } from "three";
-import { cinemaRandom, fade, heightBands, type CinematicRoute } from "./cinematicFlight";
+import {
+  cinematicContactSeconds,
+  cinemaRandom,
+  fade,
+  heightBands,
+  type CinematicRoute,
+} from "./cinematicFlight";
 const palettes = [
   [0, 0x629ac0, 0xffd4a4, 0x9db5a5, 0xa1b3b1],
   [1.9, 0x91aec2, 0xffeed9, 0xa8bcae, 0xc6d1d4],
@@ -47,7 +53,7 @@ function mood(seconds: number, colors: Color[]): void {
     if (start && end) color.copy(start).lerp(end, mix);
   }
 }
-function backdrop(scene: Scene) {
+function backdrop(scene: Scene, cloudBase: number) {
   const colors = [new Color(), new Color(), new Color(), new Color()];
   const [top, horizon, below] = colors;
   const uniforms = {
@@ -97,7 +103,7 @@ function backdrop(scene: Scene) {
   const fog = new Fog(0xb9ccd4, 2, 34);
   scene.fog = fog;
   return (height: number, camera: PerspectiveCamera, pulse: number, globe: number): number => {
-    const cloud = fade(heightBands.cloud, 9, height);
+    const cloud = fade(cloudBase * 0.8, cloudBase * 1.4, height);
     const storm = fade(heightBands.storm, 25, height) * (1 - fade(32, 54, height));
     const orbital = fade(heightBands.atmosphere, 67, height);
     mood(1.9 * cloud + 1.62 * storm + 4.65 * orbital, colors);
@@ -128,8 +134,8 @@ function vaporTexture(): CanvasTexture {
     [63, 77, 39],
   ] as const) {
     const gradient = ctx.createRadialGradient(x, y, radius * 0.17, x, y, radius);
-    gradient.addColorStop(0, "rgba(255,255,255,.65)");
-    gradient.addColorStop(0.45, "rgba(245,250,255,.37)");
+    gradient.addColorStop(0, "rgba(255,255,255,.85)");
+    gradient.addColorStop(0.45, "rgba(241,248,255,.53)");
     gradient.addColorStop(1, "rgba(215,223,235,0)");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 128, 128);
@@ -145,7 +151,7 @@ function vaporTexture(): CanvasTexture {
   texture.colorSpace = SRGBColorSpace;
   return texture;
 }
-function cloudBanks(scene: Scene, route: CinematicRoute) {
+function cloudBanks(scene: Scene, route: CinematicRoute, cloudBase: number) {
   const map = vaporTexture();
   const random = cinemaRandom(83822);
   const center = new Vector3();
@@ -159,36 +165,42 @@ function cloudBanks(scene: Scene, route: CinematicRoute) {
     opacity: number;
   }> = [];
   const banks = [
-    [route.crossing("cloud"), false],
-    [route.crossing("cloud", true), false],
+    [route.crossing("cloud") ?? route.apex * 0.55, false],
+    [
+      route.crossing("cloud", true) ?? route.apex + (cinematicContactSeconds - route.apex) * 0.4,
+      false,
+    ],
     [route.crossing("storm"), true],
     [route.crossing("storm", true), true],
   ] as const;
   for (const [time, storm] of banks) {
     if (time === undefined) continue;
     route.sample(time, center, direction);
-    for (let i = 0; i < 22; i++) {
-      const side = i % 2 ? -1 : 1;
-      const x = center.x + side * (3.5 + random() * 17);
-      const y = center.y + (random() - (i % 4 ? 0.84 : 0.28)) * 8.8;
-      const z = center.z + (random() - 0.5) * 16;
-      const tint = new Color(storm ? (i % 2 ? 0x354158 : 0x65748d) : i % 2 ? 0xf7f0e5 : 0xf0f7ff);
-      const opacity = (storm ? 0.61 : 0.5) + random() * 0.15;
-      const sprite = new Sprite(
-        new SpriteMaterial({
-          map,
-          opacity,
-          color: tint,
-          depthWrite: false,
-          fog: false,
-        }),
-      );
-      const span = 4 + random() * 11;
-      sprite.scale.set(span * (1.3 + random() * 0.8), span * (0.68 + (i % 4) * 0.075), 1);
-      sprite.position.set(x, y, z);
-      batches.add(sprite);
-      clouds.push({ sprite, x, tint, storm, opacity });
-    }
+    for (let i = 0; i < (storm ? 16 : 18); i++) cloud(i, storm);
+  }
+  function cloud(i: number, storm: boolean): void {
+    const side = i % 2 ? -1 : 1;
+    const x = center.x + side * (1.5 + random() * 12);
+    // Soft masses flank the rider and underfill the camera instead of sitting off-screen.
+    const y = center.y + (random() - (i % 4 ? 0.68 : 0.22)) * 6.6;
+    const z = center.z + (random() - 0.52) * 13;
+    const tint = new Color(storm ? (i % 2 ? 0x354158 : 0x65748d) : i % 2 ? 0xf7f0e5 : 0xf0f7ff);
+    const opacity = (storm ? 0.72 : 0.6) + random() * 0.22;
+    const sprite = new Sprite(
+      new SpriteMaterial({
+        map,
+        opacity,
+        color: tint,
+        depthWrite: false,
+        fog: false,
+      }),
+    );
+    const span = 4.3 + random() * 10;
+    sprite.scale.set(span * (1.3 + random() * 0.8), span * (0.68 + (i % 4) * 0.075), 1);
+    sprite.position.set(x, y, z);
+    sprite.renderOrder = -50;
+    batches.add(sprite);
+    clouds.push({ sprite, x, tint, storm, opacity });
   }
   scene.add(batches);
   return {
@@ -199,9 +211,11 @@ function cloudBanks(scene: Scene, route: CinematicRoute) {
         const distance = camera.position.distanceTo(sprite.position);
         sprite.material.opacity =
           opacity *
-          fade(1.5, 4.4, distance) *
+          fade(1.2, 3.0, distance) *
           (1 - fade(35, 60, distance)) *
-          (storm ? fade(heightBands.storm, 23, height) : fade(heightBands.cloud - 1.0, 7, height));
+          (storm
+            ? fade(heightBands.storm - 1, 23, height)
+            : fade(cloudBase * 0.55, cloudBase * 1.16, height));
       }
     },
     dispose(): void {
@@ -337,9 +351,10 @@ function lightning(scene: Scene) {
   };
 }
 export function cinematicWeather(scene: Scene, route: CinematicRoute) {
-  const sky = backdrop(scene);
+  const cloudBase = Math.min(heightBands.cloud, Math.max(0.5, route.apexHeight * 0.42));
+  const sky = backdrop(scene, cloudBase);
   const stars = atmosphereStars(scene);
-  const clouds = cloudBanks(scene, route);
+  const clouds = cloudBanks(scene, route, cloudBase);
   const rain = stormRain(scene);
   const charge = lightning(scene);
   return {

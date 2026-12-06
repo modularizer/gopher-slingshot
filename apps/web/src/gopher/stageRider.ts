@@ -1,7 +1,13 @@
 /** Own the lightweight launch rider and swap it in place once detail is ready. */
 import type { Group } from "three";
 import { backgroundAssetPolicy } from "../backgroundAssetPolicy";
-import { loadGopher, loadStageGopher, loadStarterGopher, type GopherModel } from "./gopherModel";
+import {
+  loadGopher,
+  loadReplayGopher,
+  loadStageGopher,
+  loadStarterGopher,
+  type GopherModel,
+} from "./gopherModel";
 import type { StageInput, StageView } from "./gopherStage";
 
 interface Options {
@@ -14,14 +20,19 @@ interface Options {
   unavailable: () => void;
 }
 
-/** Aim does not wait for scenery or high detail. Authored replay/studio animations still do. */
+/** Game replays keep authored motion without waiting for the Studio’s full asset. */
 export function stageRider({ initial, view, props, canvas, scenery, wake, unavailable }: Options) {
   const progressive = !view && !initial.presentation;
+  const replay = !view && Boolean(initial.presentation);
   let active: GopherModel | undefined;
   let pending: GopherModel | undefined;
   let disposed = false;
   let upgrading = false;
-  let tier: "starter" | "detailed" = progressive ? "starter" : "detailed";
+  let tier: "starter" | "detailed" | "replay" = progressive
+    ? "starter"
+    : replay
+      ? "replay"
+      : "detailed";
 
   function mount(next: GopherModel): void {
     if (active) {
@@ -49,9 +60,11 @@ export function stageRider({ initial, view, props, canvas, scenery, wake, unavai
         if (initial.costume === "classic") throw error;
         return loadStarterGopher("classic");
       })
-    : Promise.all([loadStageGopher(initial.costume, view?.asset), scenery]).then(
-        ([model]) => model,
-      );
+    : replay
+      ? loadReplayGopher(initial.costume)
+      : Promise.all([loadStageGopher(initial.costume, view?.asset), scenery]).then(
+          ([model]) => model,
+        );
   void start.then(receive).catch((error: unknown) => {
     if (disposed) return;
     console.warn("3D scene unavailable", error);

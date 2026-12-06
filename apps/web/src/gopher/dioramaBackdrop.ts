@@ -86,7 +86,11 @@ export function dioramaBackdrop(
   const image = new Image();
   const ready = new Promise<void>((resolve) => {
     image.onload = () => {
-      if (active && image.naturalWidth === image.naturalHeight * 2) {
+      if (
+        active &&
+        scene.userData.photoGround !== true &&
+        image.naturalWidth === image.naturalHeight * 2
+      ) {
         held = id;
         texture = new Texture(holdSky(id, image));
         texture.mapping = EquirectangularReflectionMapping;
