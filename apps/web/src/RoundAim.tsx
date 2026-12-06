@@ -2,6 +2,8 @@
 import { DestinationView } from "./DestinationView";
 import { defaultPlaceDisplay, shownLocale, type PlaceDisplay } from "./placeDisplay";
 import "./calibrationDialog.css";
+import "./phoneMotionRecovery.css";
+import { motionInterrupted, noMotionYet } from "./phoneMotionStream";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { mapBearingDegrees } from "./bearing";
 import type { AimCalibrator } from "./aimCalibrator";
@@ -174,7 +176,7 @@ function NudgeBar({
 /** The compass menu's phone-sensor switch; only phones with motion sensors have one. */
 function phoneSwitch(raw: RoundAimProps): { on: boolean; toggle: () => void } | undefined {
   if (motionAccess() === "none") return undefined;
-  return { on: raw.motionEnabled, toggle: raw.motionEnabled ? raw.onMotionOff : raw.onMotion };
+  return { on: raw.motionTracking, toggle: raw.motionTracking ? raw.onMotionOff : raw.onMotion };
 }
 
 /** While the calibration screen is up, the camera behind it is released. */
@@ -206,11 +208,26 @@ function useHeadingTrim(raw: RoundAimProps, compassMode: CompassMode) {
     nudge.clear();
   }
   const menu = {
-    calibrator: raw.motionEnabled ? calibrator : undefined,
+    calibrator: raw.motionTracking ? calibrator : undefined,
     phone: phoneSwitch(raw),
     onAdjust: nudge.begin,
   };
   return { nudge, pending, confirm, menu };
+}
+
+function MotionRecovery({ props }: { props: RoundAimProps }): React.JSX.Element | null {
+  if (props.preparing || props.motionTracking || motionAccess() !== "ready") return null;
+  const interrupted = props.motionMessage === motionInterrupted;
+  const awaiting = props.motionMessage === noMotionYet;
+  if (!interrupted && !awaiting && !motionError(props.motionMessage)) return null;
+  return (
+    <div className="round-motion-recovery">
+      <button type="button" className="secondary" onClick={props.onMotion}>
+        Resume phone aiming
+      </button>
+      <span>Or drag to aim</span>
+    </div>
+  );
 }
 
 export function RoundAim(props: RoundAimProps): React.JSX.Element {
@@ -303,6 +320,7 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
           choose(mode);
         }}
       />
+      <MotionRecovery props={props} />
       {status && (
         <p className="round-aim-status" role="status">
           {status}

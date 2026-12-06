@@ -37,10 +37,14 @@ export function useRoomAimDirection(initial: RoomAimResume, state: Round) {
   const [elevation, setElevation] = useState(initial.elevation);
   const [paired, setPaired] = useState(false);
   const { anchor, clear, commit } = useLoadedAim(initial, state);
-  const aim = useDeviceAim((reading) => {
-    setHeading(reading.heading);
-    setElevation((previous) => launchElevationFromTilt(previous, reading.elevation));
-  }, false);
+  const aim = useDeviceAim(
+    (reading) => {
+      setHeading(reading.heading);
+      setElevation((previous) => launchElevationFromTilt(previous, reading.elevation));
+    },
+    false,
+    state?.phase === "aim",
+  );
 
   function takeManualControl(): void {
     clear();

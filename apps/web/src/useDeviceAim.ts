@@ -13,11 +13,17 @@ import {
   insecureMotionMessage,
   motionAccess,
   readCameraAxis,
-  readOrientation,
   requestOrientation,
   wrapHeading,
   type OrientationReading,
 } from "./controls";
+
+import {
+  listenPhoneMotion,
+  motionInterrupted,
+  noMotionYet,
+  watchPhoneMotion,
+} from "./phoneMotionStream";
 
 const manualKey = "gopher-manual-aiming";
 
@@ -38,10 +44,15 @@ function rememberManualAiming(manual: boolean): void {
   }
 }
 
-export function useDeviceAim(onReading: (reading: OrientationReading) => void, autoAsk = true) {
+export function useDeviceAim(
+  onReading: (reading: OrientationReading) => void,
+  autoAsk = true,
+  recover = false,
+) {
   const [enabled, setEnabled] = useState(false);
   const [tracking, setTracking] = useState(false);
-  const [status, setStatus] = useState("Manual aiming is always available.");
+  const liveReading = useRef(false);
+  const [status, setStatus] = useState(noMotionYet);
   const [reference, setReference] = useState(0);
   const [correction, setCorrection] = useState(loadCorrection);
   const offset = useRef(correction.heading);
@@ -61,12 +72,11 @@ export function useDeviceAim(onReading: (reading: OrientationReading) => void, a
 
   useEffect(() => {
     if (!enabled) return;
-    function read(event: DeviceOrientationEvent): void {
+    return listenPhoneMotion((event, value) => {
       const now = performance.now();
       if (last.current && now - last.current.at < 70) return;
-      const value = readOrientation(event);
-      if (!value) return;
-      if (!last.current) {
+      if (!liveReading.current) {
+        liveReading.current = true;
         setTracking(true);
         setStatus("Motion aiming active. Calibrate against a known direction for better heading.");
       }
@@ -79,22 +89,37 @@ export function useDeviceAim(onReading: (reading: OrientationReading) => void, a
         heading: correctHeading(offset.current, swing.current, value.heading),
         elevation: Math.max(-90, Math.min(90, value.elevation + elevationOffset.current)),
       });
-    }
-    // Chrome's plain `deviceorientation` has an arbitrary heading; the absolute event is true north.
-    const type =
-      "ondeviceorientationabsolute" in window ? "deviceorientationabsolute" : "deviceorientation";
-    window.addEventListener(type, read);
-    return () => {
-      window.removeEventListener(type, read);
-    };
+    });
   }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled || !recover) return;
+    return watchPhoneMotion(
+      () => last.current?.at,
+      () => {
+        liveReading.current = false;
+        setTracking(false);
+        setStatus(motionInterrupted);
+      },
+    );
+  }, [enabled, recover]);
 
   // Motion aiming is the default. Android needs no permission, so it starts at once; iOS only
   // allows the permission prompt from a tap, so the first tap anywhere starts it.
   const optedOut = useRef(storedManualAiming());
   // Mirrors `optedOut` for the screen: manual aiming chosen, so the camera still shows.
   const [manual, setManual] = useState(optedOut.current);
-  const enableNow = useRef<() => Promise<boolean>>(() => Promise.resolve(false));
+  const enableNow = useRef<(alreadyReading?: boolean) => Promise<boolean>>(() =>
+    Promise.resolve(false),
+  );
+  useEffect(() => {
+    if (enabled || !recover || optedOut.current || motionAccess() !== "ready") return;
+    const stop = listenPhoneMotion(() => {
+      stop();
+      void enableNow.current(true);
+    });
+    return stop;
+  }, [enabled, recover]);
   useEffect(() => {
     if (!autoAsk || motionAccess() !== "ready") return;
     const start = (): void => {
@@ -125,6 +150,7 @@ export function useDeviceAim(onReading: (reading: OrientationReading) => void, a
     try {
       if (alreadyReading || (await requestOrientation())) {
         last.current = undefined;
+        liveReading.current = false;
         setTracking(false);
         setEnabled(true);
         setStatus("Waiting for a motion reading…");
@@ -135,6 +161,9 @@ export function useDeviceAim(onReading: (reading: OrientationReading) => void, a
     } catch {
       setStatus("Motion could not be enabled. Use manual aiming.");
     }
+    liveReading.current = false;
+    setTracking(false);
+    setEnabled(false);
     return false;
   }
 
@@ -142,7 +171,7 @@ export function useDeviceAim(onReading: (reading: OrientationReading) => void, a
   function disable(): void {
     optedOut.current = true;
     setManual(true);
-    if (!enabled) return;
+    liveReading.current = false;
     setEnabled(false);
     setTracking(false);
     setStatus("Manual aiming is active.");

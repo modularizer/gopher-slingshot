@@ -1,0 +1,25 @@
+/* Only an interrupted or not-yet-restored motion stream shows a dedicated retry. */
+.round-motion-recovery {
+  position: absolute;
+  z-index: 4;
+  inset: 29% 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.round-motion-recovery button {
+  min-height: 44px;
+  padding: 8px 12px;
+  pointer-events: auto;
+}
+.round-motion-recovery span {
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: #edf9ee;
+  background: #102b2ce8;
+  font-size: 0.82rem;
+}
+.round-aim[data-calibrating] > .round-motion-recovery {
+  display: none;
+}
