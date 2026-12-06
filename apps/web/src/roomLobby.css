@@ -195,9 +195,10 @@
 }
 @media (max-width: 660px) {
   main:has(.room-lobby-landing) {
-    padding-inline: 12px;
+    padding: max(6px, env(safe-area-inset-top)) 12px max(6px, env(safe-area-inset-bottom));
   }
   .panel:has(.room-lobby-landing) {
+    margin-block: 0;
     padding: 0;
     border-radius: 0;
     background: transparent;
@@ -387,11 +388,18 @@
     max-height: 40dvh;
   }
   .room-lobby-landing {
-    gap: 10px;
-    margin-block: 10px;
+    gap: 6px;
+    margin-block: 6px 0;
+  }
+  .room-lobby-landing .wardrobe-footer {
+    padding-top: 6px;
   }
   .room-lobby-roster {
-    padding: 11px;
+    gap: 6px 8px;
+    padding: 8px 11px;
+  }
+  .room-lobby-roster .room-name-editor {
+    margin-block: 2px 4px;
   }
   /* The member list is labelled for assistive tech; the visible heading only costs a row. */
   .room-lobby-roster > h3 {
