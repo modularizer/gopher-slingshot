@@ -1,6 +1,7 @@
 /** A tiny animated first paint, then a real playable Jerry on the room chooser. */
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { playCue } from "../audio/gameAudio";
+import { SceneAudioToggle } from "../audio/SceneAudioToggle";
 import { backgroundAssetPolicy } from "../backgroundAssetPolicy";
 import { costumes } from "../gopher/costumes";
 import { homeCostumeIndex, swipeCostume, type CostumeDirection } from "./homeCostumeNavigation";
@@ -161,6 +162,7 @@ export function HomeGopher({ active = true }: { active?: boolean }): React.JSX.E
         )}
       </button>
       <CostumeArrows browse={browse} />
+      {active && <SceneAudioToggle />}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 /** Room status and role controls layered over either 3D wardrobe stage. */
 import type { ReactNode } from "react";
+import { SceneAudioToggle } from "../audio/SceneAudioToggle";
 import { WardrobePoster } from "./WardrobePoster";
 import "./turntable.css";
 
@@ -30,11 +31,19 @@ export function WardrobeStageFrame({
         <WardrobePoster index={posterIndex} claims={claims} onSettled={onPosterSettled} />
       )}
       {!hasPoster && preview !== "ready" && (
-        <p className="wardrobe-status" role="status">
+        <p
+          className={stageControl ? "wardrobe-status wardrobe-audio-status" : "wardrobe-status"}
+          role="status"
+        >
           {preview === "loading" ? "Loading…" : "3D preview unavailable."}
         </p>
       )}
-      {stageControl && <div className="wardrobe-stage-control">{stageControl}</div>}
+      {stageControl && (
+        <>
+          <div className="wardrobe-stage-control">{stageControl}</div>
+          <SceneAudioToggle />
+        </>
+      )}
     </div>
   );
 }

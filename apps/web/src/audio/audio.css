@@ -26,3 +26,34 @@
   align-items: center;
   gap: 0.35rem;
 }
+.scene-audio-toggle {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #7c9c8f;
+  border-radius: 50%;
+  background: #10282aeb;
+  color: #eef7f4;
+}
+.scene-audio-toggle[aria-pressed="true"] {
+  background: #2c2927eb;
+  color: #ffdda6;
+}
+.scene-audio-toggle:hover,
+.scene-audio-toggle:focus-visible {
+  background: #37574b;
+}
+.scene-audio-toggle:focus-visible {
+  outline: 2px solid #f2d079;
+  outline-offset: 2px;
+}
+.wardrobe-view .wardrobe-audio-status {
+  left: 60px;
+  max-width: calc(100% - 70px);
+}

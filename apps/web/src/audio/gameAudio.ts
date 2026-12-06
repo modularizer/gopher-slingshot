@@ -1,10 +1,12 @@
 /** User-gesture audio unlock, bounded decode cache, and scoped game playback. */
 import type { CueId } from "./cueIds";
+import { masterMuted, setMasterMutePreference } from "./masterMutePreference";
 import {
   audioOutput,
   effectsBoost,
   fadeMusic,
   musicEnvelope,
+  setOutputMuted,
   stopVoice as stop,
   type MusicVoice,
 } from "./soundtrackMix";
@@ -40,7 +42,10 @@ let zone: MusicZone | undefined;
 let lastTrack: number | undefined;
 
 function active(): AudioContext | undefined {
-  return typeof document !== "undefined" && !document.hidden && context?.state === "running"
+  return typeof document !== "undefined" &&
+    !document.hidden &&
+    !masterMuted() &&
+    context?.state === "running"
     ? context
     : undefined;
 }
@@ -91,7 +96,7 @@ export function playCue(
 ): void {
   if (typeof document === "undefined" || document.hidden) return;
   if (options.text && prefs.subtitles) setCaption(options.text);
-  if (!prefs.effects || playing.size >= 8) return;
+  if (masterMuted() || !prefs.effects || playing.size >= 8) return;
   void beginCue(id, options, id === "home_greet" ? 850 : 260);
 }
 
@@ -234,7 +239,7 @@ export function entranceCue(id: CueId, gain: number): () => void {
     if (prefs.effects) void beginCue(id, { gain }, 750, () => !cancelled);
   }
   if (active()) speak();
-  else audioReady.add(speak);
+  else if (!masterMuted()) audioReady.add(speak);
   return () => {
     cancelled = true;
     audioReady.delete(speak);
@@ -261,22 +266,37 @@ function resumeAudio(ctx: AudioContext): void {
     });
 }
 
+function unlockAudio(): void {
+  if (masterMuted() || (!prefs.music && !prefs.effects)) return;
+  try {
+    context ??= new AudioContext();
+    resumeAudio(context);
+  } catch {
+    // Unsupported browsers can still play the game.
+  }
+}
+
+/** Called from the local player's gesture, so unmuting can also unlock playback. */
+export function toggleMasterMute(): void {
+  const muted = !masterMuted();
+  setMasterMutePreference(muted);
+  setOutputMuted(muted);
+  if (muted) {
+    stopMusic();
+    stopEffects();
+  } else unlockAudio();
+}
+
 export function installAudio(): () => void {
   function unlock(event: Event): void {
-    if (!event.isTrusted || (!prefs.music && !prefs.effects)) return;
-    try {
-      context ??= new AudioContext();
-      resumeAudio(context);
-    } catch {
-      // Unsupported browsers can still play the game.
-    }
+    if (event.isTrusted) unlockAudio();
   }
   function visibility(): void {
     if (document.hidden) {
       stopMusic();
       stopEffects();
       setCaption("");
-    } else if (context) {
+    } else if (context && !masterMuted()) {
       resumeAudio(context);
     }
   }

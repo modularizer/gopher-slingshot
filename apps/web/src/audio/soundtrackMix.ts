@@ -1,10 +1,12 @@
 /** Shared mix headroom and smooth fades for the intermittent navigation soundtrack. */
 import type { CueId } from "./cueIds";
+import { masterMuted } from "./masterMutePreference";
 
 export type MusicVoice = { source: AudioBufferSourceNode; gain: GainNode };
 export const effectsBoost = 1.26;
 
 let output: DynamicsCompressorNode | undefined;
+let masterGain: GainNode | undefined;
 
 export function audioOutput(ctx: AudioContext): DynamicsCompressorNode {
   if (output) return output;
@@ -16,8 +18,18 @@ export function audioOutput(ctx: AudioContext): DynamicsCompressorNode {
   compressor.attack.value = 0.003;
   compressor.release.value = 0.16;
   output = compressor;
-  output.connect(ctx.destination);
+  masterGain = ctx.createGain();
+  masterGain.gain.value = masterMuted() ? 0 : 1;
+  output.connect(masterGain).connect(ctx.destination);
   return output;
+}
+
+/** Silence the complete mix, including sounds already fading out during a scene change. */
+export function setOutputMuted(muted: boolean): void {
+  if (!masterGain) return;
+  const now = masterGain.context.currentTime;
+  masterGain.gain.cancelScheduledValues(now);
+  masterGain.gain.setTargetAtTime(muted ? 0 : 1, now, 0.008);
 }
 
 export function musicEnvelope(
