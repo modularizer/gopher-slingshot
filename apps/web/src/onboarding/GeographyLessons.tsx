@@ -19,11 +19,11 @@ export function PoleLesson({
       </figure>
       <ul className="guide-copy">
         <li>
-          <strong>North/south:</strong> straight paths over the poles
+          <strong>North/south:</strong> meridians run from pole to pole
         </li>
         <li>
-          <strong>East/west:</strong> rings around the poles. Only the equator is a straight
-          east/west route.
+          <strong>East/west:</strong> latitude rings. Gophers can’t turn to follow them. Only at the
+          equator can a shot stay due east or west.
         </li>
       </ul>
       <div className="guide-hemispheres" aria-label="Choose a hemisphere" role="group">
@@ -52,20 +52,23 @@ export function PoleLesson({
   );
 }
 
-function localAimingTip(): string {
-  const band = guideLocationBand();
+function localAimingTip(
+  band: ReturnType<typeof guideLocationBand>,
+  hemisphere: Hemisphere,
+): string {
   if (band === "equator-north" || band === "equator-south") {
     return "Since you’re near the equator, aiming due east or west stays closer to your latitude.";
   }
-  const south = band === "south";
+  const south = band ? band === "south" : hemisphere === "south";
   const region = south ? "Southern" : "Northern";
-  const prefix = band ? `Since you’re in the ${region} Hemisphere` : "In the Northern Hemisphere";
+  const prefix = band ? `Since you’re in the ${region} Hemisphere` : `In the ${region} Hemisphere`;
   return `${prefix}, long shots east or west usually need more ${south ? "south" : "north"} than you’d think.`;
 }
 
 export function GlobeLesson({ hemisphere }: { hemisphere: Hemisphere }): React.JSX.Element {
   const [compare, setCompare] = useState(false);
-  const [aimingTip] = useState(localAimingTip);
+  const [band] = useState(guideLocationBand);
+  const aimingTip = localAimingTip(band, hemisphere);
   const south = hemisphere === "south";
   const route = south ? "Cape Town → Sydney" : "San Francisco → Tokyo";
   return (
@@ -95,16 +98,11 @@ export function GlobeLesson({ hemisphere }: { hemisphere: Hemisphere }): React.J
       </p>
       <ul className="guide-copy">
         <li>
-          <strong>Heading</strong> = where you point at launch. You can’t steer in flight.
+          <strong>Heading</strong> = where you point. No steering mid-flight.
         </li>
         <li>
           <strong>Quick tip:</strong> {aimingTip}
         </li>
-        {!south && (
-          <li>
-            <strong>New York → Perth, Australia:</strong> start northwest
-          </li>
-        )}
       </ul>
     </>
   );

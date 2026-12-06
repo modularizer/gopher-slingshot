@@ -112,7 +112,7 @@
   background: #11292b;
 }
 
-.guide-art svg {
+.guide-art :is(svg, img) {
   display: block;
   width: 100%;
   height: auto;
@@ -238,8 +238,9 @@ button.guide-skip {
 }
 
 @media (max-height: 610px) {
-  .guide-lesson[data-kind="globe"] .guide-art svg {
-    max-height: 126px;
+  .guide-lesson[data-kind="globe"] .guide-art img {
+    max-height: 145px;
+    object-fit: contain;
   }
 
   .guide-lesson[data-kind="globe"] .guide-copy {

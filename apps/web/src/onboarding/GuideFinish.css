@@ -1,0 +1,21 @@
+.guide-finish {
+  padding: 1.15rem 0 1.45rem;
+  text-align: center;
+}
+.guide-finish-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.55rem;
+  margin-block: 1.15rem 1.25rem;
+}
+.guide-finish-options button,
+.guide-finish button.guide-finish-play {
+  min-height: 44px;
+  width: auto;
+}
+.guide-finish button.guide-finish-play {
+  display: block;
+  width: min(11.5rem, 100%);
+  margin-inline: auto;
+}

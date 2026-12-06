@@ -23,16 +23,12 @@ export function GuideVideo({
   active,
   playerRef,
   onBack,
-  onDone,
-  doneLabel,
-  finishOnEnd,
+  onFinish,
 }: {
   active: boolean;
   playerRef: RefObject<HTMLVideoElement | null>;
   onBack: () => void;
-  onDone: () => void;
-  doneLabel: string;
-  finishOnEnd?: boolean | undefined;
+  onFinish: () => void;
 }): React.JSX.Element {
   const title = useRef<HTMLHeadingElement>(null);
   const [failed, setFailed] = useState(false);
@@ -87,7 +83,7 @@ export function GuideVideo({
         muted={masterMuted()}
         playsInline
         preload="auto"
-        onEnded={finishOnEnd ? onDone : undefined}
+        onEnded={onFinish}
         poster={media + ".webp"}
         src={media + (lite ? "-lite.mp4?v=3" : ".mp4?v=6")}
         onPlaying={() => {
@@ -110,9 +106,6 @@ export function GuideVideo({
       <div className="guide-actions">
         <button type="button" className="secondary" onClick={onBack}>
           Read the guide
-        </button>
-        <button type="button" onClick={onDone}>
-          {doneLabel}
         </button>
       </div>
     </section>

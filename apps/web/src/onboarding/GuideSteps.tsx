@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { GuidePlayPhotos } from "./GuidePlayPhotos";
 import { GuideGreeting } from "./GuideGreeting";
 import { GuideVideo } from "./GuideVideo";
+import { GuideFinish } from "./GuideFinish";
 import { GlobeLesson, PoleLesson } from "./GeographyLessons";
 import { guideHemisphere, type Hemisphere } from "./guideHemisphere";
 
@@ -88,19 +89,24 @@ function LessonBody({
   );
 }
 
+function lessonTitle(lesson: (typeof lessons)[number], hemisphere: Hemisphere): string {
+  return lesson.kind === "globe" && hemisphere === "south"
+    ? "Sydney is north. Aim southeast."
+    : lesson.title;
+}
+
 export default function GuideSteps({
   onDone,
   doneLabel,
   initialHelp,
-  finishOnVideoEnd,
 }: {
   onDone: () => void;
   doneLabel: string;
   initialHelp?: string | undefined;
-  finishOnVideoEnd?: boolean | undefined;
 }): React.JSX.Element {
   const [step, setStep] = useState(0);
   const [watching, setWatching] = useState(false);
+  const [finished, setFinished] = useState<"guide" | "video">();
   const [showTopics, setShowTopics] = useState(Boolean(initialHelp));
   const [hemisphere, setHemisphere] = useState(guideHemisphere);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -108,10 +114,7 @@ export default function GuideSteps({
   const headingId = useId();
   const lesson = lessons[step] ?? lessons[0];
   const last = step === lessons.length - 1;
-  const title =
-    lesson.kind === "globe" && hemisphere === "south"
-      ? "Sydney is north. Aim southeast."
-      : lesson.title;
+  const title = lessonTitle(lesson, hemisphere);
   const navigating = useRef(false);
   useEffect(() => {
     if (navigating.current && !showTopics && !watching) heading.current?.focus();
@@ -122,7 +125,14 @@ export default function GuideSteps({
     setStep(next);
   }
 
+  function read(): void {
+    setFinished(undefined);
+    setWatching(false);
+    go(1);
+  }
+
   function watch(): void {
+    setFinished(undefined);
     setWatching(true);
     void video.current?.play().catch(() => {
       // Native play controls remain available if the browser requires another tap.
@@ -143,6 +153,20 @@ export default function GuideSteps({
     );
   }
 
+  if (finished) {
+    return (
+      <GuideFinish
+        finished={finished}
+        doneLabel={doneLabel}
+        onDone={onDone}
+        onFaq={() => {
+          setShowTopics(true);
+        }}
+        onOther={finished === "video" ? read : watch}
+      />
+    );
+  }
+
   return (
     <>
       {!watching && (
@@ -158,28 +182,24 @@ export default function GuideSteps({
           <LessonBody kind={lesson.kind} hemisphere={hemisphere} choose={setHemisphere} />
           <GuideNavigation
             step={step}
-            last={last}
-            doneLabel={doneLabel}
             go={go}
-            onDone={onDone}
             onVideo={watch}
-            onFaq={() => {
-              setShowTopics(true);
+            onNext={() => {
+              if (last) setFinished("guide");
+              else go(step + 1);
             }}
           />
         </section>
       )}
-      {step === 0 && (
+      {(step === 0 || watching) && (
         <GuideVideo
           active={watching}
           playerRef={video}
-          doneLabel={doneLabel}
-          onDone={onDone}
-          finishOnEnd={finishOnVideoEnd}
-          onBack={() => {
-            go(1);
+          onFinish={() => {
             setWatching(false);
+            setFinished("video");
           }}
+          onBack={read}
         />
       )}
     </>
@@ -188,20 +208,14 @@ export default function GuideSteps({
 
 function GuideNavigation({
   step,
-  last,
-  doneLabel,
   go,
-  onDone,
   onVideo,
-  onFaq,
+  onNext,
 }: {
   step: number;
-  last: boolean;
-  doneLabel: string;
   go: (next: number) => void;
-  onDone: () => void;
   onVideo: () => void;
-  onFaq: () => void;
+  onNext: () => void;
 }): React.JSX.Element {
   if (step === 0) {
     return (
@@ -232,22 +246,8 @@ function GuideNavigation({
       >
         Back
       </button>
-      {last && (
-        <button className="secondary" type="button" onClick={onFaq}>
-          FAQ
-        </button>
-      )}
-      <button
-        type="button"
-        onClick={
-          last
-            ? onDone
-            : () => {
-                go(step + 1);
-              }
-        }
-      >
-        {last ? doneLabel : "Next"}
+      <button type="button" onClick={onNext}>
+        Next
       </button>
     </div>
   );

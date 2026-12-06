@@ -261,7 +261,7 @@ record("Five skimmable guide steps at 320px", async (browser) => {
         assert.equal(await modal.locator('.guide-lesson[data-kind="welcome"] details').count(), 0);
         await shown(modal.getByRole("button", { name: "Watch the video" }));
       } else {
-        assert.equal(await bullets.getByRole("listitem").count(), index >= 2 ? 3 : 2);
+        assert.equal(await bullets.getByRole("listitem").count(), index >= 3 ? 3 : 2);
         assert(
           await bullets.evaluate(
             (element) => parseFloat(getComputedStyle(element).fontSize) >= 16.9,
@@ -275,6 +275,7 @@ record("Five skimmable guide steps at 320px", async (browser) => {
         const compare = modal.getByRole("button", { name: "Compare due west" });
         await compare.click();
         assert.equal(await compare.getAttribute("aria-pressed"), "true");
+        await shown(modal.getByRole("img", { name: /due-west route misses Tokyo/i }));
       }
       if (index >= 3) {
         await page.waitForFunction(() => {
@@ -292,8 +293,19 @@ record("Five skimmable guide steps at 320px", async (browser) => {
       await assertLayout(page, next);
       await next.click();
     }
+    await shown(modal.getByRole("heading", { name: "Ready to play?" }));
+    await shown(modal.getByRole("button", { name: "FAQ", exact: true }));
+    await shown(modal.getByRole("button", { name: "Watch the video" }));
+    const play = modal.getByRole("button", { name: "Continue to game" });
+    const centered = await play.evaluate((element) => {
+      const button = element.getBoundingClientRect();
+      const dialog = element.closest("dialog").getBoundingClientRect();
+      return Math.abs(button.x + button.width / 2 - dialog.x - dialog.width / 2) < 2;
+    });
+    assert.equal(centered, true);
+    await play.click();
     assert.equal(await modal.count(), 0);
-    return "two or three large bullets per step, comparison and next controls fit, skip behavior retained";
+    return "globe examples fit at 320px, and a separate centered step offers FAQ, video and play";
   } finally {
     await ctx.close();
   }
@@ -309,16 +321,16 @@ record("Guide mirrors the polar lesson for a known Southern Hemisphere", async (
     await modal.getByRole("button", { name: "Read the guide" }).click();
     const south = modal.getByRole("button", { name: "Southern Hemisphere", exact: true });
     assert.equal(await south.getAttribute("aria-pressed"), "true");
-    await shown(modal.getByRole("img", { name: /penguin.*South Pole/ }));
+    await shown(modal.getByRole("img", { name: /latitude ring circles the South Pole/ }));
     await modal.getByRole("button", { name: "Northern Hemisphere", exact: true }).click();
-    await shown(modal.getByRole("img", { name: /polar bear.*North Pole/ }));
+    await shown(modal.getByRole("img", { name: /latitude ring circles the North Pole/ }));
     await south.click();
     await next.click();
     await shown(modal.getByRole("heading", { name: "Sydney is north. Aim southeast." }));
     assert.equal(await modal.getByText(/Cape Town → Sydney/).count(), 1);
     await shown(modal.getByText(/Since you’re in the Southern Hemisphere, long shots.*more south/));
     await modal.getByRole("button", { name: "Compare due east" }).click();
-    await shown(modal.getByText("Due east misses", { exact: true }));
+    await shown(modal.getByRole("img", { name: /due-east route misses Sydney/i }));
     assert.equal((await read(page)).geo, 0);
     if (screenshotDir) await page.screenshot({ path: pathJoin(screenshotDir, "guide-south.png") });
     return "reads the coarse saved side, mirrors the illustrations, and never requests GPS";
@@ -475,6 +487,10 @@ record(
       assert.equal((await read(guest.page)).geo, 0);
       assert.equal((await read(guest.page)).camera, 0);
       await video.dispatchEvent("ended");
+      await shown(modal.getByRole("heading", { name: "Ready to play?" }));
+      await shown(modal.getByRole("button", { name: "FAQ", exact: true }));
+      await shown(guestRow.getByText("In tutorial", { exact: true }));
+      await modal.getByRole("button", { name: "Continue to game" }).click();
       await modal.waitFor({ state: "hidden" });
       await shown(guestRow.getByText("Ready", { exact: true }));
       assert.match(new URL(guest.page.url()).pathname, /\/QAHELP\/?$/);
@@ -495,7 +511,8 @@ record("Guide FAQ opens from the last step and supports direct topic links", asy
     const modal = guide(page);
     const next = modal.getByRole("button", { name: "Next", exact: true });
     await modal.getByRole("button", { name: "Read the guide" }).click();
-    for (let i = 0; i < 3; i++) await next.click();
+    for (let i = 0; i < 4; i++) await next.click();
+    await shown(modal.getByRole("heading", { name: "Ready to play?" }));
     await modal.getByRole("button", { name: "FAQ", exact: true }).click();
     await shown(modal.getByRole("heading", { name: "More help", exact: true }));
     const makingOf = modal.getByRole("link", { name: /How this was made/ });
@@ -506,7 +523,7 @@ record("Guide FAQ opens from the last step and supports direct topic links", asy
     assert.equal(await modal.locator(".settings-build-date").isVisible(), false);
     await modal.getByRole("link", { name: /All help topics/ }).click();
     await modal.getByRole("button", { name: /Quick guide/ }).click();
-    await shown(modal.getByRole("heading", { name: "Pull. Lock. Launch.", exact: true }));
+    await shown(modal.getByRole("heading", { name: "Ready to play?", exact: true }));
     await page.goto(url("street-view-lab/guide.html?help=connection"));
     await shown(page.getByRole("heading", { name: "How multiplayer connects", exact: true }));
     await shown(page.getByRole("img", { name: /MQTT broker.*WebRTC/ }));
