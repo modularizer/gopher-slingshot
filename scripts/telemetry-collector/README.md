@@ -2,7 +2,7 @@
 
 Run a receive-only copy of Gopher Slingshot’s existing telemetry dashboard in
 headless Chromium. It uses the same RTCChat broker as the game. There’s no game
-server, incoming port, browser profile to maintain, or new endpoint for players.
+server, public incoming port, browser profile to maintain, or new endpoint for players.
 The collector does not play the game or emit any gameplay reports.
 
 Start from the repo root with Docker running:
@@ -13,7 +13,15 @@ pnpm telemetry
 
 That builds the image, starts or updates the collector, and keeps the existing
 `gopher-telemetry` SQLite volume. Run it again to pick up changes; it won't create
-a second collector.
+a second collector. When it's ready, the command opens the local dashboard at
+[127.0.0.1:7860](http://127.0.0.1:7860/) in your browser. On a headless machine
+it prints the link instead. Use `pnpm telemetry --no-open` to skip opening the browser.
+
+The local dashboard reads your saved SQLite counts, including those from earlier
+runs, and refreshes while you watch. It has 24-hour, seven-day, and all-time views,
+a recent activity chart, round progress, feature and screen use, errors, and
+character rankings. Time buckets are UTC. It is bound to loopback on the Docker
+host and never displays private feedback or screenshots.
 
 The default app is `https://modularizer.github.io/gopher-slingshot/`. To use
 another published deployment, prefix the start command with
@@ -49,8 +57,7 @@ while it was offline, and abrupt shutdown can lose reports not yet checkpointed.
 Public reports are unverified, so these counts show usage trends, not unique
 players or guaranteed traffic totals.
 
-The browser dashboard at `/telemetry` shows numbered round progress, feature
-use, errors, and character rankings. The terminal report contains the same
+The public live view at the game’s `/telemetry` URL does not read your SQLite history. The terminal report contains the same
 event totals. Feature and character keys are counted only from the time the
 updated browser and collector are both running; no historic events are inferred.
 

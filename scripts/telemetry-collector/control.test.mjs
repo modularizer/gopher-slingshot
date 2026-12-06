@@ -1,6 +1,8 @@
 /** Exercise the two-word entry point without a running Docker daemon. */
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -20,6 +22,7 @@ if (args[0] === "container" && args[1] === "inspect") {
     console.log(JSON.stringify([{
       Config:{Image:name,Env:["GAME_URL=https://example.test/gopher/"]},
       Mounts:[{Name:"gopher-telemetry",Destination:"/data"}],
+      HostConfig: { PortBindings: {"7860/tcp": [{HostIp:"127.0.0.1", HostPort:"7860"}]} },
       Image: process.env.MODE === "current" ? "sha256:new" : "sha256:old",
       State: {Running:true}
     }]));
@@ -37,7 +40,10 @@ test("handles fresh setup, repeat calls and updates while retaining the volume",
       const env = { ...process.env, MODE: scenario, CALLS: log };
       delete env.GAME_URL;
       env.PATH = temp + delimiter + env.PATH;
-      const result = spawnSync(process.execPath, ["control.mjs"], { env, encoding: "utf8" });
+      const result = spawnSync(process.execPath, ["control.mjs", "--no-open"], {
+        env,
+        encoding: "utf8",
+      });
       const lines = (await readFile(log, "utf8")).trim().split("\n").map(JSON.parse);
       assert.equal(result.status, scenario === "foreign" ? 1 : 0, result.stderr);
       const launch = lines.find((args) => args[0] === "run");
@@ -68,12 +74,16 @@ test("explicit feedback opt-in adds a second container on host loopback only", a
       FEEDBACK_ENABLED: "1",
       FEEDBACK_ORIGINS: "https://example.test",
     };
-    const result = spawnSync(process.execPath, ["control.mjs"], { env, encoding: "utf8" });
+    const result = spawnSync(process.execPath, ["control.mjs", "--no-open"], {
+      env,
+      encoding: "utf8",
+    });
     assert.equal(result.status, 0, result.stderr);
     const calls = (await readFile(log, "utf8")).trim().split("\n").map(JSON.parse);
     const starts = calls.filter(([command]) => command === "run");
     assert.equal(starts.length, 2);
-    assert.equal(starts[0].includes("-p"), false);
+    assert.ok(starts[0].includes("127.0.0.1:7860:7860"));
+    assert.equal(starts[0].includes("127.0.0.1:7861:7861"), false);
     assert.ok(starts[1].includes("127.0.0.1:7861:7861"));
     assert.ok(starts[1].includes("FEEDBACK_ORIGINS=https://example.test"));
     assert.ok(starts[1].includes("gopher-telemetry:/data"));
@@ -82,3 +92,47 @@ test("explicit feedback opt-in adds a second container on host loopback only", a
     await rm(temp, { recursive: true, force: true });
   }
 });
+
+test(
+  "pnpm telemetry opens the dashboard after the readiness check",
+  { skip: process.platform !== "linux", timeout: 25_000 },
+  async () => {
+    const temp = await mkdtemp(join(tmpdir(), "gopher-open-dashboard-"));
+    const server = createServer((req, res) => {
+      assert.equal(req.url, "/health");
+      res.end("gopher-telemetry-dashboard");
+    });
+    try {
+      await writeFile(join(temp, "docker"), fake, { mode: 0o700 });
+      const log = join(temp, "calls.jsonl");
+      const opened = join(temp, "opened");
+      await writeFile(join(temp, "xdg-open"), '#!/bin/sh\nprintf "%s" "$1" > "$OPENED"\n', {
+        mode: 0o700,
+      });
+      server.listen(7860, "127.0.0.1");
+      await once(server, "listening");
+      const child = spawn(process.execPath, ["control.mjs"], {
+        env: {
+          ...process.env,
+          MODE: "new",
+          CALLS: log,
+          OPENED: opened,
+          DISPLAY: ":test",
+          PATH: temp + delimiter + process.env.PATH,
+        },
+        stdio: "ignore",
+      });
+      const [code] = await once(child, "exit");
+      assert.equal(code, 0);
+      let url;
+      for (let attempt = 0; attempt < 20 && !url; attempt++) {
+        url = await readFile(opened, "utf8").catch(() => undefined);
+        if (!url) await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      assert.equal(url, "http://127.0.0.1:7860/");
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+      await rm(temp, { recursive: true, force: true });
+    }
+  },
+);

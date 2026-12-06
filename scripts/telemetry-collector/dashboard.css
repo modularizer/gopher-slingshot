@@ -1,0 +1,154 @@
+:root {
+  color-scheme: dark;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  color: #f3eee0;
+  background: #132522;
+}
+body {
+  margin: 0;
+}
+main {
+  max-width: 68rem;
+  margin: auto;
+  padding: clamp(1rem, 4vw, 2.8rem);
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(2rem, 6vw, 3.25rem);
+  line-height: 1.15;
+  margin: 0.25rem 0 0.5rem;
+}
+h2 {
+  font-size: 1.1rem;
+  margin-bottom: 0.6rem;
+}
+.eyebrow {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #ace6bd;
+}
+header > p:not(.eyebrow),
+.muted,
+footer {
+  color: #bacdc4;
+}
+nav,
+.grid,
+.cards {
+  display: grid;
+  gap: 0.75rem;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 1rem 0;
+}
+nav a {
+  color: #d7efe3;
+  border: 1px solid #638078;
+  border-radius: 0.6rem;
+  padding: 0.5rem 0.8rem;
+  text-decoration: none;
+}
+nav a[aria-current] {
+  color: #142522;
+  background: #ace6bd;
+  border-color: #ace6bd;
+  font-weight: 700;
+}
+a:focus-visible {
+  outline: 2px solid #ffd995;
+  outline-offset: 3px;
+}
+.status {
+  color: #ace6bd;
+  margin-bottom: 0.5rem;
+}
+.cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 0.75rem;
+}
+.cards > div,
+section {
+  background: #203833;
+  border: 1px solid #456056;
+  border-radius: 0.8rem;
+  padding: 0.85rem 1rem;
+}
+.cards strong,
+.cards span {
+  display: block;
+}
+.cards strong {
+  font-size: 1.65rem;
+}
+.cards span,
+.muted,
+footer {
+  font-size: 0.86rem;
+}
+.grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 0.75rem;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+}
+td,
+th {
+  padding: 0.35rem 0.2rem;
+  border-bottom: 1px solid #476258;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+th:first-child {
+  text-align: left;
+}
+tbody th {
+  font-weight: 500;
+}
+.bars {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(1.8rem, 1fr);
+  gap: 0.3rem;
+  margin: 0.25rem 0 0.75rem;
+  overflow-x: auto;
+}
+.bars > div {
+  display: grid;
+  justify-items: center;
+}
+.bars meter {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  block-size: 0.75rem;
+  inline-size: 4.5rem;
+  accent-color: #a6e7b6;
+}
+.bars small {
+  font-size: 0.64rem;
+  color: #d0e2d8;
+}
+footer {
+  margin-top: 1rem;
+}
+@media (max-width: 48rem) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 34rem) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

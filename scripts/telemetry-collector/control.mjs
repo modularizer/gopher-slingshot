@@ -1,10 +1,13 @@
 /** Two-word entry point for the collector; the container is replaceable, its data volume isn't. */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { feedbackOrigins } from "./feedback-wire.mjs";
 
 const name = "gopher-telemetry";
 const image = `${name}:latest`;
+const dashboardUrl = "http://127.0.0.1:7860/";
+const dashboardPort = "127.0.0.1:7860:7860";
 const directory = fileURLToPath(new URL("./", import.meta.url));
 
 function docker(args, capture = false) {
@@ -39,7 +42,14 @@ function latestImage() {
 
 function alreadyCurrent(container, id, gameUrl) {
   const currentUrl = container.Config.Env?.find((value) => value.startsWith("GAME_URL="));
-  return container.Image === id && (gameUrl ? `GAME_URL=${gameUrl}` === currentUrl : true);
+  const bindings = container.HostConfig?.PortBindings?.["7860/tcp"] ?? [];
+  return (
+    container.Image === id &&
+    (!gameUrl || `GAME_URL=${gameUrl}` === currentUrl) &&
+    bindings.length === 1 &&
+    bindings[0].HostIp === "127.0.0.1" &&
+    bindings[0].HostPort === "7860"
+  );
 }
 
 function start() {
@@ -62,7 +72,6 @@ function start() {
   const id = latestImage();
   if (existing && alreadyCurrent(existing, id, gameUrl)) {
     if (!existing.State.Running) run(["container", "start", name]);
-    console.log("Telemetry collector is running. See counts with pnpm telemetry:report.");
     return;
   }
   if (existing) {
@@ -78,12 +87,13 @@ function start() {
     "--restart",
     "unless-stopped",
     "--shm-size=256m",
+    "-p",
+    dashboardPort,
     "-v",
     `${name}:/data`,
     ...(gameUrl ? ["-e", `GAME_URL=${gameUrl}`] : []),
     image,
   ]);
-  console.log("Telemetry collector is running. See counts with pnpm telemetry:report.");
 }
 
 function startFeedback() {
@@ -143,10 +153,52 @@ function startFeedback() {
   console.log("Private feedback is bound to host loopback on port 7861.");
 }
 
+function browserCommand() {
+  if (process.platform === "darwin") return ["open", [dashboardUrl]];
+  if (process.platform === "win32")
+    return ["rundll32.exe", ["url.dll,FileProtocolHandler", dashboardUrl]];
+  if (process.env.DISPLAY || process.env.WAYLAND_DISPLAY) return ["xdg-open", [dashboardUrl]];
+}
+
+async function dashboardReady() {
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(dashboardUrl + "health", {
+        signal: AbortSignal.timeout(700),
+        redirect: "error",
+      });
+      if (response.ok && (await response.text()) === "gopher-telemetry-dashboard") return true;
+    } catch {
+      // Docker is still starting the container or the port isn't ready yet.
+    }
+    await pause(300);
+  }
+  return false;
+}
+
+async function openDashboard() {
+  console.log(`Collector dashboard: ${dashboardUrl}`);
+  if (process.argv.includes("--no-open")) return;
+  const command = browserCommand();
+  if (!command) return;
+  if (!(await dashboardReady())) {
+    console.warn(
+      "The dashboard is not ready yet. Open the link above or check docker logs gopher-telemetry.",
+    );
+    return;
+  }
+  const [program, args] = command;
+  const child = spawn(program, args, { detached: true, stdio: "ignore", windowsHide: true });
+  child.on("error", () => console.warn("Could not open a browser. Use the dashboard link above."));
+  child.unref();
+}
+
 try {
   if (process.argv[2] === "report") run(["exec", name, "node", "collect.mjs", "--report"]);
   else {
     start();
+    await openDashboard();
     if (process.env.FEEDBACK_ENABLED === "1") startFeedback();
   }
 } catch (error) {

@@ -5,6 +5,7 @@ import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as pause } from "node:timers/promises";
 import { openStore, storageKey } from "./store.mjs";
+import { startDashboard } from "./local-dashboard.mjs";
 
 const defaultGame = "https://modularizer.github.io/gopher-slingshot/";
 const optOutKey = "gopher-public-telemetry";
@@ -33,6 +34,7 @@ export async function runCollector({
   chromiumBin,
   signal,
   interval = snapshotInterval,
+  onConnection = () => undefined,
   log = (line) => console.log(line),
 }) {
   const { base, dashboard } = dashboardAddress(gameUrl);
@@ -84,6 +86,7 @@ export async function runCollector({
       );
       const count = database.checkpoint(totals);
       if (live !== wasLive) {
+        onConnection(live);
         log(live ? "RTCChat connected." : "RTCChat disconnected; waiting for reconnect.");
         wasLive = live;
       }
@@ -132,12 +135,39 @@ async function main() {
   const stop = () => controller.abort();
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
-  await runCollector({
-    gameUrl,
+  const { base } = dashboardAddress(gameUrl);
+  await mkdir(dirname(dbPath), { recursive: true });
+  // Initialize a new database before the read-only dashboard opens it.
+  openStore(dbPath, base).close();
+  let connection = "waiting";
+  const dashboard = await startDashboard({
     dbPath,
-    chromiumBin: process.env.CHROMIUM_BIN,
-    signal: controller.signal,
+    source: base,
+    host: process.env.DASHBOARD_HOST,
+    status: () => connection,
   });
+  try {
+    while (!controller.signal.aborted) {
+      try {
+        await runCollector({
+          gameUrl,
+          dbPath,
+          chromiumBin: process.env.CHROMIUM_BIN,
+          signal: controller.signal,
+          onConnection: (live) => {
+            connection = live ? "connected" : "waiting";
+          },
+        });
+      } catch (error) {
+        connection = "waiting";
+        if (controller.signal.aborted) break;
+        console.warn("Live collection paused; retrying in 10 seconds:", error.message);
+        await pause(10_000, undefined, { signal: controller.signal }).catch(() => undefined);
+      }
+    }
+  } finally {
+    await dashboard.close();
+  }
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

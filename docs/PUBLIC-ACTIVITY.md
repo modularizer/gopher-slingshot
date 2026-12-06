@@ -43,3 +43,5 @@ don't count. Public packets are unverified and can't prove anyone quit.
 To keep collecting without an open browser window, run the optional
 [Docker collector](../scripts/telemetry-collector/README.md). It uses the same
 receiver and saves aggregate totals and hourly counts to a local SQLite volume.
+`pnpm telemetry` also opens the collector’s loopback-only dashboard, which shows
+saved history rather than just reporting what the browser sees live.
