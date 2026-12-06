@@ -31,3 +31,22 @@ python3 prototypes/gopher-audio/preview.py \
 ```
 
 The scripts write local WAVs and review MP4s only. The generated media is not part of the app bundle.
+
+## Expanded vocabulary and voice lineup
+
+The vocabulary has 16 gameplay phrase families: four in each of the lobby, aiming,
+landing and podium scenes. Each family has four phonetic forms, giving every form
+three distinct alternatives. A later game integration should pick by intent and
+avoid repeating the same alternative twice in a row. Choose variants consistently
+with the scene, but never show the internal intent labels as translations.
+
+All 20 costumes can use all four forms. Each costume has its own voice recipe:
+pitch, vowel resonance, breath or grain, pace, and sentence contour. The last
+review clip compares all 20 on an identical line without music.
+
+```sh
+git lfs pull --include='apps/web/public/characters/*.png'
+python3 prototypes/gopher-audio/vocabulary.py \
+  --public apps/web/public \
+  --out /tmp/gopher-vocabulary-review
+```
