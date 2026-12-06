@@ -360,6 +360,29 @@ try {
     );
   }
 
+  async function checkAimingGlobe() {
+    await waitFor('Boolean(document.querySelector(".aim-globe-toggle"))');
+    await evaluate('document.querySelector(".aim-globe-toggle").click()');
+    await waitFor(
+      'Boolean(document.querySelector(".aim-globe-dialog[open] canvas[data-ready=true]"))',
+    );
+    const snapshot = 'document.querySelector(".aim-globe-dialog")?.innerText ?? ""';
+    const before = await evaluate(snapshot);
+    if (
+      !before.includes("Launch from") ||
+      !before.includes("Target") ||
+      before.includes("initial bearing")
+    )
+      throw new Error("The globe must show both places without giving away the route");
+    await click("Reveal optimal path");
+    await waitFor('document.querySelector(".aim-globe-dialog")?.dataset.routeVisible === "true"');
+    if (!(await evaluate(snapshot)).includes("initial bearing"))
+      throw new Error("Globe solution is missing the initial bearing");
+    await evaluate('document.querySelector(".aim-globe-close").click()');
+    await waitFor('!document.querySelector(".aim-globe-dialog[open]")');
+    console.log("PASS: aiming globe stays spoiler-free until the route is revealed");
+  }
+
   const scenery = ["street", "forest", "empire", "summit"];
   for (let round = 1; round <= 5; round++) {
     await waitFor(
@@ -369,6 +392,7 @@ try {
       await waitFor(hasStage(".aim-scene"));
       await checkGraphicsRecovery();
     }
+    if (round === 1) await checkAimingGlobe();
     // Round 2 digs through the Earth; every other round flies.
     if (round === 1)
       await waitFor(

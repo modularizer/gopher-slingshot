@@ -7,7 +7,8 @@ import { useId, useRef, useState } from "react";
 import { ChoiceStrip } from "./ChoiceStrip";
 import { places } from "./locations";
 import { PlaceOptions } from "./PlaceOptions";
-import { type CompassCode, defaultCompassCode } from "./compassPolicy";
+import { DifficultyField } from "./DifficultyField";
+import { difficultyOf } from "./roomDifficulty";
 import { maxRounds, minRounds, originSets, targetSets, withDefaults, type Game } from "./games";
 import { targetsFor } from "./GameStrips";
 import { newCode } from "./peer";
@@ -20,13 +21,6 @@ import type { RoomGuess } from "./roomGuess";
 import { useRoomNavigation } from "./roomNavigation";
 import { roomAddress, roomQuery } from "./roomRouting";
 import "./roomBuilder.css";
-
-const compassChoices: readonly { id: CompassCode; label: string }[] = [
-  { id: "nc", label: "No compass allowed" },
-  { id: "hc", label: "Heading compass allowed" },
-  { id: "hmc", label: "Heading + map compass allowed" },
-  { id: "mc", label: "Both allowed, start on map" },
-];
 
 const originHints: Record<string, string> = {
   cities: "Famous city spots, one per round.",
@@ -183,10 +177,6 @@ function rulesForVisibility(visibility: Visibility, rules: RoomRuleDraft | undef
   return visibility === "public" ? undefined : rules;
 }
 
-function compassOf(game: Game): CompassCode {
-  return game.compass ?? defaultCompassCode;
-}
-
 /** Every choice that makes up a room, with the address it produces and the buttons to open it. */
 function RoomBuilderFields({
   base,
@@ -234,12 +224,10 @@ function RoomBuilderFields({
         <TargetPicker game={game} onGame={change} />
         <RoundsPicker game={game} onGame={change} />
       </div>
-      <ChoiceStrip
-        label="Compass"
-        value={compassOf(game)}
-        options={compassChoices}
-        onChange={(compass) => {
-          change({ ...game, compass });
+      <DifficultyField
+        value={difficultyOf(game)}
+        onChange={(difficulty) => {
+          change({ ...game, difficulty });
         }}
       />
       <ChoiceStrip

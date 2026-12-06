@@ -37,7 +37,7 @@ export function RoomLobbySettings({
       state.blind,
       state.toleranceDegrees,
       next.allowPlayerOrigins,
-      next.compassRules,
+      next.difficulty,
     );
   };
   return (

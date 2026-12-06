@@ -27,7 +27,7 @@ export function BuilderAdvancedRules({
             writeRoomRules(params, originId === normal.originId ? rest : state);
             onRules(readRoomRules(params));
           }}
-          showCompass={false}
+          showDifficulty={false}
         />
       </div>
     </details>

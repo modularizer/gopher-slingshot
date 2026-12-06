@@ -81,6 +81,6 @@ describe("each games in the address", () => {
     const settings = settingsFor({ origins: "each", targets: "nyc" }, "photo-times-square");
     expect(settings.modeId).toBe("each-nyc");
     expect(settings.allowPlayerOrigins).toBe(false);
-    expect(gameOf(settings)).toEqual({ origins: "each", targets: "nyc", compass: "hc" });
+    expect(gameOf(settings)).toEqual({ origins: "each", targets: "nyc", difficulty: "easy" });
   });
 });

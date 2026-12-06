@@ -19,7 +19,7 @@ const rules: RoomRuleDraft = {
 describe("advanced room builder rules", () => {
   it("writes nondefault settings to the link and applies them through the shared log", () => {
     const search = roomQuery({ rules, seed: 42, solo: true });
-    const link = new URL("https://example.test/game/cities/world/3/mc/LEAP" + search);
+    const link = new URL("https://example.test/game/cities/world/3/medium/LEAP" + search);
     const route = readRoute(link, "/game/", () => "UNUSED");
     expect(route).toMatchObject({ screen: "room", rules, seed: 42, solo: true });
     if (route.screen !== "room") throw new Error("Expected a room");
@@ -34,6 +34,7 @@ describe("advanced room builder rules", () => {
     }
     expect(foldRoom(route.code, log)).toMatchObject({
       ...rules,
+      difficulty: "medium",
       compassRules: { heading: true, map: true },
       rounds: 3,
       allowPlayerOrigins: false,

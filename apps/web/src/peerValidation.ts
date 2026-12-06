@@ -3,6 +3,7 @@ import { validTurnLimit, validTurnDeadline } from "./turnTiming";
 import { validResultDelays } from "./resultDelays";
 import { isPlaceDisplay } from "./placeDisplay";
 import { isRoundGlobeMode } from "./roundGlobeMode";
+import { isDifficulty } from "./roomDifficulty";
 import { isCompassRules } from "./compassPolicy";
 import type { RoomState, ShotCommand } from "./room";
 import { validOriginId } from "./launchOrigins";
@@ -109,6 +110,7 @@ function validReplayGate(value: unknown): boolean {
 /** Optional display settings: absent, or valid. */
 function validDisplayRules(value: RecordValue): boolean {
   return (
+    (value.difficulty === undefined || isDifficulty(value.difficulty)) &&
     (value.roundGlobeMode === undefined || isRoundGlobeMode(value.roundGlobeMode)) &&
     (value.placeDisplay === undefined || isPlaceDisplay(value.placeDisplay))
   );

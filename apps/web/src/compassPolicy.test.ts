@@ -5,7 +5,6 @@ import {
   compassCodeOf,
   compassRulesOf,
   normalizeRules,
-  startingMode,
   defaultCompassCode,
   isCompassCode,
   defaultCompassMode,
@@ -17,10 +16,10 @@ import {
 import { configureRoom, createRoom, startRoom } from "./room";
 
 describe("compass rules", () => {
-  it("allows the heading compass by default and holds a player's choice to what the host allows", () => {
+  it("shows heading by default and holds a player's choice to what the host allows", () => {
     expect(defaultCompassRules).toEqual({ heading: true, map: false });
     expect(effectiveCompassMode(defaultCompassRules, "both")).toBe("heading");
-    expect(defaultCompassMode).toBe("both");
+    expect(defaultCompassMode).toBe("heading");
     const all = { heading: true, map: true };
     expect(effectiveCompassMode(all, "both")).toBe("both");
     expect(effectiveCompassMode(all, "none")).toBe("none");
@@ -50,7 +49,7 @@ describe("compass rules", () => {
   });
   it("lets the host set rules before play, not during it", () => {
     const room = createRoom("ABCDEFGHJ", "123456789012", "Host");
-    expect(room.compassRules).toEqual({ heading: true, map: false });
+    expect(room.compassRules).toEqual({ heading: true, map: true });
     const rules = { heading: true, map: true };
     const configured = configureRoom(room, "world", "nyc", 3, true, 1, false, rules);
     expect(configured.compassRules).toEqual(rules);
@@ -74,8 +73,6 @@ describe("compass codes", () => {
     expect(compassRulesOf("mc")).toEqual({ heading: true, map: true });
     expect(normalizeRules({ heading: false, map: true })).toEqual({ heading: true, map: true });
     expect(compassCodeOf({ heading: false, map: true })).toBe("hmc");
-    expect(startingMode("mc")).toBe("map");
-    expect(startingMode("hmc")).toBe("both");
     expect(compassCodeOf(defaultCompassRules)).toBe(defaultCompassCode);
     expect([
       compassCodeOf({ heading: false, map: false }),

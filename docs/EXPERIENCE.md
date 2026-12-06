@@ -92,8 +92,7 @@ scene scale. Long flights continue out of view rather than landing inside the
 set. The guide is calculated in the background with no target information.
 the dig pull does not change the length of the chord. Arrow keys on the compass and slingshot
 provide the same controls. Calibration and personal origin entry are pregame
-settings. The compass setting is also picked before starting: the ground compass
-can be forced on, optional per player (default), or disabled for the match.
+settings. The room’s Difficulty determines which compass options are available.
 The ground readout displays the current aim only; it never gives away the
 destination bearing.
 
@@ -226,3 +225,18 @@ requiring a match, and **How to play** reopens it. The welcome poster uses the
 Classic rig on the same stage as its optional live wave. The orthographic
 Pacific globe uses the game's public-domain NOAA ETOPO1 relief texture; its
 solid arc and the optional dashed due-west comparison are computed on a sphere.
+
+### Difficulty and aiming help
+
+| Difficulty     | Compass                            | Aiming globe                                      |
+| -------------- | ---------------------------------- | ------------------------------------------------- |
+| Easy (default) | Heading, with optional Map or Both | Explore both places; optionally reveal the answer |
+| Medium         | Heading, with optional Map or Both | Explore both places; no route reveal              |
+| Hard           | Heading only                       | Off                                               |
+| Expert         | Off                                | Off                                               |
+
+When allowed, the globe icon sits above the compass. The globe marks the launch
+point and target, including in photo-based rounds. On Easy, **Reveal optimal
+path** draws a dotted shortest surface route and shows its initial bearing
+and distance. It never moves the sling, takes a shot, changes scoring, or
+pauses the turn timer.

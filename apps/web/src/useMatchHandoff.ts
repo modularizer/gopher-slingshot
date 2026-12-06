@@ -39,5 +39,5 @@ export function useMatchHandoff(state: RoomState | null, id: string, onStranded:
     return () => {
       window.clearTimeout(go);
     };
-  }, [handoff, id, min, game?.origins, game?.targets, game?.rounds]);
+  }, [handoff, id, min, game?.origins, game?.targets, game?.rounds, game?.difficulty]);
 }

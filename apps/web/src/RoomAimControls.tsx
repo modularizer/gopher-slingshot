@@ -1,6 +1,6 @@
 /** Keep a prepared launch canvas mounted when its round becomes active. */
 import { placeDisplayOf } from "./placeDisplay";
-import { defaultCompassRules } from "./compassPolicy";
+import { difficultyOf, difficultyRules } from "./roomDifficulty";
 import { backgroundAssetPolicy } from "./backgroundAssetPolicy";
 import { compactWardrobeQuery } from "./gopher/turntableMotion";
 import { canStageNextRound, nextRoundStage } from "./nextRoundStage";
@@ -54,6 +54,7 @@ function RoundLauncher({
   next: ReturnType<typeof nextRoundStage>;
 }): React.JSX.Element {
   const { state, me, personalOrigin } = props;
+  const rules = difficultyRules(difficultyOf(state));
   const pose = next ? { heading: 0, elevation: 18, power: 0 } : {};
   return (
     <RoundAim
@@ -65,7 +66,8 @@ function RoundLauncher({
       rounds={state.rounds}
       costumeId={me?.costumeId}
       ownLocation={next ? ownsLocation(next.origin.id, personalOrigin) : props.ownLocation}
-      compassRules={state.compassRules ?? defaultCompassRules}
+      compassRules={rules.compass}
+      aimGlobe={rules.globe}
       display={placeDisplayOf(state)}
     />
   );

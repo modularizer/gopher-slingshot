@@ -23,7 +23,7 @@ describe("games", () => {
       allowPlayerOrigins: false,
       originId: "photo-times-square",
     });
-    expect(gameOf(settings)).toEqual({ ...game, compass: "hc" });
+    expect(gameOf(settings)).toEqual({ ...game, difficulty: "easy" });
   });
 
   it("replaces an origin that is not a city spot when the game uses shared origins", () => {

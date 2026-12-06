@@ -7,15 +7,15 @@ const guess = (path: string) => guessRoom(new URL("https://x" + path), "/");
 describe("guessRoom", () => {
   it("reads every setting in front of an unusable room code", () => {
     expect(guess("/me/stadiums/7/hc/bad_code!")).toEqual({
-      game: { origins: "me", targets: "stadiums", rounds: 7, compass: "hc" },
+      game: { origins: "me", targets: "stadiums", rounds: 7, difficulty: "hard" },
     });
   });
 
-  it("is case-insensitive and finds a compass, rounds or set in any order it was written", () => {
+  it("is case-insensitive and finds a difficulty, rounds or set in any order it was written", () => {
     expect(guess("/CITIES/World/NC/oops!")?.game).toEqual({
       origins: "cities",
       targets: "world",
-      compass: "nc",
+      difficulty: "expert",
     });
   });
 

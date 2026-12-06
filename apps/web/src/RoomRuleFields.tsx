@@ -1,4 +1,6 @@
 /** Room rules shared by the pre-creation builder and the live host settings. */
+import { DifficultyField } from "./DifficultyField";
+import { difficultyOf, difficultyRules, type Difficulty } from "./roomDifficulty";
 import { ChoiceStrip } from "./ChoiceStrip";
 import {
   configureRoundGlobe,
@@ -12,8 +14,6 @@ import {
   podiumDelayChoices,
 } from "./resultDelays";
 import { turnLimitChoices } from "./turnTiming";
-import { CompassRules } from "./CompassRules";
-import { defaultCompassRules, type CompassRules as Rules } from "./compassPolicy";
 import { configureRoom, configureRoomTurnLimit } from "./room";
 import { toleranceChoices } from "./roomRuleQuery";
 import type { RoomState } from "./room";
@@ -28,7 +28,7 @@ export function configureRoomRules(state: RoomState, onSettings: (state: RoomSta
     blind: boolean,
     tolerance = state.toleranceDegrees,
     allowPlayerOrigins = state.allowPlayerOrigins ?? false,
-    compassRules: Rules = state.compassRules ?? defaultCompassRules,
+    difficulty: Difficulty = difficultyOf(state),
   ): void => {
     onSettings(
       configureRoom(
@@ -39,7 +39,8 @@ export function configureRoomRules(state: RoomState, onSettings: (state: RoomSta
         blind,
         tolerance,
         allowPlayerOrigins,
-        compassRules,
+        difficultyRules(difficulty).compass,
+        difficulty,
       ),
     );
   };
@@ -49,11 +50,11 @@ export function configureRoomRules(state: RoomState, onSettings: (state: RoomSta
 export function RoomRuleFields({
   state,
   onSettings,
-  showCompass = true,
+  showDifficulty = true,
 }: {
   state: RoomState;
   onSettings: (state: RoomState) => void;
-  showCompass?: boolean;
+  showDifficulty?: boolean;
 }): React.JSX.Element {
   const resultDelays = resultDelaysFor(state);
   const config = configureRoomRules(state, onSettings);
@@ -115,9 +116,9 @@ export function RoomRuleFields({
           );
         }}
       />
-      {showCompass && (
-        <CompassRules
-          value={state.compassRules ?? defaultCompassRules}
+      {showDifficulty && (
+        <DifficultyField
+          value={difficultyOf(state)}
           onChange={(value) => {
             config(
               state.modeId,

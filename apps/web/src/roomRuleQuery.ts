@@ -125,6 +125,7 @@ export function roomWithDraft(
     rules.toleranceDegrees ?? state.toleranceDegrees,
     next.allowPlayerOrigins,
     next.compassRules,
+    next.difficulty,
   );
   return { ...configured, ...rest };
 }
