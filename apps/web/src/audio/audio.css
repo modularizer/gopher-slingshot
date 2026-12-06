@@ -1,0 +1,28 @@
+.gopher-caption:not(:empty) {
+  position: fixed;
+  z-index: 8;
+  inset-inline: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(5.5rem, 14vh, 9rem));
+  width: max-content;
+  max-width: 80vw;
+  margin-inline: auto;
+  padding: 0.3em 0.8em;
+  border-radius: 0.65em;
+  background: #15111ddd;
+  color: #fff2cf;
+  font-weight: 800;
+  pointer-events: none;
+}
+.audio-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.25rem;
+  margin-block: 0.8rem;
+  border: 1px solid #8b7b6666;
+  border-radius: 0.6rem;
+}
+.audio-settings label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}

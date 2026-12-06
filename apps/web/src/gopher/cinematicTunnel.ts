@@ -1,4 +1,5 @@
 /** Follow the growing tunnel, then reuse the terrain pickup after the exit. */
+import { tunnelReplayAudio } from "../audio/tunnelReplayAudio";
 import {
   AmbientLight,
   Color,
@@ -234,6 +235,7 @@ export function createCinematicTunnel(
   const ocean = terrain === "ocean" ? createOceanDigEmergence(route, gopher) : undefined;
   const touchdown = ocean?.touchdown ?? new Vector3(route.end.x, route.surface + 0.19, route.end.z);
   const contact = digRescueContact(terrain);
+  const audio = tunnelReplayAudio(terrain, contact);
   const exit = terrain && terrain !== "ocean" ? createDigExitSet(route, terrain) : undefined;
   const rescue = createTerrainRescue(scene, touchdown, true, terrain);
   const cool = new Color(0x176179);
@@ -284,6 +286,7 @@ export function createCinematicTunnel(
       setStage(seconds, camera);
       route.sample(t, rider.point, rider.speed);
       rider.update(t);
+      audio.update(seconds);
       ground.update(t, rider.point.z);
       effects.update(t);
 
@@ -303,6 +306,7 @@ export function createCinematicTunnel(
       shadow.scale.setScalar(0.78 + Math.max(0, height) * 0.54);
     },
     dispose(): void {
+      audio.dispose();
       if (gopher.root.parent === scene) scene.remove(gopher.root);
       if (ocean) {
         ocean.root.removeFromParent();

@@ -1,4 +1,5 @@
 /** React entry point: room-first URLs, and Animation Studio. */
+import { AudioUi } from "./audio/AudioUi";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Multiplayer } from "./Multiplayer";
@@ -209,6 +210,7 @@ function App(): React.JSX.Element {
   }
   return (
     <RoomNavigation.Provider value={navigate}>
+      {gameEntry && <AudioUi />}
       {current !== "controller" && <DesktopCorners home={base} />}
       <GuideHost autoOpen={gameEntry}>
         <OnlinePresence

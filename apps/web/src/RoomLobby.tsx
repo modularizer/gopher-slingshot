@@ -1,4 +1,5 @@
 /** Casual room lobby: every player can start and gets ready by completing setup. */
+import { useLobbyMusic } from "./audio/AudioUi";
 import { OnlineCount } from "./GameOnlineCount";
 import { BuildVersion } from "./BuildVersion";
 import { AppleInstallHint } from "./AppleInstallHint";
@@ -140,6 +141,7 @@ function RoomWardrobeStage(props: Props): React.JSX.Element | null {
 
 export function RoomLobby(props: Props): React.JSX.Element {
   const { state, me } = props;
+  useLobbyMusic();
   const [settled, setSettled] = useState<boolean>();
   useRoundAssetWarmup(
     state,

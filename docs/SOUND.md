@@ -1,0 +1,25 @@
+# Game audio
+
+Gopher Slingshot starts silent until a tap, click, or key press. The lobby
+alternates **Ding Ding a Poppa** and **Under the Turntable**, with a randomized
+45–90 seconds of silence between songs. Both music and effects can be turned
+off separately in lobby Settings. Gopher subtitles have their own switch and
+are never translated. These are local preferences, not room rules.
+
+Pullback and locking have small sounds; the recorded whoop plays only on
+actual release. The flight uses a wind bed controlled by the film, thinning at
+altitude and ducking for the apex bell. The dig uses a different bed and an
+underwater cue for ocean exits. Landings and pickups have terrain-specific
+effects. Round jingles and podium reactions follow the animation rather than
+playing continuously. Hidden tabs stop audio; missed cues do not queue up.
+Each costume has its own pitch variation for character reactions.
+
+The complete audition bank is in [the sound prototype](../prototypes/gopher-audio/SOUND_BANK.md).
+Small compressed runtime assets are loaded separately from the game shell.
+The review package includes additional alternatives, not all of which are
+fired automatically during a game.
+
+The launch whoop is by [melisandepope](https://freesound.org/people/melisandepope/sounds/557125/)
+(CC0). The [recorded bell](<https://commons.wikimedia.org/wiki/File:Gong_or_bell_vibrant_(short).ogg>)
+is from PDSounds, short edit by Ocaasi (CC0). Music, Foley, and other effects
+in the shipped bank are original synthesized recordings.

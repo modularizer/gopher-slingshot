@@ -1,0 +1,16 @@
+{
+  "id": "launch_shout",
+  "event": "sling_release",
+  "trigger": "When the sling snaps forward to launch the gopher, once per shot. Do not use on pullback or when the player merely locks a shot.",
+  "scope": "all_playable_characters",
+  "subtitle": "Yikahooo!",
+  "phonemes": "jɪkəˈhuː!",
+  "delivery": "Rush through yik-a as one short pickup, then leap into a single long and breathy HOO. Drop into a smile at the end.",
+  "subtitleAlphabetException": true,
+  "variantsAreAvailableFor": "Ordinary release dialogue only. Do not layer an ordinary release line over this shout.",
+  "pickupPhonemes": "jɪkə",
+  "shoutPhonemes": "ˈhuː!",
+  "preferredMode": "recorded_nonverbal_whoop",
+  "selectedSource": "cue_recordings.json#launch",
+  "phoneticTake": "Legacy audition only; use the recorded cue for review."
+}

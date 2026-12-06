@@ -1,4 +1,5 @@
 /** A shared globe reveal between personal replay and the standings. */
+import { playCue } from "./audio/gameAudio";
 import { useEffect, useRef, useState } from "react";
 import { matchRoundColor, mountMatchGlobe } from "./matchGlobeScene";
 import { roundGlobeBeat, roundGlobeTotalMs, type RoundGlobeShot } from "./roundGlobe";
@@ -45,6 +46,7 @@ function useGlobeSequence(
     let elapsed = 0;
     let priorIndex = -1;
     let priorProgress = -1;
+    let awardFor = -1;
     function draw(index: number, progress: number): void {
       if (index === priorIndex && progress === priorProgress) return;
       priorIndex = index;
@@ -64,6 +66,10 @@ function useGlobeSequence(
         return;
       }
       draw(beat.index, beat.progress);
+      if (beat.awarded && beat.index !== awardFor) {
+        awardFor = beat.index;
+        playCue("jingle_score", { gain: 0.32 });
+      }
       const left = Math.max(
         1,
         Math.ceil(

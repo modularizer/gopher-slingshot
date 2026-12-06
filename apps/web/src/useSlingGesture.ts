@@ -1,4 +1,5 @@
 /** Separate a rider pull from manual camera movement on the fullscreen stage. */
+import { playCue } from "./audio/gameAudio";
 import { useRef, useState, type PointerEvent } from "react";
 import type { ManualAim } from "./gopher/manualAimCamera";
 import { grabbedInset, grabbedRider, orbitAim } from "./manualOrbitGesture";
@@ -101,6 +102,11 @@ function stillDeciding(gesture: Gesture, travel: number): boolean {
   return gesture.mode === "pull" && gesture.manual !== undefined && travel < orbitDecisionPixels;
 }
 
+function applyDragSound(state: Gesture): void {
+  if (!state.moved && state.mode === "pull") playCue("draw", { gain: 0.22 });
+  state.moved = true;
+}
+
 export function useSlingGesture(opts: Options) {
   const drag = useRef<Gesture | null>(null);
   const [holding, setHolding] = useState(false);
@@ -146,7 +152,7 @@ export function useSlingGesture(opts: Options) {
       opts.onPower(0);
       return;
     }
-    state.moved = true;
+    applyDragSound(state);
     if (state.mode === "orbit" && state.manual) {
       const aim = orbitAim(state.manual.heading, state.manual.elevation, dx, dy);
       opts.onAim(aim.heading, aim.elevation);
@@ -162,8 +168,12 @@ export function useSlingGesture(opts: Options) {
     drag.current = null;
     setHolding(false);
     if (!current.moved || current.mode !== "pull") return;
-    if (commit) opts.onCommitPull?.(current.nextPower ?? current.power);
-    else opts.onPower(current.power);
+    if (commit) {
+      const power = current.nextPower ?? current.power;
+      if (power > 0) playCue("shot_lock", { gain: 0.32 });
+      else if (current.power > 0) playCue("unload");
+      opts.onCommitPull?.(power);
+    } else opts.onPower(current.power);
   }
 
   function changeZoom(delta: number): void {

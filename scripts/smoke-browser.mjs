@@ -297,6 +297,34 @@ try {
     deviceScaleFactor: 1,
     mobile: false,
   });
+  if (process.env.TEST_AUDIO === "1") {
+    await command("Page.addScriptToEvaluateOnNewDocument", {
+      source: String.raw`(() => {
+        const urls = new WeakMap(), buffers = new WeakMap();
+        window.__gopherSoundStarts = [];
+        const arrayBuffer = Response.prototype.arrayBuffer;
+        Response.prototype.arrayBuffer = async function () {
+          const data = await arrayBuffer.call(this);
+          const cue = this.url.match(/audio\/v1\/([a-z_]+)\.mp3$/)?.[1];
+          if (cue) urls.set(data, cue);
+          return data;
+        };
+        const decode = BaseAudioContext.prototype.decodeAudioData;
+        BaseAudioContext.prototype.decodeAudioData = async function (data, ...callbacks) {
+          const name = urls.get(data);
+          const buffer = await decode.call(this, data, ...callbacks);
+          if (name) buffers.set(buffer, name);
+          return buffer;
+        };
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          const cue = buffers.get(this.buffer);
+          if (cue) window.__gopherSoundStarts.push(cue);
+          return start.apply(this, args);
+        };
+      })()`,
+    });
+  }
   await command("Page.navigate", { url: base + "/street-view-lab/guide.html" });
   await waitFor(
     'document.querySelector(".guide-lesson h2")?.textContent === "Meet Jerry, your flying gopher"',
@@ -307,6 +335,12 @@ try {
   await click("I’ve got it");
   await waitFor('!document.querySelector(".guide-dialog[open]")');
   await waitFor(hasButton("Start game"));
+  if (process.env.TEST_AUDIO === "1") {
+    // A real key event opens the browser audio gate; synthetic button clicks do not.
+    await command("Input.dispatchKeyEvent", { type: "keyDown", key: "q", code: "KeyQ" });
+    await command("Input.dispatchKeyEvent", { type: "keyUp", key: "q", code: "KeyQ" });
+    await waitFor('window.__gopherSoundStarts.some((cue) => cue.startsWith("music_"))');
+  }
   await click("Start game");
   async function checkGraphicsRecovery() {
     const loseContext = `(() => {
@@ -342,6 +376,11 @@ try {
     await waitFor(
       `Boolean(document.querySelector('.aim-scene [data-scenery="${scenery[(round - 1) % scenery.length]}"]'))`,
     );
+    if (round === 1 && process.env.TEST_AUDIO === "1") {
+      await waitFor('window.__gopherSoundStarts.includes("shot_lock")');
+      if (await evaluate('window.__gopherSoundStarts.includes("launch_cry")'))
+        throw new Error("Takeoff yell played while only loading the shot");
+    }
     await click(dig ? "Dig" : "Launch");
     await waitFor(hasButton("Skip to results"));
     if (desktopAim) await assertDesktopFire(desktopAim);
@@ -352,6 +391,19 @@ try {
       await waitFor(hasStage(".launch-preview"));
       const mode = dig ? "tunnel" : "flight";
       await waitFor(`Boolean(document.querySelector('.launch-preview [data-mode="${mode}"]'))`);
+    }
+    if (round === 1 && process.env.TEST_AUDIO === "1") {
+      await waitFor('window.__gopherSoundStarts.includes("sling_snap")');
+      await waitFor('window.__gopherSoundStarts.includes("launch_cry")');
+      await waitFor('window.__gopherSoundStarts.includes("loop_air")');
+      await waitFor('window.__gopherSoundStarts.includes("weightless_bell")');
+      const seen = await evaluate("window.__gopherSoundStarts");
+      if (
+        seen.filter((cue) => cue === "launch_cry").length !== 1 ||
+        seen.filter((cue) => cue.startsWith("music_")).length !== 1
+      )
+        throw new Error("Repeated launch cry or lobby music during replay: " + seen.join(", "));
+      console.log("PASS: lobby cue, silent load, one launch cry, flight wind and apex bell");
     }
     await click("Skip to results");
     await waitFor('!document.querySelector(".launch-preview canvas")');

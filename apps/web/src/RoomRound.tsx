@@ -1,6 +1,8 @@
 /** Casual multiplayer shot controls, early reveal and visual result summary. */
 import { placeDisplayOf, shownLocale } from "./placeDisplay";
-import { lazy, Suspense, useState } from "react";
+import { playCue } from "./audio/gameAudio";
+import { stageCues } from "./audio/replaySound";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { AimCalibrator } from "./aimCalibrator";
 import type { Place } from "./locations";
 import type { RoomPlayer, RoomState } from "./room";
@@ -52,6 +54,7 @@ export function RoomRound(props: RoomRoundProps): React.JSX.Element {
   useRoomReplayPreparation(props, aiming);
   const [reviewedRound, setReviewedRound] = useState<number>();
   const expired = useTurnExpired(aiming ? state.turnEndsAt : null);
+  useRoundSounds(props, aiming, expired);
   const showSummary = showRoundSummary(props, aiming, expired);
   const display = placeDisplayOf(state);
   const originLocale = shownLocale(props.origin, display.origin);
@@ -99,4 +102,20 @@ function showRoundSummary(
   expired: boolean,
 ): boolean {
   return aiming && (expired || Boolean(me?.spectator) || myShotSent);
+}
+
+function useRoundSounds(
+  { state: { round }, myShotSent, me }: RoomRoundProps,
+  aiming: boolean,
+  expired: boolean,
+): void {
+  const timedOut = expired && !myShotSent && me?.spectator === false;
+  useEffect(() => {
+    if (!aiming) return;
+    stageCues();
+    playCue("jingle_ready", { gain: 0.37 });
+  }, [aiming, round]);
+  useEffect(() => {
+    if (timedOut) playCue("time_expired");
+  }, [timedOut]);
 }

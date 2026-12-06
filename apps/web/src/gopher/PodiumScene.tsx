@@ -1,4 +1,5 @@
 /** Responsive award stage using the same rigged wardrobe models as the game. */
+import { podiumAudio } from "../audio/podiumAudio";
 import { releaseRenderer } from "./releaseRenderer";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -233,6 +234,7 @@ function mountPodium(
   const cast: Awaited<ReturnType<typeof castActor>>[] = [];
   let disposed = false;
   let elapsed = 0;
+  const audio = podiumAudio(actors);
   let frame = 0;
   let start: number | undefined;
   let loaded = false;
@@ -256,6 +258,7 @@ function mountPodium(
     start ??= now;
     elapsed =
       motion.matches || !moves ? podiumSeconds : Math.min(podiumSeconds, (now - start) / 1000);
+    audio(elapsed, visible && !motion.matches);
     paint();
     canvas.dataset.podiumPhase = elapsed >= podiumSeconds ? "settled" : "moving";
     if (elapsed < podiumSeconds) frame = requestAnimationFrame(tick);

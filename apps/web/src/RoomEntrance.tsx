@@ -1,4 +1,5 @@
 /** First stop at the base URL: choose how to get into a room before requesting setup permissions. */
+import { useLobbyMusic } from "./audio/AudioUi";
 import { OnlineCount } from "./GameOnlineCount";
 import { BuildVersion } from "./BuildVersion";
 import { AppleInstallHint } from "./AppleInstallHint";
@@ -53,6 +54,7 @@ function QrButton({
 export function RoomEntrance({ base }: { base: string }): React.JSX.Element {
   const navigate = useRoomNavigation();
   const guideOpen = useGuideIsOpen();
+  useLobbyMusic(!guideOpen);
   const scannerId = useId();
   const [code, setCode] = useState("");
   const [scanning, setScanning] = useState(false);

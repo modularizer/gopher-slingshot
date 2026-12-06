@@ -1,4 +1,5 @@
 /** The clockwork attendant is a separate world-fixed mascot, not a selectable costume. */
+import { playCue } from "../audio/gameAudio";
 import {
   Box3,
   BoxGeometry,
@@ -242,6 +243,7 @@ export function buildTurntableOperator(onSpin: () => void) {
       pose(leverPullAmount(elapsed));
       if (!fired && elapsed >= leverDetentMs) {
         fired = true;
+        playCue("shuffle_lever", { gain: 0.4 });
         onSpin();
       }
       if (elapsed >= leverReturnMs) start = undefined;

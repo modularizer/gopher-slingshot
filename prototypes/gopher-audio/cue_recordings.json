@@ -1,0 +1,26 @@
+{
+  "launch": {
+    "id": "launch_shout",
+    "event": "sling_release",
+    "subtitle": "Yikahooo!",
+    "mode": "recorded_nonverbal_whoop",
+    "file": "recorded-whoop.mp3",
+    "creator": "melisandepope",
+    "title": "MaleVoiceWoohoo.wav",
+    "source": "https://freesound.org/people/melisandepope/sounds/557125/",
+    "downloadPreview": "https://cdn.freesound.org/previews/557/557125_11472815-hq.mp3",
+    "license": "CC0-1.0"
+  },
+  "apex": {
+    "id": "weightless_reaction",
+    "event": "apex_hold_enter",
+    "subtitle": "dong",
+    "mode": "recorded_bell_no_voice",
+    "file": "recorded-bell.ogg",
+    "creator": "PDSounds, short edit by Ocaasi",
+    "title": "Gong or bell vibrant (short).ogg",
+    "source": "https://commons.wikimedia.org/wiki/File:Gong_or_bell_vibrant_(short).ogg",
+    "downloadPreview": "https://upload.wikimedia.org/wikipedia/commons/4/42/Gong_or_bell_vibrant_%28short%29.ogg",
+    "license": "CC0-1.0"
+  }
+}

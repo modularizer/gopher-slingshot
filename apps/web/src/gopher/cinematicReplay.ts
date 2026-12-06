@@ -1,4 +1,5 @@
 /** The flight film: continuous pose, camera, weather and impact choreography. */
+import { flightReplayAudio } from "../audio/flightReplayAudio";
 import { createScoredCinematicRoute } from "./scoredCinematicRoute";
 import {
   AmbientLight,
@@ -219,6 +220,7 @@ export function createCinematicReplay(
     input.arrivalTerrain,
   );
   const impactAt = route.playbackTime(cinematicContactSeconds);
+  const audio = flightReplayAudio(route, input.arrivalTerrain, Boolean(rescue), impactAt);
   const approach = cinematicApproach(scene, route, input.arrivalTerrain);
   const shoot = cinematographer(handoff, cameraFov);
   const tangent = new Vector3();
@@ -279,6 +281,7 @@ export function createCinematicReplay(
       syncLaunchBackground();
       shoot(camera, frame, seconds, gopher.root.position, tangent, angle, globe);
       const flash = weather.update(pathTime, gopher.root.position, camera, globe);
+      audio.update(seconds, frame, height);
       const storm =
         fade(heightBands.storm, 25, height) * (1 - fade(33, heightBands.atmosphere, height));
       ambient.intensity = 0.4 - storm * 0.17 + flash * 0.55;
@@ -292,6 +295,7 @@ export function createCinematicReplay(
       );
     },
     dispose(): void {
+      audio.dispose();
       scene.remove(gopher.root, borrowed);
       launcherParent?.add(launcherRoot);
       earth?.dispose();

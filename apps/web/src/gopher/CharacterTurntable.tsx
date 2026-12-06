@@ -1,4 +1,5 @@
 /** Spotlighted wardrobe for the room lobby and the standalone picker. */
+import { playCue } from "../audio/gameAudio";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { costumes } from "./costumes";
 import { writeUrlCostume } from "./costumeUrl";
@@ -243,6 +244,7 @@ export default function CharacterTurntable({
 
   function apply(): void {
     if (selection !== "available" || !option) return;
+    playCue("costume_claim", { gain: 0.35 });
     onChoose(option.id);
     onClose?.();
   }

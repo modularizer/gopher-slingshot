@@ -1,0 +1,397 @@
+{
+  "version": 1,
+  "alphabet": ["w", "b", "a", "l", "o", "p", "c", "g", "m"],
+  "situations": [
+    {
+      "id": "greet",
+      "scene": "Lobby",
+      "direction": "Friendly and a little curious; clear lift at the end.",
+      "previewVoice": "Jerry",
+      "speed": 1.03,
+      "pitch": 1.02,
+      "gain": 0.88,
+      "expressions": [
+        {
+          "id": "greet_1",
+          "subtitle": "Waba!",
+          "phonemes": "ˈwɑbə!"
+        },
+        {
+          "id": "greet_2",
+          "subtitle": "Bobalo!",
+          "phonemes": "ˈbObəlO!"
+        },
+        {
+          "id": "greet_3",
+          "subtitle": "Walapogoma!",
+          "phonemes": "wɑləˌpOˈɡOmɑ!"
+        }
+      ]
+    },
+    {
+      "id": "playful_protest",
+      "scene": "Lobby",
+      "direction": "Indignant but playful; quick attack, not a yell.",
+      "previewVoice": "Frank",
+      "speed": 1.1,
+      "pitch": 1.06,
+      "gain": 0.94,
+      "expressions": [
+        {
+          "id": "playful_protest_1",
+          "subtitle": "Bocapa!",
+          "phonemes": "ˈbOkəpə!"
+        },
+        {
+          "id": "playful_protest_2",
+          "subtitle": "Gaw! Bapalo!",
+          "phonemes": "ɡɔ! bəˈpɑlO!"
+        },
+        {
+          "id": "playful_protest_3",
+          "subtitle": "Copawagoma!",
+          "phonemes": "kOpɑˌwɑˈɡOmɑ!"
+        }
+      ]
+    },
+    {
+      "id": "challenge",
+      "scene": "Lobby",
+      "direction": "A conspiratorial dare that opens into a rising question.",
+      "previewVoice": "Jerry",
+      "speed": 0.99,
+      "pitch": 1.04,
+      "gain": 0.86,
+      "expressions": [
+        {
+          "id": "challenge_1",
+          "subtitle": "Palogo?",
+          "phonemes": "pəˈlOɡO?"
+        },
+        {
+          "id": "challenge_2",
+          "subtitle": "Cabomapa?",
+          "phonemes": "kɑbOˈmɑpə?"
+        },
+        {
+          "id": "challenge_3",
+          "subtitle": "Wagolapa? Baw!",
+          "phonemes": "wɑɡOˈlɑpə? bɑʊ!"
+        }
+      ]
+    },
+    {
+      "id": "ready",
+      "scene": "Lobby",
+      "direction": "A small, confident signal; articulate without snapping each syllable.",
+      "previewVoice": "Frank",
+      "speed": 1.04,
+      "pitch": 0.99,
+      "gain": 0.84,
+      "expressions": [
+        {
+          "id": "ready_1",
+          "subtitle": "Wab!",
+          "phonemes": "wɑb!"
+        },
+        {
+          "id": "ready_2",
+          "subtitle": "Pocawa.",
+          "phonemes": "pOˈkɑwə."
+        },
+        {
+          "id": "ready_3",
+          "subtitle": "Gomapalowa.",
+          "phonemes": "ɡOməpəˈlOwə."
+        }
+      ]
+    },
+    {
+      "id": "rematch",
+      "scene": "Lobby",
+      "direction": "Eager invitation, not smug; speed gathers through the line.",
+      "previewVoice": "Jerry",
+      "speed": 1.12,
+      "pitch": 1.06,
+      "gain": 0.89,
+      "expressions": [
+        {
+          "id": "rematch_1",
+          "subtitle": "Gomapa?",
+          "phonemes": "ɡOˈmɑpə?"
+        },
+        {
+          "id": "rematch_2",
+          "subtitle": "Pawolo? Palogawa?",
+          "phonemes": "pɑˈwOlO? pɑlOˈɡɑwə?"
+        },
+        {
+          "id": "rematch_3",
+          "subtitle": "Wapacoloboma!",
+          "phonemes": "wɑpɑkOˌlOˈbOmɑ!"
+        }
+      ]
+    },
+    {
+      "id": "draw_effort",
+      "scene": "Launch and dig",
+      "direction": "Let the held breath turn into the word rather than reading clean syllables.",
+      "previewVoice": "Jerry",
+      "speed": 0.89,
+      "pitch": 0.97,
+      "gain": 0.82,
+      "expressions": [
+        {
+          "id": "draw_effort_1",
+          "subtitle": "Mmma!",
+          "phonemes": "mːɑ!"
+        },
+        {
+          "id": "draw_effort_2",
+          "subtitle": "Mm… magolapa!",
+          "phonemes": "mː… mɑɡOˈlɑpə!"
+        },
+        {
+          "id": "draw_effort_3",
+          "subtitle": "Bamagolowa!",
+          "phonemes": "bɑməɡOˈlOwə!"
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "scene": "Launch and dig",
+      "direction": "A sudden snap, strong attack, and almost no tail.",
+      "previewVoice": "Jerry",
+      "speed": 1.28,
+      "pitch": 1.11,
+      "gain": 0.98,
+      "expressions": [
+        {
+          "id": "release_1",
+          "subtitle": "Pob!",
+          "phonemes": "pɑb!"
+        },
+        {
+          "id": "release_2",
+          "subtitle": "Copala!",
+          "phonemes": "kOpəˈlɑ!"
+        },
+        {
+          "id": "release_3",
+          "subtitle": "Gopawacoma!",
+          "phonemes": "ɡOpɑwəˈkOmɑ!"
+        }
+      ]
+    },
+    {
+      "id": "airborne_alarm",
+      "scene": "Launch and dig",
+      "direction": "A startled intake and a jump in pitch, then catch the breath.",
+      "previewVoice": "Frank",
+      "speed": 1.3,
+      "pitch": 1.1,
+      "gain": 1.02,
+      "expressions": [
+        {
+          "id": "airborne_alarm_1",
+          "subtitle": "Wom?!",
+          "phonemes": "wɑm?!"
+        },
+        {
+          "id": "airborne_alarm_2",
+          "subtitle": "Gawapa! Waw!",
+          "phonemes": "ɡɑwəˈpɑ! wɑʊ!"
+        },
+        {
+          "id": "airborne_alarm_3",
+          "subtitle": "Pawacogolam!",
+          "phonemes": "pɑwəkOˈɡOləm!"
+        }
+      ]
+    },
+    {
+      "id": "start_digging",
+      "scene": "Launch and dig",
+      "direction": "Dull determination, busy mouth, short and rhythmic.",
+      "previewVoice": "Jerry",
+      "speed": 1.09,
+      "pitch": 0.99,
+      "gain": 0.85,
+      "expressions": [
+        {
+          "id": "start_digging_1",
+          "subtitle": "Mocapa!",
+          "phonemes": "mOˈkɑpə!"
+        },
+        {
+          "id": "start_digging_2",
+          "subtitle": "Gobaloma.",
+          "phonemes": "ɡObəˈlOmə."
+        },
+        {
+          "id": "start_digging_3",
+          "subtitle": "Pagolacoma!",
+          "phonemes": "pɑɡOˌlɑˈkOmɑ!"
+        }
+      ]
+    },
+    {
+      "id": "landing_jolt",
+      "scene": "Launch and dig",
+      "direction": "A chesty, involuntary bump; don't make it conversational.",
+      "previewVoice": "Frank",
+      "speed": 1.23,
+      "pitch": 0.98,
+      "gain": 0.96,
+      "expressions": [
+        {
+          "id": "landing_jolt_1",
+          "subtitle": "Boc!",
+          "phonemes": "bɑk!"
+        },
+        {
+          "id": "landing_jolt_2",
+          "subtitle": "Pabom!",
+          "phonemes": "pəˈbɑm!"
+        },
+        {
+          "id": "landing_jolt_3",
+          "subtitle": "Cobolam!",
+          "phonemes": "kOˈbOləm!"
+        }
+      ]
+    },
+    {
+      "id": "rescue_call",
+      "scene": "Landing and results",
+      "direction": "Project over distance, as if the first call may not reach.",
+      "previewVoice": "Jerry",
+      "speed": 1.03,
+      "pitch": 1.09,
+      "gain": 0.99,
+      "expressions": [
+        {
+          "id": "rescue_call_1",
+          "subtitle": "Copawa?",
+          "phonemes": "kOˈpɑwə?"
+        },
+        {
+          "id": "rescue_call_2",
+          "subtitle": "Wagomapa?",
+          "phonemes": "wɑɡOˈmɑpə?"
+        },
+        {
+          "id": "rescue_call_3",
+          "subtitle": "Gomalacopa? Bapowa?",
+          "phonemes": "ɡOməlɑˈkOpə? bɑˈpOwə?"
+        }
+      ]
+    },
+    {
+      "id": "reassure",
+      "scene": "Landing and results",
+      "direction": "Low, steady and warm; end as if there's time to wait.",
+      "previewVoice": "Frank",
+      "speed": 0.91,
+      "pitch": 0.98,
+      "gain": 0.73,
+      "expressions": [
+        {
+          "id": "reassure_1",
+          "subtitle": "Colamo.",
+          "phonemes": "kOˈlɑmO."
+        },
+        {
+          "id": "reassure_2",
+          "subtitle": "Pawagoma.",
+          "phonemes": "pɑwəˈɡOmə."
+        },
+        {
+          "id": "reassure_3",
+          "subtitle": "Galomabowa.",
+          "phonemes": "ɡɑlOməˈbOwə."
+        }
+      ]
+    },
+    {
+      "id": "relief",
+      "scene": "Landing and results",
+      "direction": "An exhale with a little warmth; let the last vowel open out.",
+      "previewVoice": "Jerry",
+      "speed": 0.87,
+      "pitch": 0.97,
+      "gain": 0.71,
+      "expressions": [
+        {
+          "id": "relief_1",
+          "subtitle": "Mola…",
+          "phonemes": "ˈmOlə…"
+        },
+        {
+          "id": "relief_2",
+          "subtitle": "Palooma…",
+          "phonemes": "pəˈlumə…"
+        },
+        {
+          "id": "relief_3",
+          "subtitle": "Walogamopa.",
+          "phonemes": "wɑlOɡɑˈmOpə."
+        }
+      ]
+    },
+    {
+      "id": "near_miss",
+      "scene": "Landing and results",
+      "direction": "A genuinely deflated groan: stretch and fall, not deadpan filler.",
+      "previewVoice": "Frank",
+      "speed": 0.75,
+      "pitch": 0.92,
+      "gain": 0.78,
+      "expressions": [
+        {
+          "id": "near_miss_1",
+          "subtitle": "Wooom…",
+          "phonemes": "wɔːm…"
+        },
+        {
+          "id": "near_miss_2",
+          "subtitle": "Papolo…",
+          "phonemes": "pɑˈpOlO…"
+        },
+        {
+          "id": "near_miss_3",
+          "subtitle": "Gacolapom.",
+          "phonemes": "ɡɑkOlɑˈpɑm."
+        }
+      ]
+    },
+    {
+      "id": "victory",
+      "scene": "Landing and results",
+      "direction": "Burst into the first word, then let the joy spill into the rest.",
+      "previewVoice": "Jerry",
+      "speed": 1.17,
+      "pitch": 1.12,
+      "gain": 1.1,
+      "expressions": [
+        {
+          "id": "victory_1",
+          "subtitle": "Bawoo!",
+          "phonemes": "bɑˈwu!"
+        },
+        {
+          "id": "victory_2",
+          "subtitle": "Copalago! Lomapa!",
+          "phonemes": "kOpəˈlɑɡO! lOmɑˈpɑ!"
+        },
+        {
+          "id": "victory_3",
+          "subtitle": "Wagolacogoma! Bawoo! Palowa!",
+          "phonemes": "wɑbOˌlɑkOˈɡOmɑ! bɑˈwu! pəˈlOwə!",
+          "reference": "kept_celebration"
+        }
+      ]
+    }
+  ]
+}

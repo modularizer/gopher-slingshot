@@ -1,4 +1,5 @@
 /** One settings icon + modal, used by the room lobby. */
+import { AudioSettings } from "./audio/AudioUi";
 import { useContext, useId, useRef, useState, type ReactNode } from "react";
 import { BuildVersion, updateCheckUrl } from "./BuildVersion";
 import { SettingsExtras } from "./settingsExtras";
@@ -72,7 +73,12 @@ export function SettingsModal({ children }: { children: ReactNode }): React.JSX.
           </button>
         </header>
         <div className="settings-extras" ref={placeExtras} />
-        {opened && children}
+        {opened && (
+          <>
+            <AudioSettings />
+            {children}
+          </>
+        )}
       </dialog>
     </>
   );

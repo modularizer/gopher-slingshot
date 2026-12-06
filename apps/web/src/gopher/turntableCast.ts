@@ -1,4 +1,5 @@
 /** Load actual wardrobe GLBs in front-first order without blocking the turntable. */
+import { playCue } from "../audio/gameAudio";
 import { Group } from "three";
 import { costumes } from "./costumes";
 import { loadGopher, type GopherModel } from "./gopherModel";
@@ -170,9 +171,21 @@ export function castTurntable(
     }
   }
 
+  let hasFocused = false;
+  let quietUntil = 0;
   function begin(index: number, kind: TurntableReaction, now: number): void {
     const actor = models.get(index);
-    if (actor) actor.act = { kind, start: now };
+    if (!actor) return;
+    actor.act = { kind, start: now };
+    const id = {
+      celebrate: "spotlight_in",
+      sulk: "spotlight_out",
+      jump: "trick_jump",
+      twist: "trick_twist",
+      roll: "trick_roll",
+    } as const;
+    if (hasFocused || (kind !== "celebrate" && kind !== "sulk"))
+      playCue(id[kind], { profile: index, gain: 0.38 });
   }
 
   function updateFocus(front: number, settled: boolean, now: number, reduced: boolean): void {
@@ -182,6 +195,7 @@ export function castTurntable(
     if (!settled || !models.has(front)) return;
     spotlight = front;
     if (!reduced) begin(front, "celebrate", now);
+    hasFocused = true;
   }
 
   function poseReaction(
@@ -243,6 +257,16 @@ export function castTurntable(
   function updateHandheldWobble(shake: number, reduced: boolean): boolean {
     const previous = handheldWobble;
     handheldWobble = reduced ? 0 : shake;
+    const now = performance.now();
+    if (now >= quietUntil && Math.abs(handheldWobble) > 0.05) {
+      const sustained = Math.abs(handheldWobble) > 0.095;
+      playCue(sustained ? "wobble_sustain" : "wobble_jolt", {
+        profile: Math.max(0, spotlight),
+        text: sustained ? "Walowalo!" : "Walo!",
+        gain: 0.33,
+      });
+    }
+    if (Math.abs(handheldWobble) > 0.025) quietUntil = now + 520;
     return previous !== handheldWobble;
   }
 

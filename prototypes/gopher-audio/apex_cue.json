@@ -1,0 +1,12 @@
+{
+  "id": "weightless_reaction",
+  "event": "apex_hold_enter",
+  "subtitle": "dong",
+  "phonemes": "dɑŋː.",
+  "subtitleAlphabetException": true,
+  "trigger": "Once at the beginning of the weightless hold on an airborne replay. Skip digging and do not retrigger while scrubbing.",
+  "direction": "Strike the D like a small bell, use an open ah vowel, then let the ng hang. Duck the flight rush and bring it back on descent.",
+  "preferredMode": "recorded_bell_no_voice",
+  "selectedSource": "cue_recordings.json#apex",
+  "phoneticTake": "Legacy audition only; use the recorded cue for review."
+}

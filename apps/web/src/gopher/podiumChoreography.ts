@@ -202,4 +202,10 @@ export function podiumFrame(actor: Actor, time: number, reduced = false): Mark {
     ? arrive(actor, from, actor.to, elapsed - lower)
     : exitStage(from, elapsed - lower);
 }
+/** Seconds from podium reveal to the associated physical beats. */
+export function podiumBeats(actor: Actor) {
+  const drop = dropSeconds(actor);
+  const climb = actor.start + drop + (actor.bumped ? 0.68 : 0.4);
+  return { land: actor.start + drop, climb, settle: climb + 0.86 };
+}
 export const podiumSeconds = 5.0;

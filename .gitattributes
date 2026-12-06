@@ -55,3 +55,6 @@ apps/web/public/guide/aim-stage.webp -filter -diff -merge -text
 
 # Small pre-rendered Jerry cartwheel for the device setup screen.
 apps/web/public/guide/jerry-cartwheel*.webp -filter -diff -merge -text
+
+# Compact on-demand game audio. Keep the published files available without LFS.
+apps/web/public/audio/v1/*.mp3 -filter -diff -merge -text

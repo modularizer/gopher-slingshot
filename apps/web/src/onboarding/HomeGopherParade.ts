@@ -1,4 +1,5 @@
 /** The landing wardrobe takes turns onstage without retaining all the decoded outfits. */
+import { playCue } from "../audio/gameAudio";
 import type { Scene } from "three";
 import { backgroundAssetPolicy } from "../backgroundAssetPolicy";
 import { costumes } from "../gopher/costumes";
@@ -209,6 +210,7 @@ export function mountHomeParade({ canvas, scene, visible, wake, promote, frameWi
         if (busy && !actor.manual) return false;
         actor.began = now;
         canvas.dataset.homeEntrance = actor.costume;
+        if (actor.manual) playCue("parade_arrive", { profile: actor.index, gain: 0.27 });
       }
       const pose = paradeBeat(actor.index - 1 + costumes.length, now - actor.began, actor.side);
       frameWidth(pose.width);

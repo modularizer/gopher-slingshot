@@ -1,4 +1,6 @@
 /** One continuous seat/character relationship for aiming, elastic release, and separation. */
+import { playCue } from "../audio/gameAudio";
+import { costumes } from "./costumes";
 import { Euler, Quaternion, Vector3 } from "three";
 import { closeupDuration, flightDirection, flightRoutine } from "./gopherFlight";
 import type { GopherModel } from "./gopherModel";
@@ -116,7 +118,30 @@ interface SeatChoreography {
 export function createSeatChoreography(launcher: LauncherArt): SeatChoreography {
   const anchor = new Vector3();
   const anchorRotation = new Quaternion();
+  let previous = -1;
+  let released = false;
   let anchored: LaunchPresentation | undefined;
+  function soundShot(shot: LaunchPresentation, opts: StageInput, flying: number): void {
+    if (
+      !released &&
+      !opts.preparing &&
+      !opts.reducedMotion &&
+      previous < 0 &&
+      flying >= 0 &&
+      flying < 0.12
+    ) {
+      released = true;
+      playCue("sling_snap");
+      if (shot.mode === "flight") {
+        const profile = Math.max(
+          0,
+          costumes.findIndex(({ id }) => id === opts.costume),
+        );
+        playCue("launch_cry", { text: "Yikahooo!", profile });
+      }
+    }
+    previous = flying;
+  }
   const update = (gopher: GopherModel, opts: StageInput, elapsed: number): number => {
     const shot = opts.presentation;
     if (!shot) {
@@ -136,9 +161,12 @@ export function createSeatChoreography(launcher: LauncherArt): SeatChoreography 
       anchor.copy(gopher.root.position);
       anchorRotation.copy(gopher.root.quaternion);
       anchored = shot;
+      previous = -1;
+      released = false;
     }
     launcher.update(shot.power, time, shot.elevation);
     const flying = time - cue.detachSeconds;
+    soundShot(shot, opts, flying);
     if (flying < 0) {
       const phase = (time / cue.detachSeconds) ** 2;
       gopher.pose("PullBack", drawFrame(shot.power, phase), undefined, undefined, 1);
