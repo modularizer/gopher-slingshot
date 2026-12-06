@@ -340,9 +340,7 @@ try {
     });
   }
   await command("Page.navigate", { url: base + "/street-view-lab/guide.html" });
-  await waitFor(
-    'document.querySelector(".guide-lesson h2")?.textContent === "Meet Jerry, your flying gopher"',
-  );
+  await waitFor('document.querySelector(".guide-lesson h2")?.textContent === "Meet Jerry"');
   // An old /solo link opens a fresh room of one, which waits in its lobby for "Start game".
   await command("Page.navigate", { url: base + "/solo?seed=2a" });
   await waitFor('Boolean(document.querySelector(".guide-dialog[open]"))');

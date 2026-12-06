@@ -6,10 +6,10 @@ import { RouteGlobeArt } from "./RouteGlobeArt";
 import { tokyoHeading } from "./guideBearing";
 
 const lessons = [
-  { title: "Meet Jerry, your flying gopher", kind: "welcome", art: GuideWelcomeArt },
-  { title: "Tokyo is south. Aim northwest.", kind: "globe" },
-  { title: "Point your shot", kind: "aim", art: AimArt },
-  { title: "Load, lock, then launch", kind: "launch", art: LaunchArt },
+  { title: "Meet Jerry", kind: "welcome", art: GuideWelcomeArt },
+  { title: "Tokyo is south. Aim NW.", kind: "globe" },
+  { title: "Aim your shot", kind: "aim", art: AimArt },
+  { title: "Pull. Lock. Launch.", kind: "launch", art: LaunchArt },
 ] as const;
 
 function GlobeLesson(): React.JSX.Element {
@@ -32,50 +32,55 @@ function GlobeLesson(): React.JSX.Element {
       <span className="guide-sr-only" aria-live="polite">
         {compare ? "The due-west shot misses Tokyo to the south." : ""}
       </span>
-      <div className="guide-copy">
-        <p>
-          From San Francisco, start at <strong>{tokyoHeading}° (NW)</strong>, not 270° (W). The
-          route bends north, then back south.
-        </p>
-        <p className="guide-note">
-          Long east/west shots at similar latitudes: aim toward the nearer pole.
-        </p>
-      </div>
+      <ul className="guide-copy">
+        <li>
+          SF → Tokyo: <strong>{tokyoHeading}° NW</strong>
+        </li>
+        <li>
+          Long east/west shots: <strong>aim toward the nearer pole</strong>
+        </li>
+      </ul>
     </>
   );
 }
 
-function LessonCopy({ kind }: { kind: "welcome" | "aim" | "launch" }): React.JSX.Element {
-  if (kind === "welcome")
-    return (
-      <div className="guide-copy">
-        <p>
-          Pick a gopher. Guess the direction and distance. Land closest for up to{" "}
-          <strong>5,000 points</strong>.
-        </p>
-      </div>
-    );
-  if (kind === "aim")
-    return (
-      <div className="guide-copy">
-        <p>
-          <strong>Phone:</strong> Point the top up to fly, down to dig.
-        </p>
-        <p>
-          <strong>Mouse or touch:</strong> Drag the scenery to aim.
-        </p>
-      </div>
-    );
+const quickTips = {
+  welcome: [
+    <>
+      <strong>Pick a gopher</strong> and aim for the target
+    </>,
+    <>
+      Closer landing = <strong>more points</strong>
+    </>,
+  ],
+  aim: [
+    <>
+      <strong>Phone:</strong> point up to fly, down to dig
+    </>,
+    <>
+      <strong>Mouse or touch:</strong> drag the scenery
+    </>,
+  ],
+  launch: [
+    <>
+      <strong>Fly:</strong> pull down for distance
+    </>,
+    <>
+      <strong>Dig:</strong> tilt sets distance; pull up in manual aim
+    </>,
+    <>
+      <strong>Let go to lock</strong>, then tap Launch or Dig
+    </>,
+  ],
+} as const;
+
+function LessonCopy({ kind }: { kind: keyof typeof quickTips }): React.JSX.Element {
   return (
-    <div className="guide-copy">
-      <p>
-        <strong>Fly:</strong> Pull down for miles. Let go to lock. Press <strong>Launch</strong>.
-      </p>
-      <p>
-        <strong>Dig:</strong> Aim down. With manual controls, pull up. Press <strong>Dig</strong>.
-      </p>
-      <p className="guide-note">Tilt sets the dig exit. Pull doesn’t change the distance.</p>
-    </div>
+    <ul className="guide-copy">
+      {quickTips[kind].map((tip, index) => (
+        <li key={index}>{tip}</li>
+      ))}
+    </ul>
   );
 }
 

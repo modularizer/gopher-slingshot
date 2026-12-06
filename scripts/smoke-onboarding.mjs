@@ -240,6 +240,42 @@ for (const [name, w, h] of [
     }
   });
 }
+record("Four skimmable guide steps at 320px", async (browser) => {
+  const { ctx, page } = await context(browser, {}, viewport(320, 568));
+  try {
+    await page.goto(url());
+    const modal = guide(page);
+    await shown(modal);
+    for (const [index, title] of [
+      "Meet Jerry",
+      "Tokyo is south. Aim NW.",
+      "Aim your shot",
+      "Pull. Lock. Launch.",
+    ].entries()) {
+      await shown(modal.getByRole("heading", { name: title, exact: true }));
+      const bullets = modal.locator(".guide-copy");
+      assert.equal(await bullets.getByRole("listitem").count(), index === 3 ? 3 : 2);
+      assert(
+        await bullets.evaluate((element) => parseFloat(getComputedStyle(element).fontSize) >= 16.9),
+      );
+      if (index === 1) {
+        const compare = modal.getByRole("button", { name: "Compare due west" });
+        await compare.click();
+        assert.equal(await compare.getAttribute("aria-pressed"), "true");
+      }
+      if (screenshotDir)
+        await page.screenshot({ path: pathJoin(screenshotDir, `guide-step-${index + 1}.png`) });
+      const next = modal.locator(".guide-actions button").last();
+      await assertLayout(page, next);
+      await next.click();
+    }
+    assert.equal(await modal.count(), 0);
+    return "two or three large bullets per step, comparison and next controls fit, skip behavior retained";
+  } finally {
+    await ctx.close();
+  }
+});
+
 record("Lobby role confirmation at 320px", async (browser) => {
   const { ctx, page } = await context(browser, {}, viewport(320, 640));
   try {

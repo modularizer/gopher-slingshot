@@ -110,7 +110,7 @@ export function GuideHost({
         </header>
         {open && (
           <Suspense fallback={<p role="status">Opening the guide…</p>}>
-            <GuideSteps doneLabel="Back to lobby" onDone={close} />
+            <GuideSteps doneLabel="Done" onDone={close} />
           </Suspense>
         )}
         <BuildVersion entry />

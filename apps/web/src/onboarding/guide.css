@@ -94,7 +94,7 @@
 
 .guide-lesson h2 {
   margin: 0 0 0.72rem;
-  font-size: clamp(1.45rem, 4.8vw, 2.05rem);
+  font-size: clamp(1.55rem, 6vw, 2.25rem);
   line-height: 1.12;
   letter-spacing: -0.025em;
 }
@@ -120,27 +120,28 @@
 
 .guide-copy {
   display: grid;
-  gap: 0.58rem;
-  margin: 0.8rem 0 0.95rem;
-  font-size: 0.94rem;
+  gap: 0.32rem;
+  margin: 0.7rem 0 0.85rem;
+  padding-inline-start: 1.22rem;
+  font-size: clamp(1.06rem, 4.8vw, 1.25rem);
+  line-height: 1.27;
 }
 
-.guide-copy p {
-  margin: 0;
-  line-height: 1.4;
+.guide-copy li::marker {
+  color: var(--guide-mint);
 }
 
-.guide-note {
-  color: var(--guide-soft);
-  font-size: 0.81rem;
+.guide-copy strong {
+  color: #dcf6c8;
+  font-weight: 760;
 }
 
 button.guide-compare {
   margin-top: 0.52rem;
-  min-height: 38px;
+  min-height: 44px;
   padding: 0.34rem 0.62rem;
   border: 1px solid var(--guide-line);
-  font-size: 0.8rem;
+  font-size: 0.92rem;
 }
 
 button.guide-compare[aria-pressed="true"] {
@@ -159,9 +160,6 @@ button.guide-skip {
 .guide-actions {
   display: flex;
   gap: 0.45rem;
-}
-
-.guide-actions {
   justify-content: flex-end;
 }
 
