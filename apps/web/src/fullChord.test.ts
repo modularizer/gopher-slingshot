@@ -1,7 +1,7 @@
 /** Phone directions and unlimited digging reach the same real endpoint at every pull. */
 import { simulatePhysicalShot, surfaceDistanceMeters } from "@gopher/engine";
 import { describe, expect, it } from "vitest";
-import { projectOrientation, readOrientation } from "./controls";
+import { projectCameraAxis, projectOrientation, readOrientation } from "./controls";
 import { launchElevationFromTilt } from "./rangeIntent";
 
 const origin = { latitudeDeg: 0, longitudeDeg: 0, heightMeters: 0 };
@@ -40,6 +40,18 @@ describe("straight-through digging", () => {
     });
     expect(shot.status).toBe("no-shot");
     expect(shot.landing).toBeNull();
+  });
+
+  it("keeps the same shot heading with a level camera grip or a flatter top-edge grip", () => {
+    const photoGrip = { alpha: 60, beta: 74, gamma: 0 };
+    const edgeGrip = { ...photoGrip, beta: 16 };
+    const photo = projectOrientation(photoGrip, 0);
+    const edge = projectOrientation(edgeGrip, 0);
+    const camera = projectCameraAxis(photoGrip);
+    if (!photo || !edge || !camera) throw new Error("Expected valid phone orientations");
+    expect(photo.heading).toBeCloseTo(edge.heading);
+    expect(photo.heading).toBeCloseTo(camera.heading);
+    expect(photo.elevation).toBeGreaterThan(edge.elevation);
   });
 
   it("motion aim follows the physical phone tip, not the rotated page edge", () => {

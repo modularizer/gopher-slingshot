@@ -41,7 +41,8 @@ const quickTips = {
   ],
   aim: [
     <>
-      <strong>AR:</strong> screen toward you, phone’s top edge toward the target
+      <strong>Phone:</strong> aim the back like a camera, top tipped slightly forward. Or hold it
+      flatter and aim with the top edge.
     </>,
     <>
       <strong>Manual aim:</strong> drag the scenery

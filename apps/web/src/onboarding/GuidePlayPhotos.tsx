@@ -3,12 +3,12 @@ const photos = {
   aim: [
     {
       image: "tilt-up",
-      label: "Tilt up to fly",
+      label: "Top edge up to fly",
       alt: "The flight launcher faces the sky. A down arrow marks the grab handle.",
     },
     {
       image: "tilt-down",
-      label: "Tilt down to dig",
+      label: "Top edge down to dig",
       alt: "The camera looks down at the launcher and its compass. The manual grab handle points up.",
     },
   ],
