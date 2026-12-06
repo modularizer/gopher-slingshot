@@ -29,18 +29,13 @@ export function useLobbyDevices(options: Options) {
   const phone = mobile && access === "ready";
   const active = lobby && !guideOpen;
   const location = useDetectedOrigin(chooseOrigin);
-  const camera = useSetupCamera(options, phone, location.located);
+  const gesture = requiresMotionGesture(phone);
+  const camera = useSetupCamera(options, phone, location.located, gesture);
   const needsPhone = phone && !aim.tracking;
   const needsLocation = locationNeeded(usesLocation, location.located, mobile, personalOrigin);
   const actions = useRef({ aim, location });
   actions.current = { aim, location };
-  const showMotionAction = useMotionSetup(
-    active && needsPhone,
-    requiresMotionGesture(phone),
-    aim.enabled,
-    actions,
-  );
-  const locationFailed = active && needsLocation && location.failed;
+  const motionAction = useMotionSetup(active && needsPhone, gesture, aim.enabled, actions);
   useLocationRequest(active && needsLocation, actions);
   useLocationWarmup(active && usesLocation, personalOrigin);
   return {
@@ -49,23 +44,78 @@ export function useLobbyDevices(options: Options) {
     motionReady: !needsPhone,
     locationReady: location.located,
     blocked: needsLobbySetup(mobile, lobby, guideOpen, needsPhone, needsLocation),
-    label: setupLabel(showMotionAction, locationFailed),
-    locationFailed,
-    status: locationMessage(active, needsLocation, mobile, locationFailed, location.status),
-    motionStatus: motionMessage(active, { aim, access, needsPhone, showMotionAction }),
-    prepare: (): void => {
-      if (!active) return;
-      if (showMotionAction) void aim.enable();
-      if (needsLocation) void location.locate();
-    },
+    ...setupPrompts({
+      active,
+      mobile,
+      needsLocation,
+      needsPhone,
+      motionAction,
+      aim,
+      access,
+      location,
+    }),
   };
 }
 
-function useSetupCamera(options: Options, phone: boolean, located: boolean) {
-  const { cameraAllowed, usesLocation, guideOpen, resumeCamera, lobby } = options;
+function setupPrompts({
+  active,
+  mobile,
+  needsLocation,
+  needsPhone,
+  motionAction,
+  aim,
+  access,
+  location,
+}: {
+  active: boolean;
+  mobile: boolean;
+  needsLocation: boolean;
+  needsPhone: boolean;
+  motionAction: boolean;
+  aim: Options["aim"];
+  access: ReturnType<typeof motionAccess>;
+  location: ReturnType<typeof useDetectedOrigin>;
+}) {
+  // A location retry and Apple's motion request must never share one gesture.
+  const showMotionAction = motionAction && !needsLocation;
+  const locationFailed = active && needsLocation && location.failed;
+  return {
+    label:
+      mobile && locationFailed
+        ? "Try location again"
+        : setupLabel(showMotionAction, locationFailed),
+    locationFailed,
+    status: locationMessage(active, needsLocation, mobile, locationFailed, location.status),
+    motionStatus: motionMessage(active && !needsLocation, {
+      aim,
+      access,
+      needsPhone,
+      showMotionAction,
+    }),
+    prepare: setupAction(active, locationFailed, showMotionAction, location, aim),
+  };
+}
+
+function setupAction(
+  active: boolean,
+  locationFailed: boolean,
+  showMotionAction: boolean,
+  location: ReturnType<typeof useDetectedOrigin>,
+  aim: Options["aim"],
+): () => void {
+  return () => {
+    if (!active) return;
+    if (locationFailed) void location.locate();
+    else if (showMotionAction) void aim.enable();
+  };
+}
+
+function useSetupCamera(options: Options, phone: boolean, located: boolean, gesture: boolean) {
+  const { cameraAllowed, usesLocation, guideOpen, resumeCamera, lobby, aim } = options;
+  const setupComplete = located && (!gesture || aim.tracking);
   return useLobbyCamera(
     cameraAllowed && usesLocation && phone,
-    cameraSetupWindow(guideOpen, lobby, located, resumeCamera),
+    cameraSetupWindow(guideOpen, lobby, setupComplete, resumeCamera),
   );
 }
 
@@ -90,9 +140,13 @@ function locationMessage(
   status: string,
 ): string {
   if (!active || !needed) return "";
-  return mobile && failed
-    ? "No location yet. Allow location in your browser, then try again."
-    : status;
+  return mobile && failed ? locationRetryMessage(status) : status;
+}
+
+function locationRetryMessage(status: string): string {
+  return status.startsWith("Location permission denied")
+    ? "Location is blocked. Allow it in your browser settings, then try again."
+    : "Location didn’t come through. Try again and allow it if asked.";
 }
 
 function motionMessage(
