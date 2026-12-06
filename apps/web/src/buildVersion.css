@@ -1,0 +1,17 @@
+/* The date is an action, without browser-default link colors or underlines. */
+.build-version-action {
+  padding: 0.12rem 0.22rem;
+  border-radius: 0.3rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.build-version-action:hover,
+.build-version-action:focus-visible {
+  color: #f4ecd3;
+  background: #28423a;
+}
+
+.build-version-action:focus-visible {
+  outline: 1px solid #eddba6;
+}

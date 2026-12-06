@@ -1,6 +1,6 @@
 /** One settings icon + modal, used by the room lobby. */
 import { useContext, useId, useRef, useState, type ReactNode } from "react";
-import { BuildVersion } from "./BuildVersion";
+import { BuildVersion, updateCheckUrl } from "./BuildVersion";
 import { SettingsExtras } from "./settingsExtras";
 import "./settingsModal.css";
 
@@ -53,7 +53,7 @@ export function SettingsModal({ children }: { children: ReactNode }): React.JSX.
             <h3 id={title}>Settings</h3>
             <BuildVersion />
             <a
-              href={import.meta.env.BASE_URL + "street-view-lab/update.html"}
+              href={updateCheckUrl}
               className="link-button secondary settings-update"
               target="_blank"
               rel="noopener"

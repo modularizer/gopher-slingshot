@@ -5,6 +5,7 @@ import { dailyChallenge, utcDate, validDailyNumber, validDate } from "./dailyCha
 import { defaultGame, gamePath, parseGame, withDefaults, type Game } from "./games";
 import { validControllerToken } from "./phoneControllerWire";
 import { parsePublicRoom } from "./publicLobby";
+import { readRoomRules, writeRoomRules, type RoomRuleDraft } from "./roomRuleQuery";
 import { decodeRecap, type Recap } from "./recapLink";
 
 export type AppRoute =
@@ -13,6 +14,7 @@ export type AppRoute =
       code: string;
       fresh: boolean;
       game?: Game;
+      rules?: RoomRuleDraft;
       /** Course seed from `?seed=`, or the daily challenge's; the host's first match uses it. */
       seed?: number;
       /** `?solo=1`: nothing connects to MQTT or WebRTC; the room is this browser alone. */
@@ -59,10 +61,19 @@ export function courseAddress(base: string, game: Game, seed: number): string {
 }
 
 /** The `?seed=` and `?solo=1` parts of a room address, or nothing when neither is set. */
-export function roomQuery({ seed, solo }: { seed?: number | undefined; solo?: boolean }): string {
+export function roomQuery({
+  seed,
+  solo,
+  rules,
+}: {
+  seed?: number | undefined;
+  solo?: boolean;
+  rules?: RoomRuleDraft | undefined;
+}): string {
   const params = new URLSearchParams();
   if (solo === true) params.set("solo", "1");
   if (seed !== undefined) params.set(seedParam, formatSeed(seed));
+  writeRoomRules(params, rules);
   return params.size > 0 ? "?" + params.toString() : "";
 }
 
@@ -199,7 +210,13 @@ function withFlags(route: AppRoute, searchParams: URLSearchParams): AppRoute {
   const solo = searchParams.get("solo") === "1";
   if (solo && parsePublicRoom(route.code)) return { screen: "invalid" };
   const seed = route.seed ?? parseSeed(searchParams.get(seedParam));
-  return { ...route, ...(seed !== undefined && { seed }), ...(solo && { solo: true as const }) };
+  const rules = parsePublicRoom(route.code) ? undefined : readRoomRules(searchParams);
+  return {
+    ...route,
+    ...(seed !== undefined && { seed }),
+    ...(solo && { solo: true as const }),
+    ...(rules && { rules }),
+  };
 }
 
 export function readRoute(

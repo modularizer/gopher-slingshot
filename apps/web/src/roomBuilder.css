@@ -95,3 +95,10 @@
   min-height: 44px;
   padding: 0;
 }
+.room-builder-advanced summary {
+  cursor: pointer;
+  padding: 0.6rem 0;
+}
+.room-builder-advanced .room-settings-rows {
+  margin-top: 0.5rem;
+}

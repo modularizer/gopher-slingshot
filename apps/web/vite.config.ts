@@ -49,7 +49,9 @@ export default defineConfig({
     {
       name: "gopher-build-stamp",
       transformIndexHtml(html) {
-        return html.replaceAll("__GOPHER_UPDATED_AT__", build.updatedAt);
+        return html
+          .replaceAll("__GOPHER_UPDATED_AT__", build.updatedAt)
+          .replaceAll("__GOPHER_BUILD_REVISION__", build.revision ?? "");
       },
     },
   ],

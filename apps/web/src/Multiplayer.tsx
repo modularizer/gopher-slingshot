@@ -14,6 +14,7 @@ import { pullAfterLauncherSwitch } from "./launcherSuggestion";
 import { turnHasEnded } from "./turnTiming";
 import { useFlightPlanner } from "./useFlightPlanner";
 import type { Game } from "./games";
+import type { RoomRuleDraft } from "./roomRuleQuery";
 import { useRoomGame } from "./useRoomGame";
 import { useShareLocation } from "./useShareLocation";
 import { useRoomAimDirection } from "./useRoomAimDirection";
@@ -107,10 +108,10 @@ function RoomCapacityMessage({
   if (joined || !state || admitsGuest(state, false)) return null;
   return <p role="status">This room is full.</p>;
 }
-
 interface Props {
   code: string;
   game?: Game | undefined;
+  rules?: RoomRuleDraft | undefined;
   watchOnly: boolean;
   launch?: MatchLaunch | undefined;
   seed?: number | undefined;
@@ -120,6 +121,7 @@ interface Props {
 export function Multiplayer({
   code,
   game,
+  rules,
   watchOnly,
   launch,
   seed,
@@ -204,7 +206,7 @@ export function Multiplayer({
   function publish(next: RoomState): void {
     connectionRef.current?.settings(next);
   }
-  useRoomGame(state, id, game, publish);
+  useRoomGame(state, id, game, publish, rules);
   const takeSeed = useCourseSeed(seed);
   useShareLocation(state, id, personalOrigin, (body) => connectionRef.current?.send(body));
   const [chosenLauncher, setLauncherId] = useState<string | undefined>(resume.launcherId);

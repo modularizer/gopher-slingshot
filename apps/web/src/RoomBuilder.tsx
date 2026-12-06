@@ -14,7 +14,10 @@ import { newCode } from "./peer";
 import { publicRoomCode, type PublicRules } from "./publicLobby";
 import { roomCapacity } from "./roomCostumes";
 import { parseSeed } from "./courseSeed";
+import type { RoomRuleDraft } from "./roomRuleQuery";
+import { BuilderAdvancedRules } from "./BuilderAdvancedRules";
 import type { RoomGuess } from "./roomGuess";
+import { useRoomNavigation } from "./roomNavigation";
 import { roomAddress, roomQuery } from "./roomRouting";
 import "./roomBuilder.css";
 
@@ -22,6 +25,7 @@ const compassChoices: readonly { id: CompassCode; label: string }[] = [
   { id: "nc", label: "No compass allowed" },
   { id: "hc", label: "Heading compass allowed" },
   { id: "hmc", label: "Heading + map compass allowed" },
+  { id: "mc", label: "Both allowed, start on map" },
 ];
 
 const originHints: Record<string, string> = {
@@ -171,17 +175,29 @@ function builderStart(guess: RoomGuess | undefined) {
     visibility: guess?.visibility ?? "private",
     players: guess?.players ?? defaultPlayers,
     seed: guess?.seed ?? "",
+    rules: guess?.rules,
   };
+}
+
+function rulesForVisibility(visibility: Visibility, rules: RoomRuleDraft | undefined) {
+  return visibility === "public" ? undefined : rules;
+}
+
+function compassOf(game: Game): CompassCode {
+  return game.compass ?? defaultCompassCode;
 }
 
 /** Every choice that makes up a room, with the address it produces and the buttons to open it. */
 function RoomBuilderFields({
   base,
   guess,
+  onCreate,
 }: {
   base: string;
   guess?: RoomGuess | undefined;
+  onCreate?: (() => void) | undefined;
 }): React.JSX.Element {
+  const navigate = useRoomNavigation();
   const [start] = useState(() => builderStart(guess));
   const [game, setGame] = useState<Game>(start.game);
   const [code, setCode] = useState(newCode);
@@ -189,12 +205,13 @@ function RoomBuilderFields({
   const [players, setPlayers] = useState(start.players);
   const [copied, setCopied] = useState(false);
   const [seedText, setSeedText] = useState(start.seed);
+  const [rules, setRules] = useState<RoomRuleDraft | undefined>(start.rules);
   const isPublic = visibility === "public";
   const roomCode = isPublic ? publicRoomCode(players) : code;
   const seed = parseSeed(seedText.trim());
   const path =
     roomAddress(base, roomCode, withDefaults(game)) +
-    roomQuery({ seed, solo: visibility === "solo" });
+    roomQuery({ seed, solo: visibility === "solo", rules: rulesForVisibility(visibility, rules) });
   const link = new URL(path, window.location.origin).href;
   const change = (next: Game): void => {
     setGame(next);
@@ -219,7 +236,7 @@ function RoomBuilderFields({
       </div>
       <ChoiceStrip
         label="Compass"
-        value={game.compass ?? defaultCompassCode}
+        value={compassOf(game)}
         options={compassChoices}
         onChange={(compass) => {
           change({ ...game, compass });
@@ -239,6 +256,16 @@ function RoomBuilderFields({
           players={players}
           onPlayers={(next) => {
             setPlayers(next);
+            setCopied(false);
+          }}
+        />
+      )}
+      {!isPublic && (
+        <BuilderAdvancedRules
+          game={withDefaults(game)}
+          rules={rules}
+          onRules={(next) => {
+            setRules(next);
             setCopied(false);
           }}
         />
@@ -269,7 +296,8 @@ function RoomBuilderFields({
         <button
           type="button"
           onClick={() => {
-            location.assign(path);
+            onCreate?.();
+            navigate(path);
           }}
         >
           Create room
@@ -303,7 +331,13 @@ function RoomBuilderFields({
 }
 
 /** "Build a room…": the builder in a dialog, for pages that have something else to show. */
-export function RoomBuilder({ base }: { base: string }): React.JSX.Element {
+export function RoomBuilder({
+  base,
+  onOpen,
+}: {
+  base: string;
+  onOpen?: (() => void) | undefined;
+}): React.JSX.Element {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   return (
@@ -312,7 +346,10 @@ export function RoomBuilder({ base }: { base: string }): React.JSX.Element {
         type="button"
         className="secondary"
         aria-haspopup="dialog"
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => {
+          onOpen?.();
+          dialog.current?.showModal();
+        }}
       >
         Build a room…
       </button>
@@ -335,7 +372,7 @@ export function RoomBuilder({ base }: { base: string }): React.JSX.Element {
             ×
           </button>
         </header>
-        <RoomBuilderFields base={base} />
+        <RoomBuilderFields base={base} onCreate={() => dialog.current?.close()} />
       </dialog>
     </>
   );

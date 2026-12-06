@@ -17,6 +17,7 @@ import { fitRenderBuffer } from "../gopher/renderBudget";
 import { starterStageAsset } from "../gopher/stageAssets";
 import { visibleFrames } from "../gopher/visibleFrames";
 import { classicWelcomeWave } from "./GuideWelcomeWave";
+import { landingTongue, mountHomePlay } from "./HomeGopherMotion";
 
 const waveDurationMs = 2_000;
 const introHoldMs = 400;
@@ -71,6 +72,10 @@ function playWave(model: GopherModel) {
   };
 }
 
+function nextWaveFrame(progress: number, elapsed: number): number | undefined {
+  return progress >= 1 ? undefined : Math.max(0, -elapsed);
+}
+
 function rendererFor(canvas: HTMLCanvasElement): WebGLRenderer | undefined {
   try {
     const renderer = new WebGLRenderer({
@@ -91,6 +96,7 @@ function rendererFor(canvas: HTMLCanvasElement): WebGLRenderer | undefined {
 export function mountGuideWelcome(
   canvas: HTMLCanvasElement,
   readiness: (ready: boolean) => void,
+  playHost?: HTMLElement,
 ): () => void {
   const activeRenderer = rendererFor(canvas);
   if (!activeRenderer) return () => undefined;
@@ -104,6 +110,8 @@ export function mountGuideWelcome(
   let unavailable = false;
   let lastPaint = 0;
   const frames = visibleFrames(canvas, draw);
+  const play = playHost ? mountHomePlay(playHost, frames.wake) : undefined;
+  let tongue: ReturnType<typeof landingTongue>;
 
   function resize(): void {
     fitRenderBuffer(renderer, canvas);
@@ -126,11 +134,11 @@ export function mountGuideWelcome(
     const elapsed = now - began - introHoldMs;
     const progress = Math.max(0, Math.min(1, elapsed / waveDurationMs));
     wave(progress);
+    const playing = play?.pose(model, now, tongue);
     renderer.render(art.scene, camera);
     canvas.dataset.welcomeWave = progress.toFixed(2);
     if (first) readiness(true);
-    if (progress >= 1) return undefined;
-    return elapsed < 0 ? -elapsed : 0;
+    return playing ? 0 : nextWaveFrame(progress, elapsed);
   }
 
   function fail(): void {
@@ -151,6 +159,7 @@ export function mountGuideWelcome(
       model.pose("Idle", 0.15);
       wave = playWave(model);
       art.scene.add(model.root);
+      if (playHost) tongue = landingTongue(model);
       resize();
     })
     .catch(() => {
@@ -162,6 +171,8 @@ export function mountGuideWelcome(
     observer.disconnect();
     frames.dispose();
     canvas.removeEventListener("webglcontextlost", fail);
+    play?.dispose();
+    tongue?.dispose();
     model?.dispose();
     art.dispose();
     renderer.dispose();

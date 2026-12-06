@@ -16,6 +16,8 @@ import {
 import { targetsFor } from "./GameStrips";
 import { parsePublicRoom, plainRoomCode, type PublicRules } from "./publicLobby";
 
+import { readRoomRules, type RoomRuleDraft } from "./roomRuleQuery";
+
 export type RoomVisibility = "private" | "public" | "solo";
 
 /** Builder settings read from a link; every field is only present when the link named it. */
@@ -25,6 +27,7 @@ export interface RoomGuess {
   players?: PublicRules;
   /** The seed as typed in the builder: lower-case hex. */
   seed?: string;
+  rules?: RoomRuleDraft;
 }
 
 function isTarget(lower: string): boolean {
@@ -120,11 +123,14 @@ function gameOf(found: Found): Game {
 export function guessRoom(url: URL, base: string): RoomGuess | undefined {
   const found = readPath(url, base);
   const seed = parseSeed(url.searchParams.get(seedParam));
-  if (Object.keys(found).length === 0 && seed === undefined) return undefined;
+  const rules = found.visibility === "public" ? undefined : readRoomRules(url.searchParams);
+  if (Object.keys(found).length === 0 && seed === undefined && rules === undefined)
+    return undefined;
   return {
     game: gameOf(found),
     ...(found.visibility && { visibility: found.visibility }),
     ...(found.players && { players: found.players }),
     ...(seed !== undefined && { seed: formatSeed(seed) }),
+    ...(rules !== undefined && { rules }),
   };
 }

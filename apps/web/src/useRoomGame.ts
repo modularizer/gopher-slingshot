@@ -4,9 +4,10 @@
  * they copy always names what is being played.
  */
 import { useEffect, useRef } from "react";
-import { gameOf, settingsFor, type Game } from "./games";
+import { gameOf, type Game } from "./games";
 import { parsePublicRoom } from "./publicLobby";
-import { configureRoom, type RoomState } from "./room";
+import { type RoomState } from "./room";
+import { roomWithDraft, type RoomRuleDraft } from "./roomRuleQuery";
 import { roomPath } from "./roomRouting";
 
 export function useRoomGame(
@@ -14,29 +15,18 @@ export function useRoomGame(
   playerId: string,
   wanted: Game | undefined,
   publish: (next: RoomState) => void,
+  rules?: RoomRuleDraft,
 ): void {
   const applied = useRef(false);
   const settings = useRef(publish);
   settings.current = publish;
   useEffect(() => {
-    if (!state || !wanted || applied.current) return;
+    if (!state || (!wanted && !rules) || applied.current) return;
     applied.current = true;
     const fresh = state.hostId === playerId && state.phase === "lobby" && state.revision === 0;
     if (!fresh) return;
-    const next = settingsFor(wanted, state.originId);
-    settings.current(
-      configureRoom(
-        state,
-        next.modeId,
-        next.originId,
-        next.rounds ?? state.rounds,
-        state.blind,
-        state.toleranceDegrees,
-        next.allowPlayerOrigins,
-        next.compassRules ?? state.compassRules,
-      ),
-    );
-  }, [state, playerId, wanted]);
+    settings.current(roomWithDraft(state, wanted, parsePublicRoom(state.code) ? undefined : rules));
+  }, [state, playerId, wanted, rules]);
   const code = state?.code;
   const modeId = state?.modeId;
   const personal = state?.allowPlayerOrigins ?? false;

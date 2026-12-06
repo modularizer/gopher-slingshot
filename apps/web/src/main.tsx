@@ -10,6 +10,7 @@ import { startingMode } from "./compassPolicy";
 import { urlCalibrationStep } from "./calibrationUrl";
 import { formatSeed, seedParam } from "./courseSeed";
 import { readRoute, roomAddress, type AppRoute } from "./roomRouting";
+import { writeRoomRules } from "./roomRuleQuery";
 import { DailyContext } from "./dailyContext";
 import { SoloContext } from "./soloContext";
 import { defaultGame, withDefaults, type Game } from "./games";
@@ -63,6 +64,7 @@ function writeRoomAddress(route: Extract<AppRoute, { screen: "room" }>, watchOnl
   const params = new URLSearchParams(watchOnly ? { watch: "1" } : {});
   if (route.solo) params.set("solo", "1");
   if (route.seed !== undefined) params.set(seedParam, formatSeed(route.seed));
+  writeRoomRules(params, route.rules);
   const costume = urlCostume(location.search);
   if (costume) params.set("c", costume);
   const calibration = urlCalibrationStep(location.search);
@@ -127,6 +129,7 @@ function AppScreen({ route, guess, launch, watchOnly }: Screen): React.JSX.Eleme
               key={route.code}
               code={roomIdentity(route.code, route.game)}
               game={route.game}
+              rules={route.rules}
               launch={launch}
               watchOnly={watchOnly}
               seed={route.seed}
