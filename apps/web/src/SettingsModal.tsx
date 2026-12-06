@@ -4,17 +4,25 @@ import { useContext, useId, useRef, useState, type ReactNode } from "react";
 import { BuildVersion, rememberUpdateReturn, updateCheckUrl } from "./BuildVersion";
 import { DiagnosticsContent } from "./diagnostics/DiagnosticsAccess";
 import { GameShare } from "./GameShare";
+import { SoloContext } from "./soloContext";
 import { SettingsExtras } from "./settingsExtras";
 import { FeedbackAccess } from "./feedback/FeedbackAccess";
 import "./settingsModal.css";
 
-export function SettingsModal({ children }: { children: ReactNode }): React.JSX.Element {
+export function SettingsModal({
+  children,
+  roomUrl,
+}: {
+  children: ReactNode;
+  roomUrl: string;
+}): React.JSX.Element {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const title = useId();
   const [opened, setOpened] = useState(false);
   const [diagnostics, setDiagnostics] = useState(false);
   const placeExtras = useContext(SettingsExtras);
+  const solo = useContext(SoloContext);
   return (
     <>
       <button
@@ -104,7 +112,7 @@ export function SettingsModal({ children }: { children: ReactNode }): React.JSX.
             >
               Diagnostics
             </button>
-            <GameShare base={import.meta.env.BASE_URL} />
+            <GameShare base={import.meta.env.BASE_URL} roomUrl={solo ? undefined : roomUrl} />
           </div>
         )}
         <FeedbackAccess active={opened && !diagnostics} />

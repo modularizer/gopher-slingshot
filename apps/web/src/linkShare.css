@@ -26,20 +26,6 @@
   min-height: 44px;
 }
 
-.game-share-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 44px;
-  padding: 0.42rem 0.62rem;
-  font-size: 0.86rem;
-}
-
-.game-share-button svg {
-  width: 1.15rem;
-  height: 1.15rem;
-}
-
 .room-share-dialog p {
   margin: 0 0 0.65rem;
 }

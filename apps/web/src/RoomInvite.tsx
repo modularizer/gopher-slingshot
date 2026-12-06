@@ -3,8 +3,7 @@ import { useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { parsePublicRoom } from "./publicLobby";
 import type { Game } from "./games";
-import { plainRoomCode } from "./publicLobby";
-import { roomAddress } from "./roomRouting";
+import { roomInviteUrl } from "./shareLinks";
 import { SoloContext } from "./soloContext";
 import { RoomCodeEditor } from "./RoomCodeEditor";
 import { LinkShare } from "./LinkShare";
@@ -21,13 +20,6 @@ const icons = {
     "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.6-4-9s1.4-6.6 4-9",
   lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
 };
-
-function inviteUrl(code: string, game?: Game): string {
-  return new URL(
-    roomAddress(import.meta.env.BASE_URL, plainRoomCode(code), game),
-    window.location.origin,
-  ).href;
-}
 
 function CopyIcon({ kind }: { kind: keyof typeof icons }): React.JSX.Element {
   return (
@@ -114,7 +106,7 @@ function useCopy({ code, game }: InviteProps) {
     };
   }, [feedback]);
   async function copy(kind: CopyKind): Promise<boolean> {
-    const text = kind === "code" ? code : inviteUrl(code, game);
+    const text = kind === "code" ? code : roomInviteUrl(code, game);
     try {
       await navigator.clipboard.writeText(text);
       setFeedback({ kind, success: true, text });
@@ -176,12 +168,11 @@ function SharedInvite(props: InviteProps): React.JSX.Element {
         <CopyIcon kind={copied("link") ? "check" : "link"} />
       </button>
       <LinkShare
-        kind="room"
-        url={inviteUrl(code, game)}
+        url={roomInviteUrl(code, game)}
         copied={copied("link")}
         onCopy={() => copy("link")}
       />
-      <RoomQRCodes roomURL={inviteUrl(code, game)} controllerSlot={extras} />
+      <RoomQRCodes roomURL={roomInviteUrl(code, game)} controllerSlot={extras} />
       <ClipboardFeedback feedback={feedback} />
       <SettingsExtras.Provider value={setExtras}>{props.actions}</SettingsExtras.Provider>
     </header>

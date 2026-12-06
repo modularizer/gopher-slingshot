@@ -1006,7 +1006,7 @@ record("telemetry: guide, rounds, restart, recovery and opt-out", async (browser
   }
 });
 
-record("Share game opens a new room and keeps room invites separate", async (browser) => {
+record("Share game uses the homepage and keeps room invites separate", async (browser) => {
   const sender = await context(browser, {}, viewport(320, 650));
   const guest = await context(browser, {}, viewport(390, 844));
   try {
@@ -1036,17 +1036,31 @@ record("Share game opens a new room and keeps room invites separate", async (bro
     await assertLayout(sender.page, homeShare);
     await homeShare.click();
     let share = sender.page.getByRole("dialog", { name: "Share game", exact: true });
-    await shown(share.getByText("Friends open a new room of their own, not yours."));
-    const newGame = await share.getByLabel("New game link").inputValue();
-    assert.equal(newGame, url("me/world"));
-    await share.getByRole("button", { name: "Copy link", exact: true }).click();
-    await shown(share.getByText("New game link copied."));
+    await shown(share.getByText("Friends can start their own room."));
+    const input = share.getByLabel("Game homepage link");
+    const newGame = await input.inputValue();
+    assert.equal(newGame, url());
+    assert.equal(
+      await input.evaluate((element) => getComputedStyle(element).backgroundColor),
+      "rgb(11, 33, 27)",
+    );
+    assert.equal(
+      await share.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return box.width <= innerWidth && Math.abs(box.bottom - innerHeight) <= 1;
+      }),
+      true,
+    );
+    const copy = share.getByRole("button", { name: "Copy game link", exact: true });
+    assert.equal((await copy.innerText()).trim(), "");
+    await copy.click();
+    await shown(share.getByText("Link copied.", { exact: true }));
     assert.equal(await sender.page.evaluate(() => window.__copied), newGame);
-    await share.getByRole("button", { name: "Share with friends" }).click();
+    await share.getByRole("button", { name: "Share game link", exact: true }).click();
     await share.waitFor({ state: "hidden" });
     assert.deepEqual(await sender.page.evaluate(() => window.__shared), {
       title: "Try Gopher Slingshot",
-      text: "Try Gopher Slingshot! This link opens a new room of your own.",
+      text: "Try Gopher Slingshot! Open the home screen to start a room of your own.",
       url: newGame,
     });
 
@@ -1057,15 +1071,24 @@ record("Share game opens a new room and keeps room invites separate", async (bro
     await sender.page.getByRole("button", { name: "Settings", exact: true }).click();
     await sender.page.getByRole("button", { name: "Share game", exact: true }).click();
     share = sender.page.getByRole("dialog", { name: "Share game", exact: true });
-    assert.equal(await share.getByLabel("New game link").inputValue(), newGame);
-    await share.getByRole("button", { name: "Close", exact: true }).click();
+    assert.equal(await share.getByLabel("Game homepage link").inputValue(), newGame);
+    await shown(share.getByRole("heading", { name: "Invite to this room" }));
+    const invite = await share.getByLabel("Current room link").inputValue();
+    assert.match(invite, /\/QASHARE$/);
+    await share.getByRole("button", { name: "Copy invite link", exact: true }).click();
+    assert.equal(await sender.page.evaluate(() => window.__copied), invite);
+    await share.getByRole("button", { name: "Close share sheet", exact: true }).click();
     await shown(sender.page.getByRole("dialog", { name: "Settings", exact: true }));
 
     await guest.page.goto(newGame);
-    await guest.page.waitForURL(/\/me\/world\/5\/easy\/[A-Z2-9]{4,9}(?:[?#]|$)/);
-    assert.ok(!guest.page.url().includes("QASHARE"));
+    assert.equal(guest.page.url(), url());
     await shown(guide(guest.page));
-    return "320px home action, native share, clipboard, distinct invite, and first-time fresh-room routing";
+    await skipGuide(guest.page);
+    await guest.page.getByRole("button", { name: "Share game", exact: true }).click();
+    const guestSheet = guest.page.getByRole("dialog", { name: "Share game", exact: true });
+    await shown(guestSheet.getByText(/Want to play together/));
+    assert.equal(await guestSheet.getByRole("heading", { name: "Invite to this room" }).count(), 0);
+    return "dark 320px sheet, icon controls, clean homepage link, distinct lobby invite, first-time guide";
   } finally {
     await Promise.all([sender.ctx.close(), guest.ctx.close()]);
   }

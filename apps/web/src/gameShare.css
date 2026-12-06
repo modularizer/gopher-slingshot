@@ -1,0 +1,130 @@
+.game-share-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.42rem 0.62rem;
+  font-size: 0.86rem;
+}
+
+.game-share-button svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.game-share-sheet {
+  box-sizing: border-box;
+  color-scheme: dark;
+  width: min(27rem, calc(100% - 1.5rem));
+  max-width: none;
+  max-height: calc(100dvh - 1rem);
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid #466b5e;
+  border-radius: 1.1rem;
+  background: #142c27;
+  color: #eaf4ea;
+  box-shadow: 0 1.25rem 4rem #0008;
+}
+
+.game-share-sheet::backdrop {
+  background: #04100ed9;
+}
+
+.game-share-header,
+.game-share-link-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.game-share-header {
+  justify-content: space-between;
+}
+
+.game-share-sheet .game-share-header h2 {
+  margin: 0;
+  font-size: 1.22rem;
+}
+
+.game-share-sheet .game-share-destination h3 {
+  margin: 0 0 0.15rem;
+  color: #eaf4ea;
+  font-size: 0.92rem;
+}
+
+.game-share-destination + .game-share-destination {
+  margin-block-start: 0.8rem;
+  padding-block-start: 0.8rem;
+  border-block-start: 1px solid #345246;
+}
+
+.game-share-sheet p {
+  margin: 0;
+  color: #b0ccbd;
+  font-size: 0.82rem;
+}
+
+.game-share-link-row {
+  margin-top: 0.4rem;
+}
+
+.game-share-sheet .game-share-link-row input {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  padding-inline: 0.62rem;
+  border: 1px solid #456557;
+  border-radius: 0.55rem;
+  background: #0b211b;
+  color: #c6e5d1;
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+}
+
+.game-share-sheet .game-share-icon {
+  display: grid;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid #55786a;
+  border-radius: 0.6rem;
+  background: #23463a;
+  color: #d2eddb;
+}
+
+.game-share-sheet .game-share-header .game-share-icon {
+  border-color: transparent;
+  background: transparent;
+}
+
+.game-share-sheet .game-share-icon:hover {
+  border-color: #8fbea3;
+  background: #315a49;
+}
+
+.game-share-icon svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.game-share-sheet .game-share-status:not(:empty) {
+  margin-top: 0.35rem;
+  color: #b8e9bd;
+}
+
+.game-share-sheet .game-share-hint {
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 500px) {
+  .game-share-sheet {
+    width: 100%;
+    margin: auto auto 0;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    border-radius: 1.1rem 1.1rem 0 0;
+  }
+}

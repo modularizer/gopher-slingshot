@@ -1,6 +1,7 @@
-/** Build the same fresh-room address as Swipe to Play, without any current room data. */
-import { defaultGame, gamePath } from "./games";
-
+/** Share only the deployment's home screen, never a room, course, or controller token. */
 export function gameShareUrl(base: string, origin: string): string {
-  return new URL(base + gamePath(defaultGame), origin).href;
+  const home = new URL(base, origin);
+  home.search = "";
+  home.hash = "";
+  return home.href;
 }

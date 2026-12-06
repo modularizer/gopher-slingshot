@@ -115,7 +115,8 @@ const topics = {
       </>,
       <>
         Just recommending the game? Tap <strong>Share game</strong> on the home screen or in lobby
-        settings. Friends get their own room.
+        settings. Choose the homepage for friends who want to start their own room, or the room
+        invite to play together.
       </>,
       <>
         Joining? Open the link, or enter the code under <strong>Room code</strong> and tap{" "}

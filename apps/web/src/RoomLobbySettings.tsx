@@ -4,8 +4,9 @@ import { launchPhotoOrigin } from "./mapillaryPhotos";
 import { parsePublicRoom } from "./publicLobby";
 import type { RoomState } from "./room";
 import { GameStrips } from "./GameStrips";
-import { settingsFor, type Game } from "./games";
+import { gameOf, settingsFor, type Game } from "./games";
 import { configureRoomRules, RoomRuleFields } from "./RoomRuleFields";
+import { roomInviteUrl } from "./shareLinks";
 import { SettingsModal } from "./SettingsModal";
 
 const MapillarySettings = lazy(async () => ({
@@ -41,7 +42,7 @@ export function RoomLobbySettings({
     );
   };
   return (
-    <SettingsModal>
+    <SettingsModal roomUrl={roomInviteUrl(state.code, gameOf(state))}>
       {settingsOpen(state) && (
         <>
           <h4>Game settings</h4>

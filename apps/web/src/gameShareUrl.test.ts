@@ -1,25 +1,21 @@
-/** Game shares always create a fresh room instead of inheriting a room, query, or invite token. */
+/** Public game shares start on the homepage and must never carry a room or its settings. */
 import { describe, expect, it } from "vitest";
 import { gameShareUrl } from "./gameShareUrl";
 import { readRoute } from "./roomRouting";
 
 describe("general game links", () => {
-  it.each(["/", "/gopher-slingshot/"])("starts a distinct room for each opening at %s", (base) => {
+  it.each(["/", "/gopher-slingshot/"])("keeps only the deployment homepage at %s", (base) => {
     const lobby = new URL(
       base + "me/world/5/easy/PRIVATE123?other=1#controller",
       "https://example.test",
     );
-    const address = new URL(gameShareUrl(base, lobby.origin));
-    expect(address.href).toBe(`https://example.test${base}me/world`);
-    expect(readRoute(address, base, () => "FIRST1234")).toMatchObject({
-      screen: "room",
-      code: "FIRST1234",
-      fresh: true,
-    });
-    expect(readRoute(address, base, () => "OTHER2345")).toMatchObject({
-      screen: "room",
-      code: "OTHER2345",
-      fresh: true,
-    });
+    const home = new URL(gameShareUrl(base, lobby.origin));
+    expect(home.href).toBe(`https://example.test${base}`);
+    expect(
+      readRoute(home, base, () => {
+        throw new Error("The home screen should not create a room");
+      }),
+    ).toEqual({ screen: "home" });
+    expect(gameShareUrl(base + "?room=PRIVATE123#controller", lobby.origin)).toBe(home.href);
   });
 });
