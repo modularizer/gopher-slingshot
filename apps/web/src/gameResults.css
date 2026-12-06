@@ -231,18 +231,6 @@
   }
 }
 
-@media (max-width: 400px) {
-  main:has(.room-shot-review) {
-    padding-inline: 10px;
-  }
-  .panel:has(> .room-shot-review) {
-    padding-inline: 8px;
-  }
-  .room-shot-review {
-    padding-inline: 12px;
-  }
-}
-
 /* Round results: podium and globe share one viewport; the page never scrolls. */
 .round-scores-layout {
   display: grid;
@@ -362,4 +350,32 @@
 }
 .replay-scene-frame:has([data-scene="ready"]) .replay-poster {
   display: none;
+}
+
+/* One page gutter on phones. The media itself keeps its own frame, not another card. */
+@media (max-width: 720px) {
+  main:has(.room-shot-review, .match-results, .recap) {
+    padding-block: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-bottom));
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  }
+
+  .panel:has(> .room-shot-review, > .match-results),
+  .room-shot-review.panel,
+  .recap.panel {
+    padding: 0;
+    margin: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .round-scores-layout .podium-visual,
+  .match-results-layout .podium-visual {
+    height: clamp(205px, min(69vw, 40dvh), 320px);
+  }
+
+  .round-globe .round-globe-viewport:not([data-stage="fallback"]),
+  .round-scores-layout .results-globe-viewport,
+  .match-results-shots .final-globe .match-globe-viewport:not([data-match-globe="unavailable"]) {
+    height: clamp(300px, min(108vw, 54dvh), 475px);
+  }
 }
