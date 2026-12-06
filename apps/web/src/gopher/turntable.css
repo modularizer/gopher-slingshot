@@ -180,10 +180,6 @@
     border-radius: 0;
     background: transparent;
   }
-  .wardrobe-inline .wardrobe-view {
-    min-height: 240px;
-    aspect-ratio: 1.45;
-  }
 }
 .wardrobe-owner {
   display: block;

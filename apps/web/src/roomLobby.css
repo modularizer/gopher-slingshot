@@ -382,7 +382,7 @@
   .room-lobby-landing .wardrobe-inline .wardrobe-view {
     height: auto;
     aspect-ratio: 1.3;
-    min-height: 215px;
+    min-height: 240px;
     max-height: 40dvh;
   }
   .room-lobby-landing {
