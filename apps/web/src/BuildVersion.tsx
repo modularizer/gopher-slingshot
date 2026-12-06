@@ -31,7 +31,8 @@ export function BuildVersion({
   entry?: boolean;
 }): React.JSX.Element {
   const [offline, setOffline] = useState(false);
-  const label = build.revision ? (compact || entry ? "Updated" : "Code updated") : "Built";
+  const shortLabel = compact || entry;
+  const label = build.revision ? (shortLabel ? "Updated" : "Code updated") : "Built";
   return (
     <small className={compact ? "desktop-build-date" : "settings-build-date"} title={detail}>
       <a
@@ -49,7 +50,7 @@ export function BuildVersion({
         <span>{label}</span> <time dateTime={build.updatedAt}>{displayDate}</time>
       </a>
       {offline && <span role="status"> · Go online to check.</span>}
-      {!compact && !entry && build.revision && <span> · {build.revision.slice(0, 7)}</span>}
+      {!shortLabel && build.revision && <span> · {build.revision.slice(0, 7)}</span>}
     </small>
   );
 }

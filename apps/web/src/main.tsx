@@ -22,6 +22,7 @@ import { guessRoom } from "./roomGuess";
 import { GuideHost, GuidePage } from "./onboarding/GuideEntry";
 import { useEntryWarmup } from "./useEntryWarmup";
 import { RoomNavigation } from "./roomNavigation";
+import { OnlinePresence } from "./GameOnlineCount";
 import { RoomEntrance } from "./RoomEntrance";
 import { HomeButton } from "./HomeButton";
 import { DesktopCorners } from "./DesktopCorners";
@@ -210,7 +211,11 @@ function App(): React.JSX.Element {
     <RoomNavigation.Provider value={navigate}>
       {current !== "controller" && <DesktopCorners home={base} />}
       <GuideHost autoOpen={gameEntry}>
-        <AppScreen {...screen} />
+        <OnlinePresence
+          enabled={gameEntry && !(screen.route.screen === "room" && screen.route.solo)}
+        >
+          <AppScreen {...screen} />
+        </OnlinePresence>
       </GuideHost>
     </RoomNavigation.Provider>
   );

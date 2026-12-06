@@ -1,4 +1,5 @@
 /** First stop at the base URL: choose how to get into a room before requesting setup permissions. */
+import { OnlineCount } from "./GameOnlineCount";
 import { BuildVersion } from "./BuildVersion";
 import { lazy, Suspense, useId, useState } from "react";
 import { defaultGame, gamePath } from "./games";
@@ -131,7 +132,10 @@ export function RoomEntrance({ base }: { base: string }): React.JSX.Element {
             }}
           />
         </div>
-        <BuildVersion entry />
+        <div className="game-entry-meta">
+          <BuildVersion entry />
+          <OnlineCount />
+        </div>
       </section>
     </main>
   );

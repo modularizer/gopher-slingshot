@@ -440,3 +440,18 @@ main:has(.room-lobby-landing) {
 body:has(.room-lobby-landing, .room-connecting) .home-button {
   display: none;
 }
+
+.game-entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 0.65rem;
+}
+
+.game-online-count {
+  margin-inline-start: auto;
+  color: #b8cfc4;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}

@@ -1,4 +1,5 @@
 /** Casual room lobby: every player can start and gets ready by completing setup. */
+import { OnlineCount } from "./GameOnlineCount";
 import { BuildVersion } from "./BuildVersion";
 import { GuideEntry } from "./onboarding/GuideEntry";
 import { RoomBuilder } from "./RoomBuilder";
@@ -156,7 +157,10 @@ export function RoomLobby(props: Props): React.JSX.Element {
         <LobbyActions {...props} />
         <GuideEntry />
         <RoomBuilder base={import.meta.env.BASE_URL} />
-        <BuildVersion entry />
+        <div className="game-entry-meta">
+          <BuildVersion entry />
+          <OnlineCount />
+        </div>
       </aside>
       <RoomWardrobeStage {...props} onWardrobeSettled={setSettled} />
     </div>
