@@ -71,7 +71,7 @@
 }
 
 .online-activity-stats > div {
-  padding: 0.45rem;
+  padding: 0.45rem 0.23rem;
   border-radius: 0.5rem;
   text-align: center;
   background: #26483d;
@@ -173,18 +173,87 @@
   margin-top: 0.45rem;
 }
 
-.online-activity-world {
-  display: grid;
-  grid-template-columns: minmax(0, 5.25rem) minmax(0, 1fr);
-  align-items: center;
-  gap: 0.65rem;
+.online-activity-hero[data-crowd="true"] {
+  padding-bottom: 3rem;
+}
+
+.online-activity-hero .online-crowd {
+  position: absolute;
+  inset: auto 0 0;
+  height: 8rem;
+  background: transparent;
+}
+
+.online-activity-map {
+  position: relative;
+  width: min(12rem, 72%);
+  margin: 0.4rem auto 0;
 }
 
 .online-activity-globe {
   display: block;
   width: 100%;
   height: auto;
-  filter: drop-shadow(0 0 7px #73c5d342);
+  filter: drop-shadow(0 0 9px #73c5d357);
+}
+
+.online-globe-marker {
+  position: absolute;
+  transform: translate(-50%, -80%);
+}
+
+.online-globe-critters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 2.25rem;
+}
+
+.online-globe-critters > .online-crowd-gopher {
+  position: static;
+  width: 0.56rem;
+  margin-inline: -0.025rem;
+  transform: none;
+}
+
+.online-globe-dot {
+  padding: 0.05rem 0.32rem;
+  border: 1px solid #ecffd1;
+  border-radius: 999px;
+  background: #345e38;
+  color: #fff;
+  font-size: 0.64rem;
+  font-weight: 720;
+}
+
+.online-map-regions {
+  display: flex;
+  gap: 0.3rem;
+  overflow-x: auto;
+  list-style: none;
+  padding: 0.25rem 0.55rem;
+  margin: 0.2rem 0 0;
+}
+
+.online-map-regions li {
+  white-space: nowrap;
+}
+
+.online-map-regions li button,
+.online-map-regions li > span {
+  width: auto;
+  min-height: 44px;
+  padding: 0.2rem 0.52rem;
+  font-size: 0.78rem;
+}
+
+.online-map-regions button[aria-pressed="true"] {
+  border-color: #d0ebab;
+  color: #e5ffc7;
+}
+
+.online-activity-hero[data-crowd="false"] p {
+  inset: 0.6rem auto auto 0.65rem;
 }
 
 .online-activity .online-activity-country button {
@@ -195,4 +264,35 @@
 
 .online-activity .online-activity-list li span:first-child {
   white-space: normal;
+}
+
+.online-activity .online-match-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.45rem;
+  justify-content: space-between;
+  padding: 0.25rem 0.2rem;
+}
+
+.online-match-totals strong {
+  color: #e5ffc7;
+}
+
+.online-activity-stats dt::before {
+  content: "";
+  display: inline-block;
+  border-radius: 50%;
+  width: 0.36rem;
+  height: 0.36rem;
+  margin-right: 0.28rem;
+  vertical-align: 0.08rem;
+  background: #b7e19a;
+}
+
+.online-activity-stats > :nth-child(2) dt::before {
+  background: #ffcf76;
+}
+
+.online-activity-stats > :nth-child(3) dt::before {
+  background: #9ed9f2;
 }

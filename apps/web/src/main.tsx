@@ -218,7 +218,7 @@ function App(): React.JSX.Element {
       <TelemetryObserver enabled={remoteActivity} />
       {current !== "controller" && <DesktopCorners home={base} />}
       <GuideHost autoOpen={gameEntry}>
-        <OnlinePresence enabled={remoteActivity}>
+        <OnlinePresence enabled={gameEntry}>
           {current === "telemetry" ? (
             <Suspense
               fallback={

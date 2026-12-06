@@ -2,6 +2,8 @@
 import { activityCountry, subscribeActivityCountry } from "./activityCountry";
 import {
   ActivityPeers,
+  activeMatchPulse,
+  type MatchPresence,
   activityPulse,
   type ActivityCounts,
   type ActivityPhase,
@@ -98,11 +100,16 @@ export interface OnlineSummary {
   activity: ActivityCounts;
 }
 
-type ActivityState = { phase: ActivityPhase; publicRoom?: string | undefined };
+type ActivityState = {
+  phase: ActivityPhase;
+  publicRoom?: string | undefined;
+  match?: MatchPresence | undefined;
+};
 
 export async function connectOnlinePresence(
   id: string,
   countryId: string,
+  matchId: string,
   signal: AbortSignal,
   onCount: (summary: OnlineSummary | undefined) => void,
   current: () => ActivityState,
@@ -129,6 +136,7 @@ export async function connectOnlinePresence(
   let lastReply = 0;
   let cycle = 0;
   let lastActivity = "";
+  let lastMatch: MatchPresence | undefined;
   let notice = 0;
 
   function report(): void {
@@ -153,7 +161,12 @@ export async function connectOnlinePresence(
 
   function announceActivity(force = false): void {
     if (!active) return;
-    const { phase, publicRoom } = current();
+    const { phase, publicRoom, match } = current();
+    if (match !== lastMatch || (force && match)) {
+      lastMatch = match;
+      send(activeMatchPulse(matchId, match));
+      report();
+    }
     const body = activityPulse(id, phase, publicRoom);
     if (force || body !== lastActivity) {
       lastActivity = body;
@@ -191,7 +204,7 @@ export async function connectOnlinePresence(
     if (!signal.aborted) onCount(undefined);
   });
   function isActivity(value: string): boolean {
-    return value.startsWith("v") || value.startsWith("c");
+    return value.startsWith("v") || value.startsWith("c") || value.startsWith("m");
   }
 
   conn.on("message", (name, packet, message) => {
@@ -222,7 +235,7 @@ export async function connectOnlinePresence(
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["data-game-phase", "data-public-waiting"],
+      attributeFilter: ["data-game-phase", "data-public-waiting", "data-active-match"],
     });
   const heartbeat = window.setInterval(() => {
     announce("h");

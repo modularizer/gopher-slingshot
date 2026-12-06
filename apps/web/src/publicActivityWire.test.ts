@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ActivityPeers,
+  activeMatchPulse,
   activityLifetime,
   activityPulse,
   publicDirectoryPath,
@@ -39,6 +40,21 @@ describe("public activity protocol", () => {
     peers.receive(activityPulse(id, "g"), 2);
     expect(peers.summary(2)).toMatchObject({ games: 1, lobbies: 0, rooms: [] });
     expect(peers.summary(activityLifetime + 2)).toMatchObject({ games: 0, rooms: [] });
+  });
+
+  it("deduplicates solo and group heartbeats without any room data", () => {
+    const peers = new ActivityPeers();
+    const second = "9".repeat(24);
+    const solo = activeMatchPulse(id, "solo");
+    expect(solo).toBe("ms" + id);
+    peers.receive(solo, 0);
+    peers.receive(solo, 1);
+    peers.receive(activeMatchPulse(second, "group"), 1);
+    peers.receive(activeMatchPulse("7".repeat(24), "group") + "/" + privatePath, 1);
+    expect(peers.summary(1)).toMatchObject({ soloMatches: 1, groupMatches: 1, rooms: [] });
+    peers.receive(activeMatchPulse(id, undefined), 2);
+    expect(peers.summary(2)).toMatchObject({ soloMatches: 0, groupMatches: 1 });
+    expect(peers.summary(activityLifetime + 1)).toMatchObject({ soloMatches: 0, groupMatches: 0 });
   });
 
   it("hides small country cohorts, expires entries, and accepts withdrawal", () => {

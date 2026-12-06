@@ -35,6 +35,7 @@ import {
   usePlayMilestones,
   localPlaying,
 } from "./telemetry/playSignals";
+import { activeMatchPresence } from "./activeMatchPresence";
 import { useMatchHandoff } from "./useMatchHandoff";
 import { storeRoomPick } from "./gopher/costumeHistory";
 import { usePlayedRoomCostume } from "./usePlayedRoomCostume";
@@ -276,7 +277,10 @@ export function Multiplayer({
     );
   if (lobbyDevices.blocked) return <MobileSetupScreen devices={lobbyDevices} />;
   return (
-    <main data-public-waiting={publicLobbyMarker(state, localPlaying(view))}>
+    <main
+      data-public-waiting={publicLobbyMarker(state, localPlaying(view))}
+      data-active-match={activeMatchPresence(state, id)}
+    >
       <RoomConnectionStatus
         code={code}
         connection={connection}

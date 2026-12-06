@@ -106,15 +106,19 @@ export function OnlineActivityDialog({ summary }: { summary: OnlineSummary | und
                 ×
               </button>
             </header>
-            {summary && (
-              <div className="online-activity-hero">
-                <OnlineCrowd count={summary.count} />
-                <p>
-                  <strong>{summary.count.toLocaleString()}</strong> online
-                </p>
-              </div>
-            )}
+            <ActivityHero summary={summary} />
             <ActivityBreakdown counts={counts} />
+            {counts && (
+              <p className="online-match-totals">
+                <strong>
+                  {(counts.groupMatches + counts.soloMatches).toLocaleString()} active games
+                </strong>
+                <span>
+                  {counts.groupMatches.toLocaleString()} group ·{" "}
+                  {counts.soloMatches.toLocaleString()} solo
+                </span>
+              </p>
+            )}
             <section>
               <h3>Public waiting rooms</h3>
               {counts?.rooms.length ? (
@@ -133,7 +137,10 @@ export function OnlineActivityDialog({ summary }: { summary: OnlineSummary | und
               )}
               <a href={base + "public"}>Browse public rooms</a>
             </section>
-            <ActivityCountries counts={counts} />
+            <section aria-label="Country sharing">
+              <CountryChoice />
+              <p>No GPS. The map only shows countries shared by 5 or more people.</p>
+            </section>
             <section>
               <h3>Gameplay statistics</h3>
               <label className="online-activity-reporting">
@@ -178,29 +185,18 @@ function ActivityBreakdown({ counts }: { counts: OnlineSummary["activity"] | und
   );
 }
 
-function ActivityCountries({ counts }: { counts: OnlineSummary["activity"] | undefined }) {
+function ActivityHero({ summary }: { summary: OnlineSummary | undefined }) {
+  const count = summary?.count ?? 0;
+  const regions = summary?.activity.countries ?? [];
   return (
-    <section>
-      <div className="online-activity-world">
-        <OnlineActivityGlobe />
-        <div>
-          <h3>Countries</h3>
-          {counts?.countries.length ? (
-            <ul className="online-activity-list">
-              {counts.countries.map(({ country, count }) => (
-                <li key={country}>
-                  <span>{labels.of(country)}</span>
-                  <span>{count.toLocaleString()}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>Countries appear once 5 people share from there.</p>
-          )}
-        </div>
-      </div>
-      <CountryChoice />
-      <p>Only the country you choose is shared. No GPS.</p>
-    </section>
+    <div className="online-activity-hero" data-crowd={regions.length === 0 && count > 0}>
+      <OnlineActivityGlobe regions={regions} online={count} />
+      {regions.length === 0 && count > 0 && <OnlineCrowd count={count} />}
+      {summary && (
+        <p>
+          <strong>{count.toLocaleString()}</strong> online
+        </p>
+      )}
+    </div>
   );
 }

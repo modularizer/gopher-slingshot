@@ -7,7 +7,9 @@ import { parseDifficulty } from "./roomDifficulty";
 export type ActivityPhase = "l" | "g" | "b";
 type PhasePulse = { id: string; phase: ActivityPhase; path: string | undefined };
 type CountryPulse = { id: string; country: string };
-type Pulse = PhasePulse | CountryPulse;
+export type MatchPresence = "solo" | "group";
+type MatchPulse = { id: string; match: MatchPresence | undefined };
+type Pulse = PhasePulse | CountryPulse | MatchPulse;
 
 export const activityLifetime = 120_000;
 export const smallCountryCohort = 5;
@@ -17,6 +19,8 @@ export interface ActivityCounts {
   browsing: number;
   lobbies: number;
   games: number;
+  soloMatches: number;
+  groupMatches: number;
   rooms: ReadonlyArray<{ path: string; count: number }>;
   countries: ReadonlyArray<{ country: string; count: number }>;
 }
@@ -68,8 +72,21 @@ function phasePulse(text: string): PhasePulse | undefined {
   return publicPath ? { id, phase, path: publicPath } : undefined;
 }
 
+export function activeMatchPulse(id: string, match: MatchPresence | undefined): string {
+  return "m" + (match === "solo" ? "s" : match === "group" ? "g" : "-") + id;
+}
+
+function matchPulse(text: string): MatchPulse | undefined {
+  if (!/^m[sg-][a-f\d]{24}$/.test(text)) return;
+  return {
+    id: text.slice(2),
+    match: text[1] === "s" ? "solo" : text[1] === "g" ? "group" : undefined,
+  };
+}
+
 export function readActivityPulse(text: string): Pulse | undefined {
   if (text.length > 138) return;
+  if (text.startsWith("m")) return matchPulse(text);
   return text.startsWith("c") ? countryPulse(text) : phasePulse(text);
 }
 
@@ -93,8 +110,19 @@ function fresh<T>(map: Map<string, { at: number; pulse: T }>, at: number): T[] {
   return live;
 }
 
+function matchCounts(pulses: MatchPulse[]): { soloMatches: number; groupMatches: number } {
+  let soloMatches = 0;
+  let groupMatches = 0;
+  for (const { match } of pulses) {
+    if (match === "solo") soloMatches++;
+    else if (match === "group") groupMatches++;
+  }
+  return { soloMatches, groupMatches };
+}
+
 export class ActivityPeers {
   private readonly phases = new Map<string, { at: number; pulse: PhasePulse }>();
+  private readonly matches = new Map<string, { at: number; pulse: MatchPulse }>();
   private readonly locations = new Map<string, { at: number; pulse: CountryPulse }>();
 
   receive(text: string, at: number): void {
@@ -103,6 +131,9 @@ export class ActivityPeers {
     if ("country" in value) {
       if (value.country === "--") this.locations.delete(value.id);
       else observe(this.locations, value.id, value, at);
+    } else if ("match" in value) {
+      if (value.match) observe(this.matches, value.id, value, at);
+      else this.matches.delete(value.id);
     } else observe(this.phases, value.id, value, at);
   }
 
@@ -121,6 +152,7 @@ export class ActivityPeers {
     for (const { country } of fresh(this.locations, at))
       regions.set(country, (regions.get(country) ?? 0) + 1);
     return {
+      ...matchCounts(fresh(this.matches, at)),
       browsing,
       lobbies,
       games,
