@@ -1,4 +1,4 @@
-/* Small in the chooser; keep the matching illustrated and live framings. */
+/* Give Jerry the main stage on phones without changing the guide illustration. */
 .home-gopher.guide-welcome-art {
   display: block;
   width: 100%;
@@ -11,6 +11,13 @@
   overflow: hidden;
   cursor: pointer;
   touch-action: manipulation;
+}
+
+@media (max-width: 660px) {
+  .home-gopher.guide-welcome-art {
+    height: clamp(200px, min(68vw, 36svh), 300px);
+    max-height: none;
+  }
 }
 
 .home-gopher:focus-visible {
