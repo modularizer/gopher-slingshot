@@ -128,7 +128,7 @@ try {
     const literal = JSON.stringify(label);
     const expression = `(() => {
       const button = [...document.querySelectorAll("button")].find(
-        (candidate) => candidate.textContent?.trim().startsWith(${literal}));
+        (candidate) => candidate.getClientRects().length && candidate.textContent?.trim().startsWith(${literal}));
       if (!button) return false;
       button.click();
       return true;
@@ -143,7 +143,7 @@ try {
   // A button matches by its start: fire buttons carry the distance ("Launch7,020 mi") and the
   // advance buttons a countdown ("Next round15s").
   const hasButton = (label) =>
-    `[...document.querySelectorAll("button")].some(button => button.textContent?.trim().startsWith(${JSON.stringify(label)}))`;
+    `[...document.querySelectorAll("button")].some(button => button.getClientRects().length && button.textContent?.trim().startsWith(${JSON.stringify(label)}))`;
   const reviewPhase = (phase) =>
     `Boolean(document.querySelector('[data-review-phase="${phase}"]'))`;
   async function setReviewViewport(phone) {
