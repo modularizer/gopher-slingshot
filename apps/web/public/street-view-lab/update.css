@@ -90,51 +90,61 @@ h1 {
 }
 
 .update-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  display: grid;
   margin-top: 0.85rem;
+  gap: 0.25rem;
 }
 
-button,
-a {
+.update-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 0.35rem;
+}
+
+.update-actions :is(button, a) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
   min-height: 44px;
-  border: 1px solid #afdc8a;
-  border-radius: 0.65rem;
-  padding: 0.55rem 0.78rem;
-  background: #afdc8a;
-  color: #15251c;
   font: inherit;
-  font-size: 0.92rem;
   font-weight: 670;
   text-align: center;
+  cursor: pointer;
+}
+
+.update-actions .update-primary {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #afdc8a;
+  border-radius: 0.65rem;
+  background: #afdc8a;
+  color: #15251c;
   text-decoration: none;
 }
 
-a {
-  border-color: #517165;
-  background: #243f36;
-  color: #f5f1dc;
+.update-tools :is(button, a) {
+  padding: 0 0.15rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: #c0d6cd;
+  font-size: 0.84rem;
+  text-decoration: none;
 }
 
-button:disabled {
+.update-tools :is(button, a):hover {
+  color: #fff0b5;
+}
+
+.update-actions button:disabled {
   opacity: 0.55;
+  cursor: default;
 }
 
-button:focus-visible,
-a:focus-visible {
+.update-actions :is(button, a):focus-visible {
   outline: 2px solid #fff0b5;
   outline-offset: 3px;
-}
-
-.update-secondary {
-  border-color: #517165;
-  background: #243f36;
-  color: #f5f1dc;
 }
 
 .update-diagnostics {

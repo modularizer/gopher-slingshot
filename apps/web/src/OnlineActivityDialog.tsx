@@ -10,8 +10,10 @@ import type { OnlineSummary } from "./onlinePresence";
 import {
   setTelemetryConsent,
   subscribeTelemetryConsent,
-  telemetryOptedIn,
+  telemetryEnabled,
 } from "./telemetryConsent";
+import { OnlineActivityGlobe } from "./OnlineActivityGlobe";
+import { OnlineCrowd } from "./OnlineCrowd";
 import "./onlineActivity.css";
 
 const labels = new Intl.DisplayNames(undefined, { type: "region", fallback: "code" });
@@ -29,7 +31,13 @@ function CountryChoice(): React.JSX.Element {
     [],
   );
   return (
-    <div className="online-activity-country">
+    <form
+      className="online-activity-country"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setActivityCountry(choice);
+      }}
+    >
       <label>
         Your country (optional)
         <select
@@ -46,17 +54,12 @@ function CountryChoice(): React.JSX.Element {
           ))}
         </select>
       </label>
-      <button
-        type="button"
-        className="secondary"
-        disabled={choice === selected}
-        onClick={() => {
-          setActivityCountry(choice);
-        }}
-      >
-        {choice ? "Share country" : "Stop sharing"}
-      </button>
-    </div>
+      {choice !== selected && (
+        <button type="submit" className="secondary">
+          {choice ? "Share" : "Stop sharing"}
+        </button>
+      )}
+    </form>
   );
 }
 
@@ -65,7 +68,7 @@ export function OnlineActivityDialog({ summary }: { summary: OnlineSummary | und
   const trigger = useRef<HTMLButtonElement>(null);
   const title = useId();
   const [opened, setOpened] = useState(false);
-  const optedIn = useSyncExternalStore(subscribeTelemetryConsent, telemetryOptedIn);
+  const reporting = useSyncExternalStore(subscribeTelemetryConsent, telemetryEnabled);
   const counts = summary?.activity;
   return (
     <>
@@ -96,31 +99,22 @@ export function OnlineActivityDialog({ summary }: { summary: OnlineSummary | und
               <h2 id={title}>Online activity</h2>
               <button
                 type="button"
-                className="secondary"
+                className="secondary online-activity-close"
                 aria-label="Close online activity"
                 onClick={() => dialog.current?.close()}
               >
                 ×
               </button>
             </header>
-            {counts ? (
-              <dl className="online-activity-stats">
-                <div>
-                  <dt>In lobbies</dt>
-                  <dd>{counts.lobbies.toLocaleString()}</dd>
-                </div>
-                <div>
-                  <dt>In games</dt>
-                  <dd>{counts.games.toLocaleString()}</dd>
-                </div>
-                <div>
-                  <dt>Browsing</dt>
-                  <dd>{counts.browsing.toLocaleString()}</dd>
-                </div>
-              </dl>
-            ) : (
-              <p role="status">Live counts aren’t available yet.</p>
+            {summary && (
+              <div className="online-activity-hero">
+                <OnlineCrowd count={summary.count} />
+                <p>
+                  <strong>{summary.count.toLocaleString()}</strong> online
+                </p>
+              </div>
             )}
+            <ActivityBreakdown counts={counts} />
             <section>
               <h3>Public waiting rooms</h3>
               {counts?.rooms.length ? (
@@ -139,44 +133,21 @@ export function OnlineActivityDialog({ summary }: { summary: OnlineSummary | und
               )}
               <a href={base + "public"}>Browse public rooms</a>
             </section>
-            <section>
-              <h3>Countries</h3>
-              {counts?.countries.length ? (
-                <ul className="online-activity-list">
-                  {counts.countries.map(({ country, count }) => (
-                    <li key={country}>
-                      <span>{labels.of(country)}</span>
-                      <span>{count.toLocaleString()}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>No country has enough opt-in reports to show yet.</p>
-              )}
-              <details>
-                <summary>Share a country</summary>
-                <p>
-                  Sends only the country you choose to the public presence channel. GPS is never
-                  used. A country appears here once five browsers have shared it.
-                </p>
-                <CountryChoice />
-              </details>
-            </section>
+            <ActivityCountries counts={counts} />
             <section>
               <h3>Gameplay statistics</h3>
-              <label className="online-activity-opt-in">
+              <label className="online-activity-reporting">
                 <input
                   type="checkbox"
-                  checked={optedIn}
+                  checked={reporting}
                   onChange={(event) => {
                     setTelemetryConsent(event.currentTarget.checked);
                   }}
                 />
-                Contribute anonymous gameplay counts
+                Share anonymous gameplay counts
               </label>
               <p>
-                Shares only predefined screen, round, and error categories. No names, room codes,
-                location, or error text.
+                Screen, round, and error counts only. No names, rooms, locations, or error text.
               </p>
               <a href={base + "telemetry"}>Open public telemetry</a>
             </section>
@@ -184,5 +155,52 @@ export function OnlineActivityDialog({ summary }: { summary: OnlineSummary | und
         )}
       </dialog>
     </>
+  );
+}
+
+function ActivityBreakdown({ counts }: { counts: OnlineSummary["activity"] | undefined }) {
+  if (!counts) return <p role="status">Live counts aren’t available yet.</p>;
+  return (
+    <dl className="online-activity-stats">
+      <div>
+        <dt>In lobbies</dt>
+        <dd>{counts.lobbies.toLocaleString()}</dd>
+      </div>
+      <div>
+        <dt>In games</dt>
+        <dd>{counts.games.toLocaleString()}</dd>
+      </div>
+      <div>
+        <dt>Browsing</dt>
+        <dd>{counts.browsing.toLocaleString()}</dd>
+      </div>
+    </dl>
+  );
+}
+
+function ActivityCountries({ counts }: { counts: OnlineSummary["activity"] | undefined }) {
+  return (
+    <section>
+      <div className="online-activity-world">
+        <OnlineActivityGlobe />
+        <div>
+          <h3>Countries</h3>
+          {counts?.countries.length ? (
+            <ul className="online-activity-list">
+              {counts.countries.map(({ country, count }) => (
+                <li key={country}>
+                  <span>{labels.of(country)}</span>
+                  <span>{count.toLocaleString()}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>Countries appear once 5 people share from there.</p>
+          )}
+        </div>
+      </div>
+      <CountryChoice />
+      <p>Only the country you choose is shared. No GPS.</p>
+    </section>
   );
 }

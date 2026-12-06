@@ -1,5 +1,7 @@
 /** Ask this browser to update its game without deleting offline data or player settings. */
 const check = document.querySelector("#update-check");
+const actions = document.querySelector(".update-actions");
+const utility = document.querySelector(".update-tools");
 const status = document.querySelector("#update-status");
 const detail = document.querySelector("#update-detail");
 const lookout = document.querySelector(".update-lookout");
@@ -146,6 +148,17 @@ async function installUpdate() {
   }
 }
 
+function prioritizeReturn() {
+  if (returnLink.classList.contains("update-primary")) return;
+  const returnHadFocus = document.activeElement === returnLink;
+  actions.prepend(returnLink);
+  utility.prepend(check);
+  returnLink.classList.add("update-primary");
+  check.classList.remove("update-primary");
+  check.textContent = "Check again";
+  if (returnHadFocus) returnLink.focus({ preventScroll: true });
+}
+
 async function update() {
   if (check.disabled) return;
   check.disabled = true;
@@ -189,6 +202,7 @@ async function update() {
     await visibleCheck;
     show("Couldn’t check for updates.", "Check your connection and try again.");
   } finally {
+    prioritizeReturn();
     check.disabled = false;
   }
 }

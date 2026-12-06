@@ -1,31 +1,44 @@
-/** Public telemetry is off unless this browser chooses to contribute. */
+/** Anonymous gameplay counts are on by default; a choice to turn them off is saved locally. */
 const key = "gopher-public-telemetry";
 const listeners = new Set<() => void>();
 
-function savedConsent(): boolean {
+function savedPreference(): boolean {
   try {
-    return globalThis.localStorage.getItem(key) === "1";
+    const stored = globalThis.localStorage.getItem(key);
+    return stored === null || stored === "1";
   } catch {
+    // If choices cannot be read or saved, do not send by default.
     return false;
   }
 }
 
-let optedIn = savedConsent();
+let enabled = savedPreference();
 
-export function telemetryOptedIn(): boolean {
-  return optedIn;
+export function telemetryEnabled(): boolean {
+  return enabled;
+}
+
+function applyPreference(value: boolean): void {
+  if (enabled === value) return;
+  enabled = value;
+  for (const listener of listeners) listener();
 }
 
 export function setTelemetryConsent(value: boolean): void {
-  if (optedIn === value) return;
-  optedIn = value;
   try {
-    if (value) globalThis.localStorage.setItem(key, "1");
-    else globalThis.localStorage.removeItem(key);
+    globalThis.localStorage.setItem(key, value ? "1" : "0");
   } catch {
     // Choice is still applied to the current document.
   }
-  for (const listener of listeners) listener();
+  applyPreference(value);
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.storageArea === localStorage && (event.key === key || event.key === null)) {
+      applyPreference(savedPreference());
+    }
+  });
 }
 
 export function subscribeTelemetryConsent(listener: () => void): () => void {

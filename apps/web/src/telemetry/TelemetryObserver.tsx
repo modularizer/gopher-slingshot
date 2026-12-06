@@ -1,7 +1,7 @@
-/** Contribute opt-in public counters, without recording a navigation or player history. */
+/** Contribute anonymous public counters, without recording a navigation or player history. */
 import { useEffect, useSyncExternalStore } from "react";
 import { recentDiagnosticErrors } from "../diagnostics/diagnosticErrors";
-import { subscribeTelemetryConsent, telemetryOptedIn } from "../telemetryConsent";
+import { subscribeTelemetryConsent, telemetryEnabled } from "../telemetryConsent";
 import { registerPlaySignals } from "./playSignals";
 import type { TelemetryKey, TelemetryScreen } from "./telemetryEvents";
 
@@ -9,7 +9,7 @@ const screens: readonly (readonly [string, TelemetryScreen])[] = [
   [".guide-dialog[open]", "guide"],
   [".game-diagnostics", "diagnostics"],
   [".settings-dialog[open]", "settings"],
-  ["#setup-title", "setup"],
+  [".room-setup", "setup"],
   [".match-results, [data-game-phase='complete']", "results"],
   ["[data-review-phase='scores'], [data-review-phase='globe']", "standings"],
   ["[data-game-phase='reveal'], [data-review-phase='replay']", "replay"],
@@ -104,9 +104,9 @@ function listenForCounters(
 }
 
 export function TelemetryObserver({ enabled }: { enabled: boolean }): null {
-  const optedIn = useSyncExternalStore(subscribeTelemetryConsent, telemetryOptedIn);
+  const reporting = useSyncExternalStore(subscribeTelemetryConsent, telemetryEnabled);
   useEffect(() => {
-    if (!enabled || !optedIn) return;
+    if (!enabled || !reporting) return;
     const session = new AbortController();
     void import("./telemetryTransport")
       .then(({ createTelemetryPublisher }) => {
@@ -116,6 +116,6 @@ export function TelemetryObserver({ enabled }: { enabled: boolean }): null {
     return () => {
       session.abort();
     };
-  }, [enabled, optedIn]);
+  }, [enabled, reporting]);
   return null;
 }

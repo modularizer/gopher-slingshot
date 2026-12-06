@@ -1,4 +1,4 @@
-/* Room choice and device readiness use the same compact entrance card. */
+/* Room choices and the lightweight handoff into the lobby. */
 .room-entrance {
   min-height: 80dvh;
   display: grid;
@@ -16,8 +16,39 @@
   margin: 0;
 }
 
+.room-setup {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  width: min(100%, 20rem);
+  text-align: center;
+}
+
+.room-setup p {
+  margin: 0;
+}
+
+.room-setup-help {
+  width: 100%;
+  font-size: 0.92rem;
+  color: #c0d6cd;
+}
+
+.room-setup-help summary {
+  min-height: 44px;
+  padding: 0.65rem 0;
+  cursor: pointer;
+}
+
+.room-setup-help > div {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+}
+
 .room-setup-art {
   display: block;
+  width: 100%;
   overflow: hidden;
   border-radius: 0.8rem;
   background: radial-gradient(ellipse at 48% 70%, #456145, #18372d 62%, #132821);

@@ -56,18 +56,19 @@
       </div>
       <p id="update-latest" hidden></p>
       <div class="update-actions">
-        <button type="button" id="update-check">Check for updates</button>
-        <a href="../" id="return-to-game">Return to game</a>
-        <a href="./play-online.html">Open game online</a>
-        <button
-          class="update-secondary"
-          type="button"
-          id="run-diagnostics"
-          aria-controls="update-diagnostics"
-          aria-expanded="false"
-        >
-          Run diagnostics
-        </button>
+        <button class="update-primary" type="button" id="update-check">Check for updates</button>
+        <div class="update-tools">
+          <a href="../" id="return-to-game">Return to game</a>
+          <button
+            type="button"
+            id="run-diagnostics"
+            aria-controls="update-diagnostics"
+            aria-expanded="false"
+          >
+            Diagnostics
+          </button>
+          <a href="./play-online.html">Play online</a>
+        </div>
       </div>
       <section
         class="update-diagnostics"

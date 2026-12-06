@@ -29,10 +29,11 @@
   align-items: center;
 }
 
-.online-activity header > button {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
+.online-activity header {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  background: #17342c;
 }
 
 .online-activity h2,
@@ -125,13 +126,73 @@
   min-height: 44px;
 }
 
-.online-activity summary {
-  cursor: pointer;
-  padding: 0.35rem 0;
-}
-
-.online-activity-opt-in {
+.online-activity-reporting {
   display: flex;
   gap: 0.5rem;
   align-items: baseline;
+}
+
+.online-activity .online-activity-close {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.online-activity h2 {
+  font-size: clamp(1.15rem, 5vw, 1.55rem);
+}
+
+.online-activity-hero {
+  position: relative;
+  margin-block: 0.3rem;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 55% 60%, #284a3b, #142d26 65%);
+  border-radius: 0.7rem;
+}
+
+.online-activity .online-activity-hero p {
+  position: absolute;
+  inset: auto auto 0.5rem 0.65rem;
+  margin: 0;
+  color: #edf5e9;
+  line-height: 1.15;
+  text-shadow: 0 1px 4px #03120d;
+}
+
+.online-activity-hero strong {
+  display: block;
+  font-size: 1.45rem;
+}
+
+.online-activity-hero + .online-activity-stats {
+  margin-top: 0.45rem;
+}
+
+.online-activity-world {
+  display: grid;
+  grid-template-columns: minmax(0, 5.25rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.online-activity-globe {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 0 7px #73c5d342);
+}
+
+.online-activity .online-activity-country button {
+  width: auto;
+  min-height: 44px;
+  padding-inline: 0.65rem;
+}
+
+.online-activity .online-activity-list li span:first-child {
+  white-space: normal;
 }

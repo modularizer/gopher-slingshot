@@ -149,7 +149,6 @@ async function runDiagnostics() {
     status.textContent = "Some checks were unavailable in this browser.";
   } finally {
     button.disabled = false;
-    button.textContent = "Run diagnostics again";
   }
 }
 

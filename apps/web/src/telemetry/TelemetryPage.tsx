@@ -143,8 +143,9 @@ export function TelemetryPage(): React.JSX.Element {
           </span>
         </div>
         <p>
-          Live reports from players who opt in. This collector only receives events while its tab is
-          open and connected. Totals are saved in this browser; there’s no server history or replay.
+          Live reports from players with gameplay counts enabled. This collector only receives
+          events while its tab is open and connected. Totals are saved in this browser; there’s no
+          server history or replay.
         </p>
       </header>
       <div className="telemetry-grid">

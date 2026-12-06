@@ -240,6 +240,12 @@ for (const [name, w, h] of [
     }
   });
 }
+async function openSetupHelp(page) {
+  const help = page.locator(".room-setup-help");
+  await shown(help);
+  if ((await help.getAttribute("open")) === null) await help.locator("summary").click();
+}
+
 record("Android: GPS denied then granted; camera denied", async (browser) => {
   const { ctx, page } = await context(browser, { location: "denied", motion: "ready" });
   try {
@@ -249,13 +255,17 @@ record("Android: GPS denied then granted; camera denied", async (browser) => {
     await skipGuide(page);
     assert.equal((await read(page)).geo, 0);
     assert.equal((await read(page)).camera, 0);
-    await page.getByRole("button", { name: "Enable camera", exact: true }).click();
-    await shown(page.getByRole("button", { name: "Retry camera" }));
-    assert.equal((await read(page)).geo, 0, "Camera must not implicitly request GPS");
+    const handoff = page.locator(".room-setup");
+    await shown(handoff.locator("picture"));
+    assert.equal(await handoff.locator(".device-checklist").count(), 0);
+    assert.equal(await handoff.getByRole("button").count(), 1, "Only the next required action");
+    assert.equal(await page.getByRole("button", { name: "Enable camera", exact: true }).count(), 0);
     await page.getByRole("button", { name: "Allow location", exact: true }).click();
     await shown(page.getByRole("button", { name: "Try location again" }));
     assert.equal(await start(page).count(), 0, "Enrollment while GPS blocked");
     await shown(page.getByText(/The browser denied location access/));
+    assert.equal(await page.getByText(/In Chrome: menu/).isVisible(), false);
+    await openSetupHelp(page);
     await shown(page.getByText(/In Chrome: menu/));
     await page.evaluate(() => {
       window.__qa.location = "ok";
@@ -263,7 +273,10 @@ record("Android: GPS denied then granted; camera denied", async (browser) => {
     });
     await page.getByRole("button", { name: "Try location again" }).click();
     await shown(start(page), 14000);
-    await shown(page.getByRole("button", { name: "Show device setup", exact: true }));
+    await page.waitForFunction(() => !document.querySelector(".room-connecting"));
+    await page.getByRole("button", { name: "Show device setup", exact: true }).click();
+    await page.getByRole("button", { name: "Enable camera", exact: true }).click();
+    await shown(page.getByRole("button", { name: "Retry camera" }));
     assert.equal((await read(page)).camera, 1);
     await start(page).click();
     await shown(page.locator(".aim-scene"));
@@ -284,11 +297,11 @@ record("iOS: deny GPS, retry, then separately grant motion", async (browser) => 
     assert.equal((await read(page)).geo, 0);
     await skipGuide(page);
     await shown(page.getByRole("button", { name: "Allow location", exact: true }));
-    await shown(page.getByRole("button", { name: "Set up phone aiming" }));
-    await shown(page.getByRole("button", { name: "Enable camera", exact: true }));
+    assert.equal(await page.getByRole("button", { name: "Set up phone aiming" }).count(), 0);
     assert.equal((await read(page)).geo, 0, "iOS requested GPS before gesture");
     await page.getByRole("button", { name: "Allow location", exact: true }).click();
     await shown(page.getByRole("button", { name: "Try location again" }));
+    await openSetupHelp(page);
     await shown(page.getByText(/In Safari: Page Menu/));
     await page.evaluate(() => {
       window.__qa.location = "ok";
@@ -315,6 +328,7 @@ record("iOS Google app: unreturned GPS prompt times out and retries", async (bro
     await shown(page.getByText("Finding your location…"));
     const retry = page.getByRole("button", { name: "Try location again" });
     await shown(retry, 19500);
+    await openSetupHelp(page);
     await shown(page.getByText(/In the Google app/));
     assert.equal((await read(page)).cleared, 1);
     await page.evaluate(() => {

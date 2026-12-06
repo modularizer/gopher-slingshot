@@ -1,0 +1,145 @@
+/* Crop the existing 3D welcome render once, then reuse its outline as a distant silhouette. */
+.online-crowd {
+  position: relative;
+  isolation: isolate;
+  height: 9.1rem;
+  overflow: hidden;
+  border-radius: 0.85rem;
+  background: radial-gradient(
+    ellipse at 50% 82%,
+    #57714f 0%,
+    #294739 35%,
+    #122b27 75%,
+    #102622 100%
+  );
+}
+
+.online-crowd::before {
+  position: absolute;
+  inset: auto 9% 0.4rem;
+  height: 3.2rem;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #67834b 0%, transparent 69%);
+  content: "";
+}
+
+.online-crowd-gopher {
+  position: absolute;
+  z-index: 4;
+  bottom: 0.5rem;
+  width: 4.95rem;
+  aspect-ratio: 240 / 325;
+  transform: translateX(-50%);
+  background: var(--crowd-jerry) 50% 70% / 350% 118.462% no-repeat;
+  clip-path: polygon(
+    34% 4%,
+    41% 3%,
+    49% 2%,
+    60% 3%,
+    66% 4%,
+    70% 3%,
+    74% 2%,
+    78% 3%,
+    79% 5%,
+    78% 10%,
+    74% 14%,
+    77% 19%,
+    80% 23%,
+    81% 27%,
+    80% 31%,
+    77% 36%,
+    77% 39%,
+    82% 43%,
+    86% 47%,
+    90% 53%,
+    94% 59%,
+    95% 64%,
+    94% 69%,
+    91% 70%,
+    86% 69%,
+    83% 64%,
+    80% 58%,
+    77% 54%,
+    81% 64%,
+    83% 73%,
+    83% 81%,
+    81% 87%,
+    76% 92%,
+    74% 94%,
+    78% 96%,
+    77% 100%,
+    58% 100%,
+    54% 97%,
+    56% 94%,
+    51% 91%,
+    46% 91%,
+    41% 93%,
+    45% 95%,
+    43% 99%,
+    23% 100%,
+    22% 97%,
+    25% 93%,
+    21% 90%,
+    17% 84%,
+    16% 77%,
+    17% 68%,
+    19% 61%,
+    22% 55%,
+    19% 59%,
+    16% 64%,
+    14% 69%,
+    9% 70%,
+    5% 69%,
+    4% 63%,
+    5% 58%,
+    10% 51%,
+    15% 46%,
+    20% 41%,
+    23% 38%,
+    22% 35%,
+    20% 31%,
+    18% 27%,
+    19% 22%,
+    22% 17%,
+    26% 13%,
+    23% 11%,
+    22% 7%,
+    23% 4%,
+    26% 3%,
+    30% 3%
+  );
+}
+
+.online-crowd-gopher[data-depth="1"] {
+  z-index: 3;
+  bottom: 1.22rem;
+  width: 3.45rem;
+  filter: brightness(0.76) saturate(0.82);
+}
+
+.online-crowd-gopher[data-depth="2"] {
+  z-index: 2;
+  bottom: 4.2rem;
+  width: 2.54rem;
+  filter: brightness(0.52) saturate(0.58);
+}
+
+.online-crowd-gopher[data-depth="3"] {
+  z-index: 1;
+  bottom: 5.85rem;
+  width: 1.76rem;
+  background: linear-gradient(165deg, #698264, #3d604f);
+}
+
+.online-crowd-extra {
+  position: absolute;
+  z-index: 5;
+  right: 0.45rem;
+  top: 0.45rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 1rem;
+  background: #193a32;
+  color: #e6f0d7;
+  font-size: 0.76rem;
+  font-weight: 700;
+}

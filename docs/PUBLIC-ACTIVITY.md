@@ -13,7 +13,8 @@ token and are not sent with a room or gameplay event. The panel hides country
 groups below five contributors. The broker topic itself is public, so the chosen
 country can be seen in a contribution by listeners even below that display threshold.
 
-Anonymous gameplay counts are a different, opt-in stream. A packet is exactly
+Anonymous gameplay counts are a separate stream, on by default. Players can turn
+them off in Online activity, and the browser remembers that choice. A packet is exactly
 one predefined event name: a screen entry/exit, room join, shot, round or game
 completion, or broad error category. No identifiers, country, room links, names,
 free text, location, raw errors, or timestamps are attached. Solo/offline rooms
