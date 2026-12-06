@@ -57,9 +57,12 @@ function validConfig(body: RecordValue): boolean {
   );
 }
 
+const optionalTutorial = (value: unknown): boolean =>
+  value === undefined || typeof value === "boolean";
+
 const bodyChecks: Record<string, (body: RecordValue) => boolean> = {
-  hello: (b) => isName(b.name) && typeof b.spectator === "boolean",
-  ready: (b) => typeof b.ready === "boolean",
+  hello: (b) => isName(b.name) && typeof b.spectator === "boolean" && optionalTutorial(b.tutorial),
+  ready: (b) => typeof b.ready === "boolean" && optionalTutorial(b.tutorial),
   costume: (b) => validCostume(b.costumeId),
   location: (b) => validOriginId(b.originId),
   preview: (b) => validPreferences(b.preferences),

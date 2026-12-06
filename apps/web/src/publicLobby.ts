@@ -76,7 +76,12 @@ export function canStartLobby(state: RoomState): boolean {
 /** Public lobbies launch by themselves the moment they are full. */
 export function shouldAutoLaunch(state: RoomState): boolean {
   const rules = parsePublicRoom(state.code);
-  return rules !== null && canStartLobby(state) && lobbyPlayers(state) >= rules.max;
+  return (
+    rules !== null &&
+    canStartLobby(state) &&
+    lobbyPlayers(state) >= rules.max &&
+    !state.players.some((player) => !player.spectator && player.tutorial)
+  );
 }
 /** Tell every player to move to `code`, freeing the public room id for the next group. */
 export function handOffLobby(state: RoomState, code: string): RoomState {

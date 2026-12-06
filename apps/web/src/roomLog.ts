@@ -37,8 +37,8 @@ import type { TurnLimit } from "./turnTiming";
 
 /** What one player did. The sender is the event's `peer`, never a field inside the body. */
 export type RoomEventBody =
-  | { kind: "hello"; name: string; spectator: boolean }
-  | { kind: "ready"; ready: boolean }
+  | { kind: "hello"; name: string; spectator: boolean; tutorial?: boolean }
+  | { kind: "ready"; ready: boolean; tutorial?: boolean }
   | { kind: "costume"; costumeId: string }
   | { kind: "location"; originId: string }
   | { kind: "preview"; preferences: string[] }
@@ -132,8 +132,9 @@ type Handler<K extends RoomEventBody["kind"]> = (
 type Handlers = { [K in RoomEventBody["kind"]]: Handler<K> };
 
 const handlers: Handlers = {
-  hello: (state, peer, _at, body) => joinRoom(state, peer, body.name, body.spectator),
-  ready: (state, peer, _at, body) => readyRoom(state, peer, body.ready),
+  hello: (state, peer, _at, body) =>
+    joinRoom(state, peer, body.name, body.spectator, body.tutorial),
+  ready: (state, peer, _at, body) => readyRoom(state, peer, body.ready, body.tutorial),
   costume: (state, peer, _at, body) => claimRoomCostume(state, peer, body.costumeId),
   location: (state, peer, _at, body) => shareRoomLocation(state, peer, body.originId),
   preview: (state, peer, _at, body) => previewRoomCostume(state, peer, body.preferences),

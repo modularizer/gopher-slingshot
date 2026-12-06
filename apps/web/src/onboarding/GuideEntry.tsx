@@ -112,7 +112,7 @@ export function GuideHost({
         </header>
         {open && (
           <Suspense fallback={<p role="status">Opening the guide…</p>}>
-            <GuideSteps doneLabel="Done" onDone={close} />
+            <GuideSteps doneLabel="Done" onDone={close} finishOnVideoEnd />
           </Suspense>
         )}
         <BuildVersion entry />

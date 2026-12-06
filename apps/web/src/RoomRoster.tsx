@@ -5,6 +5,7 @@ import { costumes } from "./gopher/costumes";
 import type { RoomPlayer, RoomState } from "./room";
 function lobbyStatus(player: RoomPlayer): string {
   if (player.spectator) return "Watching";
+  if (player.tutorial) return "In tutorial";
   return player.ready ? "Ready" : "Not ready";
 }
 

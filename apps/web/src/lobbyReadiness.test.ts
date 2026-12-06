@@ -50,6 +50,23 @@ describe("automatic lobby readiness", () => {
     expect(lobbyReadyUpdate(ready, guest(ready), undefined, false)).toBeUndefined();
   });
 
+  it("keeps a tutorial guest unready and drops the label without skipping device setup", () => {
+    const state = lobby();
+    const reading = readyRoom(state, "guest", true, true);
+    expect(guest(reading)).toMatchObject({ ready: false, tutorial: true });
+    expect(lobbyReadyUpdate(reading, guest(reading), undefined, true, true)).toBeUndefined();
+    expect(lobbyReadyUpdate(reading, guest(reading), undefined, true, false)).toBe(false);
+    const settingUp = readyRoom(reading, "guest", false);
+    expect(guest(settingUp)).toMatchObject({ ready: false, tutorial: false });
+  });
+
+  it("a full public lobby waits for a tutorial guest before automatically starting", () => {
+    const state = joinRoom(createRoom("PUBLIC-2-2", "host", "Host"), "guest", "Guest", false, true);
+    expect(guest(state)).toMatchObject({ ready: false, tutorial: true });
+    expect(shouldAutoLaunch(state)).toBe(false);
+    expect(shouldAutoLaunch(readyRoom(state, "guest", true))).toBe(true);
+  });
+
   it("only writes active lobby players and leaves public room start rules alone", () => {
     const state = { ...lobby("PUBLIC-2-2"), allowPlayerOrigins: false };
     const me = guest(state);

@@ -1,4 +1,4 @@
-/** Start app permissions after onboarding, while room discovery runs but before mobile enrollment. */
+/** Start app permissions after onboarding, while room discovery runs but before full mobile setup. */
 import { useEffect, useRef, useState } from "react";
 import { defaultGame, gameOf, type Game } from "./games";
 import { usesDeviceOrigin } from "./lobbyDevicePolicy";
@@ -33,12 +33,16 @@ export function useRoomDeviceSetup({ state, view, game, watchOnly, fresh, ...inp
   });
   const mayJoin = useRef<(known: RoomState | undefined) => boolean>(() => false);
   mayJoin.current = (known) => {
+    if (guideOpen && !watchOnly) return known !== undefined;
     if (isUnrestrictedJoin(watchOnly, devices.mobile, known)) return true;
-    if (guideOpen || !devices.motionReady) return false;
+    if (!devices.motionReady) return false;
     if (known) return !usesDeviceOrigin(gameOf(known).origins) || devices.locationReady;
     return !awaitingGame && (!usesLocation || devices.locationReady);
   };
+  const tutorial = useRef(guideOpen);
+  tutorial.current = guideOpen;
   return {
+    tutorial,
     devices: {
       ...devices,
       blocked: devices.blocked || waitingOnMobile(devices.mobile, player, awaitingGame),

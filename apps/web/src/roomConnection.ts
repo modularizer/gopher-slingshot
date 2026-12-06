@@ -33,6 +33,7 @@ export interface RoomConnectOptions {
   solo?: boolean | undefined;
   name: string;
   mayJoin?: (known: RoomState | undefined) => boolean;
+  tutorialOpen?: () => boolean;
   onState: (state: RoomState) => void;
   onStatus: RoomStatus;
 }
@@ -220,8 +221,18 @@ export class RoomConnection {
     // Spectators cannot open a room, so they say hello again once somebody has.
     if ((this.room || !this.helloSent) && this.due("hello", 5000)) {
       this.helloSent = true;
-      this.say({ kind: "hello", name: this.name, spectator: this.options.watchOnly });
+      this.sayHello();
     }
+  }
+
+  private sayHello(): void {
+    const tutorial = this.room?.phase === "lobby" && this.options.tutorialOpen?.() === true;
+    this.say({
+      kind: "hello",
+      name: this.name,
+      spectator: this.options.watchOnly,
+      ...(tutorial && { tutorial: true }),
+    });
   }
 
   /** Players take turns being first to report an expired timer, so it is rarely sent twice. */

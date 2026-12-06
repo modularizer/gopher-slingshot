@@ -1,0 +1,88 @@
+/** Lobby membership, names, and replicated readiness. */
+import { admitsGuest } from "./publicLobby";
+import { releaseDuplicates } from "./roomCostumes";
+import { isDefaultName, uniqueNames } from "./roomNames";
+import type { RoomPlayer, RoomState } from "./room";
+
+function tutorialMarker(tutorial: boolean, watching: boolean): { tutorial?: true } {
+  return tutorial && !watching ? { tutorial: true } : {};
+}
+
+export function change(state: RoomState, patch: Partial<RoomState>, renamedId?: string): RoomState {
+  const next = { ...state, ...patch, revision: state.revision + 1 };
+  return { ...next, players: uniqueNames(next.players, renamedId) };
+}
+function named(player: RoomPlayer, name: string): RoomPlayer {
+  const rest: RoomPlayer = { ...player };
+  delete rest.autoName;
+  return isDefaultName(name) ? { ...rest, name, autoName: true } : { ...rest, name };
+}
+export function joinRoom(
+  state: RoomState,
+  id: string,
+  name: string,
+  spectator: boolean,
+  tutorial = false,
+): RoomState {
+  if (id.length < 2 || id.length > 80 || name.length < 1 || name.length > 50) return state;
+  const existing = state.players.find((p) => p.id === id);
+  if (existing)
+    return change(
+      state,
+      { players: state.players.map((p) => (p.id === id ? named(p, name) : p)) },
+      id,
+    );
+  if (!admitsGuest(state, spectator)) return state;
+  const late = state.phase !== "lobby";
+  const watching = spectator || late;
+  return change(state, {
+    players: [
+      ...state.players,
+      {
+        id,
+        name,
+        ...(isDefaultName(name) ? { autoName: true } : {}),
+        ...tutorialMarker(tutorial, watching),
+        spectator: watching,
+        watchOnly: spectator,
+        ready: false,
+        submitted: false,
+        total: 0,
+      },
+    ],
+  });
+}
+export function leaveLobby(state: RoomState, id: string): RoomState {
+  if (state.phase !== "lobby" || state.hostId === id) return state;
+  const players = state.players.filter((player) => player.id !== id);
+  if (players.length === state.players.length) return state;
+  return change(state, { players: releaseDuplicates(players) });
+}
+export function renameRoomPlayer(state: RoomState, id: string, name: string): RoomState {
+  const player = state.players.find((member) => member.id === id);
+  const cleaned = name.trim();
+  if (!player || cleaned.length < 1 || cleaned.length > 40) return state;
+  if (player.name === cleaned && !player.autoName) return state;
+  if (player.autoName && isDefaultName(cleaned)) return state;
+  return change(
+    state,
+    {
+      players: state.players.map((member) => (member.id === id ? named(member, cleaned) : member)),
+    },
+    id,
+  );
+}
+export function readyRoom(
+  state: RoomState,
+  id: string,
+  ready: boolean,
+  tutorial = false,
+): RoomState {
+  if (state.phase !== "lobby" || !state.players.some((p) => p.id === id && !p.spectator))
+    return state;
+  return change(state, {
+    players: state.players.map((p) =>
+      p.id === id ? { ...p, ready: ready && !tutorial, tutorial } : p,
+    ),
+  });
+}

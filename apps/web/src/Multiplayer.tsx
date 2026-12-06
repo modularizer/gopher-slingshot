@@ -132,7 +132,11 @@ export function Multiplayer({
     [state, id, submittedRound, personalOrigin],
   );
   usePlayMilestones(state, id, localPlaying(view));
-  const { devices: lobbyDevices, mayJoin } = useRoomDeviceSetup({
+  const {
+    devices: lobbyDevices,
+    mayJoin,
+    tutorial,
+  } = useRoomDeviceSetup({
     state,
     view,
     game,
@@ -151,6 +155,7 @@ export function Multiplayer({
       id,
       name: wireRoomName(nameRef.current),
       mayJoin: (known) => mayJoin.current(known),
+      tutorialOpen: () => tutorial.current,
       onState(next) {
         archive.record(next, personalOriginRef.current);
         if (next.phase === "complete") {
@@ -175,7 +180,7 @@ export function Multiplayer({
       room.close();
       connectionRef.current = null;
     };
-  }, [archive, attempt, code, id, launch, mayJoin, solo, watchOnly]);
+  }, [archive, attempt, code, id, launch, mayJoin, solo, tutorial, watchOnly]);
   useMatchHandoff(state, id, () => {
     setState(null);
     setAttempt((value) => value + 1);

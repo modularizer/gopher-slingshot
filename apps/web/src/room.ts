@@ -13,7 +13,7 @@ import type { DailyCourseKey } from "./lobbyCourse";
 import type { ReplayGate } from "./roomReview";
 export { revealRoom } from "./roomReview";
 import { expireRoomTurn } from "./roomTurn";
-import { admitsGuest, parsePublicRoom } from "./publicLobby";
+import { parsePublicRoom } from "./publicLobby";
 import { defaultRounds, validRounds } from "./games";
 import { eachDestination, findMode } from "./locations";
 import { eachPlan } from "./roomEach";
@@ -31,6 +31,8 @@ export { canContinueEarly, configureRoomTurnLimit, expireRoomTurn } from "./room
 export { publicRoom } from "./publicRoom";
 export { previewRoomCostume } from "./roomCostumePreview";
 import { isDefaultName, uniqueNames } from "./roomNames";
+import { change } from "./roomMembership";
+export { joinRoom, leaveLobby, readyRoom, renameRoomPlayer } from "./roomMembership";
 export interface RoomPlayer {
   id: string;
   name: string;
@@ -42,6 +44,7 @@ export interface RoomPlayer {
   /** Where this player shares their position, for everyone's-locations games. */
   locationId?: string;
   ready: boolean;
+  tutorial?: boolean;
   spectator: boolean;
   watchOnly: boolean;
   submitted: boolean;
@@ -138,47 +141,6 @@ export function createRoom(code: string, hostId: string, hostName: string): Room
     results: [],
   };
 }
-function change(state: RoomState, patch: Partial<RoomState>, renamedId?: string): RoomState {
-  const next = { ...state, ...patch, revision: state.revision + 1 };
-  return { ...next, players: uniqueNames(next.players, renamedId) };
-}
-function named(player: RoomPlayer, name: string): RoomPlayer {
-  const rest: RoomPlayer = { ...player };
-  delete rest.autoName;
-  return isDefaultName(name) ? { ...rest, name, autoName: true } : { ...rest, name };
-}
-export function joinRoom(
-  state: RoomState,
-  id: string,
-  name: string,
-  spectator: boolean,
-): RoomState {
-  if (id.length < 2 || id.length > 80 || name.length < 1 || name.length > 50) return state;
-  const existing = state.players.find((p) => p.id === id);
-  if (existing)
-    return change(
-      state,
-      { players: state.players.map((p) => (p.id === id ? named(p, name) : p)) },
-      id,
-    );
-  if (!admitsGuest(state, spectator)) return state;
-  const late = state.phase !== "lobby";
-  return change(state, {
-    players: [
-      ...state.players,
-      {
-        id,
-        name,
-        ...(isDefaultName(name) ? { autoName: true } : {}),
-        spectator: spectator || late,
-        watchOnly: spectator,
-        ready: false,
-        submitted: false,
-        total: 0,
-      },
-    ],
-  });
-}
 /** Apply a local or remote request to the latest authoritative lobby state. */
 export function claimRoomCostume(state: RoomState, id: string, costumeId: string): RoomState {
   if (state.phase !== "lobby" || !validCostume(costumeId)) return state;
@@ -190,33 +152,6 @@ export function claimRoomCostume(state: RoomState, id: string, costumeId: string
   if (taken && !canShareCostumes(state.players)) return state;
   return change(state, {
     players: state.players.map((member) => (member.id === id ? { ...member, costumeId } : member)),
-  });
-}
-export function leaveLobby(state: RoomState, id: string): RoomState {
-  if (state.phase !== "lobby" || state.hostId === id) return state;
-  const players = state.players.filter((player) => player.id !== id);
-  if (players.length === state.players.length) return state;
-  return change(state, { players: releaseDuplicates(players) });
-}
-export function renameRoomPlayer(state: RoomState, id: string, name: string): RoomState {
-  const player = state.players.find((member) => member.id === id);
-  const cleaned = name.trim();
-  if (!player || cleaned.length < 1 || cleaned.length > 40) return state;
-  if (player.name === cleaned && !player.autoName) return state;
-  if (player.autoName && isDefaultName(cleaned)) return state;
-  return change(
-    state,
-    {
-      players: state.players.map((member) => (member.id === id ? named(member, cleaned) : member)),
-    },
-    id,
-  );
-}
-export function readyRoom(state: RoomState, id: string, ready: boolean): RoomState {
-  if (state.phase !== "lobby" || !state.players.some((p) => p.id === id && !p.spectator))
-    return state;
-  return change(state, {
-    players: state.players.map((p) => (p.id === id ? { ...p, ready } : p)),
   });
 }
 /** Record where a player shares their position, for everyone's-locations games. */

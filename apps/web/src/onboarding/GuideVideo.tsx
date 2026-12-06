@@ -8,10 +8,12 @@ export function GuideVideo({
   onBack,
   onDone,
   doneLabel,
+  finishOnEnd,
 }: {
   onBack: () => void;
   onDone: () => void;
   doneLabel: string;
+  finishOnEnd?: boolean | undefined;
 }): React.JSX.Element {
   const title = useRef<HTMLHeadingElement>(null);
   const [failed, setFailed] = useState(false);
@@ -31,6 +33,7 @@ export function GuideVideo({
         muted={masterMuted()}
         playsInline
         preload="none"
+        onEnded={finishOnEnd ? onDone : undefined}
         poster={media + ".webp"}
         src={media + ".mp4?v=2"}
         onError={() => {

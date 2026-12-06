@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { join as pathJoin } from "node:path";
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
+import { useOnboardingRelay } from "./onboarding-transport-fixture.mjs";
 
 const playwright = process.env.PLAYWRIGHT_MODULE;
 const { chromium, firefox, webkit } = await import(
@@ -392,6 +393,59 @@ record("Guide greets and offers an optional narrated video", async (browser) => 
     await ctx.close();
   }
 });
+
+record(
+  "First-time invited guest appears as in tutorial and stays in the invited room",
+  async (browser) => {
+    const host = await context(browser, {}, viewport(390, 760));
+    const guest = await context(browser, {}, viewport(320, 568));
+    try {
+      await useOnboardingRelay([host.ctx, guest.ctx]);
+      await host.ctx.addInitScript(() => {
+        localStorage.setItem("gopher-guide-completed-v2", "yes");
+        localStorage.setItem("gopher-room-name", "Test Host");
+      });
+      await guest.ctx.addInitScript(() => localStorage.setItem("gopher-room-name", "First Timer"));
+      const address = url("cities/world/5/easy/QAHELP");
+      await host.page.goto(address);
+      await shown(start(host.page));
+      await host.page
+        .getByText("Test Host", { exact: false })
+        .first()
+        .waitFor({ state: "visible" });
+      await guest.page.goto(address);
+      const modal = guide(guest.page);
+      await shown(modal.getByRole("heading", { name: "Meet Jerry", exact: true }));
+      const watch = modal.getByRole("button", { name: "Watch the video" });
+      assert.equal(await watch.getAttribute("class"), null);
+      assert.equal(
+        await modal.getByRole("button", { name: "Read the guide" }).getAttribute("class"),
+        "secondary",
+      );
+      await watch.click();
+      const video = modal.locator("video");
+      await shown(video);
+      const guestRow = host.page
+        .getByRole("list", { name: "Players in the room" })
+        .getByRole("listitem")
+        .filter({ hasText: "First Timer" });
+      await shown(guestRow.getByText("In tutorial", { exact: true }));
+      assert.equal(await guestRow.locator(".room-lobby-role").getAttribute("data-ready"), "false");
+      assert.equal((await read(guest.page)).geo, 0);
+      assert.equal((await read(guest.page)).camera, 0);
+      await video.dispatchEvent("ended");
+      await modal.waitFor({ state: "hidden" });
+      await shown(guestRow.getByText("Ready", { exact: true }));
+      assert.match(new URL(guest.page.url()).pathname, /\/QAHELP\/?$/);
+      const players = guest.page.getByRole("list", { name: "Players in the room" });
+      await shown(players.getByText(/Test Host/));
+      assert.equal(await players.getByRole("listitem").count(), 2);
+      return "both profiles agree on the room; the guest is visibly not ready during the video";
+    } finally {
+      await Promise.all([host.ctx.close(), guest.ctx.close()]);
+    }
+  },
+);
 
 record("Guide FAQ opens from the last step and supports direct topic links", async (browser) => {
   const { ctx, page } = await context(browser, {}, viewport(320, 568));

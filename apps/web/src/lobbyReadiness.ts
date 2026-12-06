@@ -24,16 +24,13 @@ export function lobbyReadyUpdate(
   player: RoomPlayer | undefined,
   personalOrigin: string | undefined,
   setupPending: boolean,
+  tutorial = false,
 ): boolean | undefined {
-  if (
-    !state ||
-    state.phase !== "lobby" ||
-    state.handoff ||
-    !player ||
-    player.spectator ||
-    player.watchOnly
-  )
-    return;
-  const ready = !setupPending && preparedOrigin(state, player, personalOrigin);
-  return ready === player.ready ? undefined : ready;
+  if (!state || !player || !canReportReadiness(state, player)) return;
+  const ready = !tutorial && !setupPending && preparedOrigin(state, player, personalOrigin);
+  return ready === player.ready && tutorial === Boolean(player.tutorial) ? undefined : ready;
+}
+
+function canReportReadiness(state: RoomState, player: RoomPlayer): boolean {
+  return state.phase === "lobby" && !state.handoff && !player.spectator && !player.watchOnly;
 }

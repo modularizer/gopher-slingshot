@@ -46,7 +46,8 @@ const quickTips = {
   ],
   launch: [
     <>
-      <strong>Fly:</strong> pull down for distance
+      <strong>Fly:</strong> pull down for distance. Tap the smaller sling at bottom left for finer
+      control.
     </>,
     <>
       <strong>Dig:</strong> tilt sets distance; pull up in manual aim
@@ -91,10 +92,12 @@ export default function GuideSteps({
   onDone,
   doneLabel,
   initialHelp,
+  finishOnVideoEnd,
 }: {
   onDone: () => void;
   doneLabel: string;
   initialHelp?: string | undefined;
+  finishOnVideoEnd?: boolean | undefined;
 }): React.JSX.Element {
   const [step, setStep] = useState(0);
   const [watching, setWatching] = useState(false);
@@ -123,6 +126,7 @@ export default function GuideSteps({
       <GuideVideo
         doneLabel={doneLabel}
         onDone={onDone}
+        finishOnEnd={finishOnVideoEnd}
         onBack={() => {
           go(1);
           setWatching(false);
@@ -193,11 +197,12 @@ function GuideNavigation({
   if (step === 0) {
     return (
       <div className="guide-actions guide-choice">
-        <button type="button" className="secondary" onClick={onVideo}>
+        <button type="button" onClick={onVideo}>
           Watch the video
         </button>
         <button
           type="button"
+          className="secondary"
           onClick={() => {
             go(1);
           }}
