@@ -3,6 +3,13 @@ import { Box3, Ray, Vector3, type Object3D, type Scene } from "three";
 
 export const roofRailsName = "Roof rail sightline blockers";
 
+function blocksSightline(box: Box3, ray: Ray, hit: Vector3, distance: number): boolean {
+  return (
+    box.containsPoint(ray.origin) ||
+    (ray.intersectBox(box, hit) !== null && ray.origin.distanceTo(hit) < distance)
+  );
+}
+
 export function createAimSightline() {
   const bounds = new WeakMap<Object3D, Box3>();
   const ray = new Ray();
@@ -10,7 +17,10 @@ export function createAimSightline() {
   const hidden: Object3D[] = [];
   return (scene: Scene, eye: Vector3, focus: Vector3, draw: () => void): void => {
     const rails = scene.getObjectByName(roofRailsName);
-    if (!rails?.visible || !rails.parent?.visible) return draw();
+    if (!rails?.visible || !rails.parent?.visible) {
+      draw();
+      return;
+    }
 
     ray.origin.copy(eye);
     ray.direction.subVectors(focus, eye);
@@ -23,11 +33,7 @@ export function createAimSightline() {
         box = new Box3().setFromObject(edge).expandByScalar(0.18);
         bounds.set(edge, box);
       }
-      if (
-        !box.containsPoint(eye) &&
-        (!ray.intersectBox(box, hit) || eye.distanceTo(hit) >= distance)
-      )
-        continue;
+      if (!blocksSightline(box, ray, hit, distance)) continue;
       edge.visible = false;
       hidden.push(edge);
     }
