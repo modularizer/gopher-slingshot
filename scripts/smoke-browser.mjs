@@ -370,8 +370,16 @@ try {
       await checkGraphicsRecovery();
     }
     // Round 2 digs through the Earth; every other round flies.
+    if (round === 1)
+      await waitFor(
+        `Boolean(document.querySelector('[data-sling-grip][data-direction-hint="true"] .sling-grip-arrow:not([transform])'))`,
+      );
     const dig = round === 2;
     await loadShot({ dig, aimDown: dig });
+    if (round === 1)
+      await waitFor(
+        `Boolean(document.querySelector('[data-sling-grip][data-direction-hint="false"] .sling-grip-ridges'))`,
+      );
     const desktopAim = round === 1 ? await orbitDesktopAim() : undefined;
     await waitFor(
       `Boolean(document.querySelector('.aim-scene [data-scenery="${scenery[(round - 1) % scenery.length]}"]'))`,

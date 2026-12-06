@@ -35,8 +35,14 @@
   stroke-linejoin: round;
 }
 
-[data-sling-grip][data-digging="true"] > svg {
-  transform: rotate(180deg);
+[data-sling-grip][data-direction-hint="true"] .sling-grip-tab {
+  fill: #ffdc86;
+  stroke: #fff1c6;
+}
+
+.sling-grip-arrow {
+  stroke: #382719;
+  stroke-width: 2.7px;
 }
 
 [data-sling-grip][data-holding="true"] {

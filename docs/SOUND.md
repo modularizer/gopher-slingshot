@@ -3,7 +3,9 @@
 Gopher Slingshot starts silent until a tap, click, or key press. The lobby
 alternates **Ding Ding a Poppa** and **Under the Turntable**, with a randomized
 45–90 seconds of silence between songs. Both music and effects can be turned
-off separately in lobby Settings. Gopher subtitles have their own switch and
+off separately in lobby Settings. Jerry responds when tapped on the home screen,
+and the setup cartwheel has a one-shot cue after the browser allows playback.
+Gopher subtitles have their own switch and
 are never translated. These are local preferences, not room rules.
 
 Pullback and locking have small sounds; the recorded whoop plays only on

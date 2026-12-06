@@ -16,6 +16,8 @@ try {
 }
 
 let context: AudioContext | undefined;
+let resuming: Promise<void> | undefined;
+const audioReady = new Set<() => void>();
 const cache = new Map<CueId, Promise<AudioBuffer>>();
 const playing = new Set<AudioBufferSourceNode>();
 const soundscape = new Set<() => void>();
@@ -90,12 +92,30 @@ export function playCue(
 ): void {
   if (typeof document === "undefined" || document.hidden) return;
   if (options.text && prefs.subtitles) setCaption(options.text);
-  const ctx = active();
-  if (!ctx || !prefs.effects || playing.size >= 8) return;
+  if (!prefs.effects || playing.size >= 8) return;
+  void beginCue(id, options, id === "home_greet" ? 850 : 260);
+}
+
+async function beginCue(
+  id: CueId,
+  options: { gain?: number; profile?: number; text?: string },
+  maxDelay: number,
+  isCurrent = () => true,
+): Promise<void> {
   const start = performance.now();
-  void load(ctx, id)
+  const current = active();
+  if (!current && resuming) await resuming;
+  const ctx = current ?? active();
+  if (!ctx) return;
+  await load(ctx, id)
     .then((buffer) => {
-      if (!active() || !prefs.effects || performance.now() - start > 260 || playing.size >= 8)
+      if (
+        !active() ||
+        !prefs.effects ||
+        performance.now() - start > maxDelay ||
+        !isCurrent() ||
+        playing.size >= 8
+      )
         return;
       const src = ctx.createBufferSource();
       src.buffer = buffer;
@@ -193,21 +213,47 @@ function stopEffects(): void {
   for (const release of soundscape) release();
 }
 
+/** An optional entrance cue waits for a real audio unlock, at most once per mount. */
+export function entranceCue(id: CueId, gain: number): () => void {
+  let cancelled = false;
+  function speak(): void {
+    audioReady.delete(speak);
+    if (prefs.effects) void beginCue(id, { gain }, 750, () => !cancelled);
+  }
+  if (active()) speak();
+  else audioReady.add(speak);
+  return () => {
+    cancelled = true;
+    audioReady.delete(speak);
+  };
+}
+
+function notifyAudioReady(): void {
+  if (!active()) return;
+  maybeMusic(didKickoff ? quietGapMs(Math.random()) : 0);
+  for (const ready of audioReady) ready();
+}
+
+function resumeAudio(ctx: AudioContext): void {
+  if (ctx.state === "running") {
+    notifyAudioReady();
+    return;
+  }
+  resuming ??= ctx
+    .resume()
+    .then(notifyAudioReady)
+    .catch(() => undefined)
+    .finally(() => {
+      resuming = undefined;
+    });
+}
+
 export function installAudio(): () => void {
   function unlock(event: Event): void {
     if (!event.isTrusted || (!prefs.music && !prefs.effects)) return;
     try {
       context ??= new AudioContext();
-      if (context.state === "running") {
-        maybeMusic(didKickoff ? quietGapMs(Math.random()) : 0);
-        return;
-      }
-      void context
-        .resume()
-        .then(() => {
-          maybeMusic(didKickoff ? quietGapMs(Math.random()) : 0);
-        })
-        .catch(() => undefined);
+      resumeAudio(context);
     } catch {
       // Unsupported browsers can still play the game.
     }
@@ -218,12 +264,7 @@ export function installAudio(): () => void {
       stopEffects();
       setCaption("");
     } else if (context) {
-      void context
-        .resume()
-        .then(() => {
-          maybeMusic(didKickoff ? quietGapMs(Math.random()) : 0);
-        })
-        .catch(() => undefined);
+      resumeAudio(context);
     }
   }
   window.addEventListener("pointerup", unlock, true);

@@ -8,7 +8,8 @@ import { defaultGame, gamePath } from "./games";
 import { RoomBuilder } from "./RoomBuilder";
 import { GuideEntry, useGuideIsOpen } from "./onboarding/GuideEntry";
 import { HomeGopher } from "./onboarding/HomeGopher";
-import { RoomNavigationLink, useRoomNavigation } from "./roomNavigation";
+import { useRoomNavigation } from "./roomNavigation";
+import { SwipeToPlay } from "./SwipeToPlay";
 import { roomInviteDestination } from "./roomInviteDestination";
 import "./roomEntrance.css";
 
@@ -122,12 +123,7 @@ export function RoomEntrance({ base }: { base: string }): React.JSX.Element {
           </div>
         )}
         <div className="room-create-actions">
-          <RoomNavigationLink
-            className="link-button room-quick-start"
-            href={base + gamePath(defaultGame)}
-          >
-            Start New Game
-          </RoomNavigationLink>
+          <SwipeToPlay href={base + gamePath(defaultGame)} />
           <RoomBuilder
             base={base}
             onOpen={() => {

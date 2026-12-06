@@ -236,7 +236,7 @@ export function Slingshot({
             aimArc={aimArc}
           />
         </Suspense>
-        {canDrag && <SlingGrip digging={digging} holding={holding} />}
+        {canDrag && <SlingGrip digging={digging} holding={holding} unloaded={power <= 0} />}
         <DistancePill label={hud} holding={holding} />
       </div>
       {action}
