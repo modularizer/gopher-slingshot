@@ -143,7 +143,7 @@ function spotlightHaze(light: SpotLight): Mesh {
   return beam;
 }
 
-function stageLights(scene: Scene): void {
+function stageLights(scene: Scene) {
   const ambient = new AmbientLight(0x9cbecc, 0.56);
   const sky = new HemisphereLight(0xb4d3e8, 0x766243, 1.1);
   const rim = new DirectionalLight(0x8fcefd, 1.35);
@@ -154,6 +154,10 @@ function stageLights(scene: Scene): void {
   spot.position.set(0, 5.3, 6.1);
   spot.target.position.set(0, 0.54, turntableRadius);
   scene.add(ambient, sky, rim, fill, spot, spot.target, spotlightHaze(spot));
+  return (compact: boolean): void => {
+    // The larger handheld figure sits closer to the lamp; preserve its face highlights.
+    spot.intensity = compact ? 112 : 155;
+  };
 }
 
 /** In the dim rear, coarse silhouettes keep every stop occupied at low rendering cost. */
@@ -202,7 +206,7 @@ export function buildTurntable(count: number) {
   floor.position.y = -0.315;
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
-  stageLights(scene);
+  const setCompactSpotlight = stageLights(scene);
   const table = new Group();
   const deck = turntable();
   table.add(deck);
@@ -230,5 +234,5 @@ export function buildTurntable(count: number) {
     table.add(slot);
     return slot;
   });
-  return { scene, camera, table, deck, slots, shadows, rear };
+  return { scene, camera, table, deck, slots, shadows, rear, setCompactSpotlight };
 }

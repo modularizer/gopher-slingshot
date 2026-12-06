@@ -36,13 +36,12 @@ describe("lobby device gate", () => {
     expect(needsLobbySetup(true, false, true, true, true)).toBe(false);
   });
 
-  it("opens the camera after lobby setup or when returning to an own-origin aim", () => {
-    expect(cameraSetupWindow(true, true, true, false)).toBe(false);
-    expect(cameraSetupWindow(true, false, false, true)).toBe(false);
-    expect(cameraSetupWindow(false, true, false, false)).toBe(false);
-    expect(cameraSetupWindow(false, true, true, false)).toBe(true);
-    expect(cameraSetupWindow(false, false, false, true)).toBe(true);
-    expect(cameraSetupWindow(false, false, true, false)).toBe(false);
+  it("allows optional camera setup in the lobby or while returning to own-origin aim", () => {
+    expect(cameraSetupWindow(true, true, false)).toBe(false);
+    expect(cameraSetupWindow(true, false, true)).toBe(false);
+    expect(cameraSetupWindow(false, true, false)).toBe(true);
+    expect(cameraSetupWindow(false, false, true)).toBe(true);
+    expect(cameraSetupWindow(false, false, false)).toBe(false);
   });
 
   it("warms only a bounded viewport at the calibration zoom", () => {

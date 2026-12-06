@@ -21,18 +21,11 @@ export function needsLobbySetup(
   return mobile && lobby && (guideOpen || needsPhone || needsLocation);
 }
 
-export function setupLabel(phone: boolean, location: boolean): string | undefined {
-  if (phone && location) return "Set up phone and location";
-  if (phone) return "Set up phone aiming";
-  return location ? "Use my location" : undefined;
-}
-
-/** The lobby may open the camera after locating; a resumed own-origin aim can reopen it. */
+/** A camera is optional in setup and may resume on an own-origin round. */
 export function cameraSetupWindow(
   guideOpen: boolean,
   lobby: boolean,
-  located: boolean,
   resumingOwnAim: boolean,
 ): boolean {
-  return !guideOpen && ((lobby && located) || resumingOwnAim);
+  return !guideOpen && (lobby || resumingOwnAim);
 }

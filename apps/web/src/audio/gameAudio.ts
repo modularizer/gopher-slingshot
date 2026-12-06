@@ -1,4 +1,5 @@
 /** User-gesture audio unlock, bounded decode cache, and scoped game playback. */
+import { currentAudioStatus, reportAudioStatus } from "./audioStatusEvents";
 import type { CueId } from "./cueIds";
 import { masterMuted, setMasterMutePreference } from "./masterMutePreference";
 import {
@@ -11,9 +12,8 @@ import {
   type MusicVoice,
 } from "./soundtrackMix";
 import { lobbyTracks, nextTrack, quietGapMs, type MusicZone } from "./soundtrack";
-
-type Channel = "music" | "effects" | "subtitles";
-export type AudioPrefs = Record<Channel, boolean>;
+type Channel = keyof AudioPrefs;
+export type AudioPrefs = { music: boolean; effects: boolean; subtitles: boolean };
 type Loop = { source: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode };
 const key = "gopher.audio.v1";
 const prefs: AudioPrefs = { music: true, effects: true, subtitles: true };
@@ -28,6 +28,8 @@ try {
 let context: AudioContext | undefined;
 let resuming: Promise<void> | undefined;
 const audioReady = new Set<() => void>();
+export const audioStatus = () =>
+  currentAudioStatus(prefs.music || prefs.effects, context?.state === "running");
 const cache = new Map<CueId, Promise<AudioBuffer>>();
 const playing = new Set<AudioBufferSourceNode>();
 const soundscape = new Set<() => void>();
@@ -247,6 +249,7 @@ export function entranceCue(id: CueId, gain: number): () => void {
 }
 
 function notifyAudioReady(): void {
+  reportAudioStatus();
   if (!active()) return;
   maybeMusic();
   for (const ready of audioReady) ready();
@@ -266,10 +269,13 @@ function resumeAudio(ctx: AudioContext): void {
     });
 }
 
-function unlockAudio(): void {
+export function unlockAudio(): void {
   if (masterMuted() || (!prefs.music && !prefs.effects)) return;
   try {
-    context ??= new AudioContext();
+    if (!context) {
+      context = new AudioContext();
+      context.onstatechange = reportAudioStatus;
+    }
     resumeAudio(context);
   } catch {
     // Unsupported browsers can still play the game.
@@ -285,6 +291,7 @@ export function toggleMasterMute(): void {
     stopMusic();
     stopEffects();
   } else unlockAudio();
+  reportAudioStatus();
 }
 
 export function installAudio(): () => void {
@@ -318,6 +325,7 @@ export function audioPrefs(): AudioPrefs {
 
 export function setAudioPref(keyName: Channel, enabled: boolean): void {
   prefs[keyName] = enabled;
+  reportAudioStatus();
   if (keyName === "music") {
     if (enabled) maybeMusic();
     else stopMusic();
@@ -327,7 +335,7 @@ export function setAudioPref(keyName: Channel, enabled: boolean): void {
   try {
     localStorage.setItem(key, JSON.stringify(prefs));
   } catch {
-    // The setting still applies in this tab.
+    // Storage is optional.
   }
 }
 

@@ -1,6 +1,7 @@
 /** Keep the phone camera pinned to lobby setup and a player's own live aim view. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LobbyCamera } from "./useCameraFeed";
+import { queryPermission } from "./permissionStatus";
 
 function stopTracks(stream: MediaStream | undefined): void {
   for (const track of stream?.getTracks() ?? []) track.stop();
@@ -10,18 +11,10 @@ function liveVideo(stream: MediaStream): boolean {
   return stream.getVideoTracks().some((track) => track.readyState === "live");
 }
 
-async function hasCameraPermission(): Promise<boolean> {
-  try {
-    const permission = await navigator.permissions.query({ name: "camera" });
-    return permission.state === "granted";
-  } catch {
-    // Some browsers don't expose the camera permission state.
-    return false;
-  }
-}
-
-export function useLobbyCamera(eligible: boolean, openNow: boolean): LobbyCamera {
+export function useLobbyCamera(eligible: boolean, openNow: boolean) {
   const [stream, setStream] = useState<MediaStream>();
+  const [status, setStatus] = useState<"idle" | "opening" | "unavailable">("idle");
+  const authorized = useRef(false);
   const live = useRef<MediaStream | undefined>(undefined);
   const failed = useRef(false);
   const inFlight = useRef(false);
@@ -43,6 +36,7 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean): LobbyCamera
     if (!eligible) {
       failed.current = false;
       setStream(undefined);
+      setStatus("idle");
     }
     return stop;
   }, [eligible]);
@@ -55,15 +49,21 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean): LobbyCamera
     return allowed(ticket) && policy.current.openNow && !document.hidden;
   }
 
-  async function request(): Promise<void> {
+  async function canResume(ticket: number): Promise<boolean> {
+    // Automatic resume must never open a first-time prompt. Explicit taps keep their gesture.
+    const permission = (await queryPermission("camera"))?.state;
+    const reusable = permission === undefined && authorized.current && !failed.current;
+    return (permission === "granted" || reusable) && mayOpen(ticket) && canRequest();
+  }
+
+  async function request(explicit = false): Promise<void> {
     const devices = Reflect.get(navigator, "mediaDevices") as MediaDevices | undefined;
     if (!canRequest() || !devices) return;
-    inFlight.current = true;
     const ticket = generation.current;
+    if (!explicit && !(await canResume(ticket))) return;
+    inFlight.current = true;
     try {
-      // Don't reprompt after refusal. Returning from browser settings can make a grant available.
-      if (failed.current && !(await hasCameraPermission())) return;
-      if (!mayOpen(ticket)) return;
+      setStatus("opening");
       const opened = await devices.getUserMedia({
         video: {
           facingMode: "environment",
@@ -75,7 +75,11 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean): LobbyCamera
       });
       accept(opened, ticket);
     } catch {
-      if (allowed(ticket)) failed.current = true;
+      if (allowed(ticket)) {
+        failed.current = true;
+        authorized.current = false;
+        setStatus("unavailable");
+      }
     } finally {
       if (ticket === generation.current) inFlight.current = false;
     }
@@ -84,9 +88,12 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean): LobbyCamera
   function accept(opened: MediaStream, ticket: number): void {
     if (!allowed(ticket) || !liveVideo(opened)) {
       stopTracks(opened);
+      if (allowed(ticket)) setStatus("unavailable");
       return;
     }
     failed.current = false;
+    authorized.current = true;
+    setStatus("idle");
     live.current = opened;
     setEnabled(opened, false);
     setStream(opened);
@@ -107,6 +114,7 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean): LobbyCamera
     if (current && !liveVideo(current)) {
       stop();
       setStream(undefined);
+      setStatus("idle");
     } else if (current) {
       setEnabled(current, leases.current > 0 && !document.hidden);
     }
@@ -130,7 +138,7 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean): LobbyCamera
     };
   }, [eligible, openNow, stream]);
 
-  return useMemo<LobbyCamera>(
+  const camera = useMemo<LobbyCamera>(
     () => ({
       stream: eligible ? stream : undefined,
       acquire() {
@@ -146,6 +154,7 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean): LobbyCamera
     }),
     [eligible, stream],
   );
+  return { camera, status, enable: () => void request(true) };
 }
 
 function setEnabled(stream: MediaStream, enabled: boolean): void {

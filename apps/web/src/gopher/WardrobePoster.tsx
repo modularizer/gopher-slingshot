@@ -9,7 +9,7 @@ import { wardrobeFraming } from "./turntableView";
 const mobileAnchors = [
   [69, 89],
   [104, 93],
-  [161, 80],
+  [161, 68],
   [221, 94],
   [261, 89],
 ] as const;

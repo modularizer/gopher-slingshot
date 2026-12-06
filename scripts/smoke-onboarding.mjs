@@ -82,6 +82,8 @@ const context = async (browser, cfg = {}, size = viewport(390, 844), mobile = tr
           value: {
             query: async ({ name }) => ({
               state: name === "geolocation" ? test.positionPermission : "denied",
+              addEventListener() {},
+              removeEventListener() {},
             }),
           },
         });
@@ -245,6 +247,12 @@ record("Android: GPS denied then granted; camera denied", async (browser) => {
     await shown(guide(page));
     assert.equal((await read(page)).geo, 0);
     await skipGuide(page);
+    assert.equal((await read(page)).geo, 0);
+    assert.equal((await read(page)).camera, 0);
+    await page.getByRole("button", { name: "Enable camera", exact: true }).click();
+    await shown(page.getByRole("button", { name: "Retry camera" }));
+    assert.equal((await read(page)).geo, 0, "Camera must not implicitly request GPS");
+    await page.getByRole("button", { name: "Allow location", exact: true }).click();
     await shown(page.getByRole("button", { name: "Try location again" }));
     assert.equal(await start(page).count(), 0, "Enrollment while GPS blocked");
     await shown(page.getByText(/The browser denied location access/));
@@ -255,7 +263,7 @@ record("Android: GPS denied then granted; camera denied", async (browser) => {
     });
     await page.getByRole("button", { name: "Try location again" }).click();
     await shown(start(page), 14000);
-    await page.waitForFunction(() => window.__qa.camera > 0);
+    await shown(page.getByRole("button", { name: "Show device setup", exact: true }));
     assert.equal((await read(page)).camera, 1);
     await start(page).click();
     await shown(page.locator(".aim-scene"));
@@ -276,6 +284,8 @@ record("iOS: deny GPS, retry, then separately grant motion", async (browser) => 
     assert.equal((await read(page)).geo, 0);
     await skipGuide(page);
     await shown(page.getByRole("button", { name: "Allow location", exact: true }));
+    await shown(page.getByRole("button", { name: "Set up phone aiming" }));
+    await shown(page.getByRole("button", { name: "Enable camera", exact: true }));
     assert.equal((await read(page)).geo, 0, "iOS requested GPS before gesture");
     await page.getByRole("button", { name: "Allow location", exact: true }).click();
     await shown(page.getByRole("button", { name: "Try location again" }));
@@ -318,6 +328,30 @@ record("iOS Google app: unreturned GPS prompt times out and retries", async (bro
     await ctx.close();
   }
 });
+record("Already allowed GPS is reused after the guide", async (browser) => {
+  const { ctx, page } = await context(browser);
+  try {
+    await page.goto(url(personal));
+    await shown(guide(page));
+    await page.evaluate(() => {
+      window.__qa.positionPermission = "granted";
+    });
+    assert.equal((await read(page)).geo, 0);
+    await skipGuide(page);
+    await shown(start(page), 14000);
+    assert.equal((await read(page)).geo, 1);
+    assert.equal((await read(page)).camera, 0);
+    const collapsed = page.getByRole("button", { name: "Show device setup", exact: true });
+    await shown(collapsed);
+    await collapsed.click();
+    await shown(page.getByText("GPS", { exact: true }));
+    await page.getByRole("button", { name: "Hide device setup" }).click();
+    return "no checks behind guide; existing GPS grant reused and ready checklist compact";
+  } finally {
+    await ctx.close();
+  }
+});
+
 record("GPS absent: preset playable, personal route blocked", async (browser) => {
   const { ctx, page } = await context(browser, { location: "denied" });
   try {
@@ -326,6 +360,7 @@ record("GPS absent: preset playable, personal route blocked", async (browser) =>
     );
     await page.goto(url(personal));
     await skipGuide(page);
+    await page.getByRole("button", { name: "Allow location", exact: true }).click();
     await shown(page.getByRole("button", { name: "Try location again" }));
     assert.equal(await start(page).count(), 0);
     await page.getByText("Back to room choices").click();

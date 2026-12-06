@@ -1,0 +1,69 @@
+.device-checklist {
+  min-width: 0;
+  color: #dbf0e6;
+  text-align: start;
+}
+.device-checklist:not([data-compact="true"]) {
+  border: 1px solid #456d5c;
+  border-radius: 0.8rem;
+  background: #173329;
+  padding: 0.45rem 0.65rem;
+}
+.device-checklist .device-checklist-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: auto;
+  min-height: 44px;
+}
+.device-checklist[data-compact="true"] .device-checklist-toggle {
+  min-width: 44px;
+  justify-content: center;
+  padding-inline: 0.4rem;
+}
+.device-checklist ul {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+}
+.device-checklist li {
+  padding: 0.35rem 0;
+  border-top: 1px solid #36594c;
+}
+.device-setup-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.5rem;
+  align-items: center;
+}
+.device-setup-row > strong {
+  margin-inline-end: auto;
+}
+.device-setup-state {
+  color: #bed3c7;
+  font-size: 0.8rem;
+}
+.device-setup-state[data-ready="true"] {
+  color: #cbf09d;
+}
+.device-checklist .device-setup-row button {
+  width: auto;
+  min-height: 44px;
+  padding-inline: 0.55rem;
+  font-size: 0.83rem;
+}
+.device-checklist summary,
+.device-checklist p {
+  color: #bed3c7;
+  font-size: 0.85rem;
+}
+.device-checklist summary {
+  width: fit-content;
+  cursor: pointer;
+  padding: 0.35rem 0;
+}
+.device-checklist .device-setup-note,
+.device-checklist details p {
+  margin: 0.25rem 0;
+  overflow-wrap: anywhere;
+}

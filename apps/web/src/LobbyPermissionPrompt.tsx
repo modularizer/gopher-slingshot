@@ -2,35 +2,25 @@
 import { useEffect } from "react";
 import { entranceCue } from "./audio/gameAudio";
 import { DiagnosticsAccess } from "./diagnostics/DiagnosticsAccess";
+import { DeviceChecklist } from "./DeviceChecklist";
 import { BuildVersion } from "./BuildVersion";
 import { useGuideIsOpen } from "./onboarding/GuideEntry";
 import { RoomNavigationLink } from "./roomNavigation";
 import type { useLobbyDevices } from "./useLobbyDevices";
 
 export function LobbyPermissionPrompt({
-  devices: { label, status, motionStatus, locationHelp, prepare },
+  devices,
 }: {
   devices: ReturnType<typeof useLobbyDevices>;
-}): React.JSX.Element {
+}): React.JSX.Element | null {
+  if (!devices.active) return null;
   return (
-    <>
-      {label && (
-        <button type="button" className="secondary room-lobby-setup" onClick={prepare}>
-          {label}
-        </button>
-      )}
-      {motionStatus && (
-        <p className="muted" role="status">
-          {motionStatus}
-        </p>
-      )}
-      {status && (
-        <p className="muted" role="status">
-          {status}
-        </p>
-      )}
-      {locationHelp && <p className="muted">{locationHelp}</p>}
-    </>
+    <DeviceChecklist
+      rows={devices.rows}
+      compact={devices.requiredReady}
+      locationNote={[devices.status, devices.locationHelp].filter(Boolean).join(" ")}
+      motionNote={devices.motionStatus}
+    />
   );
 }
 
@@ -56,15 +46,11 @@ export function MobileSetupScreen({ devices }: { devices: ReturnType<typeof useL
           </picture>
         )}
         <LobbyPermissionPrompt devices={devices} />
-        {!devices.label && !devices.status && !devices.motionStatus && (
-          <p role="status">Checking your phone…</p>
-        )}
+        {devices.requiredReady && !guideOpen && <p role="status">Finding this room…</p>}
         <RoomNavigationLink className="link-button secondary" href={import.meta.env.BASE_URL}>
           Back to room choices
         </RoomNavigationLink>
-        {(devices.locationHelp || devices.status || devices.motionStatus || devices.label) && (
-          <DiagnosticsAccess />
-        )}
+        {devices.active && <DiagnosticsAccess />}
         <BuildVersion entry />
       </section>
     </main>

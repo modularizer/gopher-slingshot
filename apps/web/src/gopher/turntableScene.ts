@@ -3,7 +3,8 @@ import { releaseRenderer } from "./releaseRenderer";
 import { ACESFilmicToneMapping, Vector3, WebGLRenderer, type Group } from "three";
 import { backgroundAssetPolicy } from "../backgroundAssetPolicy";
 import { mountHandheldMotion, turntableShake } from "../onboarding/handheldMotion";
-import { createRenderPressure, fitRenderBuffer } from "./renderBudget";
+import { createRenderPressure } from "./renderBudget";
+import { createWardrobeBuffer } from "./turntableRenderBudget";
 import { visibleFrames } from "./visibleFrames";
 import { costumes } from "./costumes";
 import { buildTurntable } from "./turntableArt";
@@ -96,6 +97,7 @@ export function mountTurntable(
   const operator = buildTurntableOperator(actions.spinRandomly);
   art.scene.add(operator.root);
   const layout = turntableLayout(art, operator.root);
+  const buffer = createWardrobeBuffer(renderer, canvas, layout.isCompact);
   let requested = initial;
   let position = initial;
   let goal = initial;
@@ -213,7 +215,7 @@ export function mountTurntable(
     },
   });
   function resizeTurntable(): void {
-    fitRenderBuffer(renderer, canvas, pressure.reduced);
+    buffer.resize();
     layout.resize(canvas.clientWidth, canvas.clientHeight);
     repaint();
   }
@@ -285,12 +287,11 @@ export function mountTurntable(
     return goal;
   }
   function paint(frameGapMs: number, active: boolean, needed: readonly number[]): void {
+    if (buffer.adapt(active, pressure.reduced)) dirty = true;
     if (!dirty && !active) return;
     const startedAt = performance.now();
     renderer.render(art.scene, art.camera);
-    if (active && pressure.sample(performance.now() - startedAt, frameGapMs, 26)) {
-      fitRenderBuffer(renderer, canvas, pressure.reduced);
-    }
+    if (active) pressure.sample(performance.now() - startedAt, frameGapMs, 26);
     if (!firstPaint) {
       firstPaint = true;
       detailDeferred = shouldDeferWardrobeDetail(performance.now() - start, 0, 0);

@@ -1,6 +1,7 @@
 /** First stop at the base URL: choose how to get into a room before requesting setup permissions. */
 import { useLobbyMusic } from "./audio/AudioUi";
 import { OnlineCount } from "./GameOnlineCount";
+import { LandingDeviceChecklist } from "./DeviceChecklist";
 import { BuildVersion } from "./BuildVersion";
 import { AppleInstallHint } from "./AppleInstallHint";
 import { lazy, Suspense, useId, useState } from "react";
@@ -131,6 +132,7 @@ export function RoomEntrance({ base }: { base: string }): React.JSX.Element {
             }}
           />
         </div>
+        {!guideOpen && <LandingDeviceChecklist />}
         <div className="game-entry-meta">
           <BuildVersion entry />
           <AppleInstallHint />
