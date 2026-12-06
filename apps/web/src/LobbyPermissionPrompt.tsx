@@ -1,6 +1,7 @@
 /** Show only the device permissions relevant to this room and its current setup step. */
 import { useEffect, useId, useState } from "react";
-import { entranceCue } from "./audio/gameAudio";
+import { entranceMusic } from "./audio/gameAudio";
+import { SceneAudioToggle } from "./audio/SceneAudioToggle";
 import type { DeviceKey, DeviceStatus } from "./deviceChecklistRows";
 import { DiagnosticsAccess } from "./diagnostics/DiagnosticsAccess";
 import { useGuideIsOpen } from "./onboarding/GuideEntry";
@@ -231,6 +232,7 @@ function shouldOfferSetup(
 export function MobileSetupScreen({ devices }: { devices: LobbyDevices }) {
   const guideOpen = useGuideIsOpen();
   const [waiting, setWaiting] = useState(false);
+  const [musicPlaying, setMusicPlaying] = useState(false);
   const [started, setStarted] = useState(false);
   const awaitingReadings = isWaitingForDevice(devices);
   useEffect(() => {
@@ -244,8 +246,8 @@ export function MobileSetupScreen({ devices }: { devices: LobbyDevices }) {
     };
   }, [guideOpen, awaitingReadings]);
   useEffect(() => {
-    if (guideOpen || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    return entranceCue("trick_roll", 0.42);
+    if (guideOpen) return;
+    return entranceMusic("music_loading_suno", setMusicPlaying);
   }, [guideOpen]);
 
   // Reusing an existing grant should just look like the usual short lobby handoff.
@@ -256,13 +258,17 @@ export function MobileSetupScreen({ devices }: { devices: LobbyDevices }) {
     <main className="room-entrance">
       {!guideOpen && (
         <section className="room-setup" aria-label="Getting ready to play">
-          <picture className="room-setup-art" aria-hidden="true">
-            <source
-              media="(prefers-reduced-motion: no-preference)"
-              srcSet={setupArt + "jerry-cartwheel.webp"}
-            />
-            <img src={setupArt + "jerry-cartwheel-still.webp"} width={320} height={150} alt="" />
-          </picture>
+          <div className="room-setup-visual">
+            <picture className="room-setup-art" aria-hidden="true">
+              <source
+                media="(prefers-reduced-motion: no-preference)"
+                srcSet={setupArt + "jerry-cartwheel.webp"}
+              />
+              <img src={setupArt + "jerry-cartwheel-still.webp"} width={320} height={150} alt="" />
+            </picture>
+            <SceneAudioToggle />
+            {musicPlaying && <span className="room-setup-music-credit">Music by Suno</span>}
+          </div>
           {offerSetup ? (
             <DeviceSetupCard
               devices={devices}

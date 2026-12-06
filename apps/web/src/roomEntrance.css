@@ -193,3 +193,19 @@
   border-radius: 0.8rem;
   background: #101621;
 }
+
+.room-setup-visual {
+  position: relative;
+  width: 100%;
+}
+.room-setup-music-credit {
+  position: absolute;
+  inset-inline-end: 0.45rem;
+  inset-block-end: 0.45rem;
+  padding: 0.2rem 0.45rem;
+  border-radius: 0.35rem;
+  background: #102721eb;
+  color: #eef7f4;
+  font-size: 0.7rem;
+  pointer-events: none;
+}

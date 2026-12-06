@@ -693,6 +693,29 @@ record("iOS: deny GPS, retry, then separately grant motion", async (browser) => 
     await ctx.close();
   }
 });
+record("Mobile setup music shows its credit only while playing", async (browser) => {
+  const { ctx, page } = await context(
+    browser,
+    { apple: true, location: "never" },
+    viewport(320, 700),
+  );
+  try {
+    await page.goto(url(personal));
+    const credit = page.getByText("Music by Suno", { exact: true });
+    await shown(guide(page));
+    assert.equal(await credit.count(), 0);
+    await skipGuide(page);
+    const setup = page.getByRole("region", { name: "Getting ready to play" });
+    await shown(setup);
+    await shown(credit);
+    await setup.getByRole("button", { name: "Mute game audio" }).click();
+    await credit.waitFor({ state: "detached" });
+    return "credits the audio after the tutorial and clears the credit on mute";
+  } finally {
+    await ctx.close();
+  }
+});
+
 record("iOS Google app: unreturned GPS prompt times out and retries", async (browser) => {
   const { ctx, page } = await context(browser, { apple: true, google: true, location: "never" });
   try {

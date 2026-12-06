@@ -1,4 +1,6 @@
 /** User-gesture audio unlock, bounded decode cache, and scoped game playback. */
+import { load } from "./audioBuffers";
+import { createSceneBed } from "./sceneBed";
 import { setCaption } from "./gameAudioCaptions";
 export { subscribeCaption } from "./gameAudioCaptions";
 import { currentAudioStatus, reportAudioStatus } from "./audioStatusEvents";
@@ -16,7 +18,6 @@ import {
 import { lobbyTracks, nextTrack, quietGapMs, type MusicZone } from "./soundtrack";
 type Channel = keyof AudioPrefs;
 export type AudioPrefs = { music: boolean; effects: boolean; subtitles: boolean };
-type Loop = { source: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode };
 const key = "gopher.audio.v1";
 const prefs: AudioPrefs = { music: true, effects: true, subtitles: true };
 try {
@@ -30,9 +31,10 @@ try {
 let context: AudioContext | undefined;
 let resuming: Promise<void> | undefined;
 const audioReady = new Set<() => void>();
+const entranceMusicReady = new Set<() => void>();
+let stopEntranceMusic: (() => void) | undefined;
 export const audioStatus = () =>
   currentAudioStatus(prefs.music || prefs.effects, context?.state === "running");
-const cache = new Map<CueId, Promise<AudioBuffer>>();
 const playing = new Set<AudioBufferSourceNode>();
 const soundscape = new Set<() => void>();
 let musicTimer = 0;
@@ -45,7 +47,9 @@ let lastTrack: number | undefined;
 
 /** Hint only when this scene actually has music or an entrance cue waiting to play. */
 export function sceneAudioNeedsUnlock(): boolean {
-  const needsOutput = (prefs.music && zone !== undefined) || (prefs.effects && audioReady.size > 0);
+  const needsOutput =
+    (prefs.music && (zone !== undefined || entranceMusicReady.size > 0)) ||
+    (prefs.effects && audioReady.size > 0);
   return typeof AudioContext !== "undefined" && needsOutput && audioStatus() === "Tap to enable";
 }
 
@@ -58,27 +62,6 @@ function active(): AudioContext | undefined {
     : undefined;
 }
 
-function load(ctx: AudioContext, id: CueId): Promise<AudioBuffer> {
-  const found = cache.get(id);
-  if (found) return found;
-  const pending = fetch(import.meta.env.BASE_URL + "audio/v1/" + id + ".mp3")
-    .then((res) => {
-      if (!res.ok) throw Error("Sound unavailable");
-      return res.arrayBuffer();
-    })
-    .then((data) => ctx.decodeAudioData(data))
-    .catch((error: unknown) => {
-      cache.delete(id);
-      throw error;
-    });
-  cache.set(id, pending);
-  if (cache.size > 36) {
-    const oldest = cache.keys().next().value;
-    if (oldest) cache.delete(oldest);
-  }
-  return pending;
-}
-
 export function warmAudio(ids: readonly CueId[]): void {
   const ctx = active();
   if (!ctx || !prefs.effects) return;
@@ -88,10 +71,6 @@ export function warmAudio(ids: readonly CueId[]): void {
       await load(ctx, id).catch(() => undefined);
     }
   })();
-}
-
-function gainAt(ctx: AudioContext, gain: GainNode, value: number): void {
-  gain.gain.setTargetAtTime(value, ctx.currentTime, 0.035);
 }
 
 function voiceRate(profile?: number): number {
@@ -143,7 +122,16 @@ async function beginCue(
 }
 
 function maybeMusic(delay = 0): void {
-  if (!active() || !prefs.music || !zone || musicVoice || musicStarting || musicTimer) return;
+  if (
+    !active() ||
+    !prefs.music ||
+    !zone ||
+    musicVoice ||
+    musicStarting ||
+    musicTimer ||
+    stopEntranceMusic
+  )
+    return;
   musicTimer = window.setTimeout(() => {
     musicTimer = 0;
     if (active() && prefs.music && zone) startMusic();
@@ -242,11 +230,65 @@ export function entranceCue(id: CueId, gain: number): () => void {
   };
 }
 
+/** One music cue, scoped to its screen and never allowed to delay navigation. */
+export function entranceMusic(id: CueId, onPlaying: (playing: boolean) => void): () => void {
+  let disposed = false;
+  let voice: MusicVoice | undefined;
+  function release(): void {
+    const current = voice;
+    if (!current) return;
+    voice = undefined;
+    current.source.onended = null;
+    stop(current.source);
+    current.source.disconnect();
+    current.gain.disconnect();
+    if (stopEntranceMusic === release) stopEntranceMusic = undefined;
+    onPlaying(false);
+    maybeMusic();
+  }
+  function begin(): void {
+    if (!prefs.music || !active()) return;
+    entranceMusicReady.delete(begin);
+    reportAudioStatus();
+    const ctx = active();
+    if (!ctx) return;
+    const started = performance.now();
+    void load(ctx, id)
+      .then((buffer) => {
+        if (disposed || !active() || !prefs.music || performance.now() - started > 1200) return;
+        stopEntranceMusic?.();
+        stopMusic();
+        const source = ctx.createBufferSource();
+        const gain = ctx.createGain();
+        voice = { source, gain };
+        stopEntranceMusic = release;
+        source.buffer = buffer;
+        gain.gain.value = 0.38;
+        source.connect(gain).connect(audioOutput(ctx));
+        source.onended = release;
+        source.start();
+        onPlaying(true);
+      })
+      .catch(release);
+  }
+  if (active()) begin();
+  else if (!masterMuted() && prefs.music) {
+    entranceMusicReady.add(begin);
+    reportAudioStatus();
+  }
+  return () => {
+    disposed = true;
+    if (entranceMusicReady.delete(begin)) reportAudioStatus();
+    release();
+  };
+}
+
 function notifyAudioReady(): void {
   reportAudioStatus();
   if (!active()) return;
   maybeMusic();
   for (const ready of audioReady) ready();
+  for (const ready of entranceMusicReady) ready();
 }
 
 function resumeAudio(ctx: AudioContext): void {
@@ -282,6 +324,7 @@ export function toggleMasterMute(): void {
   setMasterMutePreference(muted);
   setOutputMuted(muted);
   if (muted) {
+    stopEntranceMusic?.();
     stopMusic();
     stopEffects();
   } else unlockAudio();
@@ -298,6 +341,7 @@ export function installAudio(): () => void {
   }
   function visibility(): void {
     if (document.hidden) {
+      stopEntranceMusic?.();
       stopMusic();
       stopEffects();
       setCaption("");
@@ -312,6 +356,7 @@ export function installAudio(): () => void {
     window.removeEventListener("pointerup", unlock, true);
     window.removeEventListener("keydown", unlock, true);
     document.removeEventListener("visibilitychange", visibility);
+    stopEntranceMusic?.();
     stopMusic();
     stopEffects();
   };
@@ -326,7 +371,10 @@ export function setAudioPref(keyName: Channel, enabled: boolean): void {
   reportAudioStatus();
   if (keyName === "music") {
     if (enabled) maybeMusic();
-    else stopMusic();
+    else {
+      stopEntranceMusic?.();
+      stopMusic();
+    }
   }
   if (keyName === "effects" && !enabled) stopEffects();
   if (keyName === "subtitles" && !enabled) setCaption("");
@@ -337,62 +385,6 @@ export function setAudioPref(keyName: Channel, enabled: boolean): void {
   }
 }
 
-/** A short renewable lease stops wind on paused, out-of-view or lost WebGL canvases. */
 export function sceneBed(id: CueId) {
-  let loop: Loop | undefined;
-  let pending = false;
-  let disposed = false;
-  let timer = 0;
-  let volume = 0;
-  let cutoff = 1500;
-  function clear(): void {
-    globalThis.clearTimeout(timer);
-    volume = 0;
-    if (loop) stop(loop.source);
-    loop = undefined;
-  }
-  soundscape.add(clear);
-  function sample(level: number, hz: number): void {
-    const ctx = active();
-    volume = level;
-    cutoff = hz;
-    if (!ctx || disposed || !prefs.effects || level <= 0.002) {
-      if (loop && ctx) gainAt(ctx, loop.gain, 0);
-      return;
-    }
-    globalThis.clearTimeout(timer);
-    timer = window.setTimeout(clear, 300);
-    if (loop) {
-      gainAt(ctx, loop.gain, volume * effectsBoost);
-      loop.filter.frequency.setTargetAtTime(cutoff, ctx.currentTime, 0.08);
-    } else if (!pending) {
-      pending = true;
-      void load(ctx, id)
-        .then((buffer) => {
-          if (!active() || disposed || !prefs.effects || volume <= 0.002) return;
-          const source = ctx.createBufferSource();
-          const filter = ctx.createBiquadFilter();
-          const gain = ctx.createGain();
-          filter.type = "lowpass";
-          filter.frequency.value = cutoff;
-          gain.gain.value = 0;
-          gainAt(ctx, gain, volume * effectsBoost);
-          source.buffer = buffer;
-          source.loop = true;
-          source.connect(filter).connect(gain).connect(audioOutput(ctx));
-          loop = { source, filter, gain };
-          source.start();
-        })
-        .catch(() => undefined)
-        .finally(() => (pending = false));
-    }
-  }
-  return {
-    sample,
-    dispose(): void {
-      disposed = true;
-      clear();
-      soundscape.delete(clear);
-    },
-  };
+  return createSceneBed(id, active, () => prefs.effects, soundscape);
 }

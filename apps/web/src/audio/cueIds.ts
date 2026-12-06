@@ -30,6 +30,7 @@ export type CueId =
   | "loop_rotor"
   | "loop_tunnel"
   | "loop_water"
+  | "music_loading_suno"
   | "music_poppa"
   | "music_turntable"
   | "next_round"
