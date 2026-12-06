@@ -104,6 +104,7 @@ export default function GuideSteps({
   const [showTopics, setShowTopics] = useState(Boolean(initialHelp));
   const [hemisphere, setHemisphere] = useState(guideHemisphere);
   const heading = useRef<HTMLHeadingElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
   const headingId = useId();
   const lesson = lessons[step] ?? lessons[0];
   const last = step === lessons.length - 1;
@@ -121,18 +122,11 @@ export default function GuideSteps({
     setStep(next);
   }
 
-  if (watching) {
-    return (
-      <GuideVideo
-        doneLabel={doneLabel}
-        onDone={onDone}
-        finishOnEnd={finishOnVideoEnd}
-        onBack={() => {
-          go(1);
-          setWatching(false);
-        }}
-      />
-    );
+  function watch(): void {
+    setWatching(true);
+    void video.current?.play().catch(() => {
+      // Native play controls remain available if the browser requires another tap.
+    });
   }
 
   if (showTopics) {
@@ -150,30 +144,45 @@ export default function GuideSteps({
   }
 
   return (
-    <section className="guide-lesson" data-kind={lesson.kind} aria-labelledby={headingId}>
-      {step > 0 && (
-        <p className="guide-progress">
-          Step {step + 1} of {lessons.length}
-        </p>
+    <>
+      {!watching && (
+        <section className="guide-lesson" data-kind={lesson.kind} aria-labelledby={headingId}>
+          {step > 0 && (
+            <p className="guide-progress">
+              Step {step + 1} of {lessons.length}
+            </p>
+          )}
+          <h2 id={headingId} ref={heading} tabIndex={-1}>
+            {title}
+          </h2>
+          <LessonBody kind={lesson.kind} hemisphere={hemisphere} choose={setHemisphere} />
+          <GuideNavigation
+            step={step}
+            last={last}
+            doneLabel={doneLabel}
+            go={go}
+            onDone={onDone}
+            onVideo={watch}
+            onFaq={() => {
+              setShowTopics(true);
+            }}
+          />
+        </section>
       )}
-      <h2 id={headingId} ref={heading} tabIndex={-1}>
-        {title}
-      </h2>
-      <LessonBody kind={lesson.kind} hemisphere={hemisphere} choose={setHemisphere} />
-      <GuideNavigation
-        step={step}
-        last={last}
-        doneLabel={doneLabel}
-        go={go}
-        onDone={onDone}
-        onVideo={() => {
-          setWatching(true);
-        }}
-        onFaq={() => {
-          setShowTopics(true);
-        }}
-      />
-    </section>
+      {step === 0 && (
+        <GuideVideo
+          active={watching}
+          playerRef={video}
+          doneLabel={doneLabel}
+          onDone={onDone}
+          finishOnEnd={finishOnVideoEnd}
+          onBack={() => {
+            go(1);
+            setWatching(false);
+          }}
+        />
+      )}
+    </>
   );
 }
 

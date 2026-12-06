@@ -1,5 +1,5 @@
-/** Optional watch-through. The video and poster aren't requested until this view opens. */
-import { useEffect, useRef, useState } from "react";
+/** Buffer on the welcome screen and keep the same player when the viewer chooses to watch. */
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { masterMuted } from "../audio/masterMutePreference";
 
 const media = import.meta.env.BASE_URL + "street-view-lab/guide-tour";
@@ -20,11 +20,15 @@ function prefersLite(): boolean {
 }
 
 export function GuideVideo({
+  active,
+  playerRef,
   onBack,
   onDone,
   doneLabel,
   finishOnEnd,
 }: {
+  active: boolean;
+  playerRef: RefObject<HTMLVideoElement | null>;
   onBack: () => void;
   onDone: () => void;
   doneLabel: string;
@@ -36,17 +40,29 @@ export function GuideVideo({
   const [slow, setSlow] = useState(false);
   const [started, setStarted] = useState(false);
   useEffect(() => {
-    title.current?.focus();
-  }, []);
+    if (active) title.current?.focus();
+  }, [active]);
   useEffect(() => {
-    if (lite || started) return;
+    const element = playerRef.current;
+    return () => {
+      if (!element) return;
+      queueMicrotask(() => {
+        if (element.isConnected) return;
+        element.pause();
+        element.removeAttribute("src");
+        element.load();
+      });
+    };
+  }, [playerRef]);
+  useEffect(() => {
+    if (!active || lite || started) return;
     const timer = window.setTimeout(() => {
       setSlow(true);
     }, 3_500);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [lite, started]);
+  }, [active, lite, started]);
 
   function switchToLite(): void {
     setFailed(false);
@@ -54,21 +70,26 @@ export function GuideVideo({
   }
 
   return (
-    <section className="guide-lesson guide-video-lesson" aria-label="Video tutorial">
+    <section
+      className="guide-lesson guide-video-lesson"
+      aria-label="Video tutorial"
+      hidden={!active}
+    >
       <h2 ref={title} tabIndex={-1}>
         Watch a round
       </h2>
       <video
+        ref={playerRef}
         className="guide-walkthrough"
         aria-label="Captioned Gopher Slingshot walkthrough"
-        controls
-        autoPlay
+        controls={active}
+        autoPlay={active}
         muted={masterMuted()}
         playsInline
-        preload="none"
+        preload="auto"
         onEnded={finishOnEnd ? onDone : undefined}
         poster={media + ".webp"}
-        src={media + (lite ? "-lite.mp4?v=1" : ".mp4?v=4")}
+        src={media + (lite ? "-lite.mp4?v=2" : ".mp4?v=5")}
         onPlaying={() => {
           setStarted(true);
         }}
@@ -76,7 +97,7 @@ export function GuideVideo({
           setFailed(true);
         }}
       >
-        <track kind="captions" src={media + ".vtt?v=4"} srcLang="en" label="English" default />
+        <track kind="captions" src={media + ".vtt?v=5"} srcLang="en" label="English" default />
       </video>
       {!lite && ((slow && !started) || failed) && (
         <button type="button" className="secondary guide-video-lite" onClick={switchToLite}>

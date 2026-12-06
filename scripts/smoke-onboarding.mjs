@@ -258,6 +258,7 @@ record("Five skimmable guide steps at 320px", async (browser) => {
       const bullets = modal.locator(".guide-copy");
       if (index === 0) {
         await shown(modal.getByText(/Welcome to Gopher Slingshot/));
+        assert.equal(await modal.locator('.guide-lesson[data-kind="welcome"] details').count(), 0);
         await shown(modal.getByRole("button", { name: "Watch the video" }));
       } else {
         assert.equal(await bullets.getByRole("listitem").count(), index >= 2 ? 3 : 2);
@@ -287,7 +288,7 @@ record("Five skimmable guide steps at 320px", async (browser) => {
       }
       if (screenshotDir)
         await page.screenshot({ path: pathJoin(screenshotDir, `guide-step-${index + 1}.png`) });
-      const next = modal.locator(".guide-actions button").last();
+      const next = modal.locator(".guide-lesson:not([hidden]) .guide-actions button").last();
       await assertLayout(page, next);
       await next.click();
     }
@@ -370,14 +371,22 @@ record("Guide greets and offers an optional narrated video", async (browser) => 
     await page.goto(url());
     const modal = guide(page);
     await shown(modal.getByText(/Welcome to Gopher Slingshot/));
-    assert(!media.some((request) => request.includes("guide-tour")));
+    const video = modal.locator("video");
+    await video.waitFor({ state: "attached" });
+    await page.waitForFunction(() => {
+      const player = document.querySelector(".guide-dialog video");
+      return player?.paused && player.buffered.length > 0;
+    });
+    assert(media.some((request) => /guide-tour\.mp4/.test(request)));
+    assert.equal(await video.isVisible(), false);
+    const preloaded = await video.elementHandle();
     await Promise.all([
       page.waitForRequest((request) => request.url().endsWith("/guide_greeting.mp3")),
       modal.getByRole("button", { name: "Enable game audio" }).click(),
     ]);
     await modal.getByRole("button", { name: "Watch the video" }).click();
-    const video = modal.locator("video");
     await shown(video);
+    assert(await video.evaluate((element, before) => element === before, preloaded));
     await shown(modal.getByRole("heading", { name: "Watch a round" }));
     assert.match(await video.getAttribute("src"), /guide-tour\.mp4(?:\?.*)?$/);
     assert.equal(await video.locator("track[default]").getAttribute("srclang"), "en");
@@ -388,7 +397,7 @@ record("Guide greets and offers an optional narrated video", async (browser) => 
     await modal.getByRole("button", { name: "Read the guide" }).click();
     await shown(modal.getByRole("heading", { name: "East and west loop" }));
     assert.equal(await modal.locator("video").count(), 0);
-    return "greeting plays on unlock; video and captions load only when chosen";
+    return "the hidden player buffers before the tap and keeps its buffer when revealed";
   } finally {
     await ctx.close();
   }
@@ -410,14 +419,17 @@ record("Guide selects a smaller video before downloading on a slow link", async 
     await page.goto(url());
     const modal = guide(page);
     await shown(modal.getByRole("button", { name: "Watch the video" }));
-    assert.equal(videos.length, 0);
+    await page.waitForFunction(
+      () => document.querySelector(".guide-dialog video")?.buffered.length > 0,
+    );
+    assert(videos.some((url) => /guide-tour-lite\.mp4/.test(url)));
     await modal.getByRole("button", { name: "Watch the video" }).click();
     const video = modal.locator("video");
     await shown(video);
     assert.match(await video.getAttribute("src"), /guide-tour-lite\.mp4/);
     assert.match(await video.locator("track[default]").getAttribute("src"), /guide-tour\.vtt/);
     assert(!videos.some((url) => /guide-tour\.mp4/.test(url)));
-    return "no video before the tap, then only the smaller source with the same captions";
+    return "prebuffers only the smaller source and uses the same captions";
   } finally {
     await ctx.close();
   }
