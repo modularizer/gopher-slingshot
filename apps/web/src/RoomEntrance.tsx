@@ -1,6 +1,7 @@
 /** First stop at the base URL: choose how to get into a room before requesting setup permissions. */
 import { OnlineCount } from "./GameOnlineCount";
 import { BuildVersion } from "./BuildVersion";
+import { AppleInstallHint } from "./AppleInstallHint";
 import { lazy, Suspense, useId, useState } from "react";
 import { defaultGame, gamePath } from "./games";
 import { RoomBuilder } from "./RoomBuilder";
@@ -134,6 +135,7 @@ export function RoomEntrance({ base }: { base: string }): React.JSX.Element {
         </div>
         <div className="game-entry-meta">
           <BuildVersion entry />
+          <AppleInstallHint />
           <OnlineCount />
         </div>
       </section>

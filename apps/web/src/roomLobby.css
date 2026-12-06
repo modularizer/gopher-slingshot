@@ -473,3 +473,22 @@ body:has(.room-lobby-landing, .room-connecting) .home-button {
   font-size: 0.72rem;
   white-space: nowrap;
 }
+
+.apple-install-hint {
+  color: var(--text, #f5f1dc);
+  font-size: 0.8rem;
+}
+
+.apple-install-hint summary {
+  cursor: pointer;
+}
+
+.apple-install-hint[open] {
+  order: 1;
+  flex-basis: 100%;
+}
+
+.apple-install-hint p {
+  margin: 0.35rem 0 0;
+  max-width: 42ch;
+}

@@ -1,6 +1,7 @@
 /** Casual room lobby: every player can start and gets ready by completing setup. */
 import { OnlineCount } from "./GameOnlineCount";
 import { BuildVersion } from "./BuildVersion";
+import { AppleInstallHint } from "./AppleInstallHint";
 import { GuideEntry } from "./onboarding/GuideEntry";
 import { RoomBuilder } from "./RoomBuilder";
 import { canStartLobby, lobbyPlayers, parsePublicRoom } from "./publicLobby";
@@ -163,6 +164,7 @@ export function RoomLobby(props: Props): React.JSX.Element {
         <RoomBuilder base={import.meta.env.BASE_URL} />
         <div className="game-entry-meta">
           <BuildVersion entry />
+          <AppleInstallHint />
           <OnlineCount />
         </div>
       </aside>

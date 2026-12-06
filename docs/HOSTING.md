@@ -26,6 +26,10 @@ GitHub Pages is static hosting only. The initial solo prototype does not require
 
 Deployment status has not been verified by a live workflow run.
 
+## Installing on iPhone or iPad
+
+Use **Install on iPhone** or **Install on iPad** near the build date on the welcome screen or in the lobby. iOS installs from the browser’s **Share → Add to Home Screen** menu, not a site-triggered prompt. Leave **Open as Web App** on if offered. If the Google app doesn’t show **Add to Home Screen**, open the link in Safari.
+
 ## Recovering an installed app that missed an update
 
 Open [the update page](https://modularizer.github.io/gopher-slingshot/street-view-lab/update.html) in the browser that installed the game. Select **Check for updates**, then close and reopen the installed app. This does not clear player settings. The page is network-only so it can check for updates even if the installed game is serving an older offline build. If the icon still opens to a blank screen, **Open game online** starts from a fresh page without erasing the app’s saved data. Tap the build date and time on the first screen to start a manual check. The result says whether that displayed build is current.
