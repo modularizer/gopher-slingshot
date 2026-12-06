@@ -1,15 +1,15 @@
 /** Four short lessons with the counterintuitive geography up front. */
 import { useEffect, useId, useRef, useState } from "react";
-import { AimArt, LaunchArt } from "./LaunchLessonsArt";
+import { GuidePlayPhotos } from "./GuidePlayPhotos";
 import { GuideWelcomeArt } from "./GuideWelcomeArt";
 import { RouteGlobeArt } from "./RouteGlobeArt";
 import { tokyoHeading } from "./guideBearing";
 
 const lessons = [
-  { title: "Meet Jerry", kind: "welcome", art: GuideWelcomeArt },
+  { title: "Meet Jerry", kind: "welcome" },
   { title: "Tokyo is south. Aim NW.", kind: "globe" },
-  { title: "Aim your shot", kind: "aim", art: AimArt },
-  { title: "Pull. Lock. Launch.", kind: "launch", art: LaunchArt },
+  { title: "Aim your shot", kind: "aim" },
+  { title: "Pull. Lock. Launch.", kind: "launch" },
 ] as const;
 
 function GlobeLesson(): React.JSX.Element {
@@ -118,9 +118,13 @@ export default function GuideSteps({
         <GlobeLesson />
       ) : (
         <>
-          <figure className="guide-art">
-            <lesson.art />
-          </figure>
+          {lesson.kind === "welcome" ? (
+            <figure className="guide-art">
+              <GuideWelcomeArt />
+            </figure>
+          ) : (
+            <GuidePlayPhotos kind={lesson.kind} />
+          )}
           <LessonCopy kind={lesson.kind} />
         </>
       )}

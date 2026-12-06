@@ -263,6 +263,16 @@ record("Four skimmable guide steps at 320px", async (browser) => {
         await compare.click();
         assert.equal(await compare.getAttribute("aria-pressed"), "true");
       }
+      if (index >= 2) {
+        await page.waitForFunction(() => {
+          const images = Array.from(
+            document.querySelectorAll(".guide-dialog[open] .guide-play-photo img"),
+          );
+          return (
+            images.length === 2 && images.every((image) => image.complete && image.naturalWidth > 0)
+          );
+        });
+      }
       if (screenshotDir)
         await page.screenshot({ path: pathJoin(screenshotDir, `guide-step-${index + 1}.png`) });
       const next = modal.locator(".guide-actions button").last();

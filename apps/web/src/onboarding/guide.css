@@ -185,3 +185,35 @@ button.guide-skip {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.guide-photo-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.guide-play-photo {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #587d71;
+  border-radius: 0.7rem;
+  background: #1d3a33;
+  text-align: center;
+}
+
+.guide-play-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.guide-play-photo figcaption {
+  padding: 0.36rem 0.16rem;
+  color: #e6f3df;
+  font-size: clamp(0.72rem, 3.2vw, 0.9rem);
+  font-weight: 740;
+  line-height: 1.15;
+}
