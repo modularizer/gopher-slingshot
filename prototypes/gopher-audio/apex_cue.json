@@ -1,9 +1,9 @@
 {
   "id": "weightless_reaction",
   "event": "apex_hold_enter",
-  "subtitle": "tonngg",
-  "phonemes": "tɔŋː.",
+  "subtitle": "dong",
+  "phonemes": "dɑŋː.",
   "subtitleAlphabetException": true,
   "trigger": "Once at the beginning of the weightless hold on an airborne replay. Skip digging and do not retrigger while scrubbing.",
-  "direction": "A small, sudden T followed by a suspended, nasal ng. Duck the flight rush around the cue and bring it back on descent."
+  "direction": "Strike the D like a small bell, use an open ah vowel, then let the ng hang. Duck the flight rush and bring it back on descent."
 }

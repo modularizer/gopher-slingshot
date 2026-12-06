@@ -5,7 +5,9 @@
   "scope": "all_playable_characters",
   "subtitle": "Yikahooo!",
   "phonemes": "jɪkəˈhuː!",
-  "delivery": "Burst on the snap, then hold the oo into the first moment of flight.",
+  "delivery": "Rush through yik-a as one short pickup, then leap into a single long and breathy HOO. Drop into a smile at the end.",
   "subtitleAlphabetException": true,
-  "variantsAreAvailableFor": "Ordinary release dialogue only. Do not layer an ordinary release line over this shout."
+  "variantsAreAvailableFor": "Ordinary release dialogue only. Do not layer an ordinary release line over this shout.",
+  "pickupPhonemes": "jɪkə",
+  "shoutPhonemes": "ˈhuː!"
 }

@@ -1,4 +1,4 @@
-"""Preview tonngg entering the weightless beat at the top of the gopher's arc."""
+"""Preview dong entering the weightless beat at the top of the gopher's arc."""
 import argparse
 import json
 import math
@@ -91,7 +91,7 @@ def render(args):
     wav=args.out/"apex.wav"
     write(wav,RATE,(y*32767).astype(np.int16))
     portrait=Image.open(args.portraits/"01-classic.png").convert("RGBA").resize((104,104),Image.Resampling.LANCZOS)
-    movie=args.out/"tonngg - weightless apex.mp4"
+    movie=args.out/"dong - weightless apex.mp4"
     cmd=["ffmpeg","-hide_banner","-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgb24",
          "-video_size","560x620","-r",str(FPS),"-i","-","-i",str(wav),
          "-c:v","libx264","-preset","veryfast","-crf","23","-pix_fmt","yuv420p",

@@ -23,17 +23,28 @@ LENGTH=3.31
 
 
 def cue_wave(out,session,vocab,packs,key,voice,speed,pitch):
-    y=speak(session,vocab,packs,voice,key["phonemes"],speed,pitch,out)
-    # Pull out the final vowel, not the initial consonants.
-    split = round(len(y)*.61)
-    tail=run_filter(np.pad(y[split:],(0,round(.10*RATE))),
-                    "rubberband=tempo=.64:pitch=1:formant=preserved:window=short:pitchq=quality")
-    tail=tail[:round((len(y)-split)/.64)]
-    overlap = min(round(.022*RATE),len(tail))
+    pickup=speak(session,vocab,packs,voice,key["pickupPhonemes"],speed*1.29,pitch*.89,out)
+    if len(pickup)>round(.197*RATE):
+        tempo=len(pickup)/RATE/.197
+        pickup=run_filter(pickup,f"atempo={tempo:.5f}")[:round(.205*RATE)]
+    shout=speak(session,vocab,packs,voice,key["shoutPhonemes"],.72,pitch*1.075,out)
+    # One rising, falling gesture on the held vowel, not a new pitch for each syllable.
+    scaled=run_filter(np.pad(shout,(0,round(.07*RATE))),
+                      "rubberband=tempo=.84:pitch=1:formant=preserved:window=short:pitchq=quality")
+    scaled=scaled[:round(len(shout)/.84)]
+    t=np.linspace(0,1,len(scaled))
+    rate=np.interp(t,[0,.14,.35,.61,1],[.89,1.27,1.24,1.04,.70])
+    x=np.cumsum(rate)
+    x=(x-x[0])*(len(scaled)-1)/(x[-1]-x[0])
+    hoot=np.interp(x,np.arange(len(scaled)),scaled)
+    envelope=np.interp(t,[0,.12,.24,.52,.84,1],[.50,1.17,1.30,1.08,.72,.38])
+    hoot *= envelope
+    overlap=min(round(.017*RATE),len(pickup),len(hoot))
     blend=np.linspace(0,1,overlap)
-    aa=y[:split+overlap]
-    joined=np.concatenate((aa[:-overlap],aa[-overlap:]*(1-blend)+tail[:overlap]*blend,tail[overlap:]))
-    return .87*np.tanh(1.27*joined)
+    pickup=pickup*.77
+    joined=np.concatenate((pickup[:-overlap],pickup[-overlap:]*(1-blend)+hoot[:overlap]*blend,hoot[overlap:]))
+    print(voice, round(len(pickup)/RATE,3), round(len(hoot)/RATE,3), flush=True)
+    return .91*np.tanh(1.53*joined)
 
 
 def stem(path):
@@ -111,7 +122,7 @@ def render(args):
         visual.append((photo,who,SNAP+len(y)/RATE))
     wave=args.out/"launch-shout.wav"
     write(wave,RATE,(np.concatenate(sections)*32767).astype(np.int16))
-    final=args.out/"Yikahooo - launch cue.mp4"
+    final=args.out/"Yikahooo - takeoff yell.mp4"
     cmd=["ffmpeg","-hide_banner","-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgb24",
          "-video_size","560x620","-r",str(FPS),"-i","-","-i",str(wave),
          "-c:v","libx264","-preset","veryfast","-crf","23","-pix_fmt","yuv420p",
