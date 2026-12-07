@@ -11,6 +11,7 @@ import {
 import type { RoomState, ShotCommand } from "./room";
 import { validOriginId } from "./launchOrigins";
 import { validLaunch } from "./peerValidation";
+import { roomCapacity } from "./roomCostumes";
 import { roomShotOrigin } from "./roomOrigins";
 
 export interface ArchivedShot {
@@ -58,8 +59,8 @@ function validArchivedShot(value: unknown): value is ArchivedShot {
   );
 }
 
-/** Ten rounds for up to twenty players. */
-const maxStored = 200;
+/** Ten rounds for every seat in the room, including a full thirty-two-player match. */
+const maxStored = 10 * roomCapacity;
 
 function readStored(key: string, match: string): ArchivedShot[] {
   try {

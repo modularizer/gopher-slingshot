@@ -4,6 +4,7 @@
  */
 import { aimScoringRule } from "@gopher/engine";
 import { lobbyAutomation } from "./roomLobbyAutomation";
+import { randomizedCourseSeed } from "./roomCourseVariety";
 import { newCode, PeerRoom, senderMatches, type RoomMessage } from "./peer";
 import { maxEventsPerMessage } from "./roomEventWire";
 import { dailySeed } from "./lobbyCourse";
@@ -288,13 +289,14 @@ export class RoomConnection {
       Date.now() - this.startedAt,
       newCode,
       seed,
+      Math.random,
     );
     if (next === room || !this.due("lobby", 3000)) return;
     if (next.handoff && !room.handoff) this.say({ kind: "handoff", code: next.handoff.code });
     else if (next.phase !== room.phase)
       this.say({
         kind: "start",
-        seed,
+        seed: next.matchSeed ?? seed,
         scoringRule: aimScoringRule,
         routeScoring: true,
         landingScoring: true,
@@ -313,13 +315,21 @@ export class RoomConnection {
   }
 
   /** Start the match; in a public lobby, move everyone to a private room instead. */
-  start(publicLobby: boolean, seed?: number): void {
+  start(publicLobby: boolean, seed?: number, soloOriginId?: string): void {
     this.say(
       publicLobby
         ? { kind: "handoff", code: newCode() }
         : {
             kind: "start",
-            seed: dailySeed(this.room?.dailyCourse) ?? seed ?? randomSeed(),
+            seed:
+              dailySeed(this.room?.dailyCourse) ??
+              seed ??
+              randomizedCourseSeed(
+                this.room,
+                randomSeed(),
+                Math.random,
+                this.options.solo ? soloOriginId : undefined,
+              ),
             scoringRule: aimScoringRule,
             routeScoring: true,
             landingScoring: true,

@@ -1,31 +1,16 @@
 /** Final game ceremony for multiplayer rooms, followed by the complete score table. */
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { RoomState } from "./room";
 import { roomPodium } from "./podiumResults";
-import { FinalMatchGlobe } from "./FinalMatchGlobe";
+import { FinalShotDetails } from "./FinalShotDetails";
 import type { ArchivedShot } from "./matchHistory";
 import { RecapShare } from "./RecapShare";
 import { ResultsPodium } from "./ResultsPodium";
-import { shotKindSummary } from "./shotKindSummary";
+import { roomPlayerColors } from "./roomMatchColors";
+import { sharedPathJobs } from "./sharedMatchPaths";
+import "./compactMatchResults.css";
 
-function ShotsPanel({
-  shown,
-  shots,
-}: {
-  shown: { id: string; name: string; color?: string | undefined } | undefined;
-  shots: readonly ArchivedShot[];
-}): React.JSX.Element {
-  return (
-    <div className="match-results-shots">
-      {shown && <p className="shot-kind-summary muted">{shotKindSummary(shots)}</p>}
-      {shots.length > 0 ? (
-        <FinalMatchGlobe key={shown?.id} archive={shots} playerColor={shown?.color} />
-      ) : (
-        <p className="muted">No shots recorded for this player.</p>
-      )}
-    </div>
-  );
-}
+const SharedFinalGlobe = lazy(() => import("./SharedFinalGlobe"));
 
 function ResultActions({
   onLobby,
@@ -65,7 +50,7 @@ function MatchResults({
 }: {
   state: RoomState;
   localId: string | undefined;
-  /** Every player's archived shots; pick a row in the standings to browse theirs. */
+  /** Every player's archived shots; standings rows optionally isolate their paths. */
   allShots: readonly ArchivedShot[];
   onLobby?: (() => void) | undefined;
   lobbyLabel: string;
@@ -74,26 +59,63 @@ function MatchResults({
 }): React.JSX.Element {
   const panel = useRef<HTMLElement>(null);
   const { after } = roomPodium(state);
-  const [picked, setPicked] = useState(localId);
-  const shown = after.find(({ id }) => id === picked) ?? after.find(({ id }) => id === localId);
-  const shots = allShots.filter(({ playerId }) => (playerId ?? localId) === shown?.id);
+  const [picked, setPicked] = useState<string>();
+  const shown = after.find(({ id }) => id === picked);
+  const jobs = useMemo(
+    () => sharedPathJobs(allShots, localId, roomPlayerColors(state)),
+    [allShots, localId, state],
+  );
   useEffect(() => {
     panel.current?.focus({ preventScroll: true });
     panel.current?.scrollIntoView({ block: "start" });
   }, []);
   return (
-    <section className="match-results" aria-label="Final results" ref={panel} tabIndex={-1}>
-      <p className="match-results-kicker">{state.rounds} rounds complete</p>
-      <h2>Final standings</h2>
+    <section
+      className="match-results compact-match-results"
+      aria-label="Final results"
+      ref={panel}
+      tabIndex={-1}
+    >
+      <header className="compact-match-heading">
+        <h2>Final standings</h2>
+        <div className="compact-match-meta">
+          <span>
+            {state.rounds} {state.rounds === 1 ? "round" : "rounds"}
+          </span>
+          <FinalShotDetails
+            shots={allShots}
+            players={state.players}
+            localId={localId}
+            selectedId={shown?.id}
+          />
+        </div>
+      </header>
       <div className="match-results-layout">
         <ResultsPodium
           before={[]}
           after={after}
           localId={localId}
           selectedId={shown?.id}
-          onSelect={setPicked}
+          onSelect={(id) => {
+            setPicked(picked === id ? undefined : id);
+          }}
         />
-        <ShotsPanel shown={shown} shots={shots} />
+        <Suspense
+          fallback={
+            <p className="shared-final-loading-placeholder" role="status">
+              Opening the match globe…
+            </p>
+          }
+        >
+          <SharedFinalGlobe
+            jobs={jobs}
+            selectedId={shown?.id}
+            selectedName={shown?.name}
+            clearSelection={() => {
+              setPicked(undefined);
+            }}
+          />
+        </Suspense>
       </div>
       <ResultActions
         onLobby={onLobby}

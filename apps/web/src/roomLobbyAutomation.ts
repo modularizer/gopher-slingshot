@@ -2,6 +2,7 @@
 import { handOffLobby, lobbyPlayers, parsePublicRoom, shouldAutoLaunch } from "./publicLobby";
 import type { MatchLaunch } from "./matchLaunch";
 import { startRoom, type RoomState } from "./room";
+import { randomizedCourseSeed } from "./roomCourseVariety";
 
 /** After this long a handed-off match starts with whoever arrived, if the minimum is met. */
 export const launchGraceMs = 15000;
@@ -13,6 +14,7 @@ export function lobbyAutomation(
   waitedMs: number,
   makeCode: () => string,
   seed: number,
+  sample?: () => number,
 ): RoomState {
   if (state.phase !== "lobby") return state;
   if (shouldAutoLaunch(state)) return handOffLobby(state, makeCode());
@@ -20,6 +22,6 @@ export function lobbyAutomation(
   const here = lobbyPlayers(state);
   const everyone = here >= launch.expected;
   return everyone || (waitedMs >= launchGraceMs && here >= launch.min)
-    ? startRoom(state, seed)
+    ? startRoom(state, randomizedCourseSeed(state, seed, sample))
     : state;
 }

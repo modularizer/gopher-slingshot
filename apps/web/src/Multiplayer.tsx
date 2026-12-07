@@ -273,7 +273,7 @@ export function Multiplayer({
             setFinished(null);
             setSubmittedRound(null);
             connectionRef.current?.send({ kind: "reset" });
-            connectionRef.current?.start(false);
+            connectionRef.current?.start(false, undefined, personalOrigin);
           })}
           close={() => {
             setFinished(null);
@@ -362,8 +362,8 @@ export function Multiplayer({
           }}
           onStart={() => {
             if (lobbyDevices.blocked || !view.me) return;
-            const publicLobby = Boolean(parsePublicRoom(state.code));
-            connectionRef.current?.start(publicLobby, publicLobby ? undefined : takeSeed());
+            const pub = Boolean(parsePublicRoom(state.code));
+            connectionRef.current?.start(pub, pub ? undefined : takeSeed(), personalOrigin);
           }}
           onLauncher={(value) => {
             planner.clear();

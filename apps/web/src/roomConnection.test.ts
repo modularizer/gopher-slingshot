@@ -2,6 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RoomState } from "./room";
 import { RoomConnection } from "./roomConnection";
+import { matchPlan } from "./roomCoursePlan";
+import { randomizedCourseSeed } from "./roomCourseVariety";
+import { seededRandom } from "./seededRandom";
 
 const connect = vi.hoisted(() => vi.fn(() => new Promise<never>(() => undefined)));
 vi.mock("./peer", async () => {
@@ -123,6 +126,30 @@ describe("seeded starts", () => {
     expect(first.targetIds).toHaveLength(5);
     expect(second.targetIds).toEqual(first.targetIds);
     expect(second.roundOriginIds).toEqual(first.roundOriginIds);
+  });
+
+  it("writes an ordinary, reproducible varied seed when the player starts without a link seed", () => {
+    const { room, latest } = open("VARIEDROOM", true);
+    const lobby = latest();
+    const entropy = 21;
+    const sampled = randomizedCourseSeed(lobby, entropy, seededRandom(313));
+    expect(sampled).not.toBe(entropy);
+    const random = vi.spyOn(Math, "random").mockImplementation(seededRandom(313));
+    const cryptoRandom = vi.spyOn(crypto, "getRandomValues").mockImplementation((array) => {
+      if (array instanceof Uint32Array) array[0] = entropy;
+      return array;
+    });
+    try {
+      room.start(false);
+      const started = latest();
+      expect(started.matchSeed).toBe(sampled);
+      expect(started.targetIds).toEqual(matchPlan(lobby, sampled)?.targetIds);
+      expect(started.roundOriginIds).toEqual(matchPlan(lobby, sampled)?.originIds);
+    } finally {
+      random.mockRestore();
+      cryptoRandom.mockRestore();
+      room.close();
+    }
   });
 
   it("plays a different course for a different seed, and a random one when none is given", () => {

@@ -29,6 +29,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { earthTexture } from "./matchGlobeTexture";
 import { fitRenderBuffer, isCompactCanvas } from "./gopher/renderBudget";
 import { visibleFrames } from "./gopher/visibleFrames";
+import { sharedGlobeTracks } from "./sharedGlobeTracks";
 
 export interface MatchGlobeShot {
   round: number;
@@ -42,6 +43,7 @@ export interface MatchGlobeShot {
   color?: string | undefined;
   /** This viewer’s own shot on a shared globe. */
   local?: boolean | undefined;
+  playerId?: string | undefined;
   mode?: "flight" | "tunnel" | undefined;
 }
 
@@ -80,6 +82,7 @@ interface GlobeTrack {
 }
 interface ShotArt {
   round: number;
+  playerId: string | undefined;
   group: Group;
   track: GlobeTrack | undefined;
   materials: { material: Material; opacity: number }[];
@@ -171,21 +174,23 @@ function shotTrack(shot: MatchGlobeShot, group: Group, color: Color): GlobeTrack
     distances: originalDistances(geometry, path.length - 1, underground),
   };
 }
-function addShot(shot: MatchGlobeShot, root: Group): ShotArt {
+function addShot(shot: MatchGlobeShot, root: Group, shared = false): ShotArt {
   const group = new Group();
   const color = new Color(globeShotColor(shot));
   root.add(group);
   const materials: ShotArt["materials"] = [];
   // The launch point is left unmarked; the target is an X and the arc's landing is a dot.
-  const cross = targetCross(group, surface(shot.target), color);
-  materials.push({ material: cross, opacity: 1 });
+  if (!shared) {
+    const cross = targetCross(group, surface(shot.target), color);
+    materials.push({ material: cross, opacity: 1 });
+  }
   const track = shotTrack(shot, group, color);
   if (track)
     materials.push({
       material: track.material,
       opacity: track.material.opacity,
     });
-  return { round: shot.round, materials, group, track };
+  return { round: shot.round, playerId: shot.playerId, materials, group, track };
 }
 
 function setTraceEndpoint(
@@ -260,7 +265,8 @@ export function mountMatchGlobe(
   {
     animated = false,
     compactResults = false,
-  }: { animated?: boolean; compactResults?: boolean } = {},
+    sharedArchive = false,
+  }: { animated?: boolean; compactResults?: boolean; sharedArchive?: boolean } = {},
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: !isCompactCanvas(canvas), alpha: true });
   const scene = new Scene();
@@ -279,7 +285,8 @@ export function mountMatchGlobe(
   orbit.zoomSpeed = 0.75;
   const root = new Group();
   scene.add(root);
-  const art = shots.map((shot) => addShot(shot, root));
+  const records = [...shots];
+  const art = records.map((shot) => addShot(shot, root, sharedArchive));
   if (animated) for (const entry of art) entry.group.visible = false;
   let shown = -1;
   const loop = visibleFrames(canvas, () => {
@@ -312,13 +319,13 @@ export function mountMatchGlobe(
     for (const entry of art)
       for (const { material, opacity } of entry.materials)
         material.opacity = round == null || round === entry.round ? opacity : 0.19;
-    const picked = shots.find((shot) => shot.round === round);
+    const picked = records.find((shot) => shot.round === round);
     if (picked) focus(picked);
     loop.wake();
   }
   function reveal(index: number, progress: number, active = true): void {
     for (const [slot, entry] of art.entries()) revealEntry(entry, slot - index, progress, active);
-    const shot = shots[index];
+    const shot = records[index];
     if (shot && shown !== index) {
       shown = index;
       focus(shot);
@@ -353,8 +360,21 @@ export function mountMatchGlobe(
     orbit.update();
     return true;
   }
+  const shared = sharedArchive
+    ? sharedGlobeTracks(
+        records,
+        art,
+        (shot) => addShot(shot, root, true),
+        (target) => {
+          targetCross(root, surface(target), new Color("#e2e9d9"));
+        },
+        focus,
+        loop.wake,
+      )
+    : undefined;
   return {
     select,
+    shared,
     reveal,
     revealTogether,
     nudge,

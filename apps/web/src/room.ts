@@ -15,11 +15,10 @@ export { revealRoom } from "./roomReview";
 import { expireRoomTurn } from "./roomTurn";
 import { parsePublicRoom } from "./publicLobby";
 import { defaultRounds, validRounds } from "./games";
-import { eachDestination, findMode } from "./locations";
-import { eachPlan } from "./roomEach";
+import { findMode } from "./locations";
+import { matchPlan } from "./roomCoursePlan";
 import type { PlaceDisplay } from "./placeDisplay";
-import { seededShuffle } from "./seededRandom";
-import { allowedRoomOrigin, resolveOrigin, roundOriginIds, sharesOrigin } from "./launchOrigins";
+import { allowedRoomOrigin } from "./launchOrigins";
 import {
   fillCostumes,
   releaseDuplicates,
@@ -213,26 +212,6 @@ export function configureRoom(
     difficulty,
     compassRules: difficultyRules(difficulty).compass,
   });
-}
-/** The targets and launch origins of a match; undefined when the lobby cannot start one yet. */
-function matchPlan(
-  state: RoomState,
-  seed: number,
-): { targetIds: string[]; originIds: string[] } | undefined {
-  if (eachDestination(state.modeId)) return eachPlan(state);
-  const targets = modePlaces(state.modeId).filter((id) => {
-    const place = resolveOrigin(id);
-    return place ? !sharesOrigin(state.originId, place) : id !== state.originId;
-  });
-  if (targets.length === 0) return undefined;
-  const order = seededShuffle(targets, seed);
-  const targetIds = Array.from({ length: state.rounds }, (_, i) =>
-    required(order[i % order.length], "Missing target"),
-  );
-  return {
-    targetIds,
-    originIds: roundOriginIds(state.originId, targetIds, seed, modePlaces(state.modeId)),
-  };
 }
 export function startRoom(
   state: RoomState,
