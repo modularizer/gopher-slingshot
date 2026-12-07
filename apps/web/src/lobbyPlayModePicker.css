@@ -64,6 +64,9 @@
       margin-bottom: 0;
       padding-top: 0.46rem;
     }
+  }
+  /* System fonts vary; shorten the buttons before they can consume the caption’s column. */
+  @container (max-width: 24rem) {
     .room-lobby-roster .lobby-play-options .choice-strip span {
       padding-inline: 0.38rem;
     }

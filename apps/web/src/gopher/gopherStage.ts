@@ -104,8 +104,8 @@ export function mountStage(
   const particles = debris(props);
   const launcher = createLauncher(initial.launcher);
   const cue = launchCue(initial.launcher);
-  const follow = new Vector3();
-  const seatMotion = createSeatChoreography(launcher);
+  const follow = new Vector3(),
+    seatMotion = createSeatChoreography(launcher);
   props.add(launcher.root);
   let canceled = false,
     elapsed = 0;
@@ -213,8 +213,7 @@ export function mountStage(
     view?.guide?.(frame.title, frame.opacity, frame.veil);
     focus.copy(gopher.root.position);
     focus.y += 0.38;
-    // The authored follow camera frames the Earth, flybys and pickup. Orthogonal aiming
-    // cameras would override this shot and draw the film twice on phones.
+    // Keep the authored follow camera instead of drawing this shot twice on phones.
     renderScene(frame.scene, undefined, opts.reducedMotion);
   }
   function renderCloseup(
