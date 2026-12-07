@@ -1,0 +1,58 @@
+.lobby-play-options {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  width: 100%;
+  text-align: left;
+  container-type: inline-size;
+}
+
+.lobby-play-options .choice-strip legend {
+  float: left;
+  width: 5.45rem;
+  margin: 0 0.1rem 0 0;
+  padding-top: 0.46rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.lobby-play-options .choice-strip > div {
+  gap: 0.25rem;
+  flex-wrap: nowrap;
+}
+
+.lobby-play-options .choice-strip span {
+  min-height: 2.2rem;
+  padding-inline: 0.52rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.lobby-play-options .choice-strip b {
+  font-weight: inherit;
+}
+.choice-strip-short {
+  display: none;
+}
+@container (max-width: 19rem) {
+  .lobby-play-options .choice-strip legend {
+    width: 4.8rem;
+  }
+  .lobby-play-options .choice-strip span {
+    padding-inline: 0.38rem;
+  }
+  .choice-strip-full {
+    display: none;
+  }
+  .choice-strip-short {
+    display: inline;
+  }
+}
+@container (max-width: 16.8rem) {
+  .lobby-play-options .choice-strip legend {
+    float: none;
+    width: auto;
+    margin-bottom: 0.25rem;
+    padding-top: 0;
+  }
+}

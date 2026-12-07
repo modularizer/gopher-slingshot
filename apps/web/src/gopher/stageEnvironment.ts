@@ -88,7 +88,7 @@ function photoOrDiorama(
   const signal = combinedAbort(lifetime.signal, AbortSignal.timeout(6500));
   // The panorama replaces this once it loads, or the diorama does if there is none.
   scene.background = new Color(dioramaSkies[scenery]);
-  const early = eagerFallback ? dressStage(scene, false, scenery, asset) : undefined;
+  let early = eagerFallback ? dressStage(scene, false, scenery, asset) : undefined;
   let cleanup: (() => void) | undefined;
   const ready = request
     .load()
@@ -99,6 +99,8 @@ function photoOrDiorama(
         scene.fog = null;
         const foreground = scene.getObjectByName(scenery + " diorama foreground");
         if (foreground) foreground.visible = false;
+        early.dispose();
+        early = undefined;
       }
       request.show(photo);
       return true;

@@ -30,14 +30,18 @@ pressure, and multi-device transport still need a device pass.
 ## Launch modes
 
 New games default to **From here** on phones and **City to city** on desktops, even when a
-desktop window is narrow. The mode above Course is a room rule, not a viewport setting. Existing
-invites retain the room’s launch-origin path. A phone can choose **City to city** before granting
-permissions for a new game; a city invite on a phone starts with manual aiming and never requests
-GPS, motion, or camera. **From here** still requires location for `/me/` and `/each/` as before.
+desktop window is narrow. **Launch from** is a room rule; **Aim with** is a local control
+choice. Capable phones default to **Point my phone** for either origin, while desktops and
+devices without motion use drag automatically and do not show the aim row. An explicit aim
+choice is saved on the device and never changes an invite URL or room settings. Dragging from your own
+location needs only GPS. Phone motion in a city room needs no GPS or camera.
 
-The two new onboarding scenarios passed in Chromium with mocked iOS permission and sensor inputs.
-They verified the desktop and phone defaults, switching before setup, and starting a city-to-city
-round on a phone without requesting any of those permissions. This is not a physical sensor test.
+Chromium with mocked iOS permissions verified both combinations and the active-round
+compass switch. Switching from drag to motion and back prompted for motion only once,
+stayed in the same document, and kept the loaded heading, elevation and distance. Launching
+from a synthetic GPS fix near Times Square rendered the credited nearby real panorama.
+Holding that real photo request open still let the bundled panorama and 3D compass render.
+These checks did not exercise real phone sensors or native OS prompts.
 
 ## Fault-injection follow-up
 

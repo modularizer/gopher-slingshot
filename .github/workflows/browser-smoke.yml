@@ -37,7 +37,7 @@ jobs:
         run: TEST_PEERS=1 node scripts/smoke-browser.mjs
 
   guide-autoplay:
-    name: Intro playback on a fresh browser
+    name: Intro and aiming on a fresh browser
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -48,9 +48,9 @@ jobs:
         with:
           node-version: "22"
       - run: pnpm install --frozen-lockfile
-      - name: Verify idle playback and audio-control taps
+      - name: Verify intro playback, device defaults, and aiming switches
         env:
-          CASE: "Idle guide announces|Guide autoplay continues|Choosing the written guide"
+          CASE: "Idle guide announces|Guide autoplay continues|Choosing the written guide|City invite on iOS preserves|New games default by device|From here with Drag|City to city with Phone motion|fallback panorama|Compass switches aiming"
           ENGINES: chromium
           GAME_URL: http://127.0.0.1:4182/
           VITE_TEST_LEGACY_FEEDBACK: "1"

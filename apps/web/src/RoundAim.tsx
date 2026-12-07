@@ -179,19 +179,17 @@ function NudgeBar({
 /** The compass menu's phone-sensor switch; only phones with motion sensors have one. */
 function phoneSwitch(raw: RoundAimProps): { on: boolean; toggle: () => void } | undefined {
   if (!raw.onMotion || motionAccess() === "none") return undefined;
-  return { on: raw.motionTracking, toggle: raw.motionTracking ? raw.onMotionOff : raw.onMotion };
+  return { on: raw.motionEnabled, toggle: raw.motionEnabled ? raw.onMotionOff : raw.onMotion };
 }
 
 /** While the calibration screen is up, the camera behind it is released. */
 function useRestWhileCalibrating(props: RoundAimProps) {
   const [calibrating, setCalibrating] = useState(false);
-  const wanted = props.ownLocation;
-  const { stream: cameraStream, available } = useCameraAttempt(
-    wanted && !calibrating && !props.preparing,
-  );
+  const wanted = props.ownLocation && props.motionEnabled;
+  const { stream: cameraStream } = useCameraAttempt(wanted && !calibrating && !props.preparing);
   const rest = calibrating ? { "data-calibrating": "" } : {};
   // The feed fills the screen, so the stage skips its scenery rather than load what is hidden.
-  return { rest, setCalibrating, cameraStream, cameraBacked: wanted && available };
+  return { rest, setCalibrating, cameraStream, cameraBacked: Boolean(cameraStream) };
 }
 
 function useHeadingTrim(raw: RoundAimProps, compassMode: CompassMode) {

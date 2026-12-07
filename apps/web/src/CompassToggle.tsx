@@ -101,11 +101,7 @@ function MenuOptions(props: OptionsProps): React.JSX.Element {
           ))}
       {props.phone && (
         <MenuAction
-          label={
-            props.phone.on
-              ? "Phone compass: on. Aim by hand instead"
-              : "Phone compass: off. Use sensors"
-          }
+          label={props.phone.on ? "Aim with drag" : "Aim with phone motion"}
           onPick={then(props.phone.toggle)}
         />
       )}

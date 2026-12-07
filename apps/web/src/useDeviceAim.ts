@@ -205,31 +205,35 @@ export function useDeviceAim(
     if (!liveReading.current && !recover) setStatus("Waiting for a motion reading…");
   }
 
-  function isModeAllowed(): boolean {
-    return policy.current;
+  function canRequest(approve?: () => boolean): boolean {
+    return policy.current || approve !== undefined;
   }
-  async function enable(alreadyReading = false): Promise<boolean> {
-    if (!isModeAllowed()) return false;
-    const attempt = ++permissionAttempt.current;
-    optedOut.current = false;
-    setManual(false);
-    rememberManualAiming(false);
+  function hardwareReady(): boolean {
     const access = motionAccess();
     if (access === "insecure") {
       setStatus(insecureMotionMessage);
       notePrivateFailure("permission.motion.insecure");
-      return false;
     }
-    // A device with no motion sensors has nothing to enable; manual aiming stays in charge.
-    if (access === "none") return false;
+    return access === "ready";
+  }
+  function activeRequest(ticket: number, approve?: () => boolean): boolean {
+    return ticket === permissionAttempt.current && canRequest(approve);
+  }
+  async function enable(alreadyReading = false, approve?: () => boolean): Promise<boolean> {
+    if (!canRequest(approve) || !hardwareReady()) return false;
+    const attempt = ++permissionAttempt.current;
+    optedOut.current = false;
+    setManual(false);
+    rememberManualAiming(false);
     const timing = startTelemetryTiming("permission.motion");
     const outcome = await motionPermissionOutcome(alreadyReading);
-    if (!isModeAllowed() || attempt !== permissionAttempt.current) {
+    if (!activeRequest(attempt, approve)) {
       timing?.finish("cancelled");
       return false;
     }
     timing?.finish(outcome);
     if (outcome === "granted") {
+      if (approve?.() === false) return false;
       finishEnabling();
       return true;
     }

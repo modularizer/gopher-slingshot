@@ -17,6 +17,7 @@ interface Options {
   cameraAllowed: boolean;
   resumeCamera: boolean;
   usesLocation: boolean;
+  usesMotion: boolean;
   personalOrigin: string | undefined;
   chooseOrigin: (id: string) => void;
   aim: Pick<
@@ -30,10 +31,10 @@ export function useLobbyDevices(options: Options) {
   const ua = navigator.userAgent;
   const mobile = mobileCameraDevice(ua, navigator.maxTouchPoints);
   const access = motionAccess();
-  const phone = options.usesLocation && mobile && access === "ready";
+  const phone = options.usesMotion && mobile && access === "ready";
   const active = lobby && !guideOpen;
   const location = useLocationSetup(options, active, mobile);
-  const motion = useMotionChecklist(aim, active && options.usesLocation, phone, access, false);
+  const motion = useMotionChecklist(aim, active && options.usesMotion, phone, access, false);
   const cameraEligible = options.cameraAllowed && options.usesLocation && phone;
   const camera = useLobbyCamera(
     cameraEligible,

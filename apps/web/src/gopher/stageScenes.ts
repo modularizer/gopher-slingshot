@@ -27,7 +27,8 @@ export function stageScenes(initial: StageInput, props: Group, view?: StageView)
     view?.asset,
     initial.photo,
     initial.bare === true && !tunnel,
-    Boolean(initial.presentation),
+    // The local diorama is ready independently of photos, including in live aiming.
+    true,
   );
   const cutaway = view ? new Scene() : scene;
   const cutawayEnvironment = view

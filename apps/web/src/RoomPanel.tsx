@@ -61,6 +61,8 @@ interface Props {
   onMotion?: (() => void) | undefined;
   onMotionOff: () => void;
   lobbyDevices: ReturnType<typeof useLobbyDevices>;
+  playOptions: React.ReactNode;
+  phoneMode: boolean;
   onReveal: () => void;
   onNext: () => void;
   onReviewReady: (ready: boolean) => void;
@@ -143,6 +145,8 @@ export function RoomPanel(props: Props): React.JSX.Element {
               personalOrigin={props.personalOrigin}
               personalCamera={personalCamera}
               deviceSetup={<LobbyDeviceAction {...props} />}
+              playOptions={props.playOptions}
+              phoneMotion={props.phoneMode}
               compactDeviceSetup={props.lobbyDevices.requiredReady}
               setupBlocked={props.lobbyDevices.blocked}
             />
@@ -171,7 +175,9 @@ export function RoomPanel(props: Props): React.JSX.Element {
               calibrator={props.calibrator}
               personalOrigin={props.personalOrigin}
               ownLocation={
-                Boolean(props.onMotion) && ownsLocation(view.origin.id, props.personalOrigin)
+                props.phoneMode &&
+                usesDeviceOrigin(gameOf(state).origins) &&
+                ownsLocation(view.origin.id, props.personalOrigin)
               }
               showResults={view.showResults}
               onLauncher={props.onLauncher}

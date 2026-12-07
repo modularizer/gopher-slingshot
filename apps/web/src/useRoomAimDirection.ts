@@ -1,5 +1,6 @@
 /** Keep camera direction, shot direction, and local/paired loft policy in one place. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { aimMotionHandoff } from "./aimMotionHandoff";
 import { launchElevationFromTilt } from "./rangeIntent";
 import { aimAfterPull, aimForRound, type AimDirection, type LoadedAim } from "./loadedAim";
 import type { RoomState } from "./room";
@@ -37,7 +38,7 @@ function automaticLoftFor(
   tracking: boolean,
   paired: boolean,
 ): boolean {
-  return phoneMode && (locked || tracking || paired);
+  return paired || (phoneMode && (locked || tracking));
 }
 
 /** Sensor and paired controls preserve automatic loft; manual aiming supplies a preferred pitch. */
@@ -46,8 +47,13 @@ export function useRoomAimDirection(initial: RoomAimResume, state: Round, phoneM
   const [elevation, setElevation] = useState(initial.elevation);
   const [paired, setPaired] = useState(false);
   const { anchor, clear, commit } = useLoadedAim(initial, state);
+  const handingOver = useRef<ReturnType<typeof aimMotionHandoff> | undefined>(undefined);
+  const active = useRef(state);
+  active.current = state;
   const aim = useDeviceAim(
     (reading) => {
+      if (handingOver.current && !handingOver.current(reading)) return;
+      handingOver.current = undefined;
       setHeading(reading.heading);
       setElevation((previous) => launchElevationFromTilt(previous, reading.elevation));
     },
@@ -57,6 +63,7 @@ export function useRoomAimDirection(initial: RoomAimResume, state: Round, phoneM
   );
 
   function takeManualControl(): void {
+    handingOver.current = undefined;
     clear();
     // A drag during a sensor outage is not an opt-out. Keep listening so phone aim resumes.
     setPaired(false);
@@ -72,7 +79,29 @@ export function useRoomAimDirection(initial: RoomAimResume, state: Round, phoneM
     commitPull: (power: number): void => {
       if (aim.enabled && !aim.manual) commit({ heading, elevation }, power);
     },
+    startPhone: (power: number, choose: () => void): void => {
+      if (phoneMode) {
+        void aim.enable();
+        return;
+      }
+      const shot = {
+        heading: anchor?.heading ?? heading,
+        elevation: anchor?.elevation ?? elevation,
+      };
+      void aim.enable(false, () => {
+        if (active.current?.phase !== "aim" || active.current.round !== state?.round) return false;
+        commit(shot, power);
+        handingOver.current = aimMotionHandoff();
+        choose();
+        return true;
+      });
+    },
     turnOff: (): void => {
+      if (anchor) {
+        setHeading(anchor.heading);
+        setElevation(anchor.elevation);
+      }
+      handingOver.current = undefined;
       clear();
       aim.turnOff();
     },

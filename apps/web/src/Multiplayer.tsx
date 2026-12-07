@@ -1,4 +1,4 @@
-/** Casual WebRTC multiplayer room: every player is equal; rounds, scores and spectators come from a shared event log. */
+/** Casual WebRTC multiplayer room; rounds, scores and spectators share an event log. */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createRoomShotArchive } from "./matchHistory";
 import type { FinishedMatch } from "./MatchResults";
@@ -14,7 +14,7 @@ import { pullAfterLauncherSwitch } from "./launcherSuggestion";
 import { turnHasEnded } from "./turnTiming";
 import { useFlightPlanner } from "./useFlightPlanner";
 import type { Game } from "./games";
-import { phoneModeAction, useLobbyPlayMode } from "./useLobbyPlayMode";
+import { useLobbyPlayMode } from "./useLobbyPlayMode";
 import type { RoomRuleDraft } from "./roomRuleQuery";
 import { useRoomGame } from "./useRoomGame";
 import { useShareLocation } from "./useShareLocation";
@@ -144,8 +144,7 @@ export function Multiplayer({
   } = useRoomDeviceSetup({
     state,
     view,
-    game: mode.created,
-    explicit: mode.explicit,
+    ...mode.setup,
     watchOnly,
     personalOrigin,
     chooseOrigin: setPersonalOrigin,
@@ -199,7 +198,7 @@ export function Multiplayer({
   function publish(next: RoomState): void {
     connectionRef.current?.settings(next);
   }
-  useRoomGame(state, id, mode.created, publish, rules);
+  useRoomGame(state, id, mode.setup.game, publish, rules);
   const takeSeed = useCourseSeed(seed);
   useShareLocation(state, id, personalOrigin, (body) => connectionRef.current?.send(body));
   const [chosenLauncher, setLauncherId] = useState<string | undefined>(resume.launcherId);
@@ -216,7 +215,7 @@ export function Multiplayer({
   const planner = useFlightPlanner();
   usePlayedRoomCostume(state?.phase, view);
   useLobbyReadiness(state, view, personalOrigin, lobbyDevices.blocked, connectionRef, attempt);
-  const previewCostumeWhileConnecting = usePendingWardrobe(state, view, connectionRef);
+  const previewCostume = usePendingWardrobe(state, view, connectionRef);
   async function fire(
     pullPower: number,
     direction: { heading: number; elevation: number },
@@ -247,7 +246,7 @@ export function Multiplayer({
     setSubmittedRound(state.round);
   }
   useControllerReceiver((input) => {
-    if (!mode.phone || view?.me?.spectator !== false) return;
+    if (!mode.personal || view?.me?.spectator !== false) return;
     if (input.kind === "origin") {
       setPersonalOrigin(input.originId);
       return;
@@ -287,7 +286,7 @@ export function Multiplayer({
       </Suspense>
     );
   if (lobbyDevices.blocked)
-    return <MobileSetupScreen devices={lobbyDevices} options={mode.setupPicker(view?.me)} />;
+    return <MobileSetupScreen devices={lobbyDevices} options={mode.picker(view?.me)} />;
   return (
     <main
       data-public-waiting={publicLobbyMarker(state, localPlaying(view))}
@@ -305,7 +304,7 @@ export function Multiplayer({
             code={code}
             name={name}
             onName={rename}
-            onCostume={previewCostumeWhileConnecting}
+            onCostume={previewCostume}
             devices={lobbyDevices}
           />
         }
@@ -325,6 +324,8 @@ export function Multiplayer({
           state={state}
           view={view}
           lobbyDevices={lobbyDevices}
+          playOptions={mode.picker(view.me)}
+          phoneMode={mode.phone}
           onPersonalOrigin={setPersonalOrigin}
           personalOrigin={personalOrigin}
           launcherId={launcherId}
@@ -379,8 +380,8 @@ export function Multiplayer({
           onFire={(value) => {
             void fire(value, { heading, elevation }, !automaticLoft);
           }}
-          onMotion={phoneModeAction(mode.phone, () => void aim.enable())}
-          onMotionOff={direction.turnOff}
+          onMotion={mode.toggleOn(direction.startPhone, power)}
+          onMotionOff={mode.withDrag(direction.turnOff)}
           onReveal={() => {
             if (canContinueEarly(state, Date.now())) {
               connectionRef.current?.send({ kind: "early", round: state.round });

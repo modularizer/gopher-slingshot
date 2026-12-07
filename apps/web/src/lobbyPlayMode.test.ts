@@ -13,6 +13,9 @@ import { readRoute, roomAddress } from "./roomRouting";
 describe("lobby play mode", () => {
   it("defaults by device class rather than the viewport or available motion API", () => {
     expect(defaultLobbyGame("Mozilla/5.0 (iPhone; CPU iPhone OS 18_5)", 5).origins).toBe("me");
+    expect(
+      defaultLobbyGame("Mozilla/5.0 (Linux; Android 15; Pixel 8) Chrome/131 Mobile", 5).origins,
+    ).toBe("me");
     expect(defaultLobbyGame("Mozilla/5.0 (iPad; CPU OS 18_5)", 5).origins).toBe("me");
     expect(defaultLobbyGame("Mozilla/5.0 (Macintosh; Intel Mac OS X)", 5).origins).toBe("me");
     expect(defaultLobbyGame("Mozilla/5.0 (Windows NT 10.0; Win64; x64)", 5).origins).toBe("cities");

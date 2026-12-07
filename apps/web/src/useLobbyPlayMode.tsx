@@ -2,6 +2,13 @@
 import { useState } from "react";
 import { gameOf, type Game } from "./games";
 import { LobbyPlayModePicker } from "./LobbyPlayModePicker";
+import {
+  defaultAimControls,
+  readAimControls,
+  saveAimControls,
+  type AimControls,
+} from "./lobbyAimControls";
+import { motionAccess } from "./controls";
 import { usesDeviceOrigin } from "./lobbyDevicePolicy";
 import {
   chooseLobbyPlayMode,
@@ -30,23 +37,54 @@ export function useLobbyPlayMode({
   const starting = !state || (state.revision === 0 && state.hostId === id);
   const active = starting ? created : gameOf(state);
 
-  function setupPicker(me: RoomPlayer | undefined): React.ReactNode {
+  const [selection, setSelection] = useState(readAimControls);
+  const fallback = defaultAimControls(
+    navigator.userAgent,
+    navigator.maxTouchPoints,
+    motionAccess() === "ready",
+  );
+  const available = fallback === "motion";
+  const aim = available ? (selection ?? fallback) : "drag";
+
+  function setAim(aim: AimControls): void {
+    setSelection(aim);
+    saveAimControls(aim);
+  }
+  const personal = usesDeviceOrigin(active.origins);
+
+  function picker(me: RoomPlayer | undefined): React.ReactNode {
     function change(mode: LobbyPlayMode): void {
       if (state && me) publish(chooseLobbyPlayMode(state, mode));
       else if (fresh) setCreated((prior) => gameWithPlayMode(prior, mode));
     }
-    if (state ? !me || parsePublicRoom(state.code) : !fresh) return null;
-    return <LobbyPlayModePicker mode={lobbyPlayMode(active)} onChange={change} />;
+    const canChooseOrigin = state ? Boolean(me && !parsePublicRoom(state.code)) : fresh;
+    return (
+      <LobbyPlayModePicker
+        mode={lobbyPlayMode(active)}
+        aim={aim}
+        {...(canChooseOrigin && { onChange: change })}
+        onAim={setAim}
+        motionAvailable={available}
+      />
+    );
   }
 
   return {
-    created,
-    explicit: Boolean(game) || fresh,
-    phone: usesDeviceOrigin(active.origins),
-    setupPicker,
+    setup: { game: created, explicit: Boolean(game) || fresh, usesMotion: aim === "motion" },
+    phone: aim === "motion",
+    personal,
+    toggleOn: (request: (power: number, choose: () => void) => void, power: number) => {
+      if (!available) return undefined;
+      return () => {
+        request(power, () => {
+          setAim("motion");
+        });
+      };
+    },
+    picker,
+    withDrag: (turnOff: () => void) => () => {
+      setAim("drag");
+      turnOff();
+    },
   };
-}
-
-export function phoneModeAction(enabled: boolean, action: () => void): (() => void) | undefined {
-  return enabled ? action : undefined;
 }

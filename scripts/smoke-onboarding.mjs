@@ -72,7 +72,10 @@ const context = async (browser, cfg = {}, size = viewport(390, 844), mobile = tr
             pending = false;
             if (test.location === "denied") failure({ code: 1, message: "Denied by QA" });
             else if (test.location === "timeout") failure({ code: 3, message: "No fix" });
-            else success({ coords: { latitude: 44.06, longitude: -121.31, accuracy: 6 } });
+            else
+              success({
+                coords: cfg.coords ?? { latitude: 44.06, longitude: -121.31, accuracy: 6 },
+              });
           }, 80);
         };
         const fakeGeo = {
@@ -1253,29 +1256,33 @@ record("QR scanner: camera denied, room code still available", async (browser) =
     await ctx.close();
   }
 });
-record("City invite on iOS: GPS, motion and camera are never requested", async (browser) => {
-  const { ctx, page } = await context(browser, {
-    apple: true,
-    location: "denied",
-    motion: "ready",
-    motionAllowed: false,
-    pulse: false,
-  });
-  try {
-    await page.goto(url(preset));
-    await skipGuide(page);
-    await shown(start(page), 14_000);
-    assert(await page.getByRole("radio", { name: "City to city" }).isChecked());
-    assert.equal(await page.getByRole("button", { name: "Set up phone aiming" }).count(), 0);
-    await start(page).click();
-    await shown(page.locator(".aim-scene"));
-    const { geo, motion, camera } = await read(page);
-    assert.deepEqual({ geo, motion, camera }, { geo: 0, motion: 0, camera: 0 });
-    return "explicit invite kept its mode and played manually with zero sensor requests";
-  } finally {
-    await ctx.close();
-  }
-});
+record(
+  "City invite on iOS preserves a saved Drag preference without prompting",
+  async (browser) => {
+    const { ctx, page } = await context(browser, {
+      apple: true,
+      location: "denied",
+      motion: "ready",
+      motionAllowed: false,
+      pulse: false,
+    });
+    try {
+      await ctx.addInitScript(() => localStorage.setItem("gopher-aim-controls", "drag"));
+      await page.goto(url(preset));
+      await skipGuide(page);
+      await shown(start(page), 14_000);
+      assert(await page.getByRole("radio", { name: "City to city" }).isChecked());
+      assert.equal(await page.getByRole("button", { name: "Set up phone aiming" }).count(), 0);
+      await start(page).click();
+      await shown(page.locator(".aim-scene"));
+      const { geo, motion, camera } = await read(page);
+      assert.deepEqual({ geo, motion, camera }, { geo: 0, motion: 0, camera: 0 });
+      return "explicit invite kept its mode and played manually with zero sensor requests";
+    } finally {
+      await ctx.close();
+    }
+  },
+);
 record(
   "New games default by device, and a phone can switch before device setup",
   async (browser) => {
@@ -1289,10 +1296,21 @@ record(
       const quick = (page) => page.getByRole("link", { name: /Swipe to play/ });
       assert.match(await quick(mobile.page).getAttribute("href"), /\/me\/world$/);
       assert.match(await quick(desktop.page).getAttribute("href"), /\/cities\/world$/);
+      await quick(desktop.page).click();
+      await shown(start(desktop.page));
+      assert(await desktop.page.getByRole("radio", { name: "City to city" }).isChecked());
+      assert.equal(await desktop.page.getByRole("group", { name: "Aim with" }).count(), 0);
+      const desktopCalls = await read(desktop.page);
+      assert.deepEqual(
+        { geo: desktopCalls.geo, motion: desktopCalls.motion, camera: desktopCalls.camera },
+        { geo: 0, motion: 0, camera: 0 },
+      );
       await quick(mobile.page).click();
       await shown(mobile.page.getByRole("button", { name: "Allow location", exact: true }));
       assert(await mobile.page.getByRole("radio", { name: "From here" }).isChecked());
-      await mobile.page.getByRole("radio", { name: "City to city" }).check();
+      assert(await mobile.page.getByRole("radio", { name: "Point my phone" }).isChecked());
+      await mobile.page.getByRole("radio", { name: "Drag the screen" }).locator("..").click();
+      await mobile.page.getByRole("radio", { name: "City to city" }).locator("..").click();
       await mobile.page.waitForURL(/\/cities\/world\//);
       const { geo, motion, camera } = await read(mobile.page);
       assert.deepEqual({ geo, motion, camera }, { geo: 0, motion: 0, camera: 0 });
@@ -1302,6 +1320,222 @@ record(
     }
   },
 );
+record("From here with Drag uses GPS only", async (browser) => {
+  const { ctx, page } = await context(browser, {
+    apple: true,
+    motion: "ready",
+    liveCamera: true,
+    coords: { latitude: 40.758, longitude: -73.9855, accuracy: 6 },
+  });
+  try {
+    await page.goto(url(personal));
+    await skipGuide(page);
+    const setup = page.getByRole("button", { name: "Allow location", exact: true });
+    await shown(setup);
+    await page.getByRole("radio", { name: "Drag the screen" }).locator("..").click();
+    await setup.click();
+    await shown(start(page), 14_000);
+    assert.match(page.url(), /\/me\/world\//);
+    assert(await page.getByRole("radio", { name: "Drag the screen" }).isChecked());
+    if (screenshotDir)
+      await page.screenshot({
+        path: pathJoin(screenshotDir, "mobile-from-here-drag.png"),
+        fullPage: true,
+      });
+    await start(page).click();
+    await assertRenderedCompass(page);
+    await shown(page.locator(".mapillary-credit").filter({ hasText: "Mapillary" }), 17_000);
+    if (screenshotDir)
+      await page.screenshot({ path: pathJoin(screenshotDir, "mobile-from-here-panorama.png") });
+    const { geo, motion, camera } = await read(page);
+    assert(geo > 0);
+    assert.deepEqual({ motion, camera }, { motion: 0, camera: 0 });
+    return "local origin, manual aiming, and no motion or camera request";
+  } finally {
+    await ctx.close();
+  }
+});
+record("City to city with Phone motion uses motion only", async (browser) => {
+  const { ctx, page } = await context(browser, { apple: true, motion: "ready", liveCamera: true });
+  try {
+    await page.goto(url(preset));
+    await skipGuide(page);
+    const motion = page.getByRole("button", { name: "Set up phone aiming" });
+    await shown(motion);
+    assert(await page.getByRole("radio", { name: "Point my phone" }).isChecked());
+    if (screenshotDir)
+      await page.screenshot({
+        path: pathJoin(screenshotDir, "mobile-city-to-city-motion-setup.png"),
+        fullPage: true,
+      });
+    const buttons = page.locator(".lobby-play-options fieldset").last().locator("label");
+    const assertOneRow = async () => {
+      const [motion, drag] = await Promise.all([
+        buttons.nth(0).boundingBox(),
+        buttons.nth(1).boundingBox(),
+      ]);
+      assert(drag && motion && Math.abs(drag.y - motion.y) < 2);
+      assert(drag.x + drag.width <= (page.viewportSize()?.width ?? 0));
+    };
+    await assertOneRow();
+    await page.setViewportSize(viewport(320, 740));
+    await assertOneRow();
+    assert(await page.getByText("Point phone", { exact: true }).isVisible());
+    if (screenshotDir)
+      await page.screenshot({
+        path: pathJoin(screenshotDir, "mobile-narrow-motion-setup.png"),
+        fullPage: true,
+      });
+    await page.setViewportSize(viewport(390, 844));
+    await motion.click();
+    await shown(start(page), 14_000);
+    assert.match(page.url(), /\/cities\/world\//);
+    assert(await page.getByRole("radio", { name: "Point my phone" }).isChecked());
+    if (screenshotDir)
+      await page.screenshot({
+        path: pathJoin(screenshotDir, "mobile-city-default-motion-lobby.png"),
+        fullPage: true,
+      });
+    await start(page).click();
+    await shown(page.locator(".aim-scene"));
+    const counters = await read(page);
+    assert(counters.motion > 0);
+    assert.deepEqual({ geo: counters.geo, camera: counters.camera }, { geo: 0, camera: 0 });
+    return "preset panorama and tilt, no GPS or camera request";
+  } finally {
+    await ctx.close();
+  }
+});
+const assertRenderedCompass = async (page) => {
+  const stage = page.locator('.gopher-webgl[data-scene="ready"]');
+  await shown(stage, 17_000);
+  const canvas = stage.locator("canvas").first();
+  await page.waitForFunction(() => {
+    const value = document.querySelector(".gopher-webgl canvas")?.dataset.compassRing;
+    const parts = value?.split(",").map(Number);
+    return (
+      parts?.length === 3 &&
+      parts.every(Number.isFinite) &&
+      parts[0] > 0 &&
+      parts[0] < 1 &&
+      parts[1] > 0 &&
+      parts[1] < 1 &&
+      parts[2] > 0
+    );
+  });
+  assert(await canvas.isVisible());
+};
+record(
+  "From here drag renders a fallback panorama during a stalled photo lookup",
+  async (browser) => {
+    const { ctx, page } = await context(browser, {
+      apple: true,
+      motion: "ready",
+      liveCamera: true,
+      noWorker: true,
+      coords: { latitude: 40.758, longitude: -73.9855, accuracy: 6 },
+    });
+    let unstall;
+    const gate = new Promise((resolve) => {
+      unstall = resolve;
+    });
+    let photoRequested = false;
+    let builtInDelivered = false;
+    try {
+      page.on("response", (response) => {
+        if (/\/launch-scenes\/.*360.*\.webp/.test(response.url()) && response.ok())
+          builtInDelivered = true;
+      });
+      await ctx.route("**/mapillary-scenes/times-square.webp", async (route) => {
+        photoRequested = true;
+        await gate;
+        await route.abort();
+      });
+      await page.goto(url(personal));
+      await skipGuide(page);
+      const setup = page.getByRole("button", { name: "Allow location", exact: true });
+      await shown(setup);
+      await page.getByRole("radio", { name: "Drag the screen" }).locator("..").click();
+      await setup.click();
+      await shown(start(page), 14_000);
+      await start(page).click();
+      await assertRenderedCompass(page);
+      assert(photoRequested, "the nearest real panorama was requested");
+      assert(builtInDelivered, "the built-in panorama arrived before the real panorama settled");
+      assert.equal(await page.locator(".mapillary-credit:visible").count(), 0);
+      if (screenshotDir) {
+        await page.mouse.move(24, 270);
+        await page.mouse.wheel(0, 600);
+        await pause(150);
+        await page.screenshot({
+          path: pathJoin(screenshotDir, "mobile-built-in-panorama-compass.png"),
+        });
+      }
+      unstall();
+      assert.deepEqual(await read(page).then(({ motion, camera }) => ({ motion, camera })), {
+        motion: 0,
+        camera: 0,
+      });
+      return "GPS only; bundled 360 panorama and projected compass render before a nearby photo request settles";
+    } finally {
+      unstall();
+      await ctx.close();
+    }
+  },
+);
+record("Compass switches aiming during the round without moving a loaded shot", async (browser) => {
+  const { ctx, page } = await context(browser, { apple: true, motion: "ready", liveCamera: true });
+  try {
+    await page.goto(url(preset));
+    await skipGuide(page);
+    await page.getByRole("radio", { name: "Drag the screen" }).locator("..").click();
+    await shown(start(page), 14_000);
+    await start(page).click();
+    const scene = page.locator(".aim-scene");
+    await shown(scene);
+    await scene.press("ArrowUp");
+    await shown(page.locator(".pull-hud"));
+    const compass = page.getByRole("button", { name: /^Compass:/ });
+    const aim = () =>
+      page.evaluate(() => {
+        const key = Object.keys(sessionStorage).find((name) => name.startsWith("gopher-room-aim:"));
+        const { heading, elevation, power } = JSON.parse(sessionStorage.getItem(key)).value;
+        return { heading, elevation, power, document: performance.timeOrigin };
+      });
+    const initial = await aim();
+    assert(initial.power > 0);
+    await assertRenderedCompass(page);
+    await shown(page.locator(".mapillary-credit").filter({ hasText: "Mapillary" }), 17_000);
+    if (screenshotDir)
+      await page.screenshot({ path: pathJoin(screenshotDir, "mobile-city-panorama-compass.png") });
+    await compass.click();
+    const chooseMotion = page.getByRole("menuitem", { name: "Aim with phone motion" });
+    await shown(chooseMotion);
+    if (screenshotDir)
+      await page.screenshot({ path: pathJoin(screenshotDir, "mobile-in-round-compass.png") });
+    await chooseMotion.click();
+    await page.waitForFunction(() => window.__qa.motion === 1);
+    await compass.click();
+    const chooseDrag = page.getByRole("menuitem", { name: "Aim with drag" });
+    await shown(chooseDrag);
+    assert.deepEqual(await aim(), initial);
+    await chooseDrag.click();
+    assert.deepEqual(await aim(), initial);
+    assert.equal(await page.evaluate(() => localStorage.getItem("gopher-aim-controls")), "drag");
+    const counters = await read(page);
+    assert.deepEqual(
+      { geo: counters.geo, motion: counters.motion, camera: counters.camera },
+      {
+        geo: 0,
+        motion: 1,
+        camera: 0,
+      },
+    );
+    return "one sensor prompt, no camera, same loaded distance and heading";
+  } finally {
+    await ctx.close();
+  }
+});
 record("Direct invite with session storage refused", async (browser) => {
   const { ctx, page } = await context(browser);
   try {

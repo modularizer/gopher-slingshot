@@ -11,9 +11,6 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { RoomNameEditor } from "./RoomNameEditor";
 import { shownName } from "./roomNames";
 import { RoomObserverToggle } from "./RoomObserverToggle";
-import { gameOf } from "./games";
-import { chooseLobbyPlayMode, lobbyPlayMode } from "./lobbyPlayMode";
-import { LobbyPlayModePicker } from "./LobbyPlayModePicker";
 import { RoomCoursePicker } from "./RoomCoursePicker";
 import { RoomRoster } from "./RoomRoster";
 import { hasOpenCharacterSeat, lobbyWardrobeAllocation } from "./roomCostumes";
@@ -42,6 +39,8 @@ interface Props {
   personalOrigin?: string | undefined;
   personalCamera?: boolean | undefined;
   deviceSetup?: React.ReactNode;
+  playOptions?: React.ReactNode;
+  phoneMotion?: boolean | undefined;
   compactDeviceSetup?: boolean | undefined;
   setupBlocked?: boolean;
   onWardrobeSettled?: ((full: boolean) => void) | undefined;
@@ -120,7 +119,7 @@ function LobbyWardrobe(props: Props): React.JSX.Element {
       preferred={preferred}
       assigned={reconciled}
       stageEnabled={!connecting}
-      phoneMotion={lobbyPlayMode(gameOf(state)) === "from-here"}
+      phoneMotion={props.phoneMotion ?? false}
       stageControl={!connecting && <RoomObserverToggle player={me} onChange={onObserve} />}
       onChoose={onCostume}
       onPreview={(id) => {
@@ -167,14 +166,9 @@ export function RoomLobby(props: Props): React.JSX.Element {
         <RoomNameEditor name={props.name} current={shownName(me)} onSave={props.onName} />
         <RoomRoster state={state} localId={me?.id} />
         {!props.compactDeviceSetup && props.deviceSetup}
-        {me && !props.connecting && !parsePublicRoom(state.code) && (
+        {me && !props.connecting && (
           <>
-            <LobbyPlayModePicker
-              mode={lobbyPlayMode(gameOf(state))}
-              onChange={(mode) => {
-                props.onSettings(chooseLobbyPlayMode(state, mode));
-              }}
-            />
+            {props.playOptions}
             <RoomCoursePicker state={state} onSettings={props.onSettings} />
           </>
         )}

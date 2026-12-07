@@ -15,6 +15,7 @@ interface Setup extends Pick<DeviceInputs, "personalOrigin" | "chooseOrigin" | "
   game: Game;
   explicit: boolean;
   watchOnly: boolean;
+  usesMotion: boolean;
 }
 
 export function useRoomDeviceSetup({ state, view, game, watchOnly, explicit, ...inputs }: Setup) {
@@ -28,16 +29,15 @@ export function useRoomDeviceSetup({ state, view, game, watchOnly, explicit, ...
     lobby,
     guideOpen,
     cameraAllowed: player && state?.phase !== "complete",
-    resumeCamera: canResumeCamera(state, view, inputs.personalOrigin),
+    resumeCamera: usesLocation && canResumeCamera(state, view, inputs.personalOrigin),
     usesLocation,
   });
   const mayJoin = useRef<(known: RoomState | undefined) => boolean>(() => false);
   mayJoin.current = (known) => {
     if (guideOpen && !watchOnly) return known !== undefined;
     if (isUnrestrictedJoin(watchOnly, devices.mobile, known)) return true;
-    if (known && !usesDeviceOrigin(gameOf(known).origins)) return true;
     if (!devices.motionReady) return false;
-    if (known) return devices.locationReady;
+    if (known) return !usesDeviceOrigin(gameOf(known).origins) || devices.locationReady;
     return !awaitingGame && (!usesLocation || devices.locationReady);
   };
   const tutorial = useRef(guideOpen);
