@@ -168,18 +168,37 @@ function browserCommand() {
   if (process.env.DISPLAY || process.env.WAYLAND_DISPLAY) return ["xdg-open", [dashboardUrl]];
 }
 
+async function probeDashboard() {
+  const request = new AbortController();
+  let timer;
+  const expires = new Promise((resolve) => {
+    // Keep a referenced deadline around both fetch and the body read. Node can exit
+    // with code 13 if a pending request has only unreferenced timers during top-level await.
+    timer = setTimeout(() => {
+      request.abort();
+      resolve(false);
+    }, 700);
+  });
+  const check = fetch(dashboardUrl + "health", {
+    signal: request.signal,
+    redirect: "error",
+  }).then(
+    async (response) => response.ok && (await response.text()) === "gopher-telemetry-dashboard",
+    () => false,
+  );
+  try {
+    return await Promise.race([check, expires]);
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function dashboardReady() {
   const deadline = Date.now() + 20_000;
   while (Date.now() < deadline) {
-    try {
-      const response = await fetch(dashboardUrl + "health", {
-        signal: AbortSignal.timeout(700),
-        redirect: "error",
-      });
-      if (response.ok && (await response.text()) === "gopher-telemetry-dashboard") return true;
-    } catch {
-      // Docker is still starting the container or the port isn't ready yet.
-    }
+    if (await probeDashboard()) return true;
     await pause(300);
   }
   return false;

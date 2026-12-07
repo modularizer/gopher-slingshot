@@ -111,7 +111,17 @@ test(
       });
       server.listen(7860, "127.0.0.1");
       await once(server, "listening");
-      const child = spawn(process.execPath, ["control.mjs"], {
+      // No active handles on the first probe: the old top-level await exited with code 13.
+      const stall = join(temp, "stall-first-health.mjs");
+      await writeFile(
+        stall,
+        `
+        const realFetch = globalThis.fetch;
+        let requests = 0;
+        globalThis.fetch = (...args) => ++requests === 1 ? new Promise(() => {}) : realFetch(...args);
+      `,
+      );
+      const child = spawn(process.execPath, ["--import", stall, "control.mjs"], {
         env: {
           ...process.env,
           MODE: "new",
