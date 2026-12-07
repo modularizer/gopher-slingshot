@@ -795,7 +795,7 @@ record("iOS Google app: unreturned GPS prompt times out and retries", async (bro
     const retry = page.getByRole("button", { name: "Try location again" });
     await shown(retry, 19500);
     await checkSetupHelp(page);
-    await shown(page.getByText(/In the Google app/));
+    await shown(page.getByText(/opened inside the Google app/));
     assert.equal((await read(page)).cleared, 1);
     await page.evaluate(() => {
       window.__qa.location = "ok";
@@ -872,9 +872,9 @@ record(
 );
 for (const [brand, token, apple, help] of [
   ["DuckDuckGo on iPhone", " DuckDuckGo/7.0", true, /Location Services → DuckDuckGo/],
-  ["DuckDuckGo on Android", " DuckDuckGo/5.0", false, /Allow Location in DuckDuckGo/],
+  ["DuckDuckGo on Android", " DuckDuckGo/5.0", false, /In DuckDuckGo, open the controls/],
   ["Google app on Android", " GSA/16.0", false, /opened inside the Google app/],
-  ["Samsung Internet", " SamsungBrowser/28.0", false, /Allow Location in Samsung Internet/],
+  ["Samsung Internet", " SamsungBrowser/28.0", false, /In Samsung Internet, open Menu/],
   ["Edge on iPhone", " EdgiOS/140.0", true, /Location Services → Edge/],
   ["Messenger on iPhone", " [FBAN/MessengerForiOS;FBAV/490.0]", true, /opened inside Messenger/],
 ]) {
@@ -889,6 +889,10 @@ for (const [brand, token, apple, help] of [
       await skipGuide(page);
       await page.getByRole("button", { name: "Allow location", exact: true }).click();
       await shown(page.getByText(help));
+      const recovery = page.locator(".permission-recovery");
+      assert.equal(await recovery.count(), 1, "only the blocked permission is explained");
+      assert.equal(await recovery.getAttribute("aria-label"), "location recovery");
+      assert.ok((await recovery.locator("ol > li").count()) >= 2);
       await shown(page.getByRole("button", { name: "Try location again", exact: true }));
       assert.equal(await start(page).count(), 0);
       await page.evaluate(() => {
@@ -918,7 +922,7 @@ record("iPhone standalone: location denied then recovered after Settings", async
     await shown(allow);
     await assertLayout(page, allow);
     await allow.click();
-    await shown(page.getByText(/Allow Gopher Slingshot or its browser/));
+    await shown(page.getByText(/Location Services → Gopher Slingshot/));
     await shown(page.getByRole("button", { name: "Try location again", exact: true }));
     await page.evaluate(() => {
       window.__qa.positionPermission = "granted";
@@ -1082,10 +1086,16 @@ record("QR scanner: camera denied, room code still available", async (browser) =
     assert.equal(await page.getByRole("button", { name: /device setup/i }).count(), 0);
     await page.getByRole("button", { name: "Scan a room QR code" }).click();
     await shown(page.getByText(/Camera unavailable\. Scan with your phone/));
+    const help = page.locator(".permission-recovery");
+    assert.equal(await help.getAttribute("aria-label"), "camera recovery");
+    assert.match(await help.innerText(), /Permissions → Camera/);
+    assert.doesNotMatch(await help.innerText(), /Location|Motion sensors/);
+    await page.getByRole("button", { name: "Retry camera", exact: true }).click();
+    await shown(help);
     await page.getByRole("button", { name: "Close QR scanner" }).click();
     await page.getByLabel("Room code").fill("QA42");
     assert(await page.getByRole("button", { name: "Join room" }).isEnabled());
-    assert.equal((await read(page)).camera, 1);
+    assert.equal((await read(page)).camera, 2);
     return "graceful explanation, closable scanner, use room code instead";
   } finally {
     await ctx.close();
@@ -1097,6 +1107,10 @@ record("Preset on phone: motion exists but emits no data", async (browser) => {
     await page.goto(url(preset));
     await skipGuide(page);
     await shown(page.getByText(/No motion reading yet/), 9500);
+    const help = page.locator(".permission-recovery");
+    assert.equal(await help.getAttribute("aria-label"), "motion recovery");
+    assert.match(await help.innerText(), /tilt it slightly/);
+    assert.doesNotMatch(await help.innerText(), /Location|Camera|Android Settings/);
     assert.equal(await start(page).count(), 0);
     await page.getByRole("button", { name: "Aim manually", exact: true }).click();
     await shown(start(page));
@@ -1119,7 +1133,11 @@ record("Preset on iOS: motion permission denied", async (browser) => {
     await page.goto(url(preset));
     await skipGuide(page);
     await page.getByRole("button", { name: "Set up phone aiming" }).click();
-    await shown(page.getByText(/Allow motion in your browser settings/));
+    await shown(page.getByText("Allow motion to aim with your phone."));
+    const help = page.locator(".permission-recovery");
+    await shown(help);
+    assert.equal(await help.getAttribute("aria-label"), "motion recovery");
+    assert.doesNotMatch(await help.innerText(), /Location Services|Website Settings|Camera/);
     assert.equal((await read(page)).geo, 0);
     await page.getByRole("button", { name: "Aim manually", exact: true }).click();
     await shown(start(page));

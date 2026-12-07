@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { insecureMotionMessage, motionAccess, readOrientation } from "./controls";
 import { cameraSetupWindow, mobileCameraDevice, needsLobbySetup } from "./lobbyDevicePolicy";
-import { locationPermissionHelp } from "./locationPermissionHelp";
+import type { PermissionIssue } from "./devicePermissionRecovery";
 import type { useDeviceAim } from "./useDeviceAim";
 import { usePermissionStatus, type Status } from "./permissionStatus";
 import { useDetectedOrigin } from "./useDetectedOrigin";
@@ -30,7 +30,7 @@ export function useLobbyDevices(options: Options) {
   const access = motionAccess();
   const phone = mobile && access === "ready";
   const active = lobby && !guideOpen;
-  const location = useLocationSetup(options, active, mobile, ua);
+  const location = useLocationSetup(options, active, mobile);
   const motion = useMotionChecklist(aim, active, phone, access, !options.usesLocation);
   const cameraEligible = options.cameraAllowed && options.usesLocation && phone;
   const camera = useLobbyCamera(
@@ -55,8 +55,22 @@ export function useLobbyDevices(options: Options) {
     status: location.message,
     motionStatus: motion.message,
     useManualAim: motion.manualFallback,
-    locationHelp: location.help,
+    locationHelp: location.issue,
+    motionHelp: motionIssue(motion.message),
+    cameraHelp: cameraHelp(camera, cameraPermission, active && cameraEligible),
   };
+}
+
+function cameraHelp(
+  camera: ReturnType<typeof useLobbyCamera>,
+  permission: Status,
+  relevant: boolean,
+): PermissionIssue | undefined {
+  if (!relevant || camera.camera.stream || camera.status === "opening") return undefined;
+  if (camera.issue) return camera.issue;
+  if (permission === "denied") return "denied";
+  if (!hasCameraAPI()) return "unsupported";
+  return undefined;
 }
 
 function cameraRow(
@@ -66,8 +80,7 @@ function cameraRow(
   active: boolean,
 ): DeviceStatus {
   if (!eligible) return { label: "Not needed" };
-  const media = Reflect.get(navigator, "mediaDevices") as MediaDevices | undefined;
-  if (!media) return { label: "Unavailable" };
+  if (!hasCameraAPI()) return { label: "Unavailable" };
   if (camera.camera.stream) return { label: "Ready", ready: true };
   if (camera.status === "opening") return { label: "Opening…" };
   const failed = camera.status === "unavailable";
@@ -79,10 +92,24 @@ function cameraRow(
   };
 }
 
-function useLocationSetup(options: Options, active: boolean, mobile: boolean, ua: string) {
+function hasCameraAPI(): boolean {
+  const media = Reflect.get(navigator, "mediaDevices") as MediaDevices | undefined;
+  return typeof media?.getUserMedia === "function";
+}
+
+function needsLocation(
+  usesLocation: boolean,
+  located: boolean,
+  mobile: boolean,
+  personalOrigin: string | undefined,
+): boolean {
+  return usesLocation && !located && (mobile || !personalOrigin);
+}
+
+function useLocationSetup(options: Options, active: boolean, mobile: boolean) {
   const { usesLocation, personalOrigin, chooseOrigin } = options;
   const location = useDetectedOrigin(chooseOrigin);
-  const needed = usesLocation && !location.located && (mobile || !personalOrigin);
+  const needed = needsLocation(usesLocation, location.located, mobile, personalOrigin);
   const permission = usePermissionStatus("geolocation", active && needed);
   const latest = useRef(location);
   latest.current = location;
@@ -99,7 +126,7 @@ function useLocationSetup(options: Options, active: boolean, mobile: boolean, ua
     located: location.located,
     row: needed ? locationRow(location, failed || denied, active) : idleLocationRow(usesLocation),
     message: locationStatus(needed, location.status, mobile && failed, denied),
-    help: getLocationHelp(failed, denied, ua, mobile),
+    issue: locationIssue(location.status, failed, needed && denied),
   };
 }
 
@@ -169,12 +196,22 @@ function presetManualFallback(allowed: boolean, message: string): boolean {
   return allowed && /^(Allow motion|No motion reading)/.test(message);
 }
 
-function getLocationHelp(failed: boolean, blocked: boolean, ua: string, mobile: boolean) {
-  if (!failed && !blocked) return undefined;
-  const installed =
-    matchMedia("(display-mode: standalone)").matches ||
-    Reflect.get(navigator, "standalone") === true;
-  return locationPermissionHelp(ua, mobile, installed);
+function locationIssue(
+  status: string,
+  failed: boolean,
+  blocked: boolean,
+): PermissionIssue | undefined {
+  if (blocked || (failed && status.startsWith("Location permission denied"))) return "denied";
+  if (!failed) return undefined;
+  if (status.startsWith("This browser cannot")) return "unsupported";
+  if (status.startsWith("Location didn’t come through")) return "no-response";
+  return "no-reading";
+}
+
+function motionIssue(message: string): PermissionIssue | undefined {
+  if (message.startsWith("Allow motion")) return "denied";
+  if (message.startsWith("No motion reading")) return "no-reading";
+  return undefined;
 }
 
 function locationRetryMessage(status: string): string {
@@ -203,9 +240,7 @@ function motionMessage(
   if (access === "insecure") return insecureMotionMessage;
   if (!needsPhone) return "";
   if (!aim.enabled)
-    return aim.status.startsWith("Motion")
-      ? "Allow motion in your browser settings, then try again."
-      : "";
+    return aim.status.startsWith("Motion") ? "Allow motion to aim with your phone." : "";
   return showMotionAction
     ? "No motion reading yet. Move your phone, or check that motion access is allowed."
     : aim.status;

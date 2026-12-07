@@ -14,6 +14,7 @@ import { useCameraAttempt } from "./useCameraFeed";
 import { effectiveCompassMode, type CompassMode, type CompassRules } from "./compassPolicy";
 import { aimDirection, approximateAimEndpoint } from "./aimTrajectory";
 import type { CompassReading } from "./gopher/groundCompass";
+import { PermissionRecovery } from "./PermissionRecovery";
 import { AimCompass } from "./AimCompass";
 import { RoundStudyTools } from "./RoundStudyTools";
 import { Slingshot } from "./Slingshot";
@@ -226,6 +227,14 @@ function MotionRecovery({ props }: { props: RoundAimProps }): React.JSX.Element 
       <button type="button" className="secondary" onClick={props.onMotion}>
         Resume phone aiming
       </button>
+      {!interrupted && (
+        <PermissionRecovery
+          capability="motion"
+          issue={
+            props.motionMessage.startsWith("Motion permission denied") ? "denied" : "no-reading"
+          }
+        />
+      )}
     </div>
   );
 }

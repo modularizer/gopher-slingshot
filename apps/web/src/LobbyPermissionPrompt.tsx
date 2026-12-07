@@ -1,11 +1,12 @@
 /** Show only the device permissions relevant to this room and its current setup step. */
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { entranceMusic } from "./audio/gameAudio";
 import { SceneAudioToggle } from "./audio/SceneAudioToggle";
 import type { DeviceKey, DeviceStatus } from "./deviceChecklistRows";
 import { DiagnosticsAccess } from "./diagnostics/DiagnosticsAccess";
 import { useGuideIsOpen } from "./onboarding/GuideEntry";
-import { canCopyLocationRecoveryLink } from "./locationPermissionHelp";
+import type { Capability, PermissionIssue } from "./devicePermissionRecovery";
+import { PermissionRecovery } from "./PermissionRecovery";
 import { RoomNavigationLink } from "./roomNavigation";
 import type { useLobbyDevices } from "./useLobbyDevices";
 import "./roomEntrance.css";
@@ -83,80 +84,44 @@ function SetupRow({
 function setupCardState(devices: LobbyDevices, entrance: boolean) {
   const location = !devices.rows.location.ready && devices.rows.location.label !== "Not needed";
   const motion = !devices.motionReady;
-  const camera = !entrance && Boolean(devices.rows.camera.action);
+  const camera = !entrance && Boolean(devices.rows.camera.action || devices.cameraHelp);
   const rows: [DeviceKey, boolean, boolean][] = [
     ["location", location, true],
     ["motion", motion, !location],
     ["camera", camera, devices.requiredReady],
   ];
+  const capability: Capability = location ? "location" : motion ? "motion" : "camera";
   return {
     rows: rows.filter(([, visible]) => visible),
-    locationHelp: location ? devices.locationHelp : undefined,
+    capability,
+    manualAim: capability === "motion" ? devices.useManualAim : undefined,
+    issue: location ? devices.locationHelp : motion ? devices.motionHelp : devices.cameraHelp,
     message: location ? devices.status : devices.motionStatus,
   };
 }
 
-function CopyLocationRecoveryLink(): React.JSX.Element {
-  const [status, setStatus] = useState<"idle" | "copied" | "manual">("idle");
-  const address = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (status === "manual") {
-      address.current?.focus();
-      address.current?.select();
-    }
-  }, [status]);
-  async function copy(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setStatus("copied");
-    } catch {
-      setStatus("manual");
-    }
-  }
-  return (
-    <>
-      <button type="button" className="secondary" onClick={() => void copy()}>
-        Copy link
-      </button>
-      {status === "copied" && <span role="status">Link copied. Paste it into your browser.</span>}
-      {status === "manual" && (
-        <input
-          type="text"
-          ref={address}
-          readOnly
-          aria-label="Link to open in your browser"
-          value={window.location.href}
-        />
-      )}
-    </>
-  );
-}
-
 function SetupHelp({
   message,
-  locationHelp,
+  issue,
+  capability,
   entrance,
   useManualAim,
 }: {
   message: string;
-  locationHelp: string | undefined;
+  issue: PermissionIssue | undefined;
+  capability: Capability;
   entrance: boolean;
   useManualAim?: (() => void) | undefined;
 }) {
   return (
     <div className="room-setup-help">
-      {locationHelp && <p>{locationHelp}</p>}
-      {!locationHelp && !message && (
-        <p>Still waiting? Check your device permissions in Diagnostics.</p>
-      )}
+      {issue && <PermissionRecovery capability={capability} issue={issue} />}
+      {!issue && !message && <p>Still waiting? Check your device permissions in Diagnostics.</p>}
       <div className="room-setup-actions">
         {useManualAim && (
           <button type="button" className="secondary" onClick={useManualAim}>
             Aim manually
           </button>
-        )}
-        {locationHelp && canCopyLocationRecoveryLink(navigator.userAgent) && (
-          <CopyLocationRecoveryLink />
         )}
         <DiagnosticsAccess />
         {entrance && (
@@ -173,18 +138,20 @@ function SetupHandoff({
   entrance,
   message,
   showHelp,
-  locationHelp,
+  issue,
+  capability,
 }: {
   entrance: boolean;
   message: string;
   showHelp: boolean;
-  locationHelp: string | undefined;
+  issue: PermissionIssue | undefined;
+  capability: Capability;
 }) {
   if (!entrance) return null;
   return (
     <>
       <p role="status">{message || "Getting ready to play…"}</p>
-      {showHelp && <SetupHelp message="" locationHelp={locationHelp} entrance />}
+      {showHelp && <SetupHelp message="" issue={issue} capability={capability} entrance />}
     </>
   );
 }
@@ -201,12 +168,9 @@ function DeviceSetupCard({
   onAction?: () => void;
 }) {
   const title = useId();
-  const { rows, locationHelp, message } = setupCardState(devices, entrance);
+  const { rows, issue, capability, message, manualAim } = setupCardState(devices, entrance);
   const showHelp = Boolean(
-    stuck ||
-    devices.locationFailed ||
-    locationHelp ||
-    /^(Allow motion|No motion reading)/.test(message),
+    stuck || devices.locationFailed || issue || /^(Allow motion|No motion reading)/.test(message),
   );
   if (!rows.length) {
     return (
@@ -214,7 +178,8 @@ function DeviceSetupCard({
         entrance={entrance}
         message={message}
         showHelp={showHelp}
-        locationHelp={locationHelp}
+        issue={issue}
+        capability={capability}
       />
     );
   }
@@ -236,9 +201,10 @@ function DeviceSetupCard({
       {showHelp && (
         <SetupHelp
           message={message}
-          locationHelp={locationHelp}
+          issue={issue}
+          capability={capability}
           entrance={entrance}
-          useManualAim={devices.useManualAim}
+          useManualAim={manualAim}
         />
       )}
     </section>

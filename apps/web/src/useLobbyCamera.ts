@@ -1,6 +1,7 @@
 /** Keep the phone camera pinned to lobby setup and a player's own live aim view. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LobbyCamera } from "./useCameraFeed";
+import { cameraPermissionIssue, type PermissionIssue } from "./devicePermissionRecovery";
 import { queryPermission } from "./permissionStatus";
 
 function stopTracks(stream: MediaStream | undefined): void {
@@ -14,6 +15,7 @@ function liveVideo(stream: MediaStream): boolean {
 export function useLobbyCamera(eligible: boolean, openNow: boolean) {
   const [stream, setStream] = useState<MediaStream>();
   const [status, setStatus] = useState<"idle" | "opening" | "unavailable">("idle");
+  const [issue, setIssue] = useState<PermissionIssue>();
   const authorized = useRef(false);
   const live = useRef<MediaStream | undefined>(undefined);
   const failed = useRef(false);
@@ -37,6 +39,7 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean) {
       failed.current = false;
       setStream(undefined);
       setStatus("idle");
+      setIssue(undefined);
     }
     return stop;
   }, [eligible]);
@@ -64,6 +67,7 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean) {
     inFlight.current = true;
     try {
       setStatus("opening");
+      setIssue(undefined);
       const opened = await devices.getUserMedia({
         video: {
           facingMode: "environment",
@@ -74,11 +78,12 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean) {
         audio: false,
       });
       accept(opened, ticket);
-    } catch {
+    } catch (error) {
       if (allowed(ticket)) {
         failed.current = true;
         authorized.current = false;
         setStatus("unavailable");
+        setIssue(cameraPermissionIssue(error));
       }
     } finally {
       if (ticket === generation.current) inFlight.current = false;
@@ -88,7 +93,10 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean) {
   function accept(opened: MediaStream, ticket: number): void {
     if (!allowed(ticket) || !liveVideo(opened)) {
       stopTracks(opened);
-      if (allowed(ticket)) setStatus("unavailable");
+      if (allowed(ticket)) {
+        setStatus("unavailable");
+        setIssue("no-camera");
+      }
       return;
     }
     failed.current = false;
@@ -128,12 +136,14 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean) {
     };
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("pageshow", resume);
+    window.addEventListener("focus", resume);
     const tracks = stream?.getVideoTracks() ?? [];
     for (const track of tracks) track.addEventListener("ended", resume);
     resume();
     return () => {
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("pageshow", resume);
+      window.removeEventListener("focus", resume);
       for (const track of tracks) track.removeEventListener("ended", resume);
     };
   }, [eligible, openNow, stream]);
@@ -154,7 +164,7 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean) {
     }),
     [eligible, stream],
   );
-  return { camera, status, enable: () => void request(true) };
+  return { camera, status, issue, enable: () => void request(true) };
 }
 
 function setEnabled(stream: MediaStream, enabled: boolean): void {

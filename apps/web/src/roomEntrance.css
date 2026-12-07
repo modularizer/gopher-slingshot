@@ -227,3 +227,22 @@
 .room-entrance-links .game-share-button:hover {
   background: #285345;
 }
+
+.permission-recovery {
+  display: grid;
+  gap: 0.45rem;
+  justify-items: start;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.permission-recovery ol {
+  margin: 0;
+  padding-inline-start: 1.45rem;
+}
+.permission-recovery li + li {
+  margin-top: 0.35rem;
+}
+.permission-recovery input {
+  width: 100%;
+  min-width: 0;
+}

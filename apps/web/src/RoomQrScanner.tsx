@@ -1,6 +1,8 @@
 /** Decode room invites on the device and release the camera when the scanner closes. */
 import { useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
+import { PermissionRecovery } from "./PermissionRecovery";
+import { cameraPermissionIssue, type PermissionIssue } from "./devicePermissionRecovery";
 
 function scanFrame(video: HTMLVideoElement, context: CanvasRenderingContext2D): string | undefined {
   if (video.readyState < video.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) return;
@@ -24,13 +26,14 @@ export default function RoomQrScanner({
   const accept = useRef(onCode);
   accept.current = onCode;
   const [status, setStatus] = useState("Opening camera…");
-  const [unavailable, setUnavailable] = useState(false);
+  const [issue, setIssue] = useState<PermissionIssue>();
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const output = video.current;
     const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
     const devices = Reflect.get(navigator, "mediaDevices") as MediaDevices | undefined;
     if (!context || !output || !devices) {
-      setUnavailable(true);
+      setIssue("unsupported");
       return;
     }
     let stream: MediaStream | undefined;
@@ -69,20 +72,36 @@ export default function RoomQrScanner({
         setStatus("Point your camera at a room invite.");
         tick();
       })
-      .catch(() => {
-        if (!lifetime.signal.aborted) setUnavailable(true);
+      .catch((error: unknown) => {
+        if (!lifetime.signal.aborted) setIssue(cameraPermissionIssue(error));
         stop();
       });
     return stop;
-  }, []);
+  }, [attempt]);
   return (
     <div className="room-scanner">
-      <video ref={video} muted playsInline hidden={unavailable} aria-label="Room QR scanner" />
+      <video ref={video} muted playsInline hidden={Boolean(issue)} aria-label="Room QR scanner" />
       <p role="status">
-        {unavailable
+        {issue
           ? "Camera unavailable. Scan with your phone’s Camera app or enter the code."
           : status}
       </p>
+      {issue && (
+        <>
+          <PermissionRecovery capability="camera" issue={issue} />
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setIssue(undefined);
+              setStatus("Opening camera…");
+              setAttempt((value) => value + 1);
+            }}
+          >
+            Retry camera
+          </button>
+        </>
+      )}
     </div>
   );
 }
