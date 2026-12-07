@@ -1,0 +1,18 @@
+appId: ${BROWSER_ID}
+name: Fresh invite, allow native location
+---
+- runFlow: open-setup.yaml
+- extendedWaitUntil:
+    visible: "Allow|Allow once|Allow this time|Allow while visiting the site|Allow While Using App|While using the app|Only this time"
+    timeout: 12000
+- tapOn: "Allow|Allow once|Allow this time|Allow while visiting the site|Allow While Using App|While using the app|Only this time"
+- tapOn:
+    text: "Allow|Allow once|Allow this time|Allow while visiting the site|Allow While Using App|While using the app|Only this time"
+    optional: true
+- extendedWaitUntil:
+    visible: "Start game|Set up phone aiming"
+    timeout: 42000
+- assertNotVisible: "Finding your location…"
+- assertNotVisible: "Try location again"
+- assertNotVisible: "Allow location"
+- takeScreenshot: allowed-location

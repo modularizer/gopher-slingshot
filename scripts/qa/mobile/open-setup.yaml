@@ -1,0 +1,27 @@
+appId: ${BROWSER_ID}
+---
+- openLink:
+    link: ${ROOM_URL}
+    autoVerify: true
+- runFlow:
+    when:
+      true: ${PLATFORM_NAME == 'android'}
+    commands:
+      - tapOn:
+          text: "Use without an account|Continue without an account"
+          optional: true
+      - tapOn:
+          text: "No thanks|Not now"
+          optional: true
+      - tapOn:
+          text: "Got it"
+          optional: true
+- extendedWaitUntil:
+    visible: "I.ve got it"
+    timeout: 45000
+- tapOn: "I.ve got it"
+- extendedWaitUntil:
+    visible: "Allow location"
+    timeout: 20000
+- assertNotVisible: "Start game"
+- tapOn: "Allow location"

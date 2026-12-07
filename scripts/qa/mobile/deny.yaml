@@ -1,0 +1,17 @@
+appId: ${BROWSER_ID}
+name: Fresh invite, deny native location
+---
+- runFlow: open-setup.yaml
+- extendedWaitUntil:
+    visible: "Don.t Allow|Don.t allow|Block|Never allow"
+    timeout: 12000
+- tapOn: "Don.t Allow|Don.t allow|Block|Never allow"
+# An OS refusal and a browser refusal can be consecutive on some versions.
+- tapOn:
+    text: "Don.t Allow|Don.t allow|Block|Never allow"
+    optional: true
+- extendedWaitUntil:
+    visible: "Try location again"
+    timeout: 26000
+- assertNotVisible: "Start game"
+- takeScreenshot: denied-location

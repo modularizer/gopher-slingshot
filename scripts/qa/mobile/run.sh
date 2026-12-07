@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Serve a built game and test real browser/OS prompts, using emulator GPS rather than JS overrides.
+set -euo pipefail
+platform="${1:?Provide ios or android}"
+mkdir -p mobile-qa-output
+export MAESTRO_CLI_NO_ANALYTICS=true
+pnpm --filter @gopher/web preview --host 127.0.0.1 --port 4173 --strictPort >mobile-qa-output/site.log 2>&1 &
+server=$!
+cleanup() {
+  if [[ "$platform" == "ios" ]]; then
+    xcrun simctl io "$IOS_DEVICE" screenshot mobile-qa-output/final.png || true
+  else
+    adb exec-out screencap -p >mobile-qa-output/final.png || true
+    adb logcat -d -s chromium >mobile-qa-output/chromium.log || true
+  fi
+  kill "$server" 2>/dev/null || true
+}
+trap cleanup EXIT
+for (( attempt=0; attempt<60; attempt++ )); do
+  if curl -fsS http://127.0.0.1:4173/ -o /dev/null; then break; fi
+  sleep 1
+done
+curl -fsS http://127.0.0.1:4173/ -o /dev/null
+if [[ "$platform" == "android" ]]; then
+  adb reverse tcp:4173 tcp:4173
+  adb emu geo fix -121.31 44.06
+  adb shell pm path com.android.chrome
+  device="$(adb get-serialno)"
+  browser=com.android.chrome
+else
+  device="${IOS_DEVICE:?}"
+  browser=com.apple.mobilesafari
+fi
+# Separate loopback origins prevent sharing site permission, localStorage, and service worker state.
+report=0
+for case_name in allow deny; do
+  host=127.0.0.1
+  if [[ "$case_name" == "allow" ]]; then host=localhost; fi
+  maestro --device "$device" test \
+    -e "BROWSER_ID=$browser" -e "PLATFORM_NAME=$platform" \
+    -e "ROOM_URL=http://$host:4173/me/world/5/easy/QANATIVE?solo=1" \
+    --test-output-dir "mobile-qa-output/$case_name" \
+    --debug-output "mobile-qa-output/$case_name/debug" \
+    --format JUNIT --output "mobile-qa-output/$case_name.xml" \
+    "scripts/qa/mobile/$case_name.yaml" || report=1
+done
+exit "$report"
