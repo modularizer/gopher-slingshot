@@ -6,7 +6,7 @@ import { startTelemetryTiming } from "./elapsedTelemetry";
 import { registerPlaySignals } from "./playSignals";
 import { roundCounter, type TelemetryKey, type TelemetryScreen } from "./telemetryEvents";
 import {
-  hasHistoryEnrollment,
+  privateHistoryAvailable,
   sendPrivateHistoryEvent,
   startPrivateHistory,
   subscribeHistoryEnrollment,
@@ -187,14 +187,14 @@ export function TelemetryObserver({
   privateEnabled?: boolean;
 }): null {
   const reporting = useSyncExternalStore(subscribeTelemetryConsent, telemetryEnabled);
-  const enrolled = useSyncExternalStore(subscribeHistoryEnrollment, hasHistoryEnrollment);
+  const available = useSyncExternalStore(subscribeHistoryEnrollment, privateHistoryAvailable);
   useEffect(() => {
-    if (!reporting || !enrolled || !privateEnabled) return;
+    if (!reporting || !available || !privateEnabled) return;
     const session = new AbortController();
     listenForCounters(session.signal, rootId);
     return () => {
       session.abort();
     };
-  }, [enrolled, privateEnabled, reporting, rootId]);
+  }, [available, privateEnabled, reporting, rootId]);
   return null;
 }

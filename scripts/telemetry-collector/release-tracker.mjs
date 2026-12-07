@@ -62,7 +62,7 @@ export async function verifiedRelease(base, { fetcher = fetch, signal } = {}) {
   }
 }
 
-export function trackRelease(base, signal) {
+export function trackRelease(base, signal, onChange = () => undefined) {
   let current = { state: "unchecked" };
   let checking = false;
   async function update() {
@@ -70,7 +70,13 @@ export function trackRelease(base, signal) {
     checking = true;
     try {
       const release = await verifiedRelease(base, { signal });
-      if (!signal.aborted) current = release;
+      if (
+        !signal.aborted &&
+        (current.state !== release.state || current.revision !== release.revision)
+      ) {
+        current = release;
+        onChange();
+      }
     } finally {
       checking = false;
     }

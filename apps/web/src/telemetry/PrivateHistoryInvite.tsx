@@ -7,6 +7,7 @@ import {
   validateHistoryEnrollment,
 } from "./privateHistory";
 import { telemetryEnabled } from "../telemetryConsent";
+import { pinnedOwnerConfigured } from "../feedback/ownerEnvelope";
 import "./privateHistory.css";
 
 export function PrivateHistoryInvite(): React.JSX.Element | null {
@@ -14,7 +15,7 @@ export function PrivateHistoryInvite(): React.JSX.Element | null {
   const [message, setMessage] = useState("");
   const [checking, setChecking] = useState(false);
   useEffect(clearHistoryInvite, []);
-  if (!code) return null;
+  if (!code || pinnedOwnerConfigured) return null;
   async function accept(): Promise<void> {
     if (!telemetryEnabled()) {
       setMessage("Turn on gameplay statistics first, or continue without sharing.");

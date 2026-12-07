@@ -7,6 +7,7 @@ import type { RoomView } from "../roomView";
 import {
   markPrivateGameEnded,
   privateGameScope,
+  privateLobbyScope,
   releasePrivateGame,
   sendPrivateHistoryEvent,
 } from "./privateHistory";
@@ -120,9 +121,13 @@ export function usePlayMilestones(
   const milestones = useRef<ReturnType<typeof createPlayMilestones> | undefined>(undefined);
   useEffect(() => releasePrivateGame, []);
   useEffect(() => {
-    if (!state || !reports) return;
+    if (!state || !reports) {
+      releasePrivateGame();
+      return;
+    }
     const phase = state.phase;
-    if (phase === "lobby") releasePrivateGame();
+    if (phase === "lobby")
+      privateLobbyScope(JSON.stringify([state.code, state.matchSerial, state.matchSeed]));
     else
       privateGameScope(
         JSON.stringify([state.code, state.matchSerial, state.matchSeed]),

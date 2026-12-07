@@ -1,6 +1,7 @@
 /** Local, read-only views of the collector's saved anonymous counts. */
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { WebSocket, WebSocketServer } from "ws";
 import { DatabaseSync } from "node:sqlite";
 import { dirname, join } from "node:path";
 import { localTime, timeZone, viewWindow } from "./dashboard-time.mjs";
@@ -13,6 +14,7 @@ import {
   timingView,
 } from "./history-dashboard.mjs";
 import {
+  nextLiveExpiry,
   readFailureDashboard,
   readHistoryDashboard,
   readPrivateEventRows,
@@ -183,7 +185,7 @@ const views = [
     "Bug triage",
     "Start with what broke. Open an install to see the events leading up to it.",
   ],
-  ["live", "Live now", "See enrolled players and games reporting in right now."],
+  ["live", "Live now", "See reporting players and games reporting in right now."],
   [
     "overview",
     "Overview",
@@ -210,7 +212,7 @@ function page(data, range, view, zone) {
       <h1>${title}</h1><p>${description}</p>
       ${dated ? `<nav aria-label="Date range">${windowOptions.map(([key, label]) => `<a href="/?view=${view}&amp;range=${key}&amp;tz=${zone}"${key === range ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>` : ""}
     </header>${data}
-    <footer>Private records stay on this collector. Dates use ${zone}.</footer></main>
+    <footer><span id="dashboard-live-status" role="status">Connecting live updates…</span> · Private records stay on this collector. Dates use ${zone}.</footer></main>
     <script type="module" src="/dashboard.js"></script><script type="module" src="/dashboard-interaction.js"></script></html>`;
 }
 
@@ -252,11 +254,11 @@ export async function startDashboard({
   const server = createServer((req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
+    if (!localRequest(req) || req.method !== "GET") return res.writeHead(403).end();
     res.setHeader(
       "Content-Security-Policy",
-      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      `default-src 'self'; connect-src 'self' ws://${req.headers.host}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
     );
-    if (!localRequest(req) || req.method !== "GET") return res.writeHead(403).end();
     let url;
     try {
       url = new URL(req.url, "http://localhost");
@@ -320,14 +322,20 @@ export async function startDashboard({
           content = timingView(readTimingDashboard(feedbackDb, start, at));
           break;
         case "live":
-          content = liveCards(readHistoryDashboard(feedbackDb, at).live);
+          content = liveCards(readHistoryDashboard(feedbackDb, at).live, zone);
           break;
         default:
           content = failureView(readFailureDashboard(feedbackDb, start, at), zone);
       }
       const state = status();
       const statusLabel =
-        state === "connected" ? "Collector listening" : "Waiting for a connection";
+        {
+          connected: "Collector listening for gameplay reports",
+          unconfigured: "No private collector key configured",
+          "pin-mismatch": "Collector key does not match the deployed game",
+          "bridge-missing": "Deployed game has no usable collector bridge",
+          "signaling-unreachable": "Collector could not reach RTCChat signaling · retrying",
+        }[state] ?? "Waiting for a collector transport connection";
       const data = `<div id="dashboard-data"><p class="status" data-connected="${state === "connected"}">${statusLabel}</p>${content}</div>`;
       return res
         .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
@@ -336,18 +344,81 @@ export async function startDashboard({
       return res.writeHead(503).end("Saved reports are temporarily unavailable.");
     }
   });
+  // No records cross the socket: send only an invalidation and let the dashboard fetch its view.
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 64, perMessageDeflate: false });
+  function send(client, message) {
+    if (client.readyState === WebSocket.OPEN && client.bufferedAmount < 1024)
+      client.send(message, (error) => {
+        if (error) client.terminate();
+      });
+  }
+  let active = true;
+  let pending;
+  let expiry;
+  function scheduleExpiry() {
+    clearTimeout(expiry);
+    if (!sockets.clients.size) return;
+    const at = now();
+    const expires = nextLiveExpiry(feedbackDb, at);
+    if (expires !== undefined && expires !== null) {
+      expiry = setTimeout(invalidate, Math.max(1, expires - at));
+      expiry.unref();
+    }
+  }
+  function invalidate() {
+    if (!active || pending || !sockets.clients.size) return;
+    pending = setTimeout(() => {
+      pending = undefined;
+      for (const client of sockets.clients) send(client, "refresh");
+      scheduleExpiry();
+    }, 25);
+    pending.unref();
+  }
+  server.on("upgrade", (req, socket, head) => {
+    if (
+      req.url !== "/live" ||
+      !localRequest(req) ||
+      req.headers.origin !== `http://${req.headers.host}` ||
+      sockets.clients.size >= 16
+    ) {
+      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      return;
+    }
+    sockets.handleUpgrade(req, socket, head, (client) => {
+      client.on("error", () => client.terminate());
+      client.on("message", () => client.close(1008, "Read-only"));
+      client.on("close", () => {
+        if (!sockets.clients.size) clearTimeout(expiry);
+      });
+      send(client, "refresh");
+      scheduleExpiry();
+    });
+  });
+  const heartbeat = setInterval(() => {
+    for (const client of sockets.clients) send(client, "ping");
+  }, 20_000);
+  heartbeat.unref();
   try {
     await new Promise((resolve, reject) => {
       server.once("error", reject);
       server.listen(port, host, resolve);
     });
   } catch (error) {
+    clearInterval(heartbeat);
+    sockets.close();
     report.close();
     throw error;
   }
   return {
     port: server.address().port,
+    invalidate,
     async close() {
+      active = false;
+      clearTimeout(pending);
+      clearTimeout(expiry);
+      clearInterval(heartbeat);
+      for (const client of sockets.clients) client.terminate();
+      sockets.close();
       await new Promise((resolve) => server.close(resolve));
       report.close();
     },

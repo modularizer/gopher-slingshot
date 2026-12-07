@@ -1,8 +1,11 @@
-/** Enrollment is a separate, informed choice; the existing gameplay switch still stops all history. */
+/** Delivery status and controls for private gameplay statistics. */
 import { useState, useSyncExternalStore } from "react";
+import { pinnedOwnerConfigured } from "../feedback/ownerEnvelope";
 import {
   hasHistoryEnrollment,
   historyEndpoint,
+  privateHistoryDelivery,
+  subscribePrivateHistoryDelivery,
   rememberHistoryEnrollment,
   subscribeHistoryEnrollment,
   validateHistoryEnrollment,
@@ -13,11 +16,46 @@ export function PrivateHistorySettings({
 }: {
   reporting: boolean;
 }): React.JSX.Element | null {
+  if (!historyEndpoint) return null;
+  return pinnedOwnerConfigured ? (
+    <PinnedHistoryStatus reporting={reporting} />
+  ) : (
+    <LegacyHistorySettings reporting={reporting} />
+  );
+}
+
+function PinnedHistoryStatus({ reporting }: { reporting: boolean }): React.JSX.Element {
+  const delivery = useSyncExternalStore(subscribePrivateHistoryDelivery, privateHistoryDelivery);
+  return (
+    <section aria-label="Private gameplay statistics">
+      <h3>Private gameplay statistics</h3>
+      <p>
+        Anonymous gameplay events and diagnostics go only to the game’s collector. No names, room
+        links, or precise location. Turn off Gameplay statistics above to stop sharing.
+      </p>
+      <p role="status">
+        {!reporting
+          ? "Sharing is off."
+          : delivery === "saved"
+            ? "Collector received this browser’s history."
+            : delivery === "enrollment-required"
+              ? "The collector is running an older version. No history was saved."
+              : delivery === "unreachable"
+                ? "No confirmed receipt from the collector."
+                : delivery === "storage-unavailable"
+                  ? "This browser couldn’t save an anonymous install ID."
+                  : "Waiting for the collector to confirm receipt."}
+      </p>
+    </section>
+  );
+}
+
+function LegacyHistorySettings({ reporting }: { reporting: boolean }): React.JSX.Element {
   const enrolled = useSyncExternalStore(subscribeHistoryEnrollment, hasHistoryEnrollment);
+  const delivery = useSyncExternalStore(subscribePrivateHistoryDelivery, privateHistoryDelivery);
   const [key, setKey] = useState("");
   const [invalid, setInvalid] = useState(false);
   const [checking, setChecking] = useState(false);
-  if (!historyEndpoint) return null;
   async function enable(): Promise<void> {
     setChecking(true);
     const accepted = (await validateHistoryEnrollment(key)) && rememberHistoryEnrollment(key);
@@ -32,7 +70,7 @@ export function PrivateHistorySettings({
         For invited testers. Shares this browser’s play sessions and error codes with the collector
         operator, not the public dashboard. No names, room links, or GPS.
       </p>
-      {!reporting && enrolled && <p>Paused because gameplay statistics are off.</p>}
+      <LegacyDeliveryStatus reporting={reporting} enrolled={enrolled} delivery={delivery} />
       {enrolled ? (
         <button
           type="button"
@@ -76,4 +114,33 @@ export function PrivateHistorySettings({
       )}
     </section>
   );
+}
+
+function LegacyDeliveryStatus({
+  reporting,
+  enrolled,
+  delivery,
+}: {
+  reporting: boolean;
+  enrolled: boolean;
+  delivery: ReturnType<typeof privateHistoryDelivery>;
+}): React.JSX.Element | null {
+  if (!reporting) return enrolled ? <p>Paused because gameplay statistics are off.</p> : null;
+  if (!enrolled) return <p>Not sharing yet.</p>;
+  return <p role="status">{legacyStatus(delivery)}</p>;
+}
+
+function legacyStatus(delivery: ReturnType<typeof privateHistoryDelivery>): string {
+  switch (delivery) {
+    case "saved":
+      return "Collector received this browser’s history.";
+    case "enrollment-required":
+      return "The collector rejected this enrollment. Stop private history and reopen a current invite.";
+    case "unreachable":
+      return "No confirmed receipt from the collector. Ask the organizer to check that it’s running and this game is up to date.";
+    case "storage-unavailable":
+      return "This browser couldn’t save a private install ID. Try outside private browsing.";
+    default:
+      return "Waiting for the collector to confirm receipt.";
+  }
 }

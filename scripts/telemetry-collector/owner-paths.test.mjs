@@ -23,7 +23,7 @@ test("recognizes an existing ignored .collector.pem but keeps .env outside the c
     assert.deepEqual(ownerPaths(root, undefined, home), {
       selected: local,
       inRepo: true,
-      enrollmentDir: env,
+      keyDirectory: env,
     });
     execFileSync("git", ["-C", root, "add", "-f", "--", ".collector.pem"]);
     assert.throws(() => ownerPaths(root, undefined, home), /never be staged or tracked/);

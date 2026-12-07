@@ -59,7 +59,7 @@ function appPage(alreadyInstalled: boolean) {
       disconnect = stopped;
     },
   );
-  function replaceController(controller = {}): void {
+  function replaceController(controller = { postMessage: vi.fn() }): void {
     worker.controller = controller;
     worker.dispatchEvent(new Event("controllerchange"));
   }

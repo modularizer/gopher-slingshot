@@ -1,11 +1,10 @@
 /** Two-word entry point for the collector; the container is replaceable, its data volume isn't. */
 import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as pause } from "node:timers/promises";
-import { existsSync, lstatSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, lstatSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ownerPaths } from "./owner-paths.mjs";
-import { feedbackOrigins, historyEnrollmentFile, historyToken } from "./feedback-wire.mjs";
+import { feedbackOrigins, historyToken } from "./feedback-wire.mjs";
 
 const name = "gopher-telemetry";
 const image = `${name}:latest`;
@@ -45,55 +44,24 @@ function latestImage() {
 }
 
 const ownerTarget = "/run/secrets/gopher-collector.pem";
-const enrollmentTarget = "/run/secrets/gopher-enrollment";
 function ownerSettings() {
-  const { selected: keyFile, enrollmentDir } = ownerPaths(
-    checkout,
-    process.env.COLLECTOR_PRIVATE_KEY_FILE,
-  );
-  const enrollment = process.env.HISTORY_ENROLLMENT_KEY;
+  const { selected: keyFile } = ownerPaths(checkout, process.env.COLLECTOR_PRIVATE_KEY_FILE);
   if (!existsSync(keyFile) && !process.env.COLLECTOR_PRIVATE_KEY_FILE) return {};
   const keyStat = lstatSync(keyFile);
   if (!keyStat.isFile() || (keyStat.mode & 0o077) !== 0)
     throw new Error("Collector private key must be a regular file with mode 0600 or stricter.");
-  if (enrollment && !historyToken(enrollment)) throw new Error("Invalid playtest enrollment key.");
-  const path = join(enrollmentDir, ".env");
-  let enrollmentFile;
-  if (!enrollment) {
-    let stat;
-    try {
-      stat = lstatSync(path);
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-    }
-    if (stat) {
-      if (
-        !stat.isFile() ||
-        (stat.mode & 0o077) !== 0 ||
-        !historyEnrollmentFile(readFileSync(path, "utf8"))
-      )
-        throw new Error("Invalid playtest enrollment file or file permissions.");
-      enrollmentFile = path;
-    }
-  }
-  return { keyFile, enrollment, enrollmentFile };
+  return { keyFile };
 }
 
 function alreadyCurrent(container, id, gameUrl, owner) {
   const currentUrl = container.Config.Env?.find((value) => value.startsWith("GAME_URL="));
   const bindings = container.HostConfig?.PortBindings?.["7860/tcp"] ?? [];
   const keyMount = container.Mounts?.find((mount) => mount.Destination === ownerTarget);
-  const enrollmentMount = container.Mounts?.find((mount) => mount.Destination === enrollmentTarget);
-  const currentEnrollment = container.Config.Env?.find((value) =>
-    value.startsWith("HISTORY_ENROLLMENT_KEY="),
-  );
   return (
     keyMount?.Source === owner.keyFile &&
     (!keyMount || keyMount.RW === false) &&
-    enrollmentMount?.Source === owner.enrollmentFile &&
-    (!enrollmentMount || enrollmentMount.RW === false) &&
-    currentEnrollment ===
-      (owner.enrollment ? "HISTORY_ENROLLMENT_KEY=" + owner.enrollment : undefined) &&
+    !container.Mounts?.some((mount) => mount.Destination === "/run/secrets/gopher-enrollment") &&
+    !container.Config.Env?.some((value) => value.startsWith("HISTORY_ENROLLMENT_KEY=")) &&
     container.Image === id &&
     (!gameUrl || `GAME_URL=${gameUrl}` === currentUrl) &&
     bindings.length === 1 &&
@@ -155,10 +123,6 @@ function start() {
           "/app/owner-entry.sh",
         ]
       : []),
-    ...(owner.enrollmentFile
-      ? ["--mount", `type=bind,src=${owner.enrollmentFile},dst=${enrollmentTarget},readonly`]
-      : []),
-    ...(owner.enrollment ? ["-e", "HISTORY_ENROLLMENT_KEY"] : []),
     image,
     ...(owner.keyFile
       ? ["flock", "--no-fork", "--nonblock", "/data/.collector.lock", "node", "collect.mjs"]

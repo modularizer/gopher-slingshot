@@ -104,20 +104,17 @@ new encrypted submissions. For a non-default private path set
 `COLLECTOR_PRIVATE_KEY_FILE` before invoking `pnpm telemetry`. An existing,
 Git-ignored `.collector.pem` in the checkout root is also recognized by
 both commands; neither creates or stages a private PEM in the checkout.
-The enrollment `.env` for that case remains under
-`~/.config/gopher-slingshot/`.
+Any old enrollment `.env` is ignored and left untouched.
 
-Send testers the invite URL printed by `pnpm telemetry:key` privately. The
-invitation key is generated once in `.env` next to the private
-PEM (0600) and never committed. The launcher mounts it read-only automatically.
-An existing `HISTORY_ENROLLMENT_KEY` environment override takes precedence; if
-you set it deliberately, make sure the invite you send uses that override.
-The app strips the fragment and asks them to confirm. Testers can also enter
-the key under **Online activity → Private playtest history**. Turning off
-gameplay statistics pauses private history; **Stop private history** forgets
-the key and random install ID.
+Production gameplay statistics are on by default when the deployment has a
+pinned collector key. No tester invitation is required. Turn off **Gameplay
+statistics** in Online activity to stop all automatic collection for that
+browser. Historical records already saved to the operator’s collector are not
+deleted by a local preference change. Explicit feedback reports and screenshots
+are still sent only when a person submits one. The older invite workflow is
+retained for compatibility with legacy development builds only.
 
-Each report, screenshot, playtest batch and enrollment request is encrypted
+Each submitted report, screenshot and gameplay telemetry batch is encrypted
 in the game for the checked-in owner key (RSA-OAEP-SHA-256 + AES-256-GCM), then
 sent through a direct RTChat WebRTC data channel. The owner’s Node process
 authenticates and decrypts it. Incoming browser messages contain ciphertext
@@ -135,7 +132,7 @@ packet size, and network routing. Keep the data volume and private key private.
 The collector operator reads reports on the loopback dashboard. Private
 history and screenshots are never available on the public game site.
 
-The collector’s local **Devices & games** view shows each enrolled browser
+The collector’s local **Devices & games** view shows each reporting browser
 install, its last reported screen, and its games and timeline. An install is a
 random browser-storage ID, not a hardware identifier or verified person.
 Browser, device class, OS and available major versions come from browser info,
@@ -148,7 +145,7 @@ names, or URLs. No GPS or IP-based location is collected; only an optional
 country the tester already chose to share. The local **Feedback** view shows
 durably saved reports and can download their attachments.
 
-The **Live now** cards count recently visible enrolled installs and their
+The **Live now** cards count recently visible reporting installs and their
 distinct active games, not the public player estimate. Visible sessions pulse
 every 30 seconds and expire after 90 seconds, so abrupt exits or dropped
 connections can leave stale counts briefly. The overview counts install
@@ -172,3 +169,17 @@ To test the native RTC path locally, install `aedes`, `ws`, and `mqtt` in a
 throwaway directory. With Playwright Chromium installed, set `OWNER_RTC_DEPS`
 to that directory and run `node scripts/smoke-owner-rtc.mjs`. It uses an
 ephemeral test key and broker, never the owner key or a public broker.
+
+The loopback dashboard updates automatically after the collector saves reports,
+diagnostics, or private history. The WebSocket carries only a refresh signal;
+private data stays on the local collector and the dashboard reads it over its
+existing same-origin HTTP connection. If live updates disconnect, the dashboard
+keeps the last good view, retries the connection, and refreshes periodically.
+
+**Live now** separates unique connected reporting installs, waiting lobbies,
+and active games, with a distinct reporting-install count for each active game.
+Tabs for the same install do not inflate the counts. Counts are based on visible
+heartbeats within 90 seconds, not lifetime visits or the public online count.
+Private room codes and links are never sent: current lobby grouping uses an
+encrypted, deployment-scoped grouping ID scoped to that lobby generation, and is not shown in reports
+or archived in game histories.

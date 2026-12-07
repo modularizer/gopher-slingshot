@@ -2,7 +2,6 @@
 const text = (node) => node?.textContent?.trim() ?? "";
 const count = (value) => Number(value.replace(/[^\d]/g, ""));
 const queryState = new Map();
-let focusedFilter;
 
 function element(tag, label, className) {
   const node = document.createElement(tag);
@@ -62,7 +61,7 @@ function labelColumns(table) {
   return labels.map(text);
 }
 
-function addFilter(table, key, lastFocus) {
+function addFilter(table, key) {
   const frame = table.parentElement;
   if (!frame || frame.querySelector(".dashboard-filter")) return false;
   const rows = readRows(table);
@@ -94,6 +93,7 @@ function addFilter(table, key, lastFocus) {
   note.setAttribute("role", "status");
   const errors = element("input");
   errors.type = "checkbox";
+  errors.dataset.dashboardFocus = key + ":errors";
   const errorLabel = element("label", "", "show-failures");
   errorLabel.append(errors, document.createTextNode("Failures only"));
   form.append(search);
@@ -117,24 +117,16 @@ function addFilter(table, key, lastFocus) {
     note.textContent = shown ? `${shown} of ${rows.length}` : "No matches";
   }
   bar.addEventListener("input", update);
-  search.addEventListener("focus", () => {
-    focusedFilter = search;
-  });
   update();
-  if (lastFocus === key) search.focus({ preventScroll: true });
   return true;
 }
 
 export function enhanceDashboard() {
-  const lastFocus =
-    !focusedFilter?.isConnected && document.activeElement === document.body
-      ? focusedFilter?.dataset.dashboardFocus
-      : undefined;
   document.querySelectorAll(".private-history-cards").forEach(addFunnel);
   for (const [index, table] of [...document.querySelectorAll(".private-table > table")].entries()) {
     const section = table.closest("section");
     const title = text(section?.querySelector("h2"));
-    addFilter(table, `${title}:${index}`, lastFocus);
+    addFilter(table, `${title}:${index}`);
   }
   for (const section of document.querySelectorAll("#dashboard-data > section")) {
     if (text(section.querySelector("h2")) === "Live now")
@@ -143,5 +135,28 @@ export function enhanceDashboard() {
 }
 
 enhanceDashboard();
+let restoreFocus;
+document.addEventListener("dashboard-before-refresh", () => {
+  const entry = document.activeElement;
+  const key = entry?.dataset.dashboardFocus;
+  restoreFocus = key
+    ? {
+        key,
+        start: entry.selectionStart,
+        end: entry.selectionEnd,
+        direction: entry.selectionDirection,
+      }
+    : undefined;
+});
 const main = document.querySelector("main");
-if (main) new MutationObserver(enhanceDashboard).observe(main, { childList: true });
+if (main)
+  new MutationObserver(() => {
+    enhanceDashboard();
+    if (!restoreFocus) return;
+    const { key, start, end, direction } = restoreFocus;
+    restoreFocus = undefined;
+    if (document.activeElement !== document.body) return;
+    const entry = document.querySelector(`[data-dashboard-focus="${CSS.escape(key)}"]`);
+    entry?.focus({ preventScroll: true });
+    if (start !== null && start !== undefined) entry?.setSelectionRange(start, end, direction);
+  }).observe(main, { childList: true });

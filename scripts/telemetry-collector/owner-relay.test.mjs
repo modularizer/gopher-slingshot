@@ -12,6 +12,10 @@ import {
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { once } from "node:events";
+import { WebSocket } from "ws";
+import { startDashboard } from "./local-dashboard.mjs";
+import { openStore } from "./store.mjs";
 import { test } from "node:test";
 import { openFeedbackStore } from "./feedback-store.mjs";
 import { ownerDecryptor } from "./owner-envelope.mjs";
@@ -68,11 +72,34 @@ test("only a pinned-key probe and authenticated durable report get a readable re
   const dir = await mkdtemp(join(tmpdir(), "gopher-owner-relay-"));
   const dbPath = join(dir, "feedback.sqlite");
   const store = openFeedbackStore(dbPath);
+  const archivePath = join(dir, "telemetry.sqlite");
+  const source = "https://example.test/game/";
+  openStore(archivePath, source).close();
+  const dashboard = await startDashboard({
+    dbPath: archivePath,
+    source,
+    status: () => "connected",
+    port: 0,
+  });
+  const address = `127.0.0.1:${dashboard.port}`;
+  const client = new WebSocket("ws://" + address + "/live", { origin: "http://" + address });
   try {
+    const [initial] = await once(client, "message");
+    assert.equal(String(initial), "refresh");
     const pair = ephemeral();
     const recipient = ownerDecryptor(pair.privateKey);
     const other = ownerDecryptor(ephemeral().privateKey);
-    const relay = createOwnerRelay({ recipient, store, enrollment: "z".repeat(40) });
+    let changes = 0;
+    const relay = createOwnerRelay({
+      recipient,
+      store,
+      enrollment: "z".repeat(40),
+      onCommit() {
+        assert.equal(readFeedbackDashboard(dbPath).length, 1, "commit already readable");
+        changes++;
+        dashboard.invalidate();
+      },
+    });
     const sender = "gopher-tester-aa00000000000aa000";
     function send(kind, request, envelope = request.envelope) {
       const content = JSON.stringify(envelope);
@@ -120,7 +147,13 @@ test("only a pinned-key probe and authenticated durable report get a readable re
       undefined,
     );
     assert.equal(readFeedbackDashboard(dbPath).length, 0);
+    assert.equal(changes, 0);
+    const invalidation = once(client, "message");
     assert.equal(wrapped.decode(send("report", wrapped)).saved, true);
+    assert.equal(changes, 1);
+    assert.equal(String((await invalidation)[0]), "refresh");
+    const html = await (await fetch("http://" + address + "/snapshot?view=feedback")).text();
+    assert.match(html, /Not visible to public peers/);
     const retried = testSeal(pair, recipient.id, "report", report);
     assert.notEqual(retried.envelope.nonce, wrapped.envelope.nonce);
     assert.notEqual(retried.envelope.wrappedKey, wrapped.envelope.wrappedKey);
@@ -129,12 +162,14 @@ test("only a pinned-key probe and authenticated durable report get a readable re
     assert.equal(readFeedbackDashboard(dbPath)[0].summary, report.summary);
     assert.equal(readHistoryDashboard(dbPath, Date.now()).stats.visited, 0);
     const unauthorized = testSeal(pair, recipient.id, "enroll", { enrollment: "n".repeat(40) });
-    assert.equal(send("enroll", unauthorized), undefined);
+    assert.equal(unauthorized.decode(send("enroll", unauthorized)).enrollmentRequired, true);
     const enrolled = testSeal(pair, recipient.id, "enroll", { enrollment: "z".repeat(40) });
     assert.equal(enrolled.decode(send("enroll", enrolled)).enrolled, true);
     // A fabricated cleartext 'receipt' cannot be decrypted or accepted.
     assert.throws(() => wrapped.decode({ transfer: wrapped.transfer, saved: true }), /argument/);
   } finally {
+    client.terminate();
+    await dashboard.close();
     store.close();
     await rm(dir, { recursive: true, force: true });
   }

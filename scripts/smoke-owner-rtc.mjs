@@ -176,15 +176,73 @@ try {
   };
   assert.equal((await ask("history", { enrollment: key, batch }))?.saved, true);
   assert.equal(readHistoryDashboard(dbPath, Date.now(), batch.device).timeline[0].code, entry.key);
+  assert.equal(readHistoryDashboard(dbPath, Date.now()).live.devices, 0);
+  await player.evaluate(async () => {
+    const history = await import("/src/telemetry/privateHistory.ts");
+    if (history.hasHistoryEnrollment()) throw Error("fixture must start without an invite");
+    history.privateLobbyScope("private-lobby-code-known-only-by-the-tester");
+    const controller = new AbortController();
+    const flush = history.startPrivateHistory(controller.signal);
+    window.liveHistoryFixture = { history, controller, flush };
+    flush();
+  });
+  await until(
+    () => readHistoryDashboard(dbPath, Date.now()).live.lobbies === 1,
+    "lobby heartbeat stored",
+  );
+  let live = readHistoryDashboard(dbPath, Date.now()).live;
+  assert.equal(live.devices, 1);
+  assert.equal(live.games, 0);
+  await player.waitForFunction(
+    async () => {
+      const { privateHistoryDelivery } = await import("/src/telemetry/privateHistory.ts");
+      return privateHistoryDelivery() === "saved";
+    },
+    { timeout: 4000 },
+  );
+  await player.evaluate(() => {
+    const { history, flush } = window.liveHistoryFixture;
+    history.privateGameScope("private-game-code-known-only-by-the-tester", "group");
+    flush();
+  });
+  await until(
+    () => readHistoryDashboard(dbPath, Date.now()).live.games === 1,
+    "game heartbeat stored",
+  );
+  live = readHistoryDashboard(dbPath, Date.now()).live;
+  assert.equal(live.devices, 1);
+  assert.equal(live.lobbies, 0);
+  assert.equal(live.groups[0].players, 1);
+  await player.evaluate(() => {
+    const { history, flush } = window.liveHistoryFixture;
+    history.notePrivateFailure("session.hidden");
+    flush();
+  });
+  await until(
+    () => readHistoryDashboard(dbPath, Date.now()).live.devices === 0,
+    "hidden device removed",
+  );
+  const sent = telegrams.length;
+  await player.evaluate(async () => {
+    const { setTelemetryConsent } = await import("/src/telemetryConsent.ts");
+    const { history, flush } = window.liveHistoryFixture;
+    setTelemetryConsent(false);
+    history.notePrivateFailure("session.visible");
+    flush();
+    if (history.startPrivateHistory(new AbortController().signal))
+      throw Error("history started with gameplay statistics turned off");
+  });
+  await delay(750);
+  assert.equal(telegrams.length, sent, "opt-out sends no more private heartbeats");
   assert.ok(telegrams.length > 8, "screenshot arrived as multiple encrypted fragments");
   if (process.env.OWNER_RTC_NATIVE === "1") assert.ok(signaling.length > 0);
   assert.doesNotMatch(
     signaling.join(" "),
-    /Private test report|diagnostic\.runtime-type|local-rtc-playtest/,
+    /Private test report|diagnostic\.runtime-type|local-rtc-playtest|code-known-only-by-the-tester/,
   );
   assert.doesNotMatch(
     telegrams.join(" "),
-    /Private test report|diagnostic\.runtime-type|local-rtc-playtest/,
+    /Private test report|diagnostic\.runtime-type|local-rtc-playtest|code-known-only-by-the-tester/,
   );
   console.log(
     (process.env.OWNER_RTC_NATIVE === "1" ? "Native RTChat WebRTC" : "RTChat DM fixture") +

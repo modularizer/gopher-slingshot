@@ -8,7 +8,6 @@ import { openStore, storageKey } from "./store.mjs";
 import { openFeedbackStore } from "./feedback-store.mjs";
 import { ownerDecryptor } from "./owner-envelope.mjs";
 import { createOwnerRelay } from "./owner-relay.mjs";
-import { historyEnrollmentFile, historyToken } from "./feedback-wire.mjs";
 import { trackRelease } from "./release-tracker.mjs";
 import { startDashboard } from "./local-dashboard.mjs";
 
@@ -16,6 +15,12 @@ const defaultGame = "https://modularizer.github.io/gopher-slingshot/";
 const optOutKey = "gopher-public-telemetry";
 const snapshotInterval = 2_000;
 const dashboardSelector = "main.telemetry-page";
+class OwnerBridgeError extends Error {
+  constructor(state, message) {
+    super(message);
+    this.state = state;
+  }
+}
 
 export function dashboardAddress(value = defaultGame) {
   const game = new URL(value);
@@ -75,7 +80,24 @@ export async function runCollector({
       const current = new URL(page.url());
       return current.origin === origin && current.pathname.replace(/\/$/, "") === dashboardPath;
     }
+    let wasLive;
+    function updateConnection(connected) {
+      if (connected === wasLive) return;
+      wasLive = connected;
+      onConnection(connected);
+      log(
+        connected
+          ? ownerRelay
+            ? "Collector browser ready."
+            : "RTCChat connected."
+          : "Collector browser waiting for transport.",
+      );
+    }
     if (ownerRelay) {
+      await page.exposeBinding("__gopherOwnerConnection", ({ frame }, connected) => {
+        if (frame === page.mainFrame() && onDashboard() && typeof connected === "boolean")
+          updateConnection(connected);
+      });
       await page.exposeBinding("__gopherOwnerRelay", ({ frame }, data, sender) => {
         if (frame !== page.mainFrame() || !onDashboard()) return;
         return ownerRelay(data, sender);
@@ -86,45 +108,58 @@ export async function runCollector({
     await page.locator(dashboardSelector).waitFor({ state: "attached", timeout: 30_000 });
     if (ownerRelay) {
       const bridge = page.locator("[data-owner-key]");
-      await bridge.waitFor({ state: "attached", timeout: 20_000 });
+      try {
+        await bridge.waitFor({ state: "attached", timeout: 20_000 });
+      } catch {
+        throw new OwnerBridgeError(
+          "bridge-missing",
+          "The deployed game does not have a usable owner bridge.",
+        );
+      }
       if ((await bridge.getAttribute("data-owner-key")) !== ownerKeyId)
-        throw new Error(
+        throw new OwnerBridgeError(
+          "pin-mismatch",
           "The game's published public key does not match this collector. Check the Pages deploy and private PEM.",
         );
     }
+    if (ownerRelay) {
+      await page.evaluate(() => {
+        const selector = "[data-owner-relay=ready], [data-owner-relay=linked]";
+        const report = () =>
+          window.__gopherOwnerConnection(Boolean(document.querySelector(selector)));
+        new MutationObserver(report).observe(document.querySelector("main"), {
+          attributes: true,
+          attributeFilter: ["data-owner-relay"],
+          childList: true,
+          subtree: true,
+        });
+        void report();
+      });
+    }
+    const readyDeadline = Date.now() + 25_000;
     log("Telemetry collector open; waiting for private RTCChat reports.");
-    let wasLive;
     async function snapshot() {
       if (!onDashboard() || !(await page.locator(dashboardSelector).count())) {
         throw new Error("The telemetry dashboard is no longer open");
       }
-      const { totals, live, ownerLive } = await page.evaluate(
+      const { totals, live } = await page.evaluate(
         (key) => ({
           totals: localStorage.getItem(key),
           live: document.querySelector(".telemetry-live")?.getAttribute("data-live") === "true",
-          ownerLive: Boolean(
-            document.querySelector("[data-owner-relay=ready], [data-owner-relay=linked]"),
-          ),
         }),
         storageKey,
       );
       const count = ownerRelay ? 0 : database.checkpoint(totals);
-      const connected = ownerRelay ? ownerLive : live;
-      if (connected !== wasLive) {
-        onConnection(connected);
-        log(
-          connected
-            ? ownerRelay
-              ? "Collector browser ready."
-              : "RTCChat connected."
-            : "Collector browser waiting for transport.",
-        );
-        wasLive = connected;
-      }
+      if (!ownerRelay) updateConnection(live);
       if (count) log(`Saved +${count} reports.`);
     }
 
     while (!signal.aborted) {
+      if (ownerRelay && !wasLive && Date.now() > readyDeadline)
+        throw new OwnerBridgeError(
+          "signaling-unreachable",
+          "The collector could not connect to RTCChat signaling. Check the collector browser network and broker access.",
+        );
       await snapshot();
       try {
         await pause(interval, undefined, { signal });
@@ -144,26 +179,17 @@ export async function runCollector({
   }
 }
 
-async function openOwnerHost(dbPath) {
+async function openOwnerHost(dbPath, onCommit) {
   const keyPath = process.env.COLLECTOR_PRIVATE_KEY_FILE;
   if (!keyPath) return undefined;
   const recipient = ownerDecryptor(await readFile(keyPath));
-  const enrollmentFile = process.env.COLLECTOR_ENROLLMENT_FILE;
-  const enrollmentOverride = process.env.HISTORY_ENROLLMENT_KEY;
-  const enrollment = enrollmentOverride
-    ? historyToken(enrollmentOverride)
-    : enrollmentFile
-      ? historyEnrollmentFile(await readFile(enrollmentFile, "utf8"))
-      : undefined;
-  if ((enrollmentOverride || enrollmentFile) && !enrollment)
-    throw new Error("Invalid playtest enrollment key.");
   const feedbackPath = process.env.FEEDBACK_DB || join(dirname(dbPath), "feedback.sqlite");
   await mkdir(dirname(feedbackPath), { recursive: true });
   const store = openFeedbackStore(feedbackPath);
   console.log("Private RTC collector fingerprint:", recipient.id);
   return {
     id: recipient.id,
-    receive: createOwnerRelay({ recipient, store, enrollment }),
+    receive: createOwnerRelay({ recipient, store, onCommit }),
     close() {
       store.close();
     },
@@ -196,10 +222,12 @@ async function main() {
   await mkdir(dirname(dbPath), { recursive: true });
   // Initialize a new database before the read-only dashboard opens it.
   openStore(dbPath, base).close();
-  const owner = await openOwnerHost(dbPath);
+  let dashboard;
+  const invalidate = () => dashboard?.invalidate();
+  const owner = await openOwnerHost(dbPath, invalidate);
   let connection = owner ? "waiting" : "unconfigured";
-  const latestRelease = trackRelease(base, controller.signal);
-  const dashboard = await startDashboard({
+  const latestRelease = trackRelease(base, controller.signal, invalidate);
+  dashboard = await startDashboard({
     dbPath,
     feedbackDb: process.env.FEEDBACK_DB,
     source: base,
@@ -226,11 +254,14 @@ async function main() {
           ownerRelay: owner.receive,
           ownerKeyId: owner.id,
           onConnection: (live) => {
-            connection = owner ? (live ? "connected" : "waiting") : "unconfigured";
+            connection = live ? "connected" : "waiting";
+            invalidate();
           },
         });
       } catch (error) {
-        connection = owner ? "waiting" : "unconfigured";
+        connection =
+          error instanceof OwnerBridgeError ? error.state : owner ? "waiting" : "unconfigured";
+        invalidate();
         if (controller.signal.aborted) break;
         console.warn("Live collection paused; retrying in 10 seconds:", error.message);
         await pause(10_000, undefined, { signal: controller.signal }).catch(() => undefined);

@@ -71,3 +71,55 @@ test("shows persisted history and only selected-deployment aggregate data", asyn
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test(
+  "live socket rejects foreign origins and publishes only data invalidations",
+  { timeout: 6000 },
+  async () => {
+    const { WebSocket } = await import("ws");
+    const { once } = await import("node:events");
+    const directory = await mkdtemp(join(tmpdir(), "gopher-live-dashboard-"));
+    const dbPath = join(directory, "telemetry.sqlite");
+    const source = "https://example.test/game/";
+    const store = openStore(dbPath, source);
+    let state = "waiting";
+    const dashboard = await startDashboard({ dbPath, source, port: 0, status: () => state });
+    const host = `127.0.0.1:${dashboard.port}`;
+    const wsUrl = `ws://${host}/live`;
+    let socket;
+    try {
+      for (const headers of [
+        { Origin: "https://a.example" },
+        { Origin: `http://${host}`, Host: "example.test" },
+        { Origin: `http://localhost:${dashboard.port}` },
+        {},
+      ]) {
+        const refused = new WebSocket(wsUrl, { headers });
+        const [error] = await once(refused, "error");
+        assert.match(error.message, /403/);
+      }
+      socket = new WebSocket(wsUrl, { origin: `http://${host}` });
+      assert.equal(String((await once(socket, "message"))[0]), "refresh");
+      const update = once(socket, "message");
+      state = "connected";
+      store.checkpoint('{"round.fired":123}', Date.now());
+      dashboard.invalidate();
+      dashboard.invalidate();
+      assert.equal(String((await update)[0]), "refresh");
+      const response = await fetch(
+        `http://${host}/snapshot?view=overview&tz=America%2FLos_Angeles`,
+      );
+      const html = await response.text();
+      assert.match(html, /123<\/strong><span>Shots/);
+      assert.match(html, /Collector listening/);
+      const closed = once(socket, "close");
+      socket.send("not allowed");
+      assert.equal((await closed)[0], 1008);
+    } finally {
+      socket?.terminate();
+      await dashboard.close();
+      store.close();
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);

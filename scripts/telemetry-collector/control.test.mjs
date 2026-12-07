@@ -148,12 +148,12 @@ test(
   },
 );
 
-test("mounts the local invitation read-only without passing its contents to Docker", async () => {
+test("mounts only the private PEM and ignores old enrollment configuration", async () => {
   const temp = await mkdtemp(join(tmpdir(), "gopher-owner-control-"));
   const log = join(temp, "calls.jsonl");
   const keyPath = join(temp, "collector.pem");
   const invitePath = join(temp, ".env");
-  const invite = "x".repeat(43);
+  const invite = "old-invalid-key";
   try {
     await writeFile(join(temp, "docker"), fake, { mode: 0o700 });
     await writeFile(keyPath, "fixture key", { mode: 0o600 });
@@ -164,9 +164,9 @@ test("mounts the local invitation read-only without passing its contents to Dock
       CALLS: log,
       PATH: temp + delimiter + process.env.PATH,
       COLLECTOR_PRIVATE_KEY_FILE: keyPath,
+      HISTORY_ENROLLMENT_KEY: invite,
     };
-    for (const key of ["HISTORY_ENROLLMENT_KEY", "FEEDBACK_ENABLED", "LEGACY_DEV_FEEDBACK"])
-      delete env[key];
+    for (const key of ["FEEDBACK_ENABLED", "LEGACY_DEV_FEEDBACK"]) delete env[key];
     const result = spawnSync(process.execPath, ["control.mjs", "--no-open"], {
       env,
       encoding: "utf8",
@@ -183,9 +183,8 @@ test("mounts the local invitation read-only without passing its contents to Dock
     assert(
       command.includes(`type=bind,src=${keyPath},dst=/run/secrets/gopher-collector.pem,readonly`),
     );
-    assert(
-      command.includes(`type=bind,src=${invitePath},dst=/run/secrets/gopher-enrollment,readonly`),
-    );
+    assert(!output.includes(invitePath));
+    assert(!output.includes("/run/secrets/gopher-enrollment"));
     assert(!command.includes("HISTORY_ENROLLMENT_KEY"));
   } finally {
     await rm(temp, { recursive: true, force: true });

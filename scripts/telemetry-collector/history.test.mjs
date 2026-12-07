@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { openFeedbackStore } from "./feedback-store.mjs";
 import { feedbackServer } from "./feedback.mjs";
-import { readHistoryDashboard } from "./history-store.mjs";
+import { readHistory, readHistoryDashboard } from "./history-store.mjs";
 import { startDashboard } from "./local-dashboard.mjs";
 import { openStore } from "./store.mjs";
 import { viewWindow } from "./dashboard-time.mjs";
@@ -50,6 +50,7 @@ test("enrollment is authenticated and the private dashboard separates installs, 
   }
   const device = randomUUID();
   const game = randomUUID();
+  const waiting = randomUUID();
   const now = () => Date.now();
   const batch = (id, browser, ...entries) => ({
     version: 1,
@@ -116,7 +117,7 @@ test("enrollment is authenticated and the private dashboard separates installs, 
       202,
     );
     assert.equal(
-      (await request("/history", batch(randomUUID(), "Safari", ["screen.home"]), key)).status,
+      (await request("/history", batch(waiting, "Safari", ["screen.home"]), key)).status,
       202,
     );
     assert.equal(
@@ -124,10 +125,39 @@ test("enrollment is authenticated and the private dashboard separates installs, 
       400,
     );
     const { stats, browsers, live } = readHistoryDashboard(feedbackDb, now());
-    assert.deepEqual({ ...live }, { devices: 2, games: 1 });
+    assert.equal(live.devices, 2);
+    assert.equal(live.games, 1);
+    assert.equal(live.lobbies, 0);
+    assert.deepEqual(
+      live.groups.map((row) => ({ ...row })),
+      [{ game, mode: "group", players: 2 }],
+    );
+    const lobby = randomUUID();
+    const pulse = batch(waiting, "Safari", ["session.visible"]);
+    pulse.events[0].lobby = lobby;
+    assert.equal(
+      readHistory(pulse),
+      undefined,
+      "lobby attribution is not allowed on legacy plaintext",
+    );
+    feedback.history.save(readHistory(pulse, { privateTransport: true }), now());
+    const secondTab = {
+      ...pulse,
+      session: randomUUID(),
+      events: [{ ...pulse.events[0], id: randomUUID() }],
+    };
+    feedback.history.save(readHistory(secondTab, { privateTransport: true }), now());
+    const withLobby = readHistoryDashboard(feedbackDb, now()).live;
+    assert.equal(withLobby.devices, 3);
+    assert.equal(withLobby.lobbies, 1);
+    assert.equal(withLobby.games, 1);
+    const livePage = await (await fetch(web + "/?view=live")).text();
+    assert.match(livePage, /1<\/strong><span>Waiting lobbies/);
+    assert.match(livePage, /Group<\/td><td>2/);
+    assert(!livePage.includes(lobby), "private lobby grouping ID is not rendered");
     assert.deepEqual(
       { ...readHistoryDashboard(feedbackDb, now() + 91_000).live },
-      { devices: 0, games: 0 },
+      { devices: 0, games: 0, lobbies: 0, groups: [] },
     );
     assert.deepEqual({ ...stats }, { visited: 3, played: 2, finished: 1, games: 1 });
     assert.deepEqual(

@@ -1,12 +1,11 @@
 /** Generate the owner key on its host; publish only the derived public PEM to the current main. */
-import { createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes } from "node:crypto";
+import { createPrivateKey, createPublicKey, generateKeyPairSync } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { chmod, lstat, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { keyFingerprint } from "./owner-envelope.mjs";
 
-import { historyEnrollmentFile } from "./feedback-wire.mjs";
 import { ownerPaths } from "./owner-paths.mjs";
 
 const publicFile = "apps/web/src/feedback/collector-public.pem";
@@ -39,27 +38,6 @@ async function localKey(privatePath) {
   }
 }
 
-async function localEnrollment(path) {
-  try {
-    await writeFile(
-      path,
-      "HISTORY_ENROLLMENT_KEY=" + randomBytes(32).toString("base64url") + "\n",
-      {
-        flag: "wx",
-        mode: 0o600,
-      },
-    );
-  } catch (error) {
-    if (error.code !== "EEXIST") throw error;
-  }
-  const attrs = await lstat(path);
-  if (!attrs.isFile() || (attrs.mode & 0o077) !== 0)
-    throw new Error("Existing enrollment file must be a regular file with mode 0600 or stricter.");
-  const enrollment = historyEnrollmentFile(await readFile(path, "utf8"));
-  if (!enrollment) throw new Error("The existing enrollment file is invalid; it was left alone.");
-  return enrollment;
-}
-
 try {
   process.umask(0o077);
   const root = git(["rev-parse", "--show-toplevel"], process.cwd());
@@ -90,12 +68,12 @@ try {
   const path = paths.selected;
   if (!paths.inRepo && inCheckout(dirname(path)))
     throw new Error("Choose a private path outside Git.");
-  await mkdir(paths.enrollmentDir, { recursive: true, mode: 0o700 });
-  const directory = await realpath(paths.enrollmentDir);
-  if (inCheckout(directory)) throw new Error("The private .env directory must be outside Git.");
+  await mkdir(paths.keyDirectory, { recursive: true, mode: 0o700 });
+  const directory = await realpath(paths.keyDirectory);
+  if (inCheckout(directory)) throw new Error("The private key directory must be outside Git.");
   if (((await stat(directory)).mode & 0o077) !== 0)
     throw new Error(
-      "The private .env directory must have mode 0700 or stricter; choose a dedicated directory.",
+      "The private key directory must have mode 0700 or stricter; choose a dedicated directory.",
     );
   const privatePath = paths.inRepo ? path : join(directory, basename(path));
   if (basename(privatePath) === ".env") throw new Error("The private PEM cannot be named .env.");
@@ -113,7 +91,6 @@ try {
       "The existing published key does not match this private key; automatic rotation is disabled.",
     );
   const fingerprint = keyFingerprint(key.export({ type: "spki", format: "der" }));
-  const enrollment = await localEnrollment(join(directory, ".env"));
   if (previous !== pem) {
     await writeFile(publishedPath, pem);
     await chmod(publishedPath, 0o644);
@@ -130,8 +107,7 @@ try {
   } else console.log("The same public key is already published on main.");
   console.log("Private key file (keep local; never publish): " + privatePath);
   console.log("Public key fingerprint (SHA-256, base64url): " + fingerprint);
-  console.log("Run pnpm telemetry, then share this beta invite privately:");
-  console.log("https://modularizer.github.io/gopher-slingshot/#playtest=" + enrollment);
+  console.log("Run pnpm telemetry on this machine.");
 } catch (error) {
   console.error("Collector key setup stopped:", error.message);
   process.exitCode = 1;

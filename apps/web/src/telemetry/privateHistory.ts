@@ -1,8 +1,9 @@
 /** Optional per-install QA history. Personal history and failures never enter public RTCChat. */
 import type { TimingKey, TimingSample } from "./elapsedTelemetry";
 import type { PermissionIssue } from "../devicePermissionRecovery";
+import { subscribeTelemetryConsent, telemetryEnabled } from "../telemetryConsent";
 import { activityCountry } from "../activityCountry";
-import { pinnedOwnerConfigured } from "../feedback/ownerEnvelope";
+import { ownerKey, pinnedOwnerConfigured } from "../feedback/ownerEnvelope";
 import { askOwner } from "../feedback/ownerRelay";
 import { feedbackEndpoint, parseFeedbackPrefix } from "../feedback/feedbackReceiver";
 import { privateBrowserProfile } from "./privateBrowserProfile";
@@ -37,9 +38,16 @@ export function capturePrivateMeasurements():
     if (publish === sender) sender(key, timing);
   };
 }
-type GameScope = { local: string; id: Promise<string>; mode: "solo" | "group"; active: boolean };
+type GameScope = { local: string; mode: "solo" | "group"; active: boolean };
 let game: GameScope | undefined;
-type Entry = { id: string; key: PrivateEvent; timing?: TimingSample; scope?: GameScope };
+let lobby: string | undefined;
+type Entry = {
+  id: string;
+  key: PrivateEvent;
+  timing?: TimingSample;
+  scope?: GameScope;
+  lobby?: Promise<string | undefined>;
+};
 
 function stored(key: string): string {
   try {
@@ -88,6 +96,10 @@ export async function validateHistoryEnrollment(input: string): Promise<boolean>
   }
 }
 
+export function privateHistoryAvailable(): boolean {
+  return pinnedOwnerConfigured || hasHistoryEnrollment();
+}
+
 export function hasHistoryEnrollment(): boolean {
   return validCode(stored(secretKey));
 }
@@ -118,18 +130,15 @@ export function rememberHistoryEnrollment(value: string): boolean {
   return true;
 }
 
-/** HMAC match context so a group game counts once, without sending its room, seed or link. */
-async function matchId(secret: string, context: string): Promise<string> {
+/** Group only within this deployment/collector and generation. This is not a secret hash;
+ * the entire ID and all event metadata travel only inside the sealed owner payload. */
+async function matchId(secret: string, context: string, domain = "game"): Promise<string> {
   const text = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    text.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
   const bytes = new Uint8Array(
-    await crypto.subtle.sign("HMAC", key, text.encode("gopher-private-game-v1:" + context)),
+    await crypto.subtle.digest(
+      "SHA-256",
+      text.encode(JSON.stringify([`gopher-private-${domain}-v2`, secret, context])),
+    ),
   ).slice(0, 16);
   const adjust = (index: number, mask: number, value: number): void => {
     bytes[index] = ((bytes[index] ?? 0) & mask) | value;
@@ -145,20 +154,16 @@ async function matchId(secret: string, context: string): Promise<string> {
     hex.slice(20),
   ].join("-");
 }
+export function privateLobbyScope(local: string): void {
+  if (!historyEndpoint || !pinnedOwnerConfigured || lobby === local) return;
+  game = undefined;
+  lobby = local;
+  if (!document.hidden) notePrivateFailure("session.visible");
+}
 export function privateGameScope(matchKey: string, mode: "solo" | "group"): void {
-  if (!historyEndpoint || !publish || game?.local === matchKey) return;
-  const code = stored(secretKey);
-  if (!validCode(code)) return;
-  // A collector derives no room/code from the stored identifier. Solo games are separately scoped
-  // to this install, so a copied invite that falls back to local play is not the same group match.
-  const context = JSON.stringify([
-    location.origin,
-    mode,
-    mode === "solo" ? stored(deviceKey) : "",
-    matchKey,
-  ]);
-  const id = matchId(code, context).catch(() => crypto.randomUUID());
-  game = { local: matchKey, id, mode, active: true };
+  if (!historyEndpoint || game?.local === matchKey) return;
+  lobby = undefined;
+  game = { local: matchKey, mode, active: true };
   notePrivateFailure("game.started");
   if (!document.hidden) notePrivateFailure("session.visible");
 }
@@ -168,7 +173,8 @@ export function markPrivateGameEnded(): void {
   if (!document.hidden) notePrivateFailure("session.visible");
 }
 export function releasePrivateGame(): void {
-  if (!game) return;
+  if (!game && !lobby) return;
+  lobby = undefined;
   game = undefined;
   if (!document.hidden) notePrivateFailure("session.visible");
 }
@@ -207,27 +213,97 @@ function profile() {
 }
 
 /** Keep a tiny in-memory queue and drop failed batches. No background sync or persistent outbox. */
-export function startPrivateHistory(signal: AbortSignal): (() => void) | undefined {
+type HistoryDelivery =
+  "idle" | "waiting" | "saved" | "unreachable" | "enrollment-required" | "storage-unavailable";
+let delivery: HistoryDelivery = "idle";
+const deliveryListeners = new Set<() => void>();
+export const privateHistoryDelivery = (): HistoryDelivery => delivery;
+export function subscribePrivateHistoryDelivery(listener: () => void): () => void {
+  deliveryListeners.add(listener);
+  return () => {
+    deliveryListeners.delete(listener);
+  };
+}
+function setDelivery(state: HistoryDelivery): void {
+  if (delivery === state) return;
+  delivery = state;
+  for (const listener of deliveryListeners) listener();
+}
+async function sendOwnerBatch(batch: unknown, signal: AbortSignal): Promise<void> {
+  const request = { batch };
+  let reply = await askOwner("history", request, signal);
+  if (!reply && !signal.aborted) reply = await askOwner("history", request, signal);
+  if (signal.aborted) return;
+  setDelivery(
+    reply?.saved === true
+      ? "saved"
+      : reply?.enrollmentRequired === true
+        ? "enrollment-required"
+        : "unreachable",
+  );
+}
+export function startPrivateHistory(outer: AbortSignal): (() => void) | undefined {
   const endpoint = historyEndpoint;
   const key = stored(secretKey);
-  if (!endpoint || !validCode(key) || signal.aborted) return;
+  if (
+    !endpoint ||
+    (!pinnedOwnerConfigured && !validCode(key)) ||
+    outer.aborted ||
+    !telemetryEnabled()
+  )
+    return;
+  const optedOut = new AbortController();
+  const signal = AbortSignal.any([outer, optedOut.signal]);
   let device: string;
   try {
     device = installId();
   } catch {
+    setDelivery("storage-unavailable");
     return;
   }
+  setDelivery("waiting");
   let inFlight = 0;
   const session = crypto.randomUUID();
   const pending: Entry[] = [];
   let timer = 0;
+  const grouping = pinnedOwnerConfigured
+    ? ownerKey().then((owner) => owner?.id ?? "")
+    : Promise.resolve(key);
+  const group = (context: string, domain?: string) =>
+    grouping.then((fingerprint) => matchId(fingerprint, context, domain));
+  let lastGame: { scope: GameScope; id: Promise<string> } | undefined;
+  function gameId(scope: GameScope): Promise<string> {
+    if (lastGame?.scope !== scope) {
+      const context = JSON.stringify([
+        location.origin,
+        scope.mode,
+        scope.mode === "solo" ? device : "",
+        scope.local,
+      ]);
+      lastGame = { scope, id: group(context).catch(() => crypto.randomUUID()) };
+    }
+    return lastGame.id;
+  }
+  let lastLobby: { local: string; id: Promise<string | undefined> } | undefined;
+  function lobbyId(local: string): Promise<string | undefined> {
+    if (lastLobby?.local !== local)
+      lastLobby = {
+        local,
+        id: group(JSON.stringify([location.origin, local]), "lobby").catch(() => undefined),
+      };
+    return lastLobby.id;
+  }
+  function eventGameScope(event: PrivateEvent): GameScope | undefined {
+    return event.startsWith("session.") && !game?.active ? undefined : game;
+  }
   const send = (event: PrivateEvent, timing?: TimingSample): void => {
     if (signal.aborted || pending.length >= 32) return;
-    const scope = event.startsWith("session.") && !game?.active ? undefined : game;
+    const scope = eventGameScope(event);
     pending.push({
       key: event,
       id: crypto.randomUUID(),
       ...(scope ? { scope } : {}),
+      ...(event === "session.visible" && lobby ? { lobby: lobbyId(lobby) } : {}),
       ...(timing ? { timing } : {}),
     });
     if (!timer) timer = window.setTimeout(flush, 500);
@@ -238,12 +314,16 @@ export function startPrivateHistory(signal: AbortSignal): (() => void) | undefin
     if (signal.aborted || pending.length === 0) return;
     const entries = pending.splice(0);
     void Promise.all(
-      entries.map(async ({ key, id, scope, timing }) => ({
-        key,
-        id,
-        ...(timing ? { timing } : {}),
-        ...(scope ? { game: await scope.id, mode: scope.mode } : {}),
-      })),
+      entries.map(async ({ key, id, scope, timing, lobby }) => {
+        const lobbyId = lobby && (await lobby);
+        return {
+          key,
+          id,
+          ...(timing ? { timing } : {}),
+          ...(scope ? { game: await gameId(scope), mode: scope.mode } : {}),
+          ...(lobbyId ? { lobby: lobbyId } : {}),
+        };
+      }),
     )
       .then((events) => {
         const batch = { version: 1, device, session, profile: profile(), events };
@@ -256,10 +336,7 @@ export function startPrivateHistory(signal: AbortSignal): (() => void) | undefin
     inFlight++;
     try {
       if (pinnedOwnerConfigured) {
-        const request = { enrollment: key, batch };
-        if ((await askOwner("history", request, signal))?.saved !== true) {
-          await askOwner("history", request, signal);
-        }
+        await sendOwnerBatch(batch, signal);
       } else if (devHistoryEndpoint) {
         await fetch(devHistoryEndpoint + "/history", {
           method: "POST",
@@ -291,6 +368,7 @@ export function startPrivateHistory(signal: AbortSignal): (() => void) | undefin
     flush();
   };
   window.addEventListener("pagehide", hide);
+  if (game?.active) send("game.started");
   heartbeat();
   signal.addEventListener(
     "abort",
@@ -300,10 +378,17 @@ export function startPrivateHistory(signal: AbortSignal): (() => void) | undefin
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("pagehide", hide);
       pending.length = 0;
-      if (publish === send) publish = undefined;
+      if (publish === send) {
+        publish = undefined;
+        setDelivery("idle");
+      }
     },
     { once: true },
   );
+  const stopConsent = subscribeTelemetryConsent(() => {
+    if (!telemetryEnabled()) optedOut.abort();
+  });
+  signal.addEventListener("abort", stopConsent, { once: true });
   publish = send;
   return flush;
 }

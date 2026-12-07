@@ -66,24 +66,26 @@ function dispatch(store, enrollment, kind, payload) {
     if (report && store.save(report)) return { saved: true };
     return;
   }
-  if (
-    !payload ||
-    typeof payload !== "object" ||
-    Array.isArray(payload) ||
-    !authorizedHistory("Bearer " + String(payload.enrollment), enrollment)
-  )
-    return;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return;
+  if (kind === "enroll" && !authorizedHistory("Bearer " + String(payload.enrollment), enrollment))
+    return { enrollmentRequired: true };
   if (kind === "enroll") {
     store.assertWritable();
     return { enrolled: true };
   }
-  const batch = readHistory(payload.batch);
+  const batch = readHistory(payload.batch, { privateTransport: true });
   if (!batch) return;
   store.history.save(batch);
   return { saved: true };
 }
 
-export function createOwnerRelay({ recipient, store, enrollment, now = Date.now }) {
+export function createOwnerRelay({
+  recipient,
+  store,
+  enrollment,
+  onCommit = () => undefined,
+  now = Date.now,
+}) {
   const transfers = new Map();
   let minute = -1;
   let completed = 0;
@@ -119,6 +121,14 @@ export function createOwnerRelay({ recipient, store, enrollment, now = Date.now 
     if (!decoded) return;
     try {
       const result = dispatch(store, enrollment, frame.kind, decoded.payload);
+      if (result?.saved) {
+        // The write has completed. Dashboard failures must not change the saved receipt.
+        try {
+          onCommit();
+        } catch {
+          /* local UI only */
+        }
+      }
       return result
         ? { version: 1, transfer: frame.transfer, ...decoded.acknowledge(result) }
         : undefined;

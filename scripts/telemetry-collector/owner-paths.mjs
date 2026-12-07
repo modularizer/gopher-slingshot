@@ -26,5 +26,6 @@ export function ownerPaths(root, explicit, home = homedir()) {
       );
     }
   }
-  return { selected, inRepo, enrollmentDir: inRepo ? config : dirname(selected) };
+  const keyDirectory = inRepo ? config : dirname(selected);
+  return { selected, inRepo, keyDirectory };
 }

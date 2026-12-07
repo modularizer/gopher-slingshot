@@ -111,16 +111,22 @@ function cleanTiming(sample) {
   const safe = (ms) => Number.isInteger(ms) && ms >= 0 && ms <= 1_800_000 && ms % 100 === 0;
   if (safe(elapsedMs) && safe(visibleMs) && visibleMs <= elapsedMs) return { elapsedMs, visibleMs };
 }
-function readEvent(event) {
+function readEvent(event, privateTransport) {
   if (!object(event) || !matches(uuid, event.id) || !eventCodes.has(event.key)) return;
-  const { id, key, game, mode } = event;
+  const { id, key, game, mode, lobby } = event;
+  if (
+    lobby !== undefined &&
+    (!privateTransport || key !== "session.visible" || game !== undefined || !matches(uuid, lobby))
+  )
+    return;
   const timing = timingCodes.has(key) ? cleanTiming(event.timing) : undefined;
   if (timingCodes.has(key) && !timing) return;
-  if (game === undefined && mode === undefined) return { id, key, game: null, mode: null, timing };
+  if (game === undefined && mode === undefined)
+    return { id, key, game: null, mode: null, timing, lobby };
   if (matches(uuid, game) && (mode === "solo" || mode === "group"))
     return { id, key, game, mode, timing };
 }
-export function readHistory(value) {
+export function readHistory(value, { privateTransport = false } = {}) {
   if (
     !object(value) ||
     value.version !== 1 ||
@@ -136,7 +142,7 @@ export function readHistory(value) {
     value.events.length > 32
   )
     return;
-  const events = value.events.map(readEvent);
+  const events = value.events.map((event) => readEvent(event, privateTransport));
   if (events.some((event) => !event)) return;
   return { device: value.device, session: value.session, profile: deviceProfile, events };
 }
@@ -147,6 +153,9 @@ export function prepareHistory(db) {
       entry TEXT PRIMARY KEY, device TEXT NOT NULL, session TEXT NOT NULL,
       received INTEGER NOT NULL, code TEXT NOT NULL, game TEXT, mode TEXT,
       profile TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS private_live_lobbies (
+      entry TEXT PRIMARY KEY, lobby TEXT NOT NULL, received INTEGER NOT NULL
     ) STRICT;
     CREATE TABLE IF NOT EXISTS private_session_timings (
       entry TEXT PRIMARY KEY, elapsed_ms INTEGER NOT NULL, visible_ms INTEGER NOT NULL
@@ -170,6 +179,8 @@ export function prepareHistory(db) {
     INSERT INTO private_history(entry, device, session, received, code, game, mode, profile)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(entry) DO NOTHING
   `);
+  const insertLiveLobby = db.prepare("INSERT INTO private_live_lobbies VALUES (?, ?, ?)");
+  const expireLiveLobbies = db.prepare("DELETE FROM private_live_lobbies WHERE received < ?");
   const countInstall = db.prepare(`
     INSERT INTO private_install_totals(device, played, finished) VALUES (?, ?, ?)
     ON CONFLICT(device) DO UPDATE SET played = MAX(played, excluded.played), finished = MAX(finished, excluded.finished)
@@ -202,6 +213,7 @@ export function prepareHistory(db) {
           expireTimings.run(cutoff);
           expire.run(cutoff);
         }
+        expireLiveLobbies.run(now - 90_000);
         const played = history.events.some(({ game }) => game !== null);
         const finished = history.events.some(
           ({ game, key }) => game !== null && key === "match.completed",
@@ -231,6 +243,8 @@ export function prepareHistory(db) {
             event.mode,
             JSON.stringify(history.profile),
           );
+          if (inserted.changes === 1 && event.lobby)
+            insertLiveLobby.run(event.id, event.lobby, now);
           if (inserted.changes === 1 && event.timing) {
             insertTiming.run(event.id, event.timing.elapsedMs, event.timing.visibleMs);
           }
@@ -363,23 +377,78 @@ export function readHistoryDashboard(dbPath, now, device, game, page = 1) {
     `,
         )
         .all();
-      const live = db
-        .prepare(
-          `
-      WITH fresh AS (
-        SELECT session, MAX(rowid) AS rowid FROM private_history
-        WHERE received >= ? AND code IN ('session.visible', 'session.hidden')
-        GROUP BY session
-      )
-      SELECT COUNT(DISTINCT active.device) AS devices, COUNT(DISTINCT active.game) AS games
-      FROM fresh JOIN private_history AS active ON active.rowid = fresh.rowid
-      WHERE active.code = 'session.visible'
-    `,
-        )
-        .get(now - 90_000);
+      const live = currentSessions(db, now);
       return { devices, stats, cohorts, browsers, live };
     },
     {},
+  );
+}
+
+function currentSessions(db, now) {
+  const fresh = `
+    WITH freshest AS (
+      SELECT MAX(rowid) AS rowid FROM private_history
+      WHERE received >= ? AND code IN ('session.visible', 'session.hidden')
+      GROUP BY session
+    ), active AS (
+      SELECT activity.* FROM freshest JOIN private_history AS activity ON activity.rowid = freshest.rowid
+      WHERE activity.code = 'session.visible'
+    )
+  `;
+  const cutoff = now - 90_000;
+  const counts = db
+    .prepare(
+      fresh +
+        `
+    SELECT COUNT(DISTINCT device) AS devices, COUNT(DISTINCT game) AS games FROM active
+  `,
+    )
+    .get(cutoff);
+  const groups = db
+    .prepare(
+      fresh +
+        `
+    SELECT game, MAX(mode) AS mode, COUNT(DISTINCT device) AS players FROM active
+    WHERE game IS NOT NULL GROUP BY game ORDER BY players DESC, game LIMIT 100
+  `,
+    )
+    .all(cutoff);
+  const lobbyTable = db
+    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'private_live_lobbies'")
+    .get();
+  const lobbies = lobbyTable
+    ? db
+        .prepare(
+          fresh +
+            `
+    SELECT COUNT(DISTINCT lobby) AS lobbies FROM active JOIN private_live_lobbies USING (entry)
+  `,
+        )
+        .get(cutoff).lobbies
+    : 0;
+  return { ...counts, lobbies, groups };
+}
+
+/** Earliest persisted visible session about to age out of the live window. */
+export function nextLiveExpiry(dbPath, now) {
+  return readPrivate(
+    dbPath,
+    (db) =>
+      db
+        .prepare(
+          `
+    WITH fresh AS (
+      SELECT MAX(rowid) AS rowid FROM private_history
+      WHERE received >= ? AND code IN ('session.visible', 'session.hidden')
+      GROUP BY session
+    )
+    SELECT MIN(active.received) + 90001 AS expiry
+    FROM fresh JOIN private_history AS active ON active.rowid = fresh.rowid
+    WHERE active.code = 'session.visible'
+  `,
+        )
+        .get(now - 90_000)?.expiry,
+    undefined,
   );
 }
 

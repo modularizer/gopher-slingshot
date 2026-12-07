@@ -54,11 +54,26 @@ const duration = (value) =>
     : "—";
 const digits = (value) => Number(value ?? 0).toLocaleString("en-US");
 
-export function liveCards(live) {
+export function liveCards(live, zone) {
+  const groups = live?.groups ?? [];
   return `<section><h2>Live now</h2><div class="cards">
-    <div><strong>${digits(live?.devices)}</strong><span>Enrolled installs live</span></div>
-    <div><strong>${digits(live?.games)}</strong><span>Distinct games live</span></div>
-    </div><p class="muted">Private playtest heartbeats in the last 90 seconds. Does not include the public online count.</p></section>`;
+    <div><strong>${digits(live?.devices)}</strong><span>Connected installs</span></div>
+    <div><strong>${digits(live?.lobbies)}</strong><span>Waiting lobbies</span></div>
+    <div><strong>${digits(live?.games)}</strong><span>Active games</span></div>
+    </div><p class="muted">Reporting installs only, based on the last 90 seconds. Player counts exclude the public online count. Older builds may not report waiting lobbies.</p>
+    ${
+      groups.length
+        ? table(
+            ["Active game", "Mode", "Reporting players"],
+            groups.map((group) => [
+              linkTo("game", group.game, zone),
+              group.mode === "solo" ? "Solo" : "Group",
+              digits(group.players),
+            ]),
+          )
+        : ""
+    }
+    </section>`;
 }
 export function historyCards(stats) {
   const cards = [
@@ -68,7 +83,7 @@ export function historyCards(stats) {
     ["Games started", "games"],
   ];
   return `<section class="private-history-cards"><h2>Private playtest totals</h2>
-    <p class="muted">Enrolled browser installs only. Public report counts cannot identify distinct players or games.</p>
+    <p class="muted">Reporting browser installs only. Public report counts cannot identify distinct players or games.</p>
     <div class="cards">${cards.map(([title, field]) => `<div><strong>${digits(stats?.[field])}</strong><span>${title}</span></div>`).join("")}</div></section>`;
 }
 
@@ -194,7 +209,7 @@ export function historyView(dbPath, { now, zone, device, game, page = 1, release
               ];
             }),
           )
-        : "<p>No enrolled browser installs have sent history yet.</p>"
+        : "<p>No reporting browser installs have sent history yet.</p>"
     }</section>${cohortView(data)}`;
 }
 
