@@ -16,7 +16,7 @@ fi
 asset_prefix="${ASSET_URL_PREFIX:-}"
 mkdir -p mobile-qa-output
 export MAESTRO_CLI_NO_ANALYTICS=true
-export MAESTRO_DRIVER_STARTUP_TIMEOUT=90000
+export MAESTRO_DRIVER_STARTUP_TIMEOUT="${MAESTRO_DRIVER_STARTUP_TIMEOUT:-90000}"
 pnpm --filter @gopher/web preview --host 127.0.0.1 --port 4173 --strictPort >mobile-qa-output/site.log 2>&1 &
 server=$!
 cleanup() {
@@ -62,7 +62,7 @@ for case_name in "${cases[@]}"; do
     # Test the site and Motion prompts, not Safari's unrelated initial OS location dialog.
     xcrun simctl privacy "$device" grant location "$browser" || true
     # Cold XCTest startup in the previous run consumed most of the original deadline.
-    deadline=420
+    deadline="${NATIVE_MOTION_DEADLINE:-420}"
   fi
   node scripts/qa/mobile/with-deadline.mjs "$deadline" maestro --device "$device" test \
     -e "BROWSER_ID=$browser" -e "PLATFORM_NAME=$platform" \

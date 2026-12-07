@@ -44,6 +44,8 @@ jobs:
           printf 'IOS_DEVICE=%s\n' "$device" >> "$GITHUB_ENV"
       - name: Grant native Safari Motion in a fresh private tab
         env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
+          NATIVE_MOTION_DEADLINE: "590"
           ASSET_URL_PREFIX: /gopher-slingshot
           GITHUB_PAGES: "true"
         run: bash scripts/qa/mobile/run.sh ios private-motion
