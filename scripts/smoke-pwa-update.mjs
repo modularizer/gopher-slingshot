@@ -20,7 +20,7 @@ const variants = { A: "a".repeat(40), B: "b".repeat(40) };
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let edition = "A";
 let stallOptional = false;
-let times = { worker: 0 };
+let times = { worker: 0, version: 0 };
 
 const app = join(scratch, "app.ts");
 const config = join(scratch, "vite.config.mjs");
@@ -99,6 +99,7 @@ const server = createServer(async (request, response) => {
     return;
   }
   if (filename === "/sw.js" && edition === "B") times.worker++;
+  if (filename === "/street-view-lab/current-build.json" && edition === "B") times.version++;
   try {
     const body = await readFile(join(scratch, current, filename));
     response.writeHead(200, { "Content-Type": type, "Cache-Control": "no-store" }).end(body);
@@ -121,7 +122,7 @@ try {
       for (const test of cases) {
         edition = "A";
         stallOptional = false;
-        times = { worker: 0 };
+        times = { worker: 0, version: 0 };
         const context = await browser.newContext();
         const page = await context.newPage();
         try {
@@ -146,15 +147,17 @@ try {
           if (test === "launch") await page.goto(url);
           else await page.evaluate(() => window.dispatchEvent(new Event("focus")));
           if (test === "round") {
-            await page.waitForFunction(async () =>
-              (await caches.keys()).includes("gopher-fixture-B"),
-            );
-            // The controller really changes while the old application continues running.
-            await page.waitForFunction(async () => {
-              const html = await fetch("/index.html").then((r) => r.text());
-              return html.includes('<output id="edition">B</output>');
-            });
-            assert.equal(await label(page), "A", "must not reload during the round");
+            for (const phase of ["aim", "reveal", "complete"]) {
+              await page.evaluate((value) => {
+                window.setPhase(value);
+                document.dispatchEvent(new Event("visibilitychange"));
+                for (const event of ["focus", "pageshow", "online"])
+                  window.dispatchEvent(new Event(event));
+              }, phase);
+              await delay(250);
+              assert.deepEqual(times, { worker: 0, version: 0 }, "no update traffic in " + phase);
+              assert.equal(await label(page), "A", "must not reload during the game");
+            }
             await page.evaluate(() => window.setPhase("lobby"));
           }
           await page.waitForFunction(
@@ -163,6 +166,7 @@ try {
             { timeout: test === "optional" ? 8_000 : 12_000 },
           );
           assert.ok(times.worker > 0, "the browser requested the updated worker");
+          assert.ok(times.version > 0, "published build checked outside gameplay");
           console.log(`PASS ${name}: ${test}`);
         } catch (error) {
           failures++;

@@ -104,7 +104,8 @@ async function boot(): Promise<void> {
   await Promise.resolve();
 }
 
-afterEach(() => {
+afterEach(async () => {
+  await vi.advanceTimersByTimeAsync(0);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -118,6 +119,33 @@ describe("installed app controller changes", () => {
     page.replaceController();
     page.replaceController();
     expect(page.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not register or poll while reopening directly into an active round", async () => {
+    const page = appPage(true);
+    page.setPhase("aim");
+    await boot();
+    expect(page.worker.register).not.toHaveBeenCalled();
+    expect(page.registration.update).not.toHaveBeenCalled();
+    page.setPhase("lobby");
+    await Promise.resolve();
+    expect(page.worker.register).toHaveBeenCalledTimes(1);
+    expect(page.registration.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips timed and resume checks in every gameplay phase and checks immediately in the lobby", async () => {
+    const page = appPage(true);
+    await boot();
+    expect(page.registration.update).toHaveBeenCalledTimes(1);
+    for (const phase of ["aim", "reveal", "complete"]) {
+      page.setPhase(phase);
+      await vi.advanceTimersByTimeAsync(120_000);
+      for (const event of ["focus", "online", "pageshow"]) window.dispatchEvent(new Event(event));
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(page.registration.update).toHaveBeenCalledTimes(1);
+    }
+    page.setPhase("lobby");
+    expect(page.registration.update).toHaveBeenCalledTimes(2);
   });
 
   it("hides while aiming, replaying or viewing final results, then refreshes automatically in the lobby", async () => {

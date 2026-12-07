@@ -1,12 +1,11 @@
 /** Keep installed and browser sessions on the latest complete offline build. */
 import { showUpdateReturnNotice } from "./updateReturnNotice";
 import { createUpdateNotice } from "./gameWorkerNotice";
+import { combinedAbort } from "./combinedAbort";
+import { deferUpdates, outsideGameplay, watchUpdateSafety } from "./updateSafety";
 
 const updateCheckMs = 120_000;
 const activateUpdate = "GOPHER_ACTIVATE_UPDATE";
-const deferRefreshSelector =
-  '[data-game-phase="aim"], [data-game-phase="reveal"], [data-game-phase="complete"], .match-results, .room-setup, .calibration-dialog[open]';
-
 const warmOffline = "GOPHER_WARM_OFFLINE";
 const reportBuild = "GOPHER_BUILD_REVISION";
 const revisionPattern = /^[a-f0-9]{40,64}$/;
@@ -18,19 +17,17 @@ function loadedBuild(): string | undefined {
   return revision && revisionPattern.test(revision) ? revision : undefined;
 }
 
-function deferRefresh(): boolean {
-  return document.querySelector(deferRefreshSelector) !== null;
+function canCheck(stop?: AbortSignal): boolean {
+  return (
+    !stop?.aborted && document.visibilityState === "visible" && navigator.onLine && !deferUpdates()
+  );
 }
 
-function canCheck(): boolean {
-  return document.visibilityState === "visible" && navigator.onLine;
-}
-
-async function publishedBuild(base: string): Promise<string | undefined> {
+async function publishedBuild(base: string, stop: AbortSignal): Promise<string | undefined> {
   try {
     const found = await fetch(base + "street-view-lab/current-build.json", {
       cache: "no-store",
-      signal: AbortSignal.timeout(3_000),
+      signal: combinedAbort(stop, AbortSignal.timeout(3_000)),
     });
     if (!found.ok) return undefined;
     const body = (await found.json()) as { revision?: unknown };
@@ -75,7 +72,7 @@ function keepBuildFresh(
   refresh: (worker: ServiceWorker) => void,
 ): () => void {
   let previousCheck = -Infinity;
-  let checking = false;
+  let checking: AbortController | undefined;
   let recentRetries = 0;
   let retry: number | undefined;
   const retrySoon = (): void => {
@@ -96,16 +93,28 @@ function keepBuildFresh(
     if (now - previousCheck < 1_500) return;
     previousCheck = now;
     if (!retrying) recentRetries = 0;
-    checking = true;
+    const lifetime = new AbortController();
+    checking = lifetime;
     try {
-      await checkInstalled(registration, base, refresh, retrySoon);
+      await checkInstalled(registration, base, refresh, retrySoon, lifetime.signal);
     } finally {
-      checking = false;
+      checking = undefined;
+      if (lifetime.signal.aborted && canCheck()) wake();
     }
   }
   const wake = (): void => {
     void check();
   };
+  watchUpdateSafety((blocked) => {
+    if (blocked) {
+      checking?.abort();
+      if (retry !== undefined) window.clearTimeout(retry);
+      retry = undefined;
+    } else {
+      previousCheck = -Infinity;
+      wake();
+    }
+  });
   document.addEventListener("visibilitychange", wake);
   window.addEventListener("focus", wake);
   window.addEventListener("pageshow", wake);
@@ -141,20 +150,23 @@ async function checkInstalled(
   base: string,
   refresh: (worker: ServiceWorker) => void,
   retrySoon: () => void,
+  signal: AbortSignal,
 ): Promise<void> {
   const current = loadedBuild();
-  const checkingDeploy = current ? publishedBuild(base) : undefined;
+  const checkingDeploy = current ? publishedBuild(base, signal) : undefined;
   // register() owns the initial installation; update() is the explicit launch/resume check.
   if (registration.active) {
     await registration.update().catch((error: unknown) => {
       console.debug("Game update check did not complete.", error);
     });
   }
+  if (!canCheck(signal)) return;
   const controller = navigator.serviceWorker.controller;
   const [served, published] = await Promise.all([
     current ? servedBuild(controller) : undefined,
     checkingDeploy,
   ]);
+  if (!canCheck(signal)) return;
   if (refreshCachedPage(controller, current, served, refresh)) return;
   retryStaggeredDeploy(current, published, registration, retrySoon);
 }
@@ -207,7 +219,7 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
 
   const notice = createUpdateNotice(
     () => {
-      if (deferRefresh()) return;
+      if (deferUpdates()) return;
       const update = indicatedUpdate();
       if (update && update === pendingReload) reload();
       else if (update?.state === "installed") {
@@ -228,7 +240,7 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
     if (
       !update ||
       dismissed.has(update) ||
-      deferRefresh() ||
+      deferUpdates() ||
       document.visibilityState === "hidden"
     ) {
       notice();
@@ -241,7 +253,7 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
   function applyWhenSafe(): void {
     if (reloading) return;
     if (pendingReload) {
-      if (deferRefresh() || document.visibilityState !== "visible") observeUntilSafe();
+      if (deferUpdates() || document.visibilityState !== "visible") observeUntilSafe();
       else {
         reload();
         return;
@@ -302,33 +314,32 @@ export function registerGameWorker(base: string): void {
   const worker = navigator.serviceWorker;
   const controlled = worker.controller !== null;
   const { watchCandidate, markUpdated } = refreshAfterActivation(worker);
-  const register = (): void => {
-    void worker
-      .register(base + "sw.js", { updateViaCache: "none" })
-      .then((registration) => {
-        const retry = keepBuildFresh(registration, base, markUpdated);
-        watchWaiting(registration, watchCandidate, retry);
-        // This is opportunistic. It never holds up the worker's activation or an active round.
-        window.setTimeout(() => {
-          if (canCheck() && !deferRefresh()) worker.controller?.postMessage(warmOffline);
-        }, 3_000);
-      })
-      .catch((error: unknown) => {
-        console.warn("Offline game setup did not complete.", error);
-      });
-  };
-  if (controlled) {
-    register();
+  function connect(registration: ServiceWorkerRegistration): void {
+    const retry = keepBuildFresh(registration, base, markUpdated);
+    watchWaiting(registration, watchCandidate, retry);
+    window.setTimeout(() => {
+      if (canCheck()) worker.controller?.postMessage(warmOffline);
+    }, 3_000);
+  }
+  function register(): void {
+    outsideGameplay(() => {
+      void worker
+        .register(base + "sw.js", { updateViaCache: "none" })
+        .then(connect)
+        .catch((error: unknown) => {
+          console.warn("Offline game setup did not complete.", error);
+        });
+    });
+  }
+  // Reuse a browser's existing registration. Calling register() every launch could itself
+  // check for an update before we know whether this tab is still in a live room.
+  if (typeof worker.getRegistration === "function") {
+    void worker.getRegistration(base).then((existing) => {
+      if (existing) connect(existing);
+      else window.setTimeout(register, 1_200);
+    }, register);
     return;
   }
-  // A first install is lower priority, but never wait for unrelated assets or ads to finish.
-  // An existing registration may be present before Safari attaches its controller.
-  if (typeof worker.getRegistration !== "function") {
-    window.setTimeout(register, 1_200);
-    return;
-  }
-  void worker.getRegistration(base).then((existing) => {
-    if (existing) register();
-    else window.setTimeout(register, 1_200);
-  }, register);
+  if (controlled) register();
+  else window.setTimeout(register, 1_200);
 }

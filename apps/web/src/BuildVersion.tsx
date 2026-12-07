@@ -1,5 +1,6 @@
 /** The built bundle carries its own source version, including when served from an offline cache. */
 import { useState } from "react";
+import { deferUpdates } from "./updateSafety";
 import "./buildVersion.css";
 
 declare const __GOPHER_BUILD__: { revision: string | null; updatedAt: string };
@@ -52,6 +53,10 @@ export function BuildVersion({
         aria-label={`Check for updates. ${label} ${displayDate}`}
         title="Check for updates"
         onClick={(event) => {
+          if (deferUpdates()) {
+            event.preventDefault();
+            return;
+          }
           const unavailable = !navigator.onLine;
           setOffline(unavailable);
           if (unavailable) event.preventDefault();

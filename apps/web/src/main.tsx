@@ -207,6 +207,9 @@ function App(): React.JSX.Element {
     !(screen.route.screen === "room" && screen.route.solo);
   useEntryWarmup(current);
   useEffect(() => {
+    if (import.meta.env.PROD) registerGameWorker(base);
+  }, []);
+  useEffect(() => {
     function restore(): void {
       setScreen(identifyScreen());
     }
@@ -249,7 +252,6 @@ function App(): React.JSX.Element {
 
 const stopListeningForFailures = installRuntimeFailureTelemetry();
 import.meta.hot?.dispose(stopListeningForFailures);
-if (import.meta.env.PROD) registerGameWorker(base);
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");
 createRoot(root).render(
