@@ -36,14 +36,33 @@ function measure(coords: GeolocationCoordinates): MeasuredOrigin | undefined {
 interface LocationRead {
   signal?: AbortSignal;
   cancellable?: boolean;
+  standardAccuracy?: boolean;
 }
 
 const options: PositionOptions = { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 };
 
+function canCancel(location: Geolocation, cancellable: boolean | undefined): boolean {
+  return Boolean(cancellable) && typeof location.watchPosition === "function";
+}
+
+function startWatch(
+  location: Geolocation,
+  success: PositionCallback,
+  failure: PositionErrorCallback,
+  requestOptions: PositionOptions,
+  isPending: () => boolean,
+): number {
+  const token = location.watchPosition(success, failure, requestOptions);
+  if (!isPending()) location.clearWatch(token);
+  return token;
+}
+
 export function readDeviceOrigin({
   signal,
   cancellable,
+  standardAccuracy,
 }: LocationRead = {}): Promise<MeasuredOrigin> {
+  const requestOptions = standardAccuracy ? { ...options, enableHighAccuracy: false } : options;
   return new Promise((resolve, reject) => {
     const location = Reflect.get(navigator, "geolocation") as Geolocation | undefined;
     if (!location) {
@@ -87,11 +106,11 @@ export function readDeviceOrigin({
       if (finish()) reject(unavailable(error));
     };
     try {
-      if (cancellable) {
+      if (canCancel(location, cancellable)) {
         // Still a one-shot read: release the native watch on the first callback, timeout,
         // or navigation so a retry does not reuse an outstanding request.
-        watch = location.watchPosition(success, failure, options);
-      } else location.getCurrentPosition(success, failure, options);
+        watch = startWatch(location, success, failure, requestOptions, () => pending);
+      } else location.getCurrentPosition(success, failure, requestOptions);
     } catch (error) {
       if (finish()) reject(error instanceof Error ? error : new Error("Location unavailable."));
     }

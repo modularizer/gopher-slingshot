@@ -37,12 +37,14 @@ export function usePermissionStatus(name: DevicePermission, active: boolean): St
     }
     document.addEventListener("visibilitychange", check);
     window.addEventListener("pageshow", check);
+    window.addEventListener("focus", check);
     check();
     return () => {
       alive = false;
       current?.removeEventListener("change", sync);
       document.removeEventListener("visibilitychange", check);
       window.removeEventListener("pageshow", check);
+      window.removeEventListener("focus", check);
     };
   }, [name, active]);
   return active ? state : "unknown";

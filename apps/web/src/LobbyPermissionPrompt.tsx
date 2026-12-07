@@ -1,10 +1,11 @@
 /** Show only the device permissions relevant to this room and its current setup step. */
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { entranceMusic } from "./audio/gameAudio";
 import { SceneAudioToggle } from "./audio/SceneAudioToggle";
 import type { DeviceKey, DeviceStatus } from "./deviceChecklistRows";
 import { DiagnosticsAccess } from "./diagnostics/DiagnosticsAccess";
 import { useGuideIsOpen } from "./onboarding/GuideEntry";
+import { canCopyLocationRecoveryLink } from "./locationPermissionHelp";
 import { RoomNavigationLink } from "./roomNavigation";
 import type { useLobbyDevices } from "./useLobbyDevices";
 import "./roomEntrance.css";
@@ -95,6 +96,42 @@ function setupCardState(devices: LobbyDevices, entrance: boolean) {
   };
 }
 
+function CopyLocationRecoveryLink(): React.JSX.Element {
+  const [status, setStatus] = useState<"idle" | "copied" | "manual">("idle");
+  const address = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (status === "manual") {
+      address.current?.focus();
+      address.current?.select();
+    }
+  }, [status]);
+  async function copy(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setStatus("copied");
+    } catch {
+      setStatus("manual");
+    }
+  }
+  return (
+    <>
+      <button type="button" className="secondary" onClick={() => void copy()}>
+        Copy link
+      </button>
+      {status === "copied" && <span role="status">Link copied. Paste it into your browser.</span>}
+      {status === "manual" && (
+        <input
+          type="text"
+          ref={address}
+          readOnly
+          aria-label="Link to open in your browser"
+          value={window.location.href}
+        />
+      )}
+    </>
+  );
+}
+
 function SetupHelp({
   message,
   locationHelp,
@@ -111,6 +148,9 @@ function SetupHelp({
         <p>Still waiting? Check your device permissions in Diagnostics.</p>
       )}
       <div className="room-setup-actions">
+        {locationHelp && canCopyLocationRecoveryLink(navigator.userAgent) && (
+          <CopyLocationRecoveryLink />
+        )}
         <DiagnosticsAccess />
         {entrance && (
           <RoomNavigationLink className="link-button secondary" href={import.meta.env.BASE_URL}>

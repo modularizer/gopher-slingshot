@@ -12,12 +12,24 @@ const browserTokens: ReadonlyArray<readonly [RegExp, string]> = [
   [/Version\/.*Safari\//i, "Safari"],
 ];
 
-export function appleLocationDevice(mobile: boolean, ua: string): boolean {
-  return mobile && /iPhone|iPad|iPod|Macintosh/i.test(ua);
+const embeddedApps: ReadonlyArray<readonly [RegExp, string]> = [
+  [/FB_IAB\/MESSENGER|FBAN\/Messenger|FBAN\/Orca/i, "Messenger"],
+  [/Instagram[ /]/i, "Instagram"],
+  [/FBAN\/|FBAV\/|FB_IAB\//i, "Facebook"],
+  [/TikTok[ /]|musical_ly/i, "TikTok"],
+  [/; wv\)/i, "an in-app browser"],
+];
+
+export function embeddedLocationApp(ua: string): string | undefined {
+  return embeddedApps.find(([pattern]) => pattern.test(ua))?.[1];
 }
 
-export function usesGoogleAppLocation(ua: string, mobile: boolean): boolean {
-  return appleLocationDevice(mobile, ua) && googleApp.test(ua);
+export function canCopyLocationRecoveryLink(ua: string): boolean {
+  return googleApp.test(ua) || embeddedLocationApp(ua) !== undefined;
+}
+
+export function appleLocationDevice(mobile: boolean, ua: string): boolean {
+  return mobile && /iPhone|iPad|iPod|Macintosh/i.test(ua);
 }
 
 function appleMobileHelp(brand: string | undefined, installed: boolean): string {
@@ -45,6 +57,9 @@ function desktopHelp(brand: string | undefined): string {
 }
 
 export function locationPermissionHelp(ua: string, mobile: boolean, installed = false): string {
+  const embedded = !installed && embeddedLocationApp(ua);
+  if (embedded)
+    return `This link opened inside ${embedded}. Use its menu to open the same link in your browser, then tap Allow location there.`;
   const brand = browserTokens.find(([pattern]) => pattern.test(ua))?.[1];
   if (appleLocationDevice(mobile, ua)) return appleMobileHelp(brand, installed);
   if (/Android/i.test(ua)) return androidHelp(brand);

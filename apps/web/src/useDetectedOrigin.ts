@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { readDeviceOrigin } from "./deviceOrigin";
 
-export function useDetectedOrigin(choose: (originId: string) => void, cancellable = false) {
+export function useDetectedOrigin(choose: (originId: string) => void) {
   const pending = useRef<AbortController | undefined>(undefined);
   useEffect(() => {
     return () => {
@@ -21,7 +21,13 @@ export function useDetectedOrigin(choose: (originId: string) => void, cancellabl
     setFailed(false);
     setStatus("Finding your location…");
     try {
-      choose((await readDeviceOrigin({ signal: attempt.signal, cancellable })).place.id);
+      const result = await readDeviceOrigin({
+        signal: attempt.signal,
+        cancellable: true,
+        // If the high-accuracy fix stalled, let the browser use a quicker estimate on retry.
+        standardAccuracy: failed,
+      });
+      choose(result.place.id);
       setLocated(true);
       setStatus("");
     } catch (error) {

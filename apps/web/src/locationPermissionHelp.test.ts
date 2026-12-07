@@ -30,6 +30,17 @@ describe("location permission recovery", () => {
     expect(help).not.toContain("Website Settings");
   });
 
+  it.each([
+    ["Mozilla/5.0 (Linux; Android 14; wv) Chrome/140.0 [FB_IAB/MESSENGER;FBAV/1]", "Messenger"],
+    [`${ios}${tail} Instagram 280.0`, "Instagram"],
+    ["Mozilla/5.0 (Linux; Android 14; wv) Chrome/140.0", "an in-app browser"],
+  ])("does not send embedded browsers to regular Chrome or Safari settings", (ua, name) => {
+    const help = locationPermissionHelp(ua, true);
+    expect(help).toContain("inside " + name);
+    expect(help).not.toContain("Site controls");
+    expect(help).not.toContain("Website Settings");
+  });
+
   it("uses Chrome’s Android site permission path", () => {
     expect(
       locationPermissionHelp("Mozilla/5.0 (Linux; Android 14) Chrome/140.0 Mobile", true),

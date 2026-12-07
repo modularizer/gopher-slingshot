@@ -32,7 +32,9 @@ const context = async (browser, cfg = {}, size = viewport(390, 844), mobile = tr
     viewport: size,
     hasTouch: mobile,
     ...(mobile && {
-      userAgent: cfg.apple ? uaApple + (cfg.google ? " GSA/353.0.744 Mobile" : "") : uaAndroid,
+      userAgent:
+        (cfg.apple ? uaApple + (cfg.google ? " GSA/353.0.744 Mobile" : "") : uaAndroid) +
+        (cfg.embedded ?? ""),
     }),
     isMobile: mobile && browser.browserType().name() !== "firefox",
     reducedMotion: "reduce",
@@ -58,10 +60,15 @@ const context = async (browser, cfg = {}, size = viewport(390, 844), mobile = tr
         pulse: cfg.pulse ?? true,
       });
       if (cfg.overrideGeo !== false) {
-        const locate = (success, failure) => {
+        let pending = false;
+        const locate = (success, failure, options) => {
           test.geo++;
+          test.highAccuracy = options?.enableHighAccuracy;
+          if (cfg.stickyLocation && pending) return;
+          pending = true;
           if (test.location === "never") return;
           setTimeout(() => {
+            pending = false;
             if (test.location === "denied") failure({ code: 1, message: "Denied by QA" });
             else if (test.location === "timeout") failure({ code: 3, message: "No fix" });
             else success({ coords: { latitude: 44.06, longitude: -121.31, accuracy: 6 } });
@@ -76,6 +83,7 @@ const context = async (browser, cfg = {}, size = viewport(390, 844), mobile = tr
           },
           clearWatch() {
             test.cleared++;
+            pending = false;
           },
         };
         Object.defineProperty(navigator, "geolocation", { configurable: true, value: fakeGeo });
@@ -800,6 +808,68 @@ record("iOS Google app: unreturned GPS prompt times out and retries", async (bro
     await ctx.close();
   }
 });
+record(
+  "Android: stalled GPS clears the old native request and retries with standard accuracy",
+  async (browser) => {
+    const { ctx, page } = await context(browser, { location: "never", stickyLocation: true });
+    try {
+      await page.goto(url(personal));
+      await skipGuide(page);
+      await page.getByRole("button", { name: "Allow location", exact: true }).click();
+      await shown(page.getByText("Finding your location…"));
+      const retry = page.getByRole("button", { name: "Try location again" });
+      await shown(retry, 19500);
+      assert.equal((await read(page)).cleared, 1, "the stalled native request must be released");
+      assert.equal((await read(page)).highAccuracy, true);
+      await page.evaluate(() => {
+        window.__qa.location = "ok";
+      });
+      await retry.click();
+      await shown(start(page), 14000);
+      assert.equal((await read(page)).watches, 2);
+      assert.equal((await read(page)).highAccuracy, false);
+    } finally {
+      await ctx.close();
+    }
+  },
+);
+record(
+  "Messenger invite: blocked location identifies the in-app browser and copies the same link",
+  async (browser) => {
+    const { ctx, page } = await context(
+      browser,
+      {
+        location: "denied",
+        embedded: " [FB_IAB/MESSENGER;FBAV/490.0]",
+      },
+      viewport(320, 650),
+    );
+    try {
+      await ctx.addInitScript(() =>
+        Object.defineProperty(navigator, "clipboard", {
+          configurable: true,
+          value: {
+            writeText: (value) => {
+              window.__recoveryLink = value;
+              return Promise.resolve();
+            },
+          },
+        }),
+      );
+      await page.goto(url(personal));
+      await skipGuide(page);
+      await page.getByRole("button", { name: "Allow location", exact: true }).click();
+      await shown(page.getByText("The browser denied location access.", { exact: true }));
+      await shown(page.getByText(/opened inside Messenger/));
+      await page.getByRole("button", { name: "Copy link", exact: true }).click();
+      await shown(page.getByText(/Link copied. Paste it into your browser/));
+      assert.equal(await page.evaluate(() => window.__recoveryLink), page.url());
+      assert.equal(await start(page).count(), 0, "location requirement stays in force");
+    } finally {
+      await ctx.close();
+    }
+  },
+);
 record("Already allowed GPS is reused after the guide", async (browser) => {
   const { ctx, page } = await context(browser);
   try {

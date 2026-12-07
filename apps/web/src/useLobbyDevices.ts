@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { insecureMotionMessage, motionAccess, readOrientation } from "./controls";
 import { cameraSetupWindow, mobileCameraDevice, needsLobbySetup } from "./lobbyDevicePolicy";
-import { locationPermissionHelp, usesGoogleAppLocation } from "./locationPermissionHelp";
+import { locationPermissionHelp } from "./locationPermissionHelp";
 import type { useDeviceAim } from "./useDeviceAim";
 import { usePermissionStatus, type Status } from "./permissionStatus";
 import { useDetectedOrigin } from "./useDetectedOrigin";
@@ -77,7 +77,7 @@ function cameraRow(
 
 function useLocationSetup(options: Options, active: boolean, mobile: boolean, ua: string) {
   const { usesLocation, personalOrigin, chooseOrigin } = options;
-  const location = useDetectedOrigin(chooseOrigin, usesGoogleAppLocation(ua, mobile));
+  const location = useDetectedOrigin(chooseOrigin);
   const needed = usesLocation && !location.located && (mobile || !personalOrigin);
   const permission = usePermissionStatus("geolocation", active && needed);
   const latest = useRef(location);
