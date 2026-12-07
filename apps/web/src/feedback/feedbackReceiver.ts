@@ -16,7 +16,10 @@ export type FeedbackReport = {
 export const summaryLength = 120;
 export const descriptionLength = 4000;
 export const maxFeedbackImageBytes = 1_572_864;
-export const feedbackEndpoint = import.meta.env.VITE_FEEDBACK_URL as string | undefined;
+// Keep the legacy receiver usable by local smoke tests while owner-authenticated RTC is prepared.
+export const feedbackEndpoint = import.meta.env.DEV
+  ? (import.meta.env.VITE_FEEDBACK_URL as string | undefined)
+  : undefined;
 export type FeedbackReceiver = { prefix: string; maxImageBytes: number };
 
 const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);

@@ -92,8 +92,12 @@ try {
     Object.defineProperty(navigator, "geolocation", {
       configurable: true,
       value: {
-        watchPosition(_success, failure) {
-          setTimeout(() => failure({ code: 1 }), 0);
+        watchPosition(success, failure) {
+          setTimeout(() => {
+            if (window.__GopherFix)
+              success({ coords: { latitude: 44.06, longitude: -121.31, accuracy: 20 } });
+            else failure({ code: 1 });
+          }, 0);
           return 42;
         },
         clearWatch() {},
@@ -116,13 +120,53 @@ try {
     () => timeline()?.some(({ code }) => code === "permission.location.denied"),
     "client geolocation failure stored",
   );
-  await page.goto(origin + "/cities/world/5/easy/QA-HISTORY?solo=1");
+  await until(
+    () =>
+      timeline()?.some(
+        ({ code, elapsed_ms, visible_ms }) =>
+          code === "duration.permission.location.denied" &&
+          Number.isFinite(elapsed_ms) &&
+          Number.isFinite(visible_ms),
+      ),
+    "client permission request timing stored",
+  );
+
+  await page.evaluate(() => {
+    window.__GopherFix = true;
+  });
+  await page.getByRole("button", { name: "Try location again", exact: true }).click();
+  await page.getByRole("button", { name: "Start game", exact: true }).waitFor();
+  await until(
+    () => timeline()?.some(({ code }) => code === "duration.setup.all-ready"),
+    "entry to all applicable permissions timing stored",
+  );
+  await until(
+    () => timeline()?.some(({ code }) => code === "duration.screen.setup.left"),
+    "setup screen dwell stored",
+  );
   await page.getByRole("button", { name: "Start game", exact: true }).click();
   await until(
     () => latest().stats?.games === 1 && timeline()?.some(({ code }) => code === "round.1.reached"),
     "first solo game and round stored",
   );
   assert.equal(latest().stats.played, 1);
+  await page.evaluate(() => {
+    // Simulate the browser's graphics notification; test the private forwarder, not GPU hardware.
+    const canvas = document.createElement("canvas");
+    canvas.hidden = true;
+    document.body.append(canvas);
+    canvas.dispatchEvent(new Event("webglcontextlost", { cancelable: true }));
+    canvas.dispatchEvent(new Event("webglcontextrestored"));
+    canvas.remove();
+    console.error(new DOMException("private details not sent", "QuotaExceededError"));
+  });
+  await until(
+    () =>
+      ["diagnostic.gpu-lost", "diagnostic.gpu-restored", "diagnostic.runtime-storage"].every(
+        (key) => timeline()?.some(({ code }) => code === key),
+      ),
+    "graphics and console failure classes stored",
+  );
   const dashboardPage = await ctx.newPage();
   await dashboardPage.goto(`http://127.0.0.1:${dashboard.port}/?view=devices`);
   await dashboardPage.waitForURL(/tz=America%2FLos_Angeles/);
@@ -137,7 +181,7 @@ try {
   await delay(1600);
   assert.equal(timeline().length, count);
   console.log(
-    "Private history smoke: invite consent, iPhone browser profile, denied location, solo game, local-time dashboard and opt-out passed.",
+    "Private history smoke: invite consent, iPhone browser profile, denied location, permission timing, graphics history, solo game, local-time dashboard and opt-out passed.",
   );
 } finally {
   await browser.close();

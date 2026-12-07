@@ -1,6 +1,7 @@
 /** Keep the phone camera pinned to lobby setup and a player's own live aim view. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LobbyCamera } from "./useCameraFeed";
+import { startTelemetryTiming } from "./telemetry/elapsedTelemetry";
 import { notePrivateCameraFailure } from "./telemetry/privateHistory";
 import { cameraPermissionIssue, type PermissionIssue } from "./devicePermissionRecovery";
 import { queryPermission } from "./permissionStatus";
@@ -66,6 +67,12 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean) {
     const ticket = generation.current;
     if (!explicit && !(await canResume(ticket))) return;
     inFlight.current = true;
+    const timing = startTelemetryTiming("permission.camera");
+    const pending = timing
+      ? window.setTimeout(() => {
+          timing.sample("pending");
+        }, 15_000)
+      : 0;
     try {
       setStatus("opening");
       setIssue(undefined);
@@ -78,17 +85,20 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean) {
         },
         audio: false,
       });
+      finishCameraTiming(timing, allowed(ticket), opened);
       accept(opened, ticket);
     } catch (error) {
+      const issue = cameraPermissionIssue(error);
+      finishCameraTiming(timing, allowed(ticket), undefined, issue);
       if (allowed(ticket)) {
         failed.current = true;
         authorized.current = false;
         setStatus("unavailable");
-        const issue = cameraPermissionIssue(error);
         setIssue(issue);
         notePrivateCameraFailure(issue);
       }
     } finally {
+      window.clearTimeout(pending);
       if (ticket === generation.current) inFlight.current = false;
     }
   }
@@ -169,6 +179,17 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean) {
     [eligible, stream],
   );
   return { camera, status, issue, enable: () => void request(true) };
+}
+
+function finishCameraTiming(
+  timing: ReturnType<typeof startTelemetryTiming>,
+  authorized: boolean,
+  stream: MediaStream | undefined,
+  error?: PermissionIssue,
+): void {
+  if (!authorized) return timing?.finish("cancelled");
+  const outcome = stream && liveVideo(stream) ? "granted" : (error ?? "no-camera");
+  timing?.finish(outcome);
 }
 
 function setEnabled(stream: MediaStream, enabled: boolean): void {

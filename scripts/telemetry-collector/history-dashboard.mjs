@@ -45,6 +45,10 @@ function profile(value) {
 }
 const stamp = (value, zone) =>
   Number.isFinite(value) ? escape(localTime(value, zone)) : "Not available";
+const duration = (value) =>
+  Number.isFinite(value)
+    ? `${(value / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })} s`
+    : "—";
 const digits = (value) => Number(value ?? 0).toLocaleString("en-US");
 
 export function liveCards(live) {
@@ -142,10 +146,12 @@ export function historyView(dbPath, { now, zone, device, game, page = 1 }) {
       ${
         data.timeline.length
           ? table(
-              ["Time", "Event", "Game", "Session"],
+              ["Time", "Event", "Elapsed", "Visible", "Game", "Session"],
               data.timeline.map((event) => [
                 stamp(event.received, zone),
                 eventName(event.code),
+                duration(event.elapsed_ms),
+                duration(event.visible_ms),
                 escape(short(event.game)),
                 escape(short(event.session)),
               ]),
@@ -202,5 +208,50 @@ export function feedbackView(dbPath, zone) {
             )
             .join("")
         : "<p>No feedback reports have been saved yet.</p>"
+    }</section>`;
+}
+
+export function timingView(rows) {
+  const byGroup = (prefix) =>
+    rows.filter(({ code }) => code.startsWith("duration." + prefix + "."));
+  const timings = (heading, entries) =>
+    entries.length
+      ? `<h3>${heading}</h3>${table(
+          ["Event", "Samples", "Avg. elapsed", "Avg. visible", "Slowest"],
+          entries.map((row) => [
+            eventName(row.code.slice(9)),
+            digits(row.samples),
+            duration(row.elapsed),
+            duration(row.visible),
+            duration(row.slowest),
+          ]),
+        )}`
+      : "";
+  return `<section><h2>Setup and screen timing</h2>
+    <p class="muted">Playtest only. Visible time excludes time in the background. Required setup is measured separately from setup with any eligible optional camera ready.</p>
+    ${
+      rows.length
+        ? timings("Permission requests and failures", byGroup("permission")) +
+          timings("Lobby setup", byGroup("setup")) +
+          timings("Time on screens", byGroup("screen"))
+        : "<p>No private timing samples in this date range yet.</p>"
+    }</section>`;
+}
+
+export function failureView(rows, zone) {
+  return `<section><h2>Recent failures and recoveries</h2><p class="muted">Private playtest reports, with the latest screen and build available to the collector.</p>
+    ${
+      rows.length
+        ? table(
+            ["Time", "Failure", "Screen", "Build", "Install"],
+            rows.map((row) => [
+              stamp(row.received, zone),
+              eventName(row.code),
+              eventName(row.screen),
+              profile(row.profile).build,
+              linkTo("device", row.device, zone),
+            ]),
+          )
+        : "<p>No private startup, permission, or browser failures reported in this date range.</p>"
     }</section>`;
 }

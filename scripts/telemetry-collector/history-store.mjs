@@ -2,11 +2,12 @@
 import { timingSafeEqual } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { knownEvents } from "./store.mjs";
+import { historyToken } from "./feedback-wire.mjs";
+export { historyToken } from "./feedback-wire.mjs";
 
 export const historyRetentionDays = 90;
 export const maxHistoryBytes = 12_288;
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
-const token = /^[A-Za-z0-9_-]{32,128}$/;
 const browsers = new Set([
   "Meta in-app",
   "Instagram",
@@ -20,8 +21,48 @@ const browsers = new Set([
   "Other",
 ]);
 const systems = new Set(["Android", "iOS", "Windows", "macOS", "Linux", "Other"]);
+const timingCodes = new Set([
+  ...Array.from(knownEvents)
+    .filter((key) => key.startsWith("screen."))
+    .map((key) => `duration.${key}.left`),
+  ...["ready", "manual", "all-ready", "left"].map((key) => `duration.setup.${key}`),
+  ...["location", "motion", "motion-reading", "camera"].flatMap((key) =>
+    [
+      "granted",
+      "denied",
+      "timeout",
+      "unsupported",
+      "unavailable",
+      "no-camera",
+      "busy",
+      "cancelled",
+      "no-reading",
+      "no-response",
+      "https",
+      "pending",
+      "ready",
+    ].map((outcome) => `duration.permission.${key}.${outcome}`),
+  ),
+]);
+const diagnosticCodes = [
+  "gpu-lost",
+  "gpu-restored",
+  "bundle-load",
+  "script-load",
+  "style-load",
+  "image-load",
+  "media-load",
+  "other-resource",
+  "runtime-network",
+  "runtime-security",
+  "runtime-storage",
+  "runtime-type",
+  "runtime-other",
+].map((key) => `diagnostic.${key}`);
 const eventCodes = new Set([
   ...knownEvents,
+  ...timingCodes,
+  ...diagnosticCodes,
   "game.started",
   "session.visible",
   "session.hidden",
@@ -40,16 +81,13 @@ const object = (o) => o !== null && typeof o === "object" && !Array.isArray(o);
 const major = (v) => Number.isInteger(v) && v >= 0 && v <= 999;
 const matches = (re, v) => typeof v === "string" && re.test(v);
 
-export function historyToken(value) {
-  return matches(token, value) ? value : undefined;
-}
 export function authorizedHistory(header, secret) {
   if (!historyToken(secret) || typeof header !== "string" || !header.startsWith("Bearer "))
     return false;
   const candidate = header.slice(7);
   return (
     candidate.length === secret.length &&
-    matches(token, candidate) &&
+    historyToken(candidate) !== undefined &&
     timingSafeEqual(Buffer.from(candidate), Buffer.from(secret))
   );
 }
@@ -62,11 +100,20 @@ function profile(value) {
   if (!["mobile", "tablet", "desktop"].includes(deviceType)) return;
   return { browser, browserMajor, os, osMajor, build, country, form, deviceType };
 }
+function cleanTiming(sample) {
+  if (!object(sample)) return;
+  const { elapsedMs, visibleMs } = sample;
+  const safe = (ms) => Number.isInteger(ms) && ms >= 0 && ms <= 1_800_000 && ms % 100 === 0;
+  if (safe(elapsedMs) && safe(visibleMs) && visibleMs <= elapsedMs) return { elapsedMs, visibleMs };
+}
 function readEvent(event) {
   if (!object(event) || !matches(uuid, event.id) || !eventCodes.has(event.key)) return;
   const { id, key, game, mode } = event;
-  if (game === undefined && mode === undefined) return { id, key, game: null, mode: null };
-  if (matches(uuid, game) && (mode === "solo" || mode === "group")) return { id, key, game, mode };
+  const timing = timingCodes.has(key) ? cleanTiming(event.timing) : undefined;
+  if (timingCodes.has(key) && !timing) return;
+  if (game === undefined && mode === undefined) return { id, key, game: null, mode: null, timing };
+  if (matches(uuid, game) && (mode === "solo" || mode === "group"))
+    return { id, key, game, mode, timing };
 }
 export function readHistory(value) {
   if (
@@ -95,6 +142,9 @@ export function prepareHistory(db) {
       entry TEXT PRIMARY KEY, device TEXT NOT NULL, session TEXT NOT NULL,
       received INTEGER NOT NULL, code TEXT NOT NULL, game TEXT, mode TEXT,
       profile TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS private_session_timings (
+      entry TEXT PRIMARY KEY, elapsed_ms INTEGER NOT NULL, visible_ms INTEGER NOT NULL
     ) STRICT;
     CREATE TABLE IF NOT EXISTS private_install_totals (
       device TEXT PRIMARY KEY, played INTEGER NOT NULL, finished INTEGER NOT NULL
@@ -127,6 +177,13 @@ export function prepareHistory(db) {
   const countMatch = db.prepare(
     "INSERT INTO private_match_totals(game) VALUES (?) ON CONFLICT(game) DO NOTHING",
   );
+  const insertTiming = db.prepare(`
+    INSERT INTO private_session_timings(entry, elapsed_ms, visible_ms) VALUES (?, ?, ?)
+    ON CONFLICT(entry) DO NOTHING
+  `);
+  const expireTimings = db.prepare(
+    "DELETE FROM private_session_timings WHERE entry IN (SELECT entry FROM private_history WHERE received < ?)",
+  );
   const expire = db.prepare("DELETE FROM private_history WHERE received < ?");
   const expireAt = (now) => now - historyRetentionDays * 86_400_000;
   let expiredOn = -1;
@@ -135,7 +192,11 @@ export function prepareHistory(db) {
       db.exec("BEGIN IMMEDIATE");
       try {
         const day = Math.floor(now / 86_400_000);
-        if (day !== expiredOn) expire.run(expireAt(now));
+        if (day !== expiredOn) {
+          const cutoff = expireAt(now);
+          expireTimings.run(cutoff);
+          expire.run(cutoff);
+        }
         const played = history.events.some(({ game }) => game !== null);
         const finished = history.events.some(
           ({ game, key }) => game !== null && key === "match.completed",
@@ -155,7 +216,7 @@ export function prepareHistory(db) {
         );
         for (const event of history.events) {
           if (event.game && event.key === "game.started") countMatch.run(event.game);
-          insert.run(
+          const inserted = insert.run(
             event.id,
             history.device,
             history.session,
@@ -165,6 +226,9 @@ export function prepareHistory(db) {
             event.mode,
             JSON.stringify(history.profile),
           );
+          if (inserted.changes === 1 && event.timing) {
+            insertTiming.run(event.id, event.timing.elapsedMs, event.timing.visibleMs);
+          }
         }
         db.exec("COMMIT");
         expiredOn = day;
@@ -215,11 +279,22 @@ export function readHistoryDashboard(dbPath, now, device, game, page = 1) {
         const timeline = db
           .prepare(
             `
-        SELECT received, code, game, mode, session, profile FROM private_history
+        SELECT entry, received, code, game, mode, session, profile FROM private_history
         WHERE device = ? AND received >= ? AND code NOT LIKE 'session.%' ORDER BY received DESC, rowid DESC LIMIT 101 OFFSET ?
       `,
           )
           .all(device, since, (page - 1) * 100);
+        const hasTiming = db
+          .prepare("SELECT name FROM sqlite_master WHERE name = 'private_session_timings'")
+          .get();
+        if (hasTiming) {
+          const time = db.prepare(
+            "SELECT elapsed_ms, visible_ms FROM private_session_timings WHERE entry = ?",
+          );
+          for (const event of timeline) {
+            if (event.code.startsWith("duration.")) Object.assign(event, time.get(event.entry));
+          }
+        }
         const games = db
           .prepare(
             `
@@ -326,5 +401,51 @@ export function readReportAttachment(dbPath, id) {
     (db) =>
       db.prepare("SELECT screenshot_jpeg AS jpeg FROM feedback_reports WHERE id = ?").get(id)?.jpeg,
     undefined,
+  );
+}
+
+export function readTimingDashboard(dbPath, start, end) {
+  return readPrivate(
+    dbPath,
+    (db) =>
+      db
+        .prepare(
+          `
+    SELECT h.code, COUNT(*) AS samples,
+      ROUND(AVG(t.elapsed_ms)) AS elapsed, ROUND(AVG(t.visible_ms)) AS visible,
+      MAX(t.elapsed_ms) AS slowest
+    FROM private_session_timings t INNER JOIN private_history h ON t.entry = h.entry
+    WHERE h.received BETWEEN ? AND ?
+    GROUP BY h.code ORDER BY h.code
+  `,
+        )
+        .all(start, end),
+    [],
+  );
+}
+
+export function readFailureDashboard(dbPath, start, end) {
+  return readPrivate(
+    dbPath,
+    (db) =>
+      db
+        .prepare(
+          `
+    SELECT h.device, h.received, h.code, h.profile,
+      (SELECT step.code FROM private_history step
+       WHERE step.session = h.session AND step.code LIKE 'screen.%'
+          AND step.rowid <= h.rowid ORDER BY step.rowid DESC LIMIT 1) AS screen
+    FROM private_history h
+    WHERE h.received BETWEEN ? AND ? AND
+      (h.code LIKE 'permission.%.denied' OR h.code LIKE 'permission.%.timeout'
+       OR h.code LIKE 'permission.%.unavailable' OR h.code LIKE 'permission.%.unsupported'
+       OR h.code LIKE 'permission.%.insecure' OR h.code LIKE 'permission.%.interrupted'
+       OR h.code LIKE 'permission.%.busy' OR h.code LIKE 'permission.%.no-camera'
+       OR h.code LIKE 'diagnostic.%' OR h.code = 'error.startup')
+    ORDER BY h.received DESC, h.rowid DESC LIMIT 12
+  `,
+        )
+        .all(start, end),
+    [],
   );
 }

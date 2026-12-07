@@ -1,4 +1,9 @@
 /** Validate private feedback packets and retain only safe JPEG framing and pixel data. */
+const enrollmentKeyFormat = /^[A-Za-z0-9_-]{32,128}$/;
+export function historyToken(value) {
+  return typeof value === "string" && enrollmentKeyFormat.test(value) ? value : undefined;
+}
+
 export const maxImageBytes = 1_572_864;
 export const maxRequestBytes = Math.ceil(maxImageBytes / 3) * 4 + 24_576;
 const categories = new Set(["bug", "idea", "other"]);

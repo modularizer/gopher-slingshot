@@ -1,11 +1,15 @@
 /** Optional per-install QA history. Personal history and failures never enter public RTCChat. */
+import type { TimingKey, TimingSample } from "./elapsedTelemetry";
 import type { PermissionIssue } from "../devicePermissionRecovery";
 import { activityCountry } from "../activityCountry";
 import { feedbackEndpoint, parseFeedbackPrefix } from "../feedback/feedbackReceiver";
 import { privateBrowserProfile } from "./privateBrowserProfile";
 import type { TelemetryKey } from "./telemetryEvents";
 
+export type PrivateDiagnostic =
+  `diagnostic.${"gpu-lost" | "gpu-restored" | "bundle-load" | "script-load" | "style-load" | "image-load" | "media-load" | "other-resource" | "runtime-network" | "runtime-security" | "runtime-storage" | "runtime-type" | "runtime-other"}`;
 export type PrivateFailure =
+  | PrivateDiagnostic
   | "game.started"
   | "session.visible"
   | "session.hidden"
@@ -17,10 +21,20 @@ export const historyEndpoint = parseFeedbackPrefix(feedbackEndpoint, import.meta
 const secretKey = "gopher-private-history-enrollment-v1";
 const deviceKey = "gopher-private-history-install-v1";
 const listeners = new Set<() => void>();
-let publish: ((key: TelemetryKey | PrivateFailure) => void) | undefined;
+type PrivateEvent = TelemetryKey | PrivateFailure | TimingKey;
+let publish: ((key: PrivateEvent, timing?: TimingSample) => void) | undefined;
+/** Prevent an old timing attempt from being delivered to a later enrollment. */
+export function capturePrivateMeasurements():
+  ((key: TimingKey, timing: TimingSample) => void) | undefined {
+  const sender = publish;
+  if (!sender) return undefined;
+  return (key, timing) => {
+    if (publish === sender) sender(key, timing);
+  };
+}
 type GameScope = { local: string; id: Promise<string>; mode: "solo" | "group"; active: boolean };
 let game: GameScope | undefined;
-type Entry = { id: string; key: TelemetryKey | PrivateFailure; scope?: GameScope };
+type Entry = { id: string; key: PrivateEvent; timing?: TimingSample; scope?: GameScope };
 
 function stored(key: string): string {
   try {
@@ -199,10 +213,15 @@ export function startPrivateHistory(signal: AbortSignal): (() => void) | undefin
   const session = crypto.randomUUID();
   const pending: Entry[] = [];
   let timer = 0;
-  const send = (event: TelemetryKey | PrivateFailure): void => {
+  const send = (event: PrivateEvent, timing?: TimingSample): void => {
     if (signal.aborted || pending.length >= 32) return;
     const scope = event.startsWith("session.") && !game?.active ? undefined : game;
-    pending.push({ key: event, id: crypto.randomUUID(), ...(scope ? { scope } : {}) });
+    pending.push({
+      key: event,
+      id: crypto.randomUUID(),
+      ...(scope ? { scope } : {}),
+      ...(timing ? { timing } : {}),
+    });
     if (!timer) timer = window.setTimeout(flush, 500);
   };
   function flush(): void {
@@ -211,9 +230,10 @@ export function startPrivateHistory(signal: AbortSignal): (() => void) | undefin
     if (signal.aborted || pending.length === 0) return;
     const entries = pending.splice(0);
     void Promise.all(
-      entries.map(async ({ key, id, scope }) => ({
+      entries.map(async ({ key, id, scope, timing }) => ({
         key,
         id,
+        ...(timing ? { timing } : {}),
         ...(scope ? { game: await scope.id, mode: scope.mode } : {}),
       })),
     )

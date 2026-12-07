@@ -2,8 +2,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { historyToken } from "./history-store.mjs";
-import { feedbackOrigins } from "./feedback-wire.mjs";
+import { feedbackOrigins, historyToken } from "./feedback-wire.mjs";
 
 const name = "gopher-telemetry";
 const image = `${name}:latest`;

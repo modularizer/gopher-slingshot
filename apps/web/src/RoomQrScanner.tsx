@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
 import { PermissionRecovery } from "./PermissionRecovery";
+import { startTelemetryTiming } from "./telemetry/elapsedTelemetry";
 import { notePrivateCameraFailure } from "./telemetry/privateHistory";
 import { cameraPermissionIssue, type PermissionIssue } from "./devicePermissionRecovery";
 
@@ -41,9 +42,17 @@ export default function RoomQrScanner({
     let stream: MediaStream | undefined;
     let timer: number | undefined;
     const lifetime = new AbortController();
+    const timing = startTelemetryTiming("permission.camera");
+    const promptWait = timing
+      ? window.setTimeout(() => {
+          timing.sample("pending");
+        }, 15_000)
+      : 0;
     let rejected: string | undefined;
     function stop(): void {
       lifetime.abort();
+      window.clearTimeout(promptWait);
+      timing?.finish("cancelled");
       window.clearTimeout(timer);
       for (const track of stream?.getTracks() ?? []) track.stop();
       if (output) output.srcObject = null;
@@ -69,6 +78,8 @@ export default function RoomQrScanner({
           stop();
           return;
         }
+        window.clearTimeout(promptWait);
+        timing?.finish("granted");
         output.srcObject = opened;
         await output.play();
         setStatus("Point your camera at a room invite.");
@@ -77,6 +88,7 @@ export default function RoomQrScanner({
       .catch((error: unknown) => {
         if (!lifetime.signal.aborted) {
           const issue = cameraPermissionIssue(error);
+          timing?.finish(issue);
           setIssue(issue);
           notePrivateCameraFailure(issue);
         }

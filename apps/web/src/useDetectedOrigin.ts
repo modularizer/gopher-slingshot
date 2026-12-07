@@ -1,15 +1,16 @@
 /** Get a device fix for a location-based lobby, with retry after refusal or timeout. */
 import { useEffect, useRef, useState } from "react";
-import { notePrivateFailure, type PrivateFailure } from "./telemetry/privateHistory";
+import { startTelemetryTiming } from "./telemetry/elapsedTelemetry";
+import { notePrivateFailure } from "./telemetry/privateHistory";
 import { readDeviceOrigin } from "./deviceOrigin";
 
-function locationTelemetry(error: unknown): PrivateFailure {
+function locationTelemetry(error: unknown): "denied" | "timeout" | "unsupported" | "unavailable" {
   const message = error instanceof Error ? error.message : "";
-  if (message.startsWith("Location permission denied")) return "permission.location.denied";
+  if (message.startsWith("Location permission denied")) return "denied";
   if (message.startsWith("Location didn’t come through") || message.startsWith("No location fix"))
-    return "permission.location.timeout";
-  if (message.startsWith("This browser cannot")) return "permission.location.unsupported";
-  return "permission.location.unavailable";
+    return "timeout";
+  if (message.startsWith("This browser cannot")) return "unsupported";
+  return "unavailable";
 }
 
 export function useDetectedOrigin(choose: (originId: string) => void) {
@@ -28,6 +29,7 @@ export function useDetectedOrigin(choose: (originId: string) => void) {
     const attempt = new AbortController();
     pending.current = attempt;
     notePrivateFailure("permission.location.requested");
+    const timing = startTelemetryTiming("permission.location");
     setLocating(true);
     setFailed(false);
     setStatus("Finding your location…");
@@ -38,13 +40,19 @@ export function useDetectedOrigin(choose: (originId: string) => void) {
         // If the high-accuracy fix stalled, let the browser use a quicker estimate on retry.
         standardAccuracy: failed,
       });
+      timing?.finish("granted");
       notePrivateFailure("permission.location.granted");
       choose(result.place.id);
       setLocated(true);
       setStatus("");
     } catch (error) {
-      if (attempt.signal.aborted) return;
-      notePrivateFailure(locationTelemetry(error));
+      if (attempt.signal.aborted) {
+        timing?.finish("cancelled");
+        return;
+      }
+      const failure = locationTelemetry(error);
+      timing?.finish(failure);
+      notePrivateFailure(`permission.location.${failure}`);
       setFailed(true);
       setStatus(error instanceof Error ? error.message : "Location unavailable.");
     } finally {

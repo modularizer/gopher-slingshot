@@ -1,5 +1,6 @@
 /** A consistent motion permission, sample, and known-bearing calibration flow. */
 import { useEffect, useRef, useState } from "react";
+import { startTelemetryTiming } from "./telemetry/elapsedTelemetry";
 import { notePrivateFailure } from "./telemetry/privateHistory";
 import { correctHeading, noHarmonics } from "./compassSwing";
 import {
@@ -42,6 +43,20 @@ function rememberManualAiming(manual: boolean): void {
     else localStorage.removeItem(manualKey);
   } catch {
     /* Gameplay still works without persistence. */
+  }
+}
+
+const motionPermissionMessage = {
+  denied: "Motion permission denied. Use manual aiming.",
+  unavailable: "Motion could not be enabled. Use manual aiming.",
+};
+async function motionPermissionOutcome(
+  alreadyReading: boolean,
+): Promise<"granted" | "denied" | "unavailable"> {
+  try {
+    return alreadyReading || (await requestOrientation()) ? "granted" : "denied";
+  } catch {
+    return "unavailable";
   }
 }
 
@@ -189,21 +204,19 @@ export function useDeviceAim(
     }
     // A device with no motion sensors has nothing to enable; manual aiming stays in charge.
     if (access === "none") return false;
-    try {
-      const allowed = alreadyReading || (await requestOrientation());
-      if (attempt !== permissionAttempt.current) return false;
-      if (allowed) {
-        finishEnabling();
-        return true;
-      } else {
-        setStatus("Motion permission denied. Use manual aiming.");
-        notePrivateFailure("permission.motion.denied");
-      }
-    } catch {
-      if (attempt !== permissionAttempt.current) return false;
-      setStatus("Motion could not be enabled. Use manual aiming.");
-      notePrivateFailure("permission.motion.unavailable");
+    const timing = startTelemetryTiming("permission.motion");
+    const outcome = await motionPermissionOutcome(alreadyReading);
+    if (attempt !== permissionAttempt.current) {
+      timing?.finish("cancelled");
+      return false;
     }
+    timing?.finish(outcome);
+    if (outcome === "granted") {
+      finishEnabling();
+      return true;
+    }
+    notePrivateFailure(`permission.motion.${outcome}`);
+    setStatus(motionPermissionMessage[outcome]);
     liveReading.current = false;
     setTracking(false);
     setEnabled(false);

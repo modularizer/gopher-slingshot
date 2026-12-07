@@ -17,8 +17,17 @@ appId: ${BROWSER_ID}
           text: "Got it"
           optional: true
 - extendedWaitUntil:
-    visible: "I.ve got it"
+    visible: "I.ve got it|View Bookmarks, Share Menu, and Open Tabs"
     timeout: 45000
+- runFlow:
+    when:
+      visible: "View Bookmarks, Share Menu, and Open Tabs"
+    commands:
+      - tapOn:
+          id: xmark.circle.fill
+- extendedWaitUntil:
+    visible: "I.ve got it"
+    timeout: 10000
 - tapOn: "I.ve got it"
 - extendedWaitUntil:
     visible: "Allow location"

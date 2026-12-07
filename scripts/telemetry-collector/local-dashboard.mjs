@@ -4,8 +4,20 @@ import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { dirname, join } from "node:path";
 import { localTime, timeZone, viewWindow } from "./dashboard-time.mjs";
-import { feedbackView, historyCards, historyView, liveCards } from "./history-dashboard.mjs";
-import { readHistoryDashboard, readReportAttachment } from "./history-store.mjs";
+import {
+  failureView,
+  feedbackView,
+  historyCards,
+  historyView,
+  liveCards,
+  timingView,
+} from "./history-dashboard.mjs";
+import {
+  readFailureDashboard,
+  readHistoryDashboard,
+  readReportAttachment,
+  readTimingDashboard,
+} from "./history-store.mjs";
 import { knownEvents } from "./store.mjs";
 
 const HOUR = 3_600_000;
@@ -112,7 +124,7 @@ function trendBars(trend, hourly, zone) {
     )}</div><p class="muted">Times use ${zone}, based on when the collector saved each report.</p></section>`;
 }
 
-function renderData(report, range, state, zone, privateStats) {
+function renderData(report, range, state, zone, privateStats, timings, failures) {
   const { totals, trend } = report;
   const cards = [
     ["Lobby visits", "screen.lobby"],
@@ -137,9 +149,12 @@ function renderData(report, range, state, zone, privateStats) {
     });
   return `<div id="dashboard-data">
     <p class="status">${state === "connected" ? "Listening for reports" : "Waiting for a live connection"}</p>
-    <div class="cards">${cards.map(([label, key]) => `<div><strong>${show(totals, key)}</strong><span>${label}</span></div>`).join("")}</div>
     ${liveCards(privateStats.live)}
     ${historyCards(privateStats.stats)}
+    ${failureView(failures, zone)}
+    ${timingView(timings)}
+    <section><h2>Public event counts</h2><p class="muted">Reports from the separate public RTCChat feed, not unique installs.</p>
+    <div class="cards">${cards.map(([label, key]) => `<div><strong>${show(totals, key)}</strong><span>${label}</span></div>`).join("")}</div></section>
     ${trendBars(trend, range === "24h", zone)}
     <div class="grid">
       ${table("Round progress", ["Round", "Reached", "Fired", "Scored", "Exit signals"], rounds)}
@@ -152,7 +167,7 @@ function renderData(report, range, state, zone, privateStats) {
 
 function page(data, range, view, zone) {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Gopher Slingshot · Collector</title><link rel="stylesheet" href="/dashboard.css"><link rel="stylesheet" href="/dashboard-polish.css">
+    <title>Gopher Slingshot · Collector</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/dashboard.css"><link rel="stylesheet" href="/dashboard-polish.css">
     <main><header><p class="eyebrow">GOPHER SLINGSHOT</p><h1>Telemetry collector</h1>
       <p>Saved gameplay counts from this collector, not the public live dashboard.</p>
       <nav aria-label="Collector views">${[
@@ -190,6 +205,7 @@ export async function startDashboard({
   const assets = new Map(
     await Promise.all(
       [
+        ["/favicon.svg", "favicon.svg", "image/svg+xml"],
         ["/dashboard.css", "dashboard.css", "text/css"],
         ["/dashboard.js", "dashboard.mjs", "text/javascript"],
         ["/dashboard-polish.css", "dashboard-polish.css", "text/css"],
@@ -248,6 +264,7 @@ export async function startDashboard({
         page: Math.max(1, Math.min(10_000, Math.trunc(Number(url.searchParams.get("page"))) || 1)),
       };
       const overview = view === "overview";
+      const start = range === "all" ? at - 90 * 86_400_000 : viewWindow(at, range, zone).start;
       const data = overview
         ? renderData(
             report.read(range, at, zone),
@@ -255,6 +272,8 @@ export async function startDashboard({
             status(),
             zone,
             readHistoryDashboard(feedbackDb, at),
+            readTimingDashboard(feedbackDb, start, at),
+            readFailureDashboard(feedbackDb, start, at),
           )
         : `<div id="dashboard-data">${view === "devices" ? historyView(feedbackDb, scope) : feedbackView(feedbackDb, zone)}</div>`;
       return res

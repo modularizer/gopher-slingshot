@@ -4,11 +4,15 @@ set -euo pipefail
 platform="${1:?Provide ios or android}"
 mkdir -p mobile-qa-output
 export MAESTRO_CLI_NO_ANALYTICS=true
+export MAESTRO_DRIVER_STARTUP_TIMEOUT=90000
 pnpm --filter @gopher/web preview --host 127.0.0.1 --port 4173 --strictPort >mobile-qa-output/site.log 2>&1 &
 server=$!
 cleanup() {
   if [[ "$platform" == "ios" ]]; then
     xcrun simctl io "$IOS_DEVICE" screenshot mobile-qa-output/final.png || true
+    if [[ -d "$HOME/Library/Logs/maestro/xctest_runner_logs" ]]; then
+      cp -R "$HOME/Library/Logs/maestro/xctest_runner_logs" mobile-qa-output/ || true
+    fi
   else
     adb exec-out screencap -p >mobile-qa-output/final.png || true
     adb logcat -d -s chromium >mobile-qa-output/chromium.log || true
@@ -36,7 +40,7 @@ report=0
 for case_name in allow deny; do
   host=127.0.0.1
   if [[ "$case_name" == "allow" ]]; then host=localhost; fi
-  maestro --device "$device" test \
+  node scripts/qa/mobile/with-deadline.mjs 210 maestro --device "$device" test \
     -e "BROWSER_ID=$browser" -e "PLATFORM_NAME=$platform" \
     -e "ROOM_URL=http://$host:4173/me/world/5/easy/QANATIVE?solo=1" \
     --test-output-dir "mobile-qa-output/$case_name" \

@@ -2,6 +2,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { recentDiagnosticErrors } from "../diagnostics/diagnosticErrors";
 import { subscribeTelemetryConsent, telemetryEnabled } from "../telemetryConsent";
+import { startTelemetryTiming } from "./elapsedTelemetry";
 import { registerPlaySignals } from "./playSignals";
 import { roundCounter, type TelemetryKey, type TelemetryScreen } from "./telemetryEvents";
 import {
@@ -48,6 +49,7 @@ function listenForCounters(signal: AbortSignal, rootId: string, enabled: boolean
   const root = document.getElementById(rootId);
   if (!root || signal.aborted) return;
   let last: TelemetryScreen | undefined;
+  let dwell: ReturnType<typeof startTelemetryTiming>;
   let lastRound: number | undefined;
   let home = false;
   let connected = false;
@@ -72,6 +74,10 @@ function listenForCounters(signal: AbortSignal, rootId: string, enabled: boolean
   let tick = 0;
   const sentErrors = new Set<TelemetryKey>();
 
+  function trackScreen(screen: TelemetryScreen): void {
+    dwell?.finish("left");
+    dwell = startTelemetryTiming(`screen.${screen}`);
+  }
   function reportScreen(): void {
     if (signal.aborted) return;
     const screen = currentScreen();
@@ -85,6 +91,7 @@ function listenForCounters(signal: AbortSignal, rootId: string, enabled: boolean
     home = atHome;
     lastRound = currentRound();
     if (!screen || screen === last) return;
+    trackScreen(screen);
     last = screen;
     if (screen !== "home") send(`screen.${screen}`);
   }
@@ -125,7 +132,12 @@ function listenForCounters(signal: AbortSignal, rootId: string, enabled: boolean
     subtree: true,
   });
   const leave = (event: PageTransitionEvent): void => {
-    if (event.persisted) return;
+    dwell?.finish("left");
+    dwell = undefined;
+    if (event.persisted) {
+      flushPrivate?.();
+      return;
+    }
     if (connected || flushPrivate) exit();
     flushPrivate?.();
   };
@@ -138,7 +150,11 @@ function listenForCounters(signal: AbortSignal, rootId: string, enabled: boolean
   const graphics = (): void => {
     errorOnce("error.graphics");
   };
+  const restore = (event: PageTransitionEvent): void => {
+    if (event.persisted && last) dwell = startTelemetryTiming(`screen.${last}`);
+  };
   window.addEventListener("pagehide", leave);
+  window.addEventListener("pageshow", restore);
   window.addEventListener("error", runtime, true);
   window.addEventListener("unhandledrejection", rejection);
   window.addEventListener("webglcontextlost", graphics, true);
@@ -146,9 +162,11 @@ function listenForCounters(signal: AbortSignal, rootId: string, enabled: boolean
     "abort",
     () => {
       release();
+      dwell?.stop();
       changes.disconnect();
       window.clearTimeout(tick);
       window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pageshow", restore);
       window.removeEventListener("error", runtime, true);
       window.removeEventListener("unhandledrejection", rejection);
       window.removeEventListener("webglcontextlost", graphics, true);

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { insecureMotionMessage, motionAccess, readOrientation } from "./controls";
 import { cameraSetupWindow, mobileCameraDevice, needsLobbySetup } from "./lobbyDevicePolicy";
+import { useMotionReadTiming, useSetupTiming } from "./telemetry/useSetupTiming";
 import { notePrivateFailure } from "./telemetry/privateHistory";
 import type { PermissionIssue } from "./devicePermissionRecovery";
 import type { useDeviceAim } from "./useDeviceAim";
@@ -39,6 +40,13 @@ export function useLobbyDevices(options: Options) {
     cameraSetupWindow(guideOpen, lobby, options.resumeCamera),
   );
   const cameraPermission = usePermissionStatus("camera", active && cameraEligible);
+  const requiredReady = setupReady(location.needed, motion.needed);
+  useSetupTiming(
+    active && setupRelevant(options.usesLocation, phone),
+    requiredReady,
+    everythingReady(requiredReady, cameraEligible, camera.camera.stream),
+    aim.manual,
+  );
   return {
     camera: camera.camera,
     mobile,
@@ -48,7 +56,7 @@ export function useLobbyDevices(options: Options) {
       motion: motion.row,
       camera: cameraRow(camera, cameraPermission, cameraEligible, active),
     },
-    requiredReady: !location.needed && !motion.needed,
+    requiredReady,
     motionReady: !motion.needed,
     locationReady: location.located,
     blocked: needsLobbySetup(mobile, lobby, guideOpen, motion.needed, location.needed),
@@ -60,6 +68,20 @@ export function useLobbyDevices(options: Options) {
     motionHelp: motionIssue(motion.message),
     cameraHelp: cameraHelp(camera, cameraPermission, active && cameraEligible),
   };
+}
+
+function setupReady(locationNeeded: boolean, motionNeeded: boolean): boolean {
+  return !locationNeeded && !motionNeeded;
+}
+function setupRelevant(locates: boolean, phone: boolean): boolean {
+  return locates || phone;
+}
+function everythingReady(
+  required: boolean,
+  cameraEligible: boolean,
+  stream: MediaStream | undefined,
+): boolean {
+  return required && (!cameraEligible || Boolean(stream));
 }
 
 function cameraHelp(
@@ -188,9 +210,11 @@ function useMotionChecklist(
     needsPhone: needed,
     showMotionAction: retry,
   });
+  const noReading = message.startsWith("No motion reading");
+  useMotionReadTiming(active && aim.enabled, aim.tracking, noReading);
   useEffect(() => {
-    if (message.startsWith("No motion reading")) notePrivateFailure("permission.motion.timeout");
-  }, [message]);
+    if (noReading) notePrivateFailure("permission.motion.timeout");
+  }, [noReading]);
   return {
     row,
     needed,

@@ -138,14 +138,34 @@ test("enrollment is authenticated and the private dashboard separates installs, 
       ],
     );
     const overview = await (await fetch(web)).text();
+    assert.match(overview, /rel="icon"[^>]+href="\/favicon.svg"/);
+    const favicon = await fetch(web + "/favicon.svg");
+    assert.equal(favicon.headers.get("content-type"), "image/svg+xml");
+    assert.match(await favicon.text(), /<title[^>]+>Gopher Slingshot<\/title>/);
     assert.match(overview, /<strong>3<\/strong><span>Installs ever seen/);
     const devices = await (await fetch(web + "/?view=devices&tz=America%2FLos_Angeles")).text();
     assert.match(devices, /Completion by browser/);
     assert.match(devices, /Installed PWA/);
     assert.match(devices, /Firefox/);
+    const withTiming = batch(
+      device,
+      "Safari",
+      ["duration.permission.location.timeout"],
+      ["diagnostic.gpu-lost"],
+    );
+    withTiming.events[0].timing = { elapsedMs: 17000, visibleMs: 4200 };
+    assert.equal((await request("/history", withTiming, key)).status, 202);
+    const invalidTiming = batch(device, "Safari", ["duration.permission.location.granted"]);
+    invalidTiming.events[0].timing = { elapsedMs: 510, visibleMs: 800 };
+    assert.equal((await request("/history", invalidTiming, key)).status, 400);
+    const timingOverview = await (await fetch(web)).text();
+    assert.match(timingOverview, /Permission requests and failures/);
+    assert.match(timingOverview, /<td>17 s<\/td><td>4.2 s<\/td>/);
     const history = await (await fetch(web + `/?view=devices&device=${device}`)).text();
     assert.match(history, /Games played/);
     assert.match(history, /permission · location · timeout/);
+    assert.match(history, /diagnostic · gpu lost/);
+    assert.match(history, /<td>17 s<\/td><td>4.2 s<\/td>/);
     assert.doesNotMatch(history, /private secret UA|44\.06/);
     const gamePage = await (await fetch(web + `/?view=devices&game=${game}`)).text();
     assert.match(gamePage, /Safari/);

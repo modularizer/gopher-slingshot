@@ -17,3 +17,15 @@ jobs:
           node-version: "22"
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+
+  collector-launcher:
+    name: Collector launcher on Node 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20.19.5"
+      - name: Run the two-word host launcher with a test Docker executable
+        working-directory: scripts/telemetry-collector
+        run: node --test control.test.mjs

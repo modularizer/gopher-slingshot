@@ -25,6 +25,7 @@ import { useEntryWarmup } from "./useEntryWarmup";
 import { RoomNavigation } from "./roomNavigation";
 import { PrivateHistoryInvite } from "./telemetry/PrivateHistoryInvite";
 import { TelemetryObserver } from "./telemetry/TelemetryObserver";
+import { installRuntimeFailureTelemetry } from "./telemetry/runtimeFailureTelemetry";
 import { OnlinePresence } from "./GameOnlineCount";
 import { RoomEntrance } from "./RoomEntrance";
 import { HomeButton } from "./HomeButton";
@@ -42,6 +43,9 @@ const TelemetryPage = lazy(async () => ({
   default: (await import("./telemetry/TelemetryPage")).TelemetryPage,
 }));
 const base = import.meta.env.BASE_URL;
+// Clear legacy counters are available only to the local QA fixture.
+const legacyTelemetryFixture =
+  import.meta.env.DEV && import.meta.env.VITE_TEST_LEGACY_TELEMETRY === "1";
 function identifyScreen(): Screen {
   const initialURL = new URL(location.href);
   const route = readRoute(initialURL, base, newCode);
@@ -198,6 +202,7 @@ function App(): React.JSX.Element {
   const current = screen.route.screen;
   const gameEntry = current === "home" || current === "room";
   const reportGameplay =
+    legacyTelemetryFixture &&
     (gameEntry || current === "guide" || current === "controller") &&
     !(screen.route.screen === "room" && screen.route.solo);
   useEntryWarmup(current);
@@ -242,6 +247,8 @@ function App(): React.JSX.Element {
   );
 }
 
+const stopListeningForFailures = installRuntimeFailureTelemetry();
+import.meta.hot?.dispose(stopListeningForFailures);
 if (import.meta.env.PROD) registerGameWorker(base);
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");

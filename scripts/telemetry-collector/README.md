@@ -210,3 +210,11 @@ keys and coarse completion cohorts for all-time counts remain in local
 SQLite. Data is shown in the dashboard browser’s time zone. New aggregates
 preserve enough UTC precision for fractional-offset calendar days; earlier
 UTC-hour-only totals near a local midnight are approximate.
+
+Playtest timing records monotonic elapsed and foreground durations, rounded to
+100 ms and capped at 30 minutes. The dashboard separates time to required setup
+from time to full setup with an eligible camera. It also shows screen dwell,
+permission request outcomes, average time, and the slowest observed attempt.
+Background time is excluded from **Visible**, not **Elapsed**. A stalled camera
+prompt records a pending sample after 15 seconds. A browser termination can
+interrupt the final event before it is sent.
