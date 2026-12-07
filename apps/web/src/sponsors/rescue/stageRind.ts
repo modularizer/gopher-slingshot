@@ -14,8 +14,6 @@ import { fade } from "../../gopher/cinematicFlight";
 import type { GopherModel } from "../../gopher/gopherModel";
 import { makeRindTube } from "./rindModel";
 
-export const rindRingStart = 4.2;
-export const rindDelay = rindRingStart - 1.35;
 const pop = 3.09;
 const clear = 4.1;
 

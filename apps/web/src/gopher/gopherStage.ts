@@ -1,5 +1,8 @@
 /** Real-time aiming and release scenes; never mutates shot physics. */
 import { releaseRenderer } from "./releaseRenderer";
+import type { StageInput } from "./stageInput";
+export type { StageInput } from "./stageInput";
+import { chooseReplayInput, stageReplayGag } from "./stageReplayGag";
 import {
   ACESFilmicToneMapping,
   Group,
@@ -9,9 +12,8 @@ import {
   Vector3,
 } from "three";
 import { createSlingGripProjection } from "./slingGripProjection";
-import { createManualAimCamera, frameDefaultCamera, type ManualAim } from "./manualAimCamera";
-import { createGroundCompass, type CompassReading } from "./groundCompass";
-import type { AimTrajectory } from "../aimTrajectory";
+import { createManualAimCamera, frameDefaultCamera } from "./manualAimCamera";
+import { createGroundCompass } from "./groundCompass";
 import { createLaunchAimArc } from "./launchAimArc";
 import { createLaunchDualView } from "./launchDualView";
 import type { LaunchViewing } from "./useLaunchView";
@@ -29,13 +31,7 @@ import type { LaunchPresentation } from "./launchPresentation";
 import { createSeatChoreography } from "./gopherStageSeat";
 import type { GopherModel } from "./gopherModel";
 import { stageRider } from "./stageRider";
-import type { LaunchSceneId } from "./launchScenes";
-import {
-  stageArrivalPhoto,
-  reportArrivalCredit,
-  type ReplayPhotoCredit,
-} from "./replayArrivalPhoto";
-import type { StagePhotoRequest } from "./photoGround";
+import { stageArrivalPhoto, reportArrivalCredit } from "./replayArrivalPhoto";
 import type { StageView } from "./gopherStageView";
 export type { StageView } from "./gopherStageView";
 import { debris } from "./stageEnvironment";
@@ -45,28 +41,6 @@ import { createRenderPressure, fitRenderBuffer, isCompactCanvas } from "./render
 import { visibleFrames } from "./visibleFrames";
 import { aimIdleDelay } from "./stageIdle";
 import { aimContextRecovery } from "./aimContextRecovery";
-export interface StageInput {
-  launcher: string;
-  costume: string;
-  scenery?: LaunchSceneId;
-  photo?: StagePhotoRequest | undefined;
-  onArrivalPhoto?: ((credit: ReplayPhotoCredit | undefined) => void) | undefined;
-  power: number;
-  elevation: number;
-  holding: boolean;
-  preparing?: boolean | undefined;
-  presentation: LaunchPresentation | undefined;
-  reducedMotion: boolean;
-  launchViewing?: LaunchViewing | undefined;
-  manualAim?: ManualAim | undefined;
-  worldHeading?: number | undefined;
-  cameraHeading?: number | undefined;
-  cameraFeed?: boolean | undefined;
-  bare?: boolean | undefined;
-  compass?: CompassReading | undefined;
-  aimArc?: AimTrajectory | undefined;
-  onPlaybackEnd?: (() => void) | undefined;
-}
 export const stageInvalidateEvent = "gopher-stage-invalidate";
 export function mountStage(
   canvas: HTMLCanvasElement,
@@ -108,12 +82,13 @@ export function mountStage(
     seatMotion = createSeatChoreography(launcher);
   props.add(launcher.root);
   let canceled = false,
-    elapsed = 0;
-  let last = -Infinity,
+    elapsed = 0,
+    last = -Infinity,
     completed = false,
     viewTime = 0,
     continuous = false;
   let currentShot: LaunchPresentation | undefined;
+  const chooseGag = stageReplayGag();
   let journey: ReturnType<typeof mountJourney> | undefined;
   const loop = visibleFrames(canvas, draw, () => {
     last = -Infinity;
@@ -190,6 +165,8 @@ export function mountStage(
       scenes.show(shot.mode === "tunnel"),
       launcher.root,
     );
+    canvas.dataset.replayReady = "true";
+    if (shot.cameo) canvas.dataset.cameo = shot.cameo;
     if (film.route) {
       canvas.dataset.replay = film.route.scored ? "scored-flight" : "authored-flight";
       view?.flightRoute?.(film.route);
@@ -284,9 +261,15 @@ export function mountStage(
     renderer.render(scene, camera);
     return camera;
   }
+  function replayDuration(shot: LaunchPresentation): number {
+    return presentationSeconds(
+      cue,
+      journey?.missedOptionalLanding ? { ...shot, cameo: undefined } : shot,
+    );
+  }
   function renderPose(gopher: GopherModel, opts: StageInput): void {
     const shot = opts.presentation;
-    const duration = shot ? presentationSeconds(cue, shot) : launcher.duration;
+    const duration = shot ? replayDuration(shot) : launcher.duration;
     const time = opts.reducedMotion ? 0 : elapsed;
     view?.progress(shot ? Math.min(1, time / duration) : 0);
     const splice = shot?.cinematic ? spliceSeconds(cue, shot) : Infinity;
@@ -303,6 +286,8 @@ export function mountStage(
         props.add(gopher.root);
       }
       delete canvas.dataset.replay;
+      delete canvas.dataset.replayReady;
+      delete canvas.dataset.cameo;
       currentShot = opts.presentation;
       elapsed = 0;
     } else if (Number.isFinite(last)) {
@@ -314,12 +299,13 @@ export function mountStage(
     if (canceled || context.lost) return;
     const gap = now - last;
     if (gap < frameBudget) return 0;
-    const opts = input();
-    const gopher = rider.current(opts.holding);
+    const next = input();
+    const gopher = rider.current(next.holding);
     if (!gopher) return;
-    if (!completed) updateClock(gopher, opts, now);
+    if (!completed) updateClock(gopher, next, now);
     viewTime = last = now;
     try {
+      const opts = chooseReplayInput(chooseGag, next, cue, elapsed, pressure.reduced);
       renderPose(gopher, opts);
       rider.afterPaint(opts.holding || opts.preparing === true);
       const delay = nextFrame(opts, now, continuous ? gap : Infinity);
@@ -333,8 +319,7 @@ export function mountStage(
   }
   function completePlayback(opts: StageInput): boolean {
     const shot = opts.presentation;
-    const end =
-      !!shot && !orbit && (opts.reducedMotion || elapsed >= presentationSeconds(cue, shot));
+    const end = !!shot && !orbit && (opts.reducedMotion || elapsed >= replayDuration(shot));
     if (!completed && end) opts.onPlaybackEnd?.();
     return (completed = end);
   }

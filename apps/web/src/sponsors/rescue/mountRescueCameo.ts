@@ -1,4 +1,5 @@
 /** Deterministic preview of the real rough-sea landing and helicopter with a deli-prop insert. */
+import { prepareReplayGag } from "../optionalReplayGags";
 import {
   ACESFilmicToneMapping,
   AmbientLight,
@@ -102,6 +103,7 @@ function destroyGeometry(scene: Scene): void {
 }
 
 export async function mountRescueCameo(canvas: HTMLCanvasElement, cameo: OceanCameo = "sandwich") {
+  await prepareReplayGag(cameo);
   const backdrop = wildLandingBackdrop("ocean");
   const [gopher, pano] = await Promise.all([
     loadGopher("classic", undefined, true),

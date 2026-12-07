@@ -1,6 +1,6 @@
 /** WebGL scene for the wardrobe, kept independent of simulation and saved selection. */
 import { releaseRenderer } from "./releaseRenderer";
-import { ACESFilmicToneMapping, WebGLRenderer } from "three";
+import { ACESFilmicToneMapping, Group, WebGLRenderer } from "three";
 import { backgroundAssetPolicy } from "../backgroundAssetPolicy";
 import { turntableHandheld } from "./turntableHandheld";
 import { createRenderPressure } from "./renderBudget";
@@ -106,7 +106,17 @@ export function mountTurntable(
     reported = value;
     actions.status(value);
   }
-  const cast = castTurntable(art.slots, repaint, () => frames.visible, canvas);
+  function visibleSilhouettes() {
+    const placeholders = art.shadows.filter((shape) => shape.visible && shape.parent?.visible);
+    if (!art.rear.visible) return placeholders;
+    return placeholders.concat(
+      art.rear.children.flatMap((seat) => {
+        const shape = seat.children.find((child) => child instanceof Group);
+        return shape?.visible ? [shape] : [];
+      }),
+    );
+  }
+  const cast = castTurntable(art.slots, repaint, () => frames.visible, canvas, visibleSilhouettes);
   const handheld = turntableHandheld(canvas, frames.wake, !parked);
   let phoneMotion = true;
   function radius(): number {

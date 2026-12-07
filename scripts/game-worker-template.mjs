@@ -1,5 +1,14 @@
 /** Render the worker used by both production manifests and real-browser upgrade fixtures. */
-export function renderGameWorker({ version, coreFiles, optionalFiles, appEntry, revision }) {
+import { renderGagCache } from "./gag-cache.mjs";
+
+export function renderGameWorker({
+  version,
+  coreFiles,
+  optionalFiles,
+  appEntry,
+  revision,
+  warmGags = { starter: [], extras: [] },
+}) {
   return `/* Generated from the actual production build; do not edit directly. */
 const CACHE = ${JSON.stringify(version)};
 const BUILD_REVISION = ${JSON.stringify(revision)};
@@ -8,6 +17,9 @@ const OPTIONAL = ${JSON.stringify(optionalFiles)};
 const APP_ENTRY = ${JSON.stringify(appEntry)};
 let precedingCache;
 let warming;
+let starterJob;
+const GAG_WARM = ${JSON.stringify(warmGags)};
+${renderGagCache()}
 const requestFor = (file, options = {}) =>
   new Request(new URL(file, self.registration.scope), options);
 async function cacheCore(cache, file) {
@@ -37,13 +49,16 @@ async function installCore(cache) {
 async function warmOffline(cache) {
   const deadline = new AbortController();
   const timeout = setTimeout(() => deadline.abort(), 12_000);
+  let complete = true;
   try {
     for (let offset = 0; offset < OPTIONAL.length && !deadline.signal.aborted; offset += 4) {
       const batch = OPTIONAL.slice(offset, offset + 4);
-      await Promise.allSettled(batch.map((file) =>
+      const result = await Promise.allSettled(batch.map((file) =>
         warmAsset(cache, file, deadline.signal)
       ));
+      if (result.some((job) => job.status === "rejected")) complete = false;
     }
+    return complete && !deadline.signal.aborted;
   } finally {
     clearTimeout(timeout);
   }
@@ -53,7 +68,38 @@ async function warmAsset(cache, file, signal) {
   if (!(await cache.match(request))) await cache.add(request);
 }
 function warmOnce(cache) {
-  return warming ??= warmOffline(cache).catch(() => {});
+  return warming ??= warmOffline(cache).catch(() => false).then((complete) => {
+    if (!complete) warming = undefined;
+    return complete;
+  });
+}
+function warmStarterGags(extras) {
+  if (starterJob) return starterJob.done;
+  const controller = new AbortController();
+  const signal = controller.signal;
+  const deadline = setTimeout(() => controller.abort(), 14_000);
+  const done = (async () => {
+    const base = await caches.open(CACHE);
+    if (signal.aborted || !(await warmOnce(base))) return;
+    const files = extras ? GAG_WARM.starter.concat(GAG_WARM.extras) : GAG_WARM.starter;
+    for (const path of files) {
+      if (signal.aborted) break;
+      const request = requestFor(path, { signal, priority: "low" });
+      try {
+        const { response, stored } = await fetchGag(request, true);
+        // The optional cache writes its bounded clone; the warmup doesn't decode or execute this.
+        void response.body?.cancel().catch(() => {});
+        await stored;
+      } catch {
+        // Optional warming never delays an offline install or an active scene.
+      }
+    }
+  })().catch(() => {}).finally(() => {
+    clearTimeout(deadline);
+    if (starterJob?.controller === controller) starterJob = undefined;
+  });
+  starterJob = { controller, done };
+  return done;
 }
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
@@ -85,11 +131,15 @@ async function previousAsset(request, url) {
   if (previous) return (await caches.open(previous)).match(request, { ignoreVary: true });
 }
 self.addEventListener("activate", (event) => {
-  event.waitUntil(keepPreviousBuild().then(() => self.clients.claim()));
+  event.waitUntil(Promise.all([keepPreviousBuild(), waitForCache(trimOldGags().catch(() => {}), 500)])
+    .then(() => self.clients.claim()));
 });
 self.addEventListener("message", (event) => {
   if (event.data === "GOPHER_ACTIVATE_UPDATE") event.waitUntil(self.skipWaiting());
   if (event.data === "GOPHER_WARM_OFFLINE") event.waitUntil(caches.open(CACHE).then(warmOnce));
+  if (event.data?.type === "GOPHER_WARM_STARTER_GAGS")
+    event.waitUntil(warmStarterGags(event.data.extras === true));
+  if (event.data === "GOPHER_STOP_GAG_WARMING") starterJob?.controller.abort();
   if (event.data === "GOPHER_BUILD_REVISION" && event.ports[0]) {
     event.ports[0].postMessage(BUILD_REVISION);
   }
@@ -115,6 +165,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   const lab = new URL("./street-view-lab/", self.registration.scope);
   if (url.pathname.startsWith(lab.pathname)) return;
+  if (optionalGagRequest(event, url)) return;
   event.respondWith((async () => {
     const viewer = new URL("./viewer.html", self.registration.scope);
     const lookup = request.mode !== "navigate"

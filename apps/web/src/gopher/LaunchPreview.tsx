@@ -5,6 +5,8 @@ import type { LaunchPresentation } from "./launchPresentation";
 import { useLaunchScene } from "./LaunchScenePicker";
 import { useCostume } from "./CostumePicker";
 import { gameStageAsset } from "./stageAssets";
+import { prepareReplayGag } from "../sponsors/optionalReplayGags";
+import { allowOptionalGag } from "../sponsors/gagBudget";
 
 export const GopherScene = lazy(() => import("./GopherScene"));
 
@@ -33,15 +35,22 @@ export function LaunchPreview({
   const [finished, setFinished] = useState(false);
   const standardReplay = useMemo(() => (shot.cameo ? { ...shot, cameo: undefined } : shot), [shot]);
   const figure = useRef<HTMLElement>(null);
+  const cameo = shot.cameo;
+  useEffect(() => {
+    if (
+      cameo &&
+      !finished &&
+      replay === 0 &&
+      allowOptionalGag(matchMedia("(prefers-reduced-motion: reduce)").matches)
+    ) {
+      void prepareReplayGag(cameo);
+    }
+  }, [cameo, finished, replay]);
   useEffect(() => {
     if (replay > 0) figure.current?.scrollIntoView({ block: "nearest" });
   }, [replay]);
   return (
-    <figure
-      className="launch-preview"
-      ref={figure}
-      data-cameo={replay === 0 ? shot.cameo : undefined}
-    >
+    <figure className="launch-preview" ref={figure}>
       {!finished && (
         <div
           className="scene-frame replay-scene-frame"

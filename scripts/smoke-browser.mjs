@@ -81,11 +81,20 @@ try {
   const pending = new Map();
   let nextId = 0;
   const exceptions = [];
+  const gagDownloads = new Set();
+  const blockedGagDownloads = new Set();
   socket.addEventListener("message", (event) => {
     const packet = JSON.parse(String(event.data));
     if (packet.method === "Runtime.exceptionThrown") {
       exceptions.push(packet.params.exceptionDetails.text);
     }
+    if (
+      packet.method === "Network.requestWillBeSent" &&
+      packet.params.request.url.includes("/assets/gag-optional-")
+    )
+      gagDownloads.add(packet.params.requestId);
+    if (packet.method === "Network.loadingFailed" && gagDownloads.has(packet.params.requestId))
+      blockedGagDownloads.add(packet.params.requestId);
     const waiter = pending.get(packet.id);
     if (waiter) {
       pending.delete(packet.id);
@@ -366,6 +375,11 @@ try {
   // Wait in the lobby for offline setup, as an installed-app test needs an installed worker.
   await waitFor("Boolean(navigator.serviceWorker?.controller)");
   await click("Start game");
+  const testGagFailure = process.env.TEST_GAG_DOWNLOAD_FAILURE === "1";
+  if (testGagFailure) {
+    await command("Network.enable");
+    await command("Network.setBlockedURLs", { urls: ["*/assets/gag-optional-*.js"] });
+  }
   async function checkGraphicsRecovery() {
     const loseContext = `(() => {
       const canvas = document.querySelector(".aim-scene [data-scene=ready] canvas");
@@ -444,7 +458,12 @@ try {
     if (desktopAim) await assertDesktopFire(desktopAim);
     await waitFor(reviewPhase("replay"));
     if (cameoMode) {
-      const cameo = await evaluate('document.querySelector(".launch-preview")?.dataset.cameo');
+      await waitFor(
+        'Boolean(document.querySelector(".launch-preview [data-replay], .launch-preview [data-replay-ready]"))',
+      );
+      const cameo = await evaluate(
+        'document.querySelector(".launch-preview [data-replay]")?.dataset.cameo',
+      );
       if (cameo) {
         cameosSeen.push({ round, cameo });
         await waitFor(hasStage(".launch-preview"));
@@ -488,7 +507,10 @@ try {
       );
       await waitFor(reviewPhase("replay"));
       await waitFor(hasStage(".launch-preview"));
-      if (await evaluate('Boolean(document.querySelector(".launch-preview[data-cameo]"))'))
+      await waitFor(
+        'Boolean(document.querySelector(".launch-preview [data-replay], .launch-preview [data-replay-ready]"))',
+      );
+      if (await evaluate('Boolean(document.querySelector(".launch-preview [data-cameo]"))'))
         throw new Error("The manually requested replay must be free of cameos");
       await click("Skip to results");
       await waitFor(reviewPhase("scores"));
@@ -509,16 +531,22 @@ try {
   }
   if (cameoMode) {
     if (
-      cameosSeen.length !== 2 ||
-      cameosSeen[0].round === 1 ||
-      cameosSeen[1].round - cameosSeen[0].round < 2
+      cameosSeen.length > 3 ||
+      cameosSeen.some(({ round }) => round === 1) ||
+      new Set(cameosSeen.map(({ cameo }) => cameo)).size !== cameosSeen.length
     )
       throw new Error(
-        "Expected two nonadjacent cameos after round one: " + JSON.stringify(cameosSeen),
+        "Expected at most three distinct cameos after round one: " + JSON.stringify(cameosSeen),
       );
-    console.log("PASS: two spaced cameos, and manually rewatching is clean", cameosSeen);
+    console.log("PASS: optional distinct cameos, and manually rewatching is clean", cameosSeen);
   }
   await waitFor('document.body?.innerText.includes("Final standings")');
+  if (testGagFailure) {
+    if (!gagDownloads.size || blockedGagDownloads.size !== gagDownloads.size)
+      throw new Error("Did not exercise a blocked optional gag download");
+    await command("Network.setBlockedURLs", { urls: [] });
+    console.log("PASS: blocked optional gag downloads did not prevent base replays or scoring");
+  }
   await setReviewViewport(false);
   const saved = await evaluate(
     `Object.keys(sessionStorage).some((key) => key.startsWith("gopher-room-log-v1:"))`,

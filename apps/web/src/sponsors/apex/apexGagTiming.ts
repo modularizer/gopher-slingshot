@@ -1,24 +1,67 @@
 /** Optional physical apex hold inserts time without modifying the flight trajectory. */
 import type { CinematicRoute } from "../../gopher/cinematicFlight";
 
-export type ApexCameoId = "burrow" | "fizz";
+export const AIR_CAMEOS = [
+  "orbital-sandwich",
+  "carry-on-bird",
+  "window-seat",
+  "space-window-wash",
+] as const;
+export type AirCameoId = (typeof AIR_CAMEOS)[number];
+export type ApexCameoId = "burrow" | "fizz" | AirCameoId;
 export const APEX_GAG_EXTRA_SECONDS = 2.5;
 export const APEX_GAG_PLAY_SECONDS = 2.86;
 
+const newGagSeconds = {
+  "orbital-sandwich": 6.9,
+  "carry-on-bird": 5.67,
+  "window-seat": 6.25,
+  "space-window-wash": 7.1,
+} as const;
+
+export function isAirCameo(id: string): id is AirCameoId {
+  return AIR_CAMEOS.some((gag) => id === gag);
+}
+
+export function airGagExtra(id: ApexCameoId | undefined): number {
+  if (!id) return 0;
+  return isAirCameo(id) ? newGagSeconds[id] - 0.3 : APEX_GAG_EXTRA_SECONDS;
+}
+
+export function airGagPlaySeconds(id: ApexCameoId): number {
+  return isAirCameo(id) ? newGagSeconds[id] : APEX_GAG_PLAY_SECONDS;
+}
+
+export function daylightCameo(id: ApexCameoId): boolean {
+  return id === "carry-on-bird" || id === "window-seat";
+}
+
+export function airGagAnchor(route: CinematicRoute, id: ApexCameoId): number {
+  if (!daylightCameo(id)) return route.apex;
+  if (id === "carry-on-bird") {
+    return Math.min(route.apex * 0.62, route.passes.birds ?? route.apex * 0.48);
+  }
+  return Math.min(
+    route.apex * 0.9,
+    route.passes.plane ?? route.crossing("cloud") ?? route.apex * 0.67,
+  );
+}
+
 export function extendApex(route: CinematicRoute, cameo: ApexCameoId | undefined): CinematicRoute {
   if (!cameo) return route;
-  const start = route.playbackTime(route.apex);
-  const end = start + APEX_GAG_EXTRA_SECONDS;
+  const anchor = airGagAnchor(route, cameo);
+  const start = route.playbackTime(anchor);
+  const dwell = airGagExtra(cameo);
+  const end = start + dwell;
   return {
     ...route,
-    playbackTime: (path) =>
-      route.playbackTime(path) + (path > route.apex ? APEX_GAG_EXTRA_SECONDS : 0),
+    playbackTime: (path) => route.playbackTime(path) + (path > anchor ? dwell : 0),
     frame(seconds) {
       if (seconds < start) return route.frame(seconds);
       // Resume on the original apex hold afterward. Its own duration is not lost, and
       // every timestamp after the original peak shifts by exactly the added dwell.
-      if (seconds >= end) return route.frame(seconds - APEX_GAG_EXTRA_SECONDS);
-      return { ...route.frame(start), time: route.apex, hold: 0, hovering: true };
+      if (seconds >= end) return route.frame(seconds - dwell);
+      return { ...route.frame(start), time: anchor, hold: 0, hovering: true };
     },
   };
 }

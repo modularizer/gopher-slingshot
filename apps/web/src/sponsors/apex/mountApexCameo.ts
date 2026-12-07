@@ -1,4 +1,5 @@
 /** Review the actual in-scene apex action, starting a beat before the normal weightless moment. */
+import { prepareReplayGag } from "../optionalReplayGags";
 import {
   ACESFilmicToneMapping,
   Color,
@@ -16,6 +17,7 @@ import { loadGopher } from "../../gopher/gopherModel";
 import { APEX_GAG_PLAY_SECONDS, type ApexCameoId } from "./apexGagTiming";
 
 export async function mountApexFilm(canvas: HTMLCanvasElement, apexCameo: ApexCameoId) {
+  await prepareReplayGag(apexCameo);
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;

@@ -1,8 +1,11 @@
 /** Build-time offline manifest: precache the exact static assets produced by Vite. */
+import { createReadStream } from "node:fs";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join, relative, dirname, sep } from "node:path";
+import { isGagResource } from "./gag-cache.mjs";
+import { gagWarmPlan } from "./gag-warm-plan.mjs";
 import { renderGameWorker } from "./game-worker-template.mjs";
 
 const workspace = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -94,15 +97,17 @@ const keepPreview = new Set([
 ]);
 const files = assets
   .sort()
-  .filter((name) => !deferredArt(name) || keepPreview.has(name))
+  .filter((name) => !isGagResource(name) && (!deferredArt(name) || keepPreview.has(name)))
   .map((name) => "./" + name);
 const hash = createHash("sha256");
 // A worker-only fix must not share a cache with the active worker.
 hash.update(await readFile(fileURLToPath(import.meta.url)));
 hash.update(await readFile(new URL("./game-worker-template.mjs", import.meta.url)));
+hash.update(await readFile(new URL("./gag-cache.mjs", import.meta.url)));
+hash.update(await readFile(new URL("./gag-warm-plan.mjs", import.meta.url)));
 for (const name of assets.sort()) {
   hash.update(name);
-  hash.update(await readFile(join(output, name)));
+  for await (const bytes of createReadStream(join(output, name))) hash.update(bytes);
 }
 const version = "gopher-" + hash.digest("hex").slice(0, 16);
 // Losing a poster or map tile must not hold the installed app on an older build.
@@ -144,6 +149,13 @@ if (revision)
     join(output, "street-view-lab", "current-build.json"),
     JSON.stringify({ revision }),
   );
-const worker = renderGameWorker({ version, coreFiles, optionalFiles, appEntry, revision });
+const worker = renderGameWorker({
+  version,
+  coreFiles,
+  optionalFiles,
+  appEntry,
+  revision,
+  warmGags: gagWarmPlan(assets),
+});
 await writeFile(join(output, "sw.js"), worker);
 console.log("Prepared offline cache " + version + " with " + files.length + " assets");

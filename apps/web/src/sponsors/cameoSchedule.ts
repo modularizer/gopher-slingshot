@@ -1,41 +1,53 @@
-/** Sparse, deterministic cameos. The scheduler consumes presentation data, never scoring. */
+/** Deterministic replay pacing. A gag only changes what is shown, never how a shot scores. */
 import { seededShuffle } from "../seededRandom";
-import type { ApexCameoId } from "./apex/apexGagTiming";
+import { AIR_CAMEOS, isAirCameo, type ApexCameoId } from "./apex/apexGagTiming";
 import type { OceanCameo } from "../gopher/oceanRescue";
 import type { WildTerrain } from "../gopher/wildLandingTerrain";
+import { allowedLandingGags, type LandingCutId, type RescueGagId } from "./landingGagPolicy";
 
-export type ReplayCameo = ApexCameoId | OceanCameo | "mint";
+export type ReplayCameo = ApexCameoId | OceanCameo | "mint" | LandingCutId | RescueGagId;
 
 export function cameoRounds(rounds: number, seed: number): number[] {
-  if (!Number.isInteger(rounds) || rounds < 2) return [];
-  const count = Math.round((2 * rounds) / 5);
-  // Give most matches a clean opening. Compress out one clean round between
-  // selected rounds, pick on that smaller grid, then put the gaps back in.
-  const first = rounds >= 3 ? 1 : 0;
-  const available = Array.from({ length: rounds - first - count + 1 }, (_, i) => i);
-  return seededShuffle(available, seed ^ 0x39a2aade)
-    .slice(0, count)
-    .sort((a, b) => a - b)
-    .map((slot, i) => first + slot + i);
+  if (!Number.isInteger(rounds) || rounds < 2 || rounds > 10) return [];
+  const count = Math.round((3 * rounds) / 5);
+  // Keep the first shot clean. Spread the gag slots in short groups between breaks.
+  const groups = rounds - count;
+  const groupIds = Array.from({ length: groups }, (_, index) => index);
+  const longer = seededShuffle(groupIds, seed ^ 0x39a2aade).slice(0, count % groups);
+  const selected: number[] = [];
+  let start = 1;
+  for (const group of groupIds) {
+    const length = Math.floor(count / groups) + Number(longer.includes(group));
+    for (let i = 0; i < length; i++) selected.push(start + i);
+    start += length + 1;
+  }
+  return selected;
 }
 
-export function cameoForReplay(
+/** Supply only effects the renderer can actually play in this scene. */
+export function availableReplayCameos(
+  mode: "flight" | "tunnel",
+  terrain: WildTerrain | undefined,
+): readonly ReplayCameo[] {
+  const replacement = mode === "flight" ? allowedLandingGags(terrain) : [];
+  if (terrain === "ocean")
+    return ["sandwich", "rind", ...replacement, ...(mode === "flight" ? AIR_CAMEOS : [])];
+  return mode === "flight" ? ["burrow", "fizz", ...AIR_CAMEOS, ...replacement] : ["mint"];
+}
+
+export function cameoForReplay<T extends string>(
   round: number,
   rounds: number,
   seed: number,
-  mode: "flight" | "tunnel",
-  terrain: WildTerrain | undefined,
-): ReplayCameo | undefined {
-  const slot = cameoRounds(rounds, seed).indexOf(round);
-  if (slot < 0) return undefined;
-  const alternate = ((seed + slot) & 1) !== 0;
-  if (terrain === "ocean") return alternate ? "rind" : "sandwich";
-  if (mode === "flight") return alternate ? "fizz" : "burrow";
-  return "mint";
+  eligible: readonly T[],
+  used: readonly string[],
+): T | undefined {
+  if (!cameoRounds(rounds, seed).includes(round)) return undefined;
+  return seededShuffle(eligible, seed ^ 0x48eb9153 ^ round).find((id) => !used.includes(id));
 }
 
 export function apexCameoOf(cameo: ReplayCameo | undefined): ApexCameoId | undefined {
-  return cameo === "burrow" || cameo === "fizz" ? cameo : undefined;
+  return cameo && (cameo === "burrow" || cameo === "fizz" || isAirCameo(cameo)) ? cameo : undefined;
 }
 
 export function oceanCameoOf(cameo: ReplayCameo | undefined): OceanCameo | undefined {

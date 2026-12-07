@@ -2,6 +2,7 @@
 import { showUpdateReturnNotice } from "./updateReturnNotice";
 import { createUpdateNotice } from "./gameWorkerNotice";
 import { combinedAbort } from "./combinedAbort";
+import { keepStarterGagsWarm } from "./gagWorkerWarmup";
 import { deferUpdates, outsideGameplay, watchUpdateSafety } from "./updateSafety";
 
 const updateCheckMs = 120_000;
@@ -315,6 +316,7 @@ export function registerGameWorker(base: string): void {
   showUpdateReturnNotice();
   if (!("serviceWorker" in navigator)) return;
   const worker = navigator.serviceWorker;
+  keepStarterGagsWarm(worker);
   const controlled = worker.controller !== null;
   const { watchCandidate, markUpdated } = refreshAfterActivation(worker);
   function connect(registration: ServiceWorkerRegistration): void {

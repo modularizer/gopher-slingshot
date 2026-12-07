@@ -19,8 +19,14 @@ import {
   type Scene,
 } from "three";
 import { fade } from "./cinematicFlight";
-import { ringStart, sandwichDelay, stageSandwich } from "../sponsors/rescue/stageSandwich";
-import { rindDelay, rindRingStart, stageRind } from "../sponsors/rescue/stageRind";
+import {
+  ringStart,
+  sandwichDelay,
+  rindDelay,
+  rindRingStart,
+} from "../sponsors/rescue/rescueCameoTiming";
+import { optionalReplayGags } from "../sponsors/optionalReplayGags";
+import { mountOptionalGag } from "../sponsors/mountOptionalGag";
 import type { GopherModel } from "./gopherModel";
 
 export const oceanRescueSeconds = 4.65;
@@ -158,7 +164,7 @@ const up = new Vector3(0, 1, 0);
 export function createOceanRescue(
   scene: Scene,
   touchdown: Vector3,
-  options?: { cameo?: OceanCameo },
+  options?: { cameo?: OceanCameo | undefined },
 ) {
   const root = new Group();
   root.name = "Ocean rescue helicopter and winch";
@@ -167,9 +173,10 @@ export function createOceanRescue(
   scene.add(root);
   const helicopter = createHelicopter(root);
   const lifeRing = createBuoy(root);
-  const cameo = options?.cameo;
-  const sponsor =
-    cameo === "sandwich" ? stageSandwich(root) : cameo === "rind" ? stageRind(root) : undefined;
+  const requested = options?.cameo;
+  const create = requested ? optionalReplayGags[requested].peek() : undefined;
+  const sponsor = create ? mountOptionalGag(() => create(root), root) : undefined;
+  const cameo = sponsor ? requested : undefined;
   const genuineRingAt = cameo === "sandwich" ? ringStart : rindRingStart;
   const ringClock = (t: number) =>
     sponsor ? Math.min(t, 1.35) + Math.max(0, t - genuineRingAt) : t;

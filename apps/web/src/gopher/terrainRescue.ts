@@ -11,6 +11,9 @@ import {
   type Scene,
 } from "three";
 import { fade } from "./cinematicFlight";
+import type { RescueGagId } from "../sponsors/landingGagPolicy";
+import { optionalReplayGags } from "../sponsors/optionalReplayGags";
+import { mountOptionalGag } from "../sponsors/mountOptionalGag";
 import { buildDryOpenRescue } from "./dryOpenRescue";
 import { buildForestMountainRescue } from "./forestMountainRescue";
 import type { GopherModel } from "./gopherModel";
@@ -217,9 +220,16 @@ export function createTerrainRescue(
   touchdown: Vector3,
   enabled: boolean,
   terrain?: WildTerrain,
-  options?: { cameo?: OceanCameo },
+  options?: { cameo?: OceanCameo | undefined; replacement?: RescueGagId | undefined },
 ): TerrainRescue | undefined {
   if (!enabled || !terrain) return;
+  const special = options?.replacement;
+  const create =
+    special && (special === "ufo-rescue" ? terrain === "ocean" : terrain === "forest")
+      ? optionalReplayGags[special].peek()
+      : undefined;
+  const planned = create ? mountOptionalGag(() => create(scene, touchdown), scene) : undefined;
+  if (planned) return planned;
   if (terrain === "ocean") return createOceanRescue(scene, touchdown, options);
   return stageLandRescue(scene, touchdown, terrain);
 }

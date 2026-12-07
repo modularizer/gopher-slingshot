@@ -3,9 +3,9 @@ import type { Scene } from "three";
 import { Bone, Mesh, PerspectiveCamera, Points, Quaternion, ShaderMaterial, Vector3 } from "three";
 import { fade, type CinematicRoute } from "../../gopher/cinematicFlight";
 import type { GopherModel } from "../../gopher/gopherModel";
-import { APEX_GAG_PLAY_SECONDS, type ApexCameoId } from "./apexGagTiming";
-import { createBurrowAct } from "./burrowAct";
-import { createFizzAct } from "./fizzAct";
+import { airGagAnchor, airGagPlaySeconds, daylightCameo, type ApexCameoId } from "./apexGagTiming";
+import { optionalReplayGags } from "../optionalReplayGags";
+import { mountOptionalGag } from "../mountOptionalGag";
 
 function blendRig(gopher: GopherModel) {
   const collection = [
@@ -40,7 +40,7 @@ function orbitalFrame(scene: Scene, at: Vector3) {
   );
   const stars = scene.children.find((node) => node instanceof Points && node.renderOrder === -70);
   const originalOrder = earth?.renderOrder ?? -71;
-  const limb = at.clone().add(new Vector3(0.6, -47, -8));
+  const limb = at.clone().add(new Vector3(0.6, -35.5, -11));
   return (weight: number): void => {
     if (earth) {
       earth.position.lerp(limb, weight);
@@ -56,18 +56,27 @@ export function mountReplayGag(
   scene: Scene,
   route: CinematicRoute,
 ) {
+  const create = optionalReplayGags[id].peek();
+  if (!create) return;
   const at = new Vector3();
-  route.sample(route.apex, at, new Vector3());
-  const start = route.playbackTime(route.apex);
-  const act = id === "fizz" ? createFizzAct(gopher, scene, at) : createBurrowAct(gopher, scene, at);
+  const anchor = airGagAnchor(route, id);
+  route.sample(anchor, at, new Vector3());
+  const start = route.playbackTime(anchor);
+  const play = airGagPlaySeconds(id);
+  const daylight = daylightCameo(id);
+  const act = mountOptionalGag(() => create(gopher, scene, at), scene);
+  if (!act) return;
   const rig = blendRig(gopher);
-  const reframe = orbitalFrame(scene, at);
+  const reframe = daylight ? () => {} : orbitalFrame(scene, at);
   const cameraCloseup = new PerspectiveCamera();
   act.hide();
   return {
+    daylightAt(seconds: number): boolean {
+      return daylight && seconds > start + 0.03 && seconds < start + play - 0.04;
+    },
     update(seconds: number, camera: PerspectiveCamera): void {
       const t = seconds - start;
-      const weight = fade(0, 0.32, t) * (1 - fade(2.49, APEX_GAG_PLAY_SECONDS, t));
+      const weight = fade(0, 0.32, t) * (1 - fade(play - 0.37, play, t));
       if (weight < 0.001) {
         act.hide();
         reframe(0);

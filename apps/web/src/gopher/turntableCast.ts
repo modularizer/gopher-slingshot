@@ -1,7 +1,7 @@
 /** Load actual wardrobe GLBs in front-first order without blocking the turntable. */
 import { playCue } from "../audio/gameAudio";
-import { idleLobbyCameos } from "../sponsors/lobby/idleLobbyCameos";
-import { Group } from "three";
+import { idleLobbyCameos, type LobbyCast } from "../sponsors/lobby/idleLobbyCameos";
+import { Group, type Object3D } from "three";
 import { costumes } from "./costumes";
 import { loadGopher, type GopherModel } from "./gopherModel";
 import { gameStageAsset, starterStageAsset } from "./stageAssets";
@@ -30,6 +30,7 @@ export function castTurntable(
   changed: () => void,
   mayLoad: () => boolean,
   canvas?: HTMLCanvasElement,
+  backdrop?: () => readonly Object3D[],
 ) {
   type Performer = {
     base: GopherModel;
@@ -286,13 +287,37 @@ export function castTurntable(
     return undefined;
   }
 
+  function namedBackground(
+    id: string,
+    front: number,
+    visible: readonly GopherModel[],
+  ): GopherModel | undefined {
+    const index = costumes.findIndex((costume) => costume.id === id);
+    const engineer = models.get(index)?.model;
+    return index !== front && engineer && visible.includes(engineer) ? engineer : undefined;
+  }
+  function cameoCast(front: number): LobbyCast | undefined {
+    if (detailPending || fetching.size) return undefined;
+    const stage = slots[0]?.parent;
+    if (!stage) return undefined;
+    const actors = slots.flatMap((slot, index) => {
+      const actor = models.get(index);
+      return slot.visible && actor?.pivot.visible && !actor.act ? [actor.model] : [];
+    });
+    if (actors.length < 3) return undefined;
+    const pitActor = namedBackground("engineer", front, actors);
+    const pilot = namedBackground("pilot", front, actors);
+    const viking = namedBackground("viking", front, actors);
+    return { stage, actors, silhouettes: backdrop?.() ?? [], pitActor, pilot, viking };
+  }
+
   function drawCameo(front: number, now: number, quiet: boolean): boolean {
     if (!canvas?.closest("[data-lobby-placements]")) return false;
     cameos ??= idleLobbyCameos(changed, mayLoad, canvas);
     if (!cameos) return false;
     const star = models.get(front);
     if (!quiet || star?.act) return cameos.frame(now, undefined);
-    return cameos.frame(now, star?.model, cameoPair(front));
+    return cameos.frame(now, star?.model, cameoPair(front), () => cameoCast(front));
   }
 
   return {

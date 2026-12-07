@@ -1,0 +1,32 @@
+/** Public inputs for the aiming and replay stage. */
+import type { AimTrajectory } from "../aimTrajectory";
+import type { CompassReading } from "./groundCompass";
+import type { ManualAim } from "./manualAimCamera";
+import type { LaunchViewing } from "./useLaunchView";
+import type { LaunchPresentation } from "./launchPresentation";
+import type { LaunchSceneId } from "./launchScenes";
+import type { ReplayPhotoCredit } from "./replayArrivalPhoto";
+import type { StagePhotoRequest } from "./photoGround";
+
+export interface StageInput {
+  launcher: string;
+  costume: string;
+  scenery?: LaunchSceneId;
+  photo?: StagePhotoRequest | undefined;
+  onArrivalPhoto?: ((credit: ReplayPhotoCredit | undefined) => void) | undefined;
+  power: number;
+  elevation: number;
+  holding: boolean;
+  preparing?: boolean | undefined;
+  presentation: LaunchPresentation | undefined;
+  reducedMotion: boolean;
+  launchViewing?: LaunchViewing | undefined;
+  manualAim?: ManualAim | undefined;
+  worldHeading?: number | undefined;
+  cameraHeading?: number | undefined;
+  cameraFeed?: boolean | undefined;
+  bare?: boolean | undefined;
+  compass?: CompassReading | undefined;
+  aimArc?: AimTrajectory | undefined;
+  onPlaybackEnd?: (() => void) | undefined;
+}

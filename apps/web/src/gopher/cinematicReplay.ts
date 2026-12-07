@@ -1,6 +1,8 @@
 /** The flight film: continuous pose, camera, weather and impact choreography. */
-import { extendApex, type ApexCameoId } from "../sponsors/apex/apexGagTiming";
+import { daylightCameo, extendApex, type ApexCameoId } from "../sponsors/apex/apexGagTiming";
+import type { RescueGagId } from "../sponsors/landingGagPolicy";
 import { mountReplayGag } from "../sponsors/apex/apexReplayGag";
+import { createDaylightGagSky } from "../sponsors/apex/daylightGagSky";
 import type { OceanCameo } from "./oceanRescue";
 import { flightReplayAudio } from "../audio/flightReplayAudio";
 import { createScoredCinematicRoute } from "./scoredCinematicRoute";
@@ -185,6 +187,7 @@ export function createCinematicReplay(
     rescuePreview?: boolean;
     apexCameo?: ApexCameoId | undefined;
     oceanCameo?: OceanCameo | undefined;
+    rescueGag?: RescueGagId | undefined;
   },
   cameraFov: number,
   launchScene: Scene,
@@ -218,23 +221,49 @@ export function createCinematicReplay(
   scene.add(ambient, sky, key, rim);
   const launchHeight = route.altitude(0);
   const landingHeight = route.altitude(cinematicContactSeconds);
+  const atmosphereStart = scene.children.length;
   const earth =
     route.apexHeight - Math.min(launchHeight, landingHeight) >= 0.35
       ? cinematicEarth(scene, input)
       : undefined;
   const weather = cinematicWeather(scene, route);
+  const backgroundLayers = scene.children.slice(atmosphereStart);
   const water = input.arrivalTerrain === "ocean";
   const rescue = createTerrainRescue(
     scene,
     route.touchdown,
     Boolean(route.scored || input.rescuePreview),
     input.arrivalTerrain,
-    input.oceanCameo ? { cameo: input.oceanCameo } : undefined,
+    { cameo: input.oceanCameo, replacement: input.rescueGag },
   );
   const cameo = input.apexCameo && mountReplayGag(input.apexCameo, gopher, scene, route);
   const impactAt = route.playbackTime(cinematicContactSeconds);
   const audio = flightReplayAudio(route, input.arrivalTerrain, Boolean(rescue), impactAt);
+  const approachStart = scene.children.length;
   const approach = cinematicApproach(scene, route, input.arrivalTerrain);
+  backgroundLayers.push(...scene.children.slice(approachStart));
+  const daylight =
+    input.apexCameo && daylightCameo(input.apexCameo) ? createDaylightGagSky(scene) : undefined;
+  const normalFog = scene.fog;
+  const hiddenLayers = new Set<Object3D>();
+  function restoreWeather(): void {
+    if (!daylight) return;
+    for (const layer of hiddenLayers) layer.visible = true;
+    hiddenLayers.clear();
+    scene.fog = normalFog;
+  }
+  function controlDaylight(seconds: number, camera: PerspectiveCamera): void {
+    if (!daylight) return;
+    const showing = cameo?.daylightAt(seconds) === true;
+    daylight(showing, camera);
+    if (!showing) return;
+    for (const layer of backgroundLayers) {
+      if (!layer.visible) continue;
+      hiddenLayers.add(layer);
+      layer.visible = false;
+    }
+    scene.fog = null;
+  }
   const shoot = cinematographer(handoff, cameraFov);
   const tangent = new Vector3();
   const pastTangent = new Vector3();
@@ -291,6 +320,7 @@ export function createCinematicReplay(
       const t = Math.min(1, pathTime / cinematicContactSeconds);
       const separation = height - (launchHeight + (landingHeight - launchHeight) * t);
       const globe = earth?.update(pathTime, height, separation, gopher.root.position) ?? 0;
+      restoreWeather();
       syncLaunchBackground();
       shoot(camera, frame, seconds, gopher.root.position, tangent, angle, globe);
       const flash = weather.update(pathTime, gopher.root.position, camera, globe);
@@ -302,6 +332,7 @@ export function createCinematicReplay(
       key.intensity = 2.3 - storm * 0.95 + flash * 0.6;
       rescue?.update(seconds - impactAt, gopher, camera);
       approach(pathTime, gopher.root.position, camera);
+      controlDaylight(seconds, camera);
       trail.update(
         pathTime,
         camera,

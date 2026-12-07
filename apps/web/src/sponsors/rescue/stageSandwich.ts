@@ -18,8 +18,6 @@ import { disposeSandwich, makeSandwich } from "./sandwichModel";
 export const mealRelease = 3.04;
 export const mealBite = 3.62;
 export const mealClear = 4.56;
-export const ringStart = 4.65;
-export const sandwichDelay = ringStart - 1.35;
 const localZ = new Vector3(0, 0, 1);
 
 function pawReach(upper: Object3D, forearm: Object3D, paw: Object3D) {

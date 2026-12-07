@@ -1,4 +1,5 @@
 /** Review harness: use the exact in-game exit, buddy, camera and mint tin, with a replay scrubber. */
+import { prepareReplayGag } from "../optionalReplayGags";
 import {
   ACESFilmicToneMapping,
   PerspectiveCamera,
@@ -20,6 +21,7 @@ const lastTunnelSeconds = 5.64;
 
 /** Start shortly before the underground burst and end just after the gag beat. */
 export async function mountMintCameo(canvas: HTMLCanvasElement) {
+  await prepareReplayGag("mint");
   const panoUrl = wildLandingBackdrop("forest").href;
   const [gopher, panorama] = await Promise.all([
     loadGopher("classic", undefined, true),

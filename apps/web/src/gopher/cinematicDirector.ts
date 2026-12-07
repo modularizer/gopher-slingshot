@@ -1,6 +1,14 @@
 /** Handoff from the live launcher into an authored film, with a practical cloud or dust wipe. */
 import { apexCameoOf, oceanCameoOf } from "../sponsors/cameoSchedule";
-import { APEX_GAG_EXTRA_SECONDS } from "../sponsors/apex/apexGagTiming";
+import { optionalLandingCut } from "./optionalLandingCut";
+import {
+  landingCutId,
+  landingCutLeadSeconds,
+  landingGagSeconds,
+  rescueGagId,
+  rescueGagSeconds,
+} from "../sponsors/landingGagPolicy";
+import { airGagExtra, daylightCameo, airGagAnchor } from "../sponsors/apex/apexGagTiming";
 import { DIG_CAMEO_EXTRA_SECONDS } from "../sponsors/dig/mintTiming";
 import { Vector3, type Object3D, type PerspectiveCamera, type Scene } from "three";
 import {
@@ -60,18 +68,31 @@ function rescueEnabled(shot: LaunchPresentation): boolean {
 
 export function presentationSeconds(cue: LaunchCue, shot: LaunchPresentation): number {
   if (!shot.cinematic) return spliceSeconds(cue, shot);
+  const cut = landingCutId(shot.cameo);
+  if (cut && shot.mode === "flight") {
+    const total = filmSeconds(shot.mode, { ...shot, ...shot.cinematic });
+    return (
+      spliceSeconds(cue, shot) +
+      total -
+      (cinematicFlightSeconds - cinematicContactSeconds) -
+      landingCutLeadSeconds +
+      landingGagSeconds[cut]
+    );
+  }
   const rescue = rescueEpilogue(rescueEnabled(shot), shot.arrivalTerrain, oceanCameoOf(shot.cameo));
   const tunnel = shot.mode === "tunnel";
   const film =
     tunnel && rescue
       ? digRescueContact(shot.arrivalTerrain) + cinematicFlightSeconds - cinematicContactSeconds
       : filmSeconds(shot.mode, { ...shot, ...shot.cinematic });
-  return spliceSeconds(cue, shot) + film + (rescue?.extraSeconds ?? 0) + cameoSeconds(shot);
+  const replacement = rescueGagId(shot.cameo);
+  const rescueDuration = replacement ? rescueGagSeconds[replacement] : (rescue?.extraSeconds ?? 0);
+  return spliceSeconds(cue, shot) + film + rescueDuration + cameoSeconds(shot);
 }
 
 function cameoSeconds(shot: LaunchPresentation): number {
   if (shot.mode === "tunnel") return shot.cameo === "mint" ? DIG_CAMEO_EXTRA_SECONDS : 0;
-  return apexCameoOf(shot.cameo) ? APEX_GAG_EXTRA_SECONDS : 0;
+  return airGagExtra(apexCameoOf(shot.cameo));
 }
 
 function digChapter(
@@ -154,6 +175,7 @@ export function mountJourney(
           ...film,
           apexCameo: apexCameoOf(shot.cameo),
           oceanCameo: oceanCameoOf(shot.cameo),
+          rescueGag: rescueGagId(shot.cameo),
         },
         originalFov,
         launchScene,
@@ -173,9 +195,15 @@ export function mountJourney(
   const replay = flight ?? dug;
   if (!replay) throw new Error("Missing replay scene");
   const arrivalFrame = journeyArrivalFrame(flight?.route, shot, dug);
+  const cut = specialLanding(shot, flight, gopher, camera);
   return {
     route: flight?.route,
+    get missedOptionalLanding(): boolean {
+      return cut?.missed === true;
+    },
     update(seconds: number, angle: CinematicAngle): JourneyFrame {
+      const alternate = cut?.update(seconds);
+      if (alternate) return alternate;
       replay.update(seconds, camera, angle);
       const frame = flight?.route.frame(seconds);
       return {
@@ -186,7 +214,7 @@ export function mountJourney(
                 Boolean(flight.route.scored || shot.rescuePreview),
                 shot.arrivalTerrain,
                 seconds - flightPhotoContact(flight.route),
-              ) ?? flightChapter(flight.route, frame))
+              ) ?? replayFlightChapter(shot, flight.route, frame))
             : digChapter(seconds, terrain, cameoSeconds(shot)),
         opacity: tunnel ? journeyVeil(seconds, true) : 0,
         veil: tunnel ? "#554232" : "#e4e5db",
@@ -194,7 +222,7 @@ export function mountJourney(
       };
     },
     dispose(): void {
-      replay.dispose();
+      if (!cut?.dispose()) replay.dispose();
       camera.position.copy(originalPosition);
       camera.quaternion.copy(originalRotation);
       camera.fov = originalFov;
@@ -202,6 +230,31 @@ export function mountJourney(
       camera.updateProjectionMatrix();
     },
   };
+}
+
+function replayFlightChapter(
+  shot: LaunchPresentation,
+  route: CinematicRoute,
+  frame: ReturnType<CinematicRoute["frame"]>,
+): string {
+  const gag = apexCameoOf(shot.cameo);
+  if (gag && daylightCameo(gag) && frame.hovering && frame.time === airGagAnchor(route, gag)) {
+    return gag === "window-seat" ? "Past the plane" : "Past the birds";
+  }
+  return flightChapter(route, frame);
+}
+
+function specialLanding(
+  shot: LaunchPresentation,
+  flight: ReturnType<typeof createCinematicReplay> | undefined,
+  gopher: GopherModel,
+  camera: PerspectiveCamera,
+) {
+  const id = landingCutId(shot.cameo);
+  if (!id || !flight) return;
+  return optionalLandingCut(id, flight.route, gopher, camera, () => {
+    flight.dispose();
+  });
 }
 
 function digArrivalFrame(

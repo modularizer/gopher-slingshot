@@ -1,0 +1,85 @@
+/** Prepare only the selected gag's code. Factories never hold rigs, textures, or scene meshes. */
+import type { ReplayCameo } from "./cameoSchedule";
+
+interface LazyFactory<T> {
+  prepare(): Promise<T | undefined>;
+  peek(): T | undefined;
+}
+
+export function optionalFactory<T>(load: () => Promise<T>): LazyFactory<T> {
+  let value: T | undefined;
+  let pending: Promise<T | undefined> | undefined;
+  return {
+    prepare() {
+      if (value !== undefined) return Promise.resolve(value);
+      pending ??= Promise.resolve()
+        .then(load)
+        .then((factory) => (value = factory))
+        .catch(() => undefined)
+        .finally(() => {
+          pending = undefined;
+        });
+      return pending;
+    },
+    peek: () => value,
+  };
+}
+
+export const optionalReplayGags = {
+  fizz: optionalFactory(() => import("./apex/fizzAct").then((module) => module.createFizzAct)),
+  burrow: optionalFactory(() =>
+    import("./apex/burrowAct").then((module) => module.createBurrowAct),
+  ),
+  sandwich: optionalFactory(() =>
+    import("./rescue/stageSandwich").then((module) => module.stageSandwich),
+  ),
+  rind: optionalFactory(() => import("./rescue/stageRind").then((module) => module.stageRind)),
+  mint: optionalFactory(() => import("./dig/mintCameo").then((module) => module.createMintCameo)),
+  anthill: optionalFactory(() =>
+    import("./optional/landing-anthill/createAnthillLanding").then(
+      (module) => module.createAnthillLanding,
+    ),
+  ),
+  "ski-school": optionalFactory(() =>
+    import("./optional/landing-ski-school/createSkiSchoolLanding").then(
+      (module) => module.createSkiSchoolLanding,
+    ),
+  ),
+  "ufo-rescue": optionalFactory(() =>
+    import("./optional/landing-ufo/ufoRescue").then((module) => module.createUfoRescue),
+  ),
+  blackberry: optionalFactory(() =>
+    import("./optional/landing-blackberry/blackberryRescue").then(
+      (module) => module.createBlackberryRescue,
+    ),
+  ),
+  "orbital-sandwich": optionalFactory(() =>
+    import("./optional/flight-orbital-sandwich/orbitalSandwich").then(
+      (mod) => mod.createOrbitalSandwich,
+    ),
+  ),
+  "carry-on-bird": optionalFactory(() =>
+    import("./optional/flight-carry-on-bird/carryOnBird").then((mod) => mod.createCarryOnBird),
+  ),
+  "window-seat": optionalFactory(async () => {
+    const mod = await import("./optional/flight-window-seat/windowSeat");
+    await mod.warmWindowSeat();
+    return mod.createWindowSeat;
+  }),
+  "space-window-wash": optionalFactory(async () => {
+    const mod = await import("./optional/flight-space-window-wash/spaceWindowWash");
+    await mod.warmSpaceWindowWash();
+    return mod.createSpaceWindowWash;
+  }),
+  volcano: optionalFactory(() =>
+    import("./optional/volcano/createVolcanoLanding").then((module) => module.createVolcanoLanding),
+  ),
+};
+
+export async function prepareReplayGag(id: ReplayCameo): Promise<boolean> {
+  return (await optionalReplayGags[id].prepare()) !== undefined;
+}
+
+export function replayGagReady(id: ReplayCameo): boolean {
+  return optionalReplayGags[id].peek() !== undefined;
+}

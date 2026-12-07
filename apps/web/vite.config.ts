@@ -45,9 +45,50 @@ function buildVersion(): { revision: string | null; updatedAt: string } {
 
 const build = buildVersion();
 
+const legacyGagGroups = [
+  ["apex-burrow", /^apex\/burrow(?:Act|Prop|Brand)\.ts$/],
+  ["apex-fizz", /^apex\/(?:fizzAct|fizzCan)\.ts$/],
+  ["rescue-sandwich", /^rescue\/(?:stageSandwich|sandwichModel)\.ts$/],
+  ["rescue-rind", /^rescue\/(?:stageRind|rindModel)\.ts$/],
+  ["dig-mint", /^dig\/(?:mintCameo|mintTin)\.ts$/],
+  ["lobby", /^(?:lobby\/(?:lobbyProps|rainHat|fights\/[^/]+)|sneakers\/moonLoamShoe)\.ts$/],
+] as const;
+const isGagChunk = (name: string): boolean => name.startsWith("assets/gag-optional-");
+
+/** New effects keep their exclusive helpers under optional/<gag-id>/ in one chunk. */
+function optionalGagChunk(moduleId: string): string | undefined {
+  const path = moduleId.replaceAll("\\", "/");
+  if (path.endsWith("/three/examples/jsm/objects/Reflector.js")) {
+    return "gag-optional-lobby-cloudburst";
+  }
+  const id = path.split("/sponsors/").at(1);
+  if (!id) return;
+  const legacy = legacyGagGroups.find(([, includes]) => includes.test(id))?.[0];
+  const name = legacy ?? /^optional\/([^./]+)(?:\/|\.ts$)/.exec(id)?.[1];
+  return name ? "gag-optional-" + name : undefined;
+}
+
+// Rollup 4 otherwise absorbs dependencies into each named chunk; Rollup 5 defaults to this.
+const rollup4ChunkIsolation = { onlyExplicitManualChunks: true };
+
 export default defineConfig({
   plugins: [
     replayRig(),
+    {
+      name: "gopher-optional-budget",
+      generateBundle(_options, chunks) {
+        for (const entry of Object.values(chunks)) {
+          if (entry.type !== "chunk") continue;
+          if (!entry.isEntry && isGagChunk(entry.fileName)) {
+            if (Buffer.byteLength(entry.code) > 96 * 1024) {
+              this.error("Optional gag code exceeds 96 KiB: " + entry.fileName);
+            }
+          } else if (entry.imports.some(isGagChunk)) {
+            this.error("Startup or base scene imports a gag eagerly: " + entry.fileName);
+          }
+        }
+      },
+    },
     {
       name: "gopher-build-stamp",
       transformIndexHtml(html) {
@@ -63,6 +104,11 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     rollupOptions: {
+      output: {
+        ...rollup4ChunkIsolation,
+        manualChunks: optionalGagChunk,
+        chunkFileNames: ({ name }) => "assets/" + name + "-[hash].js",
+      },
       input: {
         app: fileURLToPath(new URL("./index.html", import.meta.url)),
         // The game includes the short gags, not the standalone studio review page.

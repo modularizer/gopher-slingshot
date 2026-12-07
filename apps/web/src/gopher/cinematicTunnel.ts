@@ -1,6 +1,7 @@
 /** Follow the growing tunnel, then reuse the terrain pickup after the exit. */
 import { tunnelReplayAudio } from "../audio/tunnelReplayAudio";
-import { createMintCameo } from "../sponsors/dig/mintCameo";
+import { optionalReplayGags } from "../sponsors/optionalReplayGags";
+import { mountOptionalGag } from "../sponsors/mountOptionalGag";
 import { DIG_CAMEO_EXTRA_SECONDS } from "../sponsors/dig/mintTiming";
 import {
   AmbientLight,
@@ -229,7 +230,9 @@ function landExit(
   if (!terrain || terrain === "ocean") return { exit: undefined, mint: undefined };
   const exit = createDigExitSet(route, terrain);
   const anchor = new Vector3(route.end.x, route.surface, route.end.z);
-  return { exit, mint: cameo === "mint" ? createMintCameo(anchor, route.exit) : undefined };
+  const create = cameo === "mint" ? optionalReplayGags.mint.peek() : undefined;
+  const mint = create ? mountOptionalGag(() => create(anchor, route.exit)) : undefined;
+  return { exit, mint };
 }
 
 function tunnelExitArt(

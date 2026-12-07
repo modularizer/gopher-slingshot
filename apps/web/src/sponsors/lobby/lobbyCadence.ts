@@ -1,4 +1,4 @@
-/** A private lobby timer: start after a quiet minute, then only occasional nonrepeating gags. */
+/** A private lobby timer: start after an idle stretch, then only occasional nonrepeating gags. */
 export type LobbyFight = "pillow" | "food" | "snow";
 export type LobbyGag = "rain-hat" | "sneakers" | LobbyFight;
 const soloGags = ["rain-hat", "sneakers"] as const satisfies readonly LobbyGag[];
@@ -12,7 +12,7 @@ export const lobbyGagSeconds = {
 } satisfies Record<LobbyGag, number>;
 
 export function lobbyQuietMs(seen: boolean, random: number): number {
-  return seen ? 95_000 + random * 60_000 : 48_000 + random * 11_000;
+  return seen ? 68_000 + random * 38_000 : 32_000 + random * 14_000;
 }
 
 export function nextLobbyGag(
@@ -27,12 +27,16 @@ export function nextLobbyGag(
 export function createLobbyCadence(random = Math.random) {
   let last: LobbyGag | undefined;
   let due = Infinity;
+  let seen = false;
   return {
     meet(now: number): void {
-      if (due === Infinity) due = now + lobbyQuietMs(last !== undefined, random());
+      if (due === Infinity) due = now + lobbyQuietMs(seen, random());
     },
     quiet(now: number): void {
-      due = now + lobbyQuietMs(last !== undefined, random());
+      due = now + lobbyQuietMs(seen, random());
+    },
+    played(): void {
+      seen = true;
     },
     wait(now: number): number {
       return Math.max(0, due - now);
@@ -40,7 +44,8 @@ export function createLobbyCadence(random = Math.random) {
     claim(now: number, paired = false): LobbyGag | undefined {
       if (now < due) return;
       last = nextLobbyGag(last, random(), paired);
-      due = now + lobbyQuietMs(true, random());
+      seen = true;
+      due = now + lobbyQuietMs(seen, random());
       return last;
     },
   };

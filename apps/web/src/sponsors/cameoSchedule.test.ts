@@ -1,31 +1,72 @@
-/** Check the actual pacing and scene eligibility for sponsored micro-gags. */
+/** Check pacing, distinct choices and presentation-only terrain eligibility. */
 import { expect, it } from "vitest";
-import { cameoForReplay, cameoRounds } from "./cameoSchedule";
+import { availableReplayCameos, cameoForReplay, cameoRounds } from "./cameoSchedule";
+import { AIR_CAMEOS } from "./apex/apexGagTiming";
+import { rememberReplayCameo, replayCameoInMatch } from "./replayCameoHistory";
 
-it("uses two spaced rounds in a five-round match; the first round is always clean", () => {
+it("plans three of five rounds, keeps the opening quiet, and never stacks three", () => {
   const schedules = new Set<string>();
   for (let seed = 0; seed < 120; seed++) {
-    const rounds = cameoRounds(5, seed);
-    expect(rounds).toHaveLength(2);
-    expect(rounds[0]).toBeGreaterThan(0);
-    expect(rounds[1]).toBeLessThan(5);
-    expect((rounds[1] ?? 0) - (rounds[0] ?? 0)).toBeGreaterThan(1);
-    schedules.add(rounds.join(","));
-    expect(cameoRounds(5, seed)).toEqual(rounds);
+    for (let length = 2; length <= 10; length++) {
+      const rounds = cameoRounds(length, seed);
+      expect(rounds).toHaveLength(Math.round((3 * length) / 5));
+      expect(rounds[0]).toBeGreaterThan(0);
+      expect(rounds.at(-1)).toBeLessThan(length);
+      expect(rounds.some((round) => rounds.includes(round + 1) && rounds.includes(round + 2))).toBe(
+        false,
+      );
+      expect(cameoRounds(length, seed)).toEqual(rounds);
+    }
+    schedules.add(cameoRounds(5, seed).join(","));
   }
   expect(schedules.size).toBeGreaterThan(1);
   expect(cameoRounds(1, 8)).toEqual([]);
-  expect(cameoRounds(10, 8)).toHaveLength(4);
+  expect(cameoRounds(Infinity, 8)).toEqual([]);
 });
 
-it("picks different clips for a repeated scene and a proper cameo for dig exits", () => {
+it("fills three scheduled rounds when three candidates fit, without repeating", () => {
   const seed = 42;
-  const [first = 0, second = 0] = cameoRounds(5, seed);
-  const choose = (round: number, sea: boolean) =>
-    cameoForReplay(round, 5, seed, "flight", sea ? "ocean" : "forest");
-  expect([choose(first, false), choose(second, false)]).toEqual(["burrow", "fizz"]);
-  expect([choose(first, true), choose(second, true)]).toEqual(["sandwich", "rind"]);
-  expect(cameoForReplay(first, 5, seed, "tunnel", "forest")).toBe("mint");
-  expect(cameoForReplay(first, 5, seed, "tunnel", "ocean")).toBe("sandwich");
-  expect(cameoForReplay(0, 5, seed, "flight", "forest")).toBeUndefined();
+  const pool = ["one", "two", "three"] as const;
+  const used: string[] = [];
+  const slots = cameoRounds(5, seed);
+  for (const round of slots) {
+    const id = cameoForReplay(round, 5, seed, pool, used);
+    expect(id).toBeDefined();
+    if (id) used.push(id);
+  }
+  expect(new Set(used).size).toBe(3);
+  expect(cameoForReplay(0, 5, seed, pool, [])).toBeUndefined();
+  expect(cameoForReplay(slots[0] ?? 0, 5, seed, pool, used)).toBeUndefined();
+});
+
+it("leaves the third identical sea landing clean until a third eligible gag exists", () => {
+  const seed = 42;
+  const pool = availableReplayCameos("tunnel", "ocean");
+  const used: string[] = [];
+  for (const round of cameoRounds(5, seed)) {
+    const id = cameoForReplay(round, 5, seed, pool, used);
+    if (id) used.push(id);
+  }
+  expect(used.sort()).toEqual(["rind", "sandwich"]);
+  expect(availableReplayCameos("tunnel", "forest")).toEqual(["mint"]);
+  expect(availableReplayCameos("flight", "forest")).toEqual([
+    "burrow",
+    "fizz",
+    ...AIR_CAMEOS,
+    "anthill",
+    "blackberry",
+  ]);
+});
+
+it("remembers each match's local choices and gives a new match fresh candidates", () => {
+  const seed = 59;
+  const [first = 0, second = 0, third = 0] = cameoRounds(5, seed);
+  const pool = ["wave"] as const;
+  expect(replayCameoInMatch(19, first, 5, seed, pool)).toBe("wave");
+  rememberReplayCameo(19, first, "wave");
+  expect(replayCameoInMatch(19, first, 5, seed, pool)).toBe("wave");
+  expect(replayCameoInMatch(19, second, 5, seed, pool)).toBeUndefined();
+  rememberReplayCameo(19, second, "other");
+  expect(replayCameoInMatch(19, third, 5, seed, ["other"])).toBeUndefined();
+  expect(replayCameoInMatch(20, second, 5, seed, pool)).toBe("wave");
 });

@@ -31,7 +31,10 @@ jobs:
         run: |
           dir="$RUNNER_TEMP/gopher-pwa"
           npm install --prefix "$dir" --no-audit --no-fund playwright@1.65.2
-          PLAYWRIGHT_MODULE="$dir/node_modules/playwright/index.mjs"             CHROME_BIN="$(command -v google-chrome)" node scripts/smoke-pwa-update.mjs
+          export PLAYWRIGHT_MODULE="$dir/node_modules/playwright/index.mjs"
+          export CHROME_BIN="$(command -v google-chrome)"
+          node scripts/smoke-pwa-update.mjs
+          node scripts/smoke-gag-cache.mjs
       - name: RTChat live broker handshake (QA only)
         if: github.event_name == 'workflow_dispatch' && inputs.test_peers
         run: TEST_PEERS=1 node scripts/smoke-browser.mjs

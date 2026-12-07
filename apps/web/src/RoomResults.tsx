@@ -14,7 +14,11 @@ import { LaunchPreview } from "./gopher/LaunchPreview";
 import type { RoomRoundProps } from "./RoomRound";
 import type { TolerantResult } from "@gopher/engine";
 import { podiumPillowAllowed } from "./sponsors/podium/podiumPillowPolicy";
-import { cameoForReplay } from "./sponsors/cameoSchedule";
+import { availableReplayCameos } from "./sponsors/cameoSchedule";
+import { rememberReplayCameo, replayCameoInMatch } from "./sponsors/replayCameoHistory";
+import { hashSeed } from "./seededRandom";
+import { volcanoCameo } from "./sponsors/volcanoCameo";
+import { filterAirCameos } from "./sponsors/airCameoEligibility";
 import { reconstructRoomShot } from "./roomShotReplay";
 
 interface RoomReviewProps extends RoomRoundProps {
@@ -26,8 +30,9 @@ const RoundResultsGlobe = lazy(() => import("./RoundResultsGlobe"));
 
 function useRoomReplay({ state, me, revealed }: RoomReviewProps) {
   const launch = state.results.find(({ playerId }) => playerId === me?.id)?.launch;
-  const { round, rounds, matchSeed } = state;
-  return useMemo(() => {
+  const { code, hostId, round, rounds, matchSeed, matchSerial, targetIds } = state;
+  const match = hashSeed(JSON.stringify([code, hostId, matchSerial, matchSeed, targetIds]));
+  const replay = useMemo(() => {
     if (!launch || !revealed || revealed.raw.status === "no-shot") return;
     const shot = scoredPresentation(
       {
@@ -40,9 +45,20 @@ function useRoomReplay({ state, me, revealed }: RoomReviewProps) {
       revealed.adjusted,
     );
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return shot;
-    const cameo = cameoForReplay(round, rounds, matchSeed ?? 0, shot.mode, shot.arrivalTerrain);
+    const normal = filterAirCameos(
+      availableReplayCameos(shot.mode, shot.arrivalTerrain),
+      shot.cinematic?.track,
+    );
+    const rare = volcanoCameo(shot, match, round);
+    const options = rare ? [...normal, rare] : normal;
+    const cameo = replayCameoInMatch(match, round, rounds, matchSeed ?? 0, options, rare);
     return cameo ? { ...shot, cameo } : shot;
-  }, [launch, revealed, round, rounds, matchSeed]);
+  }, [launch, revealed, round, rounds, matchSeed, match]);
+  const cameo = replay?.cameo;
+  useEffect(() => {
+    if (cameo) rememberReplayCameo(match, round, cameo);
+  }, [match, round, cameo]);
+  return replay;
 }
 
 /** Render the revealed round and reconstruct the local shot only for that review. */
