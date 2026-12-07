@@ -362,6 +362,9 @@ try {
     await command("Input.dispatchKeyEvent", { type: "keyUp", key: "q", code: "KeyQ" });
     await waitFor('window.__gopherSoundStarts.some((cue) => cue.startsWith("music_"))');
   }
+  // A fresh install intentionally does not start an update or worker install mid-game.
+  // Wait in the lobby for offline setup, as an installed-app test needs an installed worker.
+  await waitFor("Boolean(navigator.serviceWorker?.controller)");
   await click("Start game");
   async function checkGraphicsRecovery() {
     const loseContext = `(() => {

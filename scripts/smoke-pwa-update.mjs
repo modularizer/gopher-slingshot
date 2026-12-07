@@ -11,7 +11,9 @@ import { renderGameWorker } from "./game-worker-template.mjs";
 const modulePath = process.env.PLAYWRIGHT_MODULE;
 const engines = await import(modulePath ? pathToFileURL(modulePath).href : "playwright");
 const selected = (process.env.PWA_ENGINES ?? "chromium").split(",");
-const cases = new Set((process.env.PWA_CASES ?? "launch,round,optional,cache-fault").split(","));
+const cases = new Set(
+  (process.env.PWA_CASES ?? "launch,round,optional,cache-fault,repair").split(","),
+);
 const web = fileURLToPath(new URL("../apps/web/", import.meta.url));
 
 const scratch = await mkdtemp(join(tmpdir(), "gopher-pwa-update-"));
@@ -20,6 +22,7 @@ const variants = { A: "a".repeat(40), B: "b".repeat(40) };
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let edition = "A";
 let stallOptional = false;
+let denyOrdinaryLaunch = false;
 let times = { worker: 0, version: 0 };
 
 const app = join(scratch, "app.ts");
@@ -94,6 +97,23 @@ const server = createServer(async (request, response) => {
       ? "B"
       : edition;
   const filename = pathname === "/" ? "/index.html" : pathname;
+  if (
+    denyOrdinaryLaunch &&
+    edition === "A" &&
+    (pathname === "/" || pathname.endsWith("fixture-aaaaaaaa.js"))
+  ) {
+    response.writeHead(503).end("simulated broken installed launch");
+    return;
+  }
+  if (filename === "/street-view-lab/repair-test.html") {
+    response.writeHead(200, { "Content-Type": "text/html" }).end(`<p id="state">starting</p><script>
+      navigator.serviceWorker.register("/sw.js", {updateViaCache:"none"}).then(async registration => {
+        await registration.update().catch(() => {});
+        document.getElementById("state").textContent="requested";
+      });
+    </script>`);
+    return;
+  }
   const type = filename.endsWith(".js")
     ? "text/javascript"
     : filename.endsWith(".css")
@@ -136,6 +156,7 @@ try {
       for (const test of cases) {
         edition = "A";
         stallOptional = false;
+        denyOrdinaryLaunch = false;
         times = { worker: 0, version: 0 };
         const context = await browser.newContext();
         const page = await context.newPage();
@@ -145,7 +166,7 @@ try {
             timeout: 20_000,
           });
           assert.equal(await label(page), "A");
-          if (test === "cache-fault") {
+          if (test === "cache-fault" || test === "repair") {
             await page.evaluate(async () => {
               const { port1, port2 } = new MessageChannel();
               const acknowledged = new Promise((resolve) => {
@@ -155,6 +176,41 @@ try {
               await acknowledged;
               port1.close();
             });
+            if (test === "repair") {
+              await page.evaluate(() => localStorage.setItem("qa-saved-game", "preserved"));
+              denyOrdinaryLaunch = true;
+              const broken = await page.goto(url, { timeout: 12_000 });
+              assert.equal(broken.status(), 503);
+              assert.equal(await page.locator("#edition").count(), 0);
+              edition = "B";
+              await page.goto(url + "street-view-lab/repair-test.html");
+              await page.locator("#state").getByText("requested").waitFor();
+              await page.waitForFunction(
+                async () => {
+                  const worker = navigator.serviceWorker.controller;
+                  if (!worker) return false;
+                  const { port1, port2 } = new MessageChannel();
+                  const revision = new Promise((resolve) => {
+                    port1.onmessage = (e) => resolve(e.data);
+                    setTimeout(() => resolve(""), 300);
+                  });
+                  worker.postMessage("GOPHER_BUILD_REVISION", [port2]);
+                  return (await revision) === "b".repeat(40);
+                },
+                undefined,
+                { timeout: 12000 },
+              );
+              await page.goto(url, { timeout: 12_000 });
+              assert.equal(await label(page), "B");
+              assert.equal(
+                await page.evaluate(() => localStorage.getItem("qa-saved-game")),
+                "preserved",
+              );
+              console.log(
+                "PASS: same installed worker profile recovered to B with saved data intact",
+              );
+              continue;
+            }
             await page.goto(url, { timeout: 12_000 });
             assert.equal(await label(page), "A", "the installed app relaunches over the network");
             console.log(`PASS ${name}: ${test}`);

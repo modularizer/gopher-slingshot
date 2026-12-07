@@ -35,3 +35,13 @@ jobs:
       - name: RTChat live broker handshake (QA only)
         if: github.event_name == 'workflow_dispatch' && inputs.test_peers
         run: TEST_PEERS=1 node scripts/smoke-browser.mjs
+
+  deploy:
+    name: Deploy static site to GitHub Pages
+    needs: smoke
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
