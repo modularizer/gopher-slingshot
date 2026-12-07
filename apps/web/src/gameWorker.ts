@@ -128,9 +128,12 @@ function refreshCachedPage(
   controller: ServiceWorker | null,
   current: string | undefined,
   served: string | undefined,
+  published: string | undefined,
   refresh: (worker: ServiceWorker) => void,
 ): boolean {
-  if (!controller || !current || !served || served === current) return false;
+  // An old worker can still control a document that loaded the newest build from the network.
+  if (!controller || !current || !served || served !== published || served === current)
+    return false;
   refresh(controller);
   return true;
 }
@@ -167,7 +170,7 @@ async function checkInstalled(
     checkingDeploy,
   ]);
   if (!canCheck(signal)) return;
-  if (refreshCachedPage(controller, current, served, refresh)) return;
+  if (refreshCachedPage(controller, current, served, published, refresh)) return;
   retryStaggeredDeploy(current, published, registration, retrySoon);
 }
 

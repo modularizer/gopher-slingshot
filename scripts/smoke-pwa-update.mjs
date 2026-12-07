@@ -12,7 +12,7 @@ const modulePath = process.env.PLAYWRIGHT_MODULE;
 const engines = await import(modulePath ? pathToFileURL(modulePath).href : "playwright");
 const selected = (process.env.PWA_ENGINES ?? "chromium").split(",");
 const cases = new Set(
-  (process.env.PWA_CASES ?? "launch,round,optional,cache-fault,repair").split(","),
+  (process.env.PWA_CASES ?? "launch,round,optional,cache-fault,cache-stall,repair").split(","),
 );
 const web = fileURLToPath(new URL("../apps/web/", import.meta.url));
 
@@ -77,13 +77,14 @@ for (const [label, revision] of Object.entries(variants)) {
 const openCache = caches.open.bind(caches);
 let cacheFault = false;
 self.addEventListener("message", ({ data, ports }) => {
-  if (data === "QA_FAIL_CACHE_READS") {
-    cacheFault = true;
+  if (data === "QA_FAIL_CACHE_READS" || data === "QA_STALL_CACHE_READS") {
+    cacheFault = data;
     ports[0].postMessage(true);
   }
 });
 caches.open = (...args) => {
-  if (cacheFault) return Promise.reject(new DOMException("Test storage fault", "InvalidStateError"));
+  if (cacheFault === "QA_FAIL_CACHE_READS") return Promise.reject(new DOMException("Test storage fault", "InvalidStateError"));
+  if (cacheFault === "QA_STALL_CACHE_READS") return new Promise(() => {});
   return openCache(...args);
 };
 `;
@@ -166,16 +167,19 @@ try {
             timeout: 20_000,
           });
           assert.equal(await label(page), "A");
-          if (test === "cache-fault" || test === "repair") {
-            await page.evaluate(async () => {
+          if (test === "cache-fault" || test === "cache-stall" || test === "repair") {
+            await page.evaluate(async (stall) => {
               const { port1, port2 } = new MessageChannel();
               const acknowledged = new Promise((resolve) => {
                 port1.onmessage = resolve;
               });
-              navigator.serviceWorker.controller.postMessage("QA_FAIL_CACHE_READS", [port2]);
+              navigator.serviceWorker.controller.postMessage(
+                stall ? "QA_STALL_CACHE_READS" : "QA_FAIL_CACHE_READS",
+                [port2],
+              );
               await acknowledged;
               port1.close();
-            });
+            }, test === "cache-stall");
             if (test === "repair") {
               await page.evaluate(() => localStorage.setItem("qa-saved-game", "preserved"));
               denyOrdinaryLaunch = true;

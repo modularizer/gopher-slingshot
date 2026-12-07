@@ -94,6 +94,20 @@ self.addEventListener("message", (event) => {
     event.ports[0].postMessage(BUILD_REVISION);
   }
 });
+// An installed browser can leave a Cache Storage read pending instead of rejecting it.
+function waitForCache(read, milliseconds) {
+  let timer;
+  return Promise.race([
+    read,
+    new Promise((resolve) => { timer = setTimeout(resolve, milliseconds); }),
+  ]).finally(() => clearTimeout(timer));
+}
+async function readCached(request, url, lookup) {
+  const cache = await caches.open(CACHE);
+  const current = await cache.match(lookup, { ignoreVary: true });
+  const installed = current ?? (request.mode === "navigate" ? undefined : await previousAsset(request, url));
+  return { cache, installed };
+}
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
@@ -102,7 +116,6 @@ self.addEventListener("fetch", (event) => {
   const lab = new URL("./street-view-lab/", self.registration.scope);
   if (url.pathname.startsWith(lab.pathname)) return;
   event.respondWith((async () => {
-    let cache;
     const viewer = new URL("./viewer.html", self.registration.scope);
     const lookup = request.mode !== "navigate"
       ? request
@@ -120,18 +133,19 @@ self.addEventListener("fetch", (event) => {
       }
     }
     // This cache serves this install's static files, including the matching hashed JS and GLBs.
+    const read = readCached(request, url, lookup).catch(() => undefined);
+    const found = await waitForCache(read, 850);
+    if (found?.installed) return found.installed;
+    let response;
     try {
-      cache = await caches.open(CACHE);
-      const installed = await cache.match(lookup, { ignoreVary: true });
-      if (installed) return installed;
-      if (request.mode !== "navigate") {
-        const previous = await previousAsset(request, url);
-        if (previous) return previous;
-      }
-    } catch {
-      // A broken/unavailable cache must not block the installed app while online.
+      response = await fetch(request);
+    } catch (error) {
+      // A slow disk can still be usable offline; give it one bounded second chance.
+      const late = await waitForCache(read, 1_500);
+      if (late?.installed) return late.installed;
+      throw error;
     }
-    const response = await fetch(request);
+    const cache = found?.cache;
     const inFolder = (folder) => url.pathname.startsWith(new URL(folder, self.registration.scope).pathname);
     const deferredArt = inFolder("./telemetry/") || inFolder("./landing-scenes/") || inFolder("./wardrobe-posters/") || inFolder("./wardrobe-starter/") ||
       (inFolder("./audio/") && url.pathname.endsWith(".mp3")) ||
