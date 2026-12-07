@@ -1,5 +1,5 @@
 /** A recap link carries raw shots only, validates strictly, and refuses private positions. */
-import { aimScoringRule } from "@gopher/engine";
+import { aimScoringRule, routeAimScoringRule } from "@gopher/engine";
 import { describe, expect, it } from "vitest";
 import type { ArchivedShot } from "./matchHistory";
 import {
@@ -64,7 +64,7 @@ describe("recap links", () => {
     };
     const first = good.get("s")?.split("~")[0] ?? "";
     const bad = [
-      alter("v", "3"),
+      alter("v", "4"),
       alter("t", "6"),
       alter("t", "x"),
       alter("k", "zz"),
@@ -91,6 +91,11 @@ describe("recap links", () => {
     expect(newParams.get("v")).toBe("2");
     expect(decodeRecap(oldParams)?.scoringRule).toBeUndefined();
     expect(decodeRecap(newParams)?.scoringRule).toBe(aimScoringRule);
+    const route = recapFromShots({ ...input, scoringRule: routeAimScoringRule });
+    if (!route) throw new Error("missing route recap");
+    const routeParams = new URLSearchParams(encodeRecap(route));
+    expect(routeParams.get("v")).toBe("3");
+    expect(decodeRecap(routeParams)?.scoringRule).toBe(routeAimScoringRule);
   });
 
   it("cleans names to one short printable line", () => {

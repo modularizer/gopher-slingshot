@@ -40,6 +40,7 @@ export interface RoomPlayer {
   /** True while the name follows the player's character instead of a typed choice. */
   autoName?: boolean;
   supportsAimScoring?: boolean;
+  supportsRouteScoring?: boolean;
   costumeId?: string;
   tentativeCostume?: boolean;
   costumePreferences?: string[];
@@ -117,6 +118,7 @@ export function createRoom(
   hostId: string,
   hostName: string,
   supportsAimScoring?: boolean,
+  supportsRouteScoring?: boolean,
 ): RoomState {
   return {
     protocol: 1,
@@ -139,6 +141,7 @@ export function createRoom(
         id: hostId,
         name: hostName,
         ...(supportsAimScoring && { supportsAimScoring: true }),
+        ...(supportsRouteScoring && { supportsRouteScoring: true }),
         ...(isDefaultName(hostName) ? { autoName: true } : {}),
         ready: true,
         spectator: false,

@@ -282,7 +282,12 @@ function PersonalRoomScore({
       status={shotStatus(revealed, shot)}
       missMeters={shot?.missMeters}
       aimError={revealed?.adjusted.aimError}
-      {...resultFacts(shot?.launch, origin.point, target.point)}
+      {...resultFacts(
+        shot?.launch,
+        origin.point,
+        target.point,
+        revealed?.adjusted.aimError?.reference,
+      )}
       target={target.name}
     />
   );

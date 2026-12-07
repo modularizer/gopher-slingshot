@@ -1,5 +1,5 @@
 /** Pre-flight range/status from the exact raw shot model, with no target or scoring input. */
-import { simulatePhysicalShot, toEcef } from "@gopher/engine";
+import { groundTrackMeters, simulatePhysicalShot, toEcef } from "@gopher/engine";
 import type { GeoPoint, PhysicalResult, ShotEnvironment } from "@gopher/engine";
 import { shotEnvironment } from "./terrain";
 
@@ -22,28 +22,6 @@ export interface AimRangePreview {
   /** Actual distance represented by the sampled 3D path, in meters. */
   travelMeters: number;
   impactSurface: "terrain" | "ellipsoid" | null;
-}
-
-const earthRadiusMeters = 6_371_000;
-
-/** Distance flown along the ground track, so a shot that wraps past the far side keeps counting. */
-export function groundTrackMeters(trajectory: PhysicalResult["trajectory"]): number {
-  let angle = 0;
-  let previous = trajectory[0] ? toEcef(trajectory[0].position) : undefined;
-  for (const sample of trajectory.slice(1)) {
-    const current = toEcef(sample.position);
-    if (previous) {
-      const dot = previous[0] * current[0] + previous[1] * current[1] + previous[2] * current[2];
-      const cross = Math.hypot(
-        previous[1] * current[2] - previous[2] * current[1],
-        previous[2] * current[0] - previous[0] * current[2],
-        previous[0] * current[1] - previous[1] * current[0],
-      );
-      angle += Math.atan2(cross, dot);
-    }
-    previous = current;
-  }
-  return angle * earthRadiusMeters;
 }
 
 function pathLengthMeters(trajectory: PhysicalResult["trajectory"]): number {

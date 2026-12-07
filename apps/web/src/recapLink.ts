@@ -1,10 +1,10 @@
 /**
- * A shareable recap lives entirely in its address: `/recap?v=2&n=<name>&t=<tolerance>&s=<rounds>`.
+ * A shareable recap lives entirely in its address: `/recap?v=3&n=<name>&t=<tolerance>&s=<rounds>`.
  * Each round is `target_origin_launcher_azimuth_elevation_power` (or `target_origin_-` for a turn
  * that passed with no shot), rounds are joined with `~`. Only raw measurements travel; the recap
  * page recomputes every score, so a link cannot claim a result its shots do not produce.
  */
-import { aimScoringRule, type ScoringRule } from "@gopher/engine";
+import { aimScoringRule, routeAimScoringRule, type ScoringRule } from "@gopher/engine";
 import { formatSeed, parseSeed } from "./courseSeed";
 import { validDailyNumber, validDate } from "./dailyChallenge";
 import { featuredOrigin } from "./featuredOrigins";
@@ -13,7 +13,8 @@ import { launchers, placeById } from "./locations";
 import type { ShotCommand } from "./room";
 import { hashSeed } from "./seededRandom";
 
-export const recapVersion = "2";
+export const recapVersion = "3";
+const aimRecapVersion = "2";
 const legacyRecapVersion = "1";
 const maxRounds = 10;
 const maxNameLength = 24;
@@ -74,7 +75,7 @@ function encodeShot({ targetId, originId, launch }: RecapShot): string {
 /** The query string (no `?`) for a recap. */
 export function encodeRecap(recap: Recap): string {
   const params = new URLSearchParams({
-    v: recap.scoringRule ? recapVersion : legacyRecapVersion,
+    v: recapVersionFor(recap.scoringRule),
     n: recap.name,
   });
   params.set("t", recap.tolerance.toString());
@@ -132,9 +133,21 @@ function decodeDaily(params: URLSearchParams): Recap["daily"] | null {
   return validDate(date) && validDailyNumber(parsed) ? { date, number: parsed } : null;
 }
 
+function recapVersionFor(rule: ScoringRule | undefined): string {
+  if (rule === routeAimScoringRule) return recapVersion;
+  return rule === aimScoringRule ? aimRecapVersion : legacyRecapVersion;
+}
+
+function scoringRuleFor(version: string | null): ScoringRule | undefined {
+  if (version === recapVersion) return routeAimScoringRule;
+  return version === aimRecapVersion ? aimScoringRule : undefined;
+}
+
 function validHeader(params: URLSearchParams, tolerance: number | undefined): boolean {
   return (
-    [recapVersion, legacyRecapVersion].some((version) => params.get("v") === version) &&
+    [recapVersion, aimRecapVersion, legacyRecapVersion].some(
+      (version) => params.get("v") === version,
+    ) &&
     tolerance !== undefined &&
     tolerance >= 0 &&
     tolerance <= maxTolerance &&
@@ -156,10 +169,11 @@ export function decodeRecap(params: URLSearchParams): Recap | undefined {
   const shots = decodeShots(params.get("s"));
   const ready = validHeader(params, tolerance) && daily !== null && shots !== undefined;
   if (!ready || tolerance === undefined || checksum === null) return undefined;
+  const scoringRule = scoringRuleFor(params.get("v"));
   return {
     name: cleanName(params.get("n") ?? ""),
     tolerance,
-    ...(params.get("v") === recapVersion && { scoringRule: aimScoringRule }),
+    ...(scoringRule && { scoringRule }),
     shots,
     ...(daily && { daily }),
     checksum,

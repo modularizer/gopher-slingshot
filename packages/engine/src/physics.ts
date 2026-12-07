@@ -10,10 +10,13 @@ import { simulateFlight, simulateNoShot, simulateTunnel } from "./flight";
 import {
   aimScoringRule,
   measureAim,
+  measureRouteAim,
+  routeAimScoringRule,
   scoreAim,
   type AimError,
   type ScoringRule,
 } from "./aimScoring";
+import { groundTrackMeters } from "./groundTrack";
 import type { TrajectorySample } from "./trajectory";
 
 /** Launcher-resolved launch intent plus optional projectile aerodynamics. */
@@ -192,8 +195,12 @@ export function simulatePhysicalShot(
   environment: ShotEnvironment = {},
 ): PhysicalResult {
   const result = physicalShot(origin, target, shot, environment);
-  if (environment.scoringRule !== aimScoringRule || !result.landing) return result;
-  const aimError = measureAim(origin, target, result.landing, shot.azimuthDeg);
+  const rule = environment.scoringRule;
+  if ((rule !== aimScoringRule && rule !== routeAimScoringRule) || !result.landing) return result;
+  const aimError =
+    rule === routeAimScoringRule && result.mode === "flight"
+      ? measureRouteAim(origin, target, groundTrackMeters(result.trajectory), shot.azimuthDeg)
+      : measureAim(origin, target, result.landing, shot.azimuthDeg);
   return { ...result, aimError, score: scoreAim(aimError) };
 }
 

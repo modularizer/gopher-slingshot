@@ -17,8 +17,11 @@ function named(player: RoomPlayer, name: string): RoomPlayer {
   delete rest.autoName;
   return isDefaultName(name) ? { ...rest, name, autoName: true } : { ...rest, name };
 }
-function scoringMarker(supported: boolean | undefined): { supportsAimScoring?: true } {
-  return supported ? { supportsAimScoring: true } : {};
+function scoringMarker(aim?: boolean, route?: boolean): Partial<RoomPlayer> {
+  return {
+    ...(aim && { supportsAimScoring: true }),
+    ...(route && { supportsRouteScoring: true }),
+  };
 }
 
 export function joinRoom(
@@ -28,6 +31,7 @@ export function joinRoom(
   spectator: boolean,
   tutorial = false,
   supportsAimScoring?: boolean,
+  supportsRouteScoring?: boolean,
 ): RoomState {
   if (id.length < 2 || id.length > 80 || name.length < 1 || name.length > 50) return state;
   const existing = state.players.find((p) => p.id === id);
@@ -36,7 +40,9 @@ export function joinRoom(
       state,
       {
         players: state.players.map((p) =>
-          p.id === id ? { ...named(p, name), ...scoringMarker(supportsAimScoring) } : p,
+          p.id === id
+            ? { ...named(p, name), ...scoringMarker(supportsAimScoring, supportsRouteScoring) }
+            : p,
         ),
       },
       id,
@@ -50,7 +56,7 @@ export function joinRoom(
       {
         id,
         name,
-        ...scoringMarker(supportsAimScoring),
+        ...scoringMarker(supportsAimScoring, supportsRouteScoring),
         ...(isDefaultName(name) ? { autoName: true } : {}),
         ...tutorialMarker(tutorial, watching),
         spectator: watching,

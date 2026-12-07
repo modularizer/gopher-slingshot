@@ -38,6 +38,8 @@ export type {
   TolerantResult,
 } from "./physics";
 
+export { groundTrackMeters } from "./groundTrack";
+
 export { surfaceDistanceMeters } from "./geodesy";
 
 export {
@@ -45,6 +47,7 @@ export {
   bearingDegrees,
   maximumShotScore,
   measureAim,
+  routeAimScoringRule,
   scoreAim,
 } from "./aimScoring";
 export type { AimError, ScoringRule } from "./aimScoring";

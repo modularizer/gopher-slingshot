@@ -1,6 +1,11 @@
 /** Fired and true distance/heading for a shot, in the units the aim screen shows. */
-import { surfaceDistanceMeters, type GeoPoint } from "@gopher/engine";
-import { groundTrackMeters, simulateAim } from "./aimPreview";
+import {
+  groundTrackMeters,
+  surfaceDistanceMeters,
+  type AimError,
+  type GeoPoint,
+} from "@gopher/engine";
+import { simulateAim } from "./aimPreview";
 import { bearingDegrees } from "./bearing";
 import { launchers } from "./locations";
 import { displayRange } from "./rangeIntent";
@@ -48,9 +53,19 @@ export function correctFact(origin: GeoPoint, target: GeoPoint): ShotFact {
 }
 
 /** The two lines of the personal result card; the fired line needs a shot to describe. */
-export function resultFacts(launch: ShotCommand | undefined, origin: GeoPoint, target: GeoPoint) {
+export function resultFacts(
+  launch: ShotCommand | undefined,
+  origin: GeoPoint,
+  target: GeoPoint,
+  reference?: AimError["reference"],
+) {
   return {
     fired: launch ? firedFact(launch, origin) : undefined,
-    correct: correctFact(origin, target),
+    correct: reference
+      ? {
+          miles: displayRange(reference.distanceMeters),
+          heading: headingLabel(reference.heading, 1),
+        }
+      : correctFact(origin, target),
   };
 }

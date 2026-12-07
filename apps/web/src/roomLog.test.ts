@@ -1,5 +1,5 @@
 /** The ordered event log must give every browser the same room, whatever order events arrive in. */
-import { aimScoringRule } from "@gopher/engine";
+import { aimScoringRule, routeAimScoringRule } from "@gopher/engine";
 import { describe, expect, it } from "vitest";
 import {
   foldRoom,
@@ -79,6 +79,27 @@ describe("room event log", () => {
     mixed.say("ann", announcing);
     expect(foldRoom(code, mixed.log)?.scoringRule).toBe(aimScoringRule);
     expect(foldRoom(code, [...mixed.log].reverse())?.scoringRule).toBe(aimScoringRule);
+  });
+
+  it("only scores both routes for a new match when all active players can score them", () => {
+    const s = session();
+    const ann = { kind: "hello", name: "Ann", spectator: false, aimScoring: true } as const;
+    const bob = { kind: "hello", name: "Bob", spectator: false, aimScoring: true } as const;
+    const start = {
+      kind: "start",
+      seed: 7,
+      scoringRule: aimScoringRule,
+      routeScoring: true,
+    } as const;
+    s.say("ann", { ...ann, routeScoring: true });
+    s.say("bob", bob);
+    expect(foldRoom(code, [...s.log, nextEvent(s.log, "ann", start, 1001000)])?.scoringRule).toBe(
+      aimScoringRule,
+    );
+    s.say("bob", { ...bob, routeScoring: true });
+    s.say("watcher", { kind: "hello", name: "Watcher", spectator: true });
+    s.say("ann", start);
+    expect(foldRoom(code, [...s.log].reverse())?.scoringRule).toBe(routeAimScoringRule);
   });
 
   it("drops duplicates when logs are merged twice", () => {
