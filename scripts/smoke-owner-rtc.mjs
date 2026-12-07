@@ -248,6 +248,7 @@ try {
   await player.goto(origin + "/", { waitUntil: "commit" });
   await player.waitForURL(repair + "?*");
   await player.getByText(/The game couldn’t open/).waitFor();
+  await player.getByText("A game file couldn’t load.").waitFor();
   assert.equal(await player.locator('iframe[title="Startup diagnostics"]').count(), 0);
   assert.equal(
     await player.evaluate(() => localStorage.getItem("gopher-pending-boot-failure-v1")),
@@ -283,8 +284,10 @@ try {
   const active = await tester.newPage();
   let recoveryTarget;
   await active.route(repair + "?*", async (route) => {
-    recoveryTarget = new URL(route.request().url()).searchParams.get("resume");
+    const params = new URL(route.request().url()).searchParams;
+    recoveryTarget = params.get("resume");
     assert.equal(recoveryTarget, roomPath);
+    assert.equal(params.get("reason"), "code");
     const shell = await fetch(origin).then((response) => response.text());
     await route.fulfill({
       contentType: "text/html",
@@ -308,6 +311,7 @@ try {
           motion.textContent = "Continue after Motion";
           motion.onclick = () => {
             history.pushState(null, "", ${JSON.stringify(roomPath)});
+            root.dataset.crashDetail = "code";
             root.replaceChildren();
           };
           root.append(motion);

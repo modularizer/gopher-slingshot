@@ -1,6 +1,6 @@
 /** React entry point: room-first URLs, and Animation Studio. */
 import { tabStorage } from "./tabStorage";
-import "./diagnostics/diagnosticErrors";
+import { safeErrorClass } from "./diagnostics/diagnosticErrors";
 import { AudioUi } from "./audio/AudioUi";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -254,7 +254,22 @@ const stopListeningForFailures = installRuntimeFailureTelemetry();
 import.meta.hot?.dispose(stopListeningForFailures);
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");
-createRoot(root).render(
+createRoot(root, {
+  onUncaughtError(error: unknown) {
+    // The boot screen accepts only fixed categories, never error messages or URLs.
+    const kind = safeErrorClass(error);
+    root.dataset.crashDetail =
+      kind === "QuotaExceededError"
+        ? "storage-full"
+        : kind === "SecurityError" || kind === "NotAllowedError"
+          ? "access-blocked"
+          : kind === "Unknown error"
+            ? "runtime"
+            : "code";
+    if (typeof globalThis.reportError === "function") globalThis.reportError(error);
+    else console.error(error);
+  },
+}).render(
   <CostumeProvider>
     <LaunchSceneProvider>
       <App />

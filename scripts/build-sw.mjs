@@ -117,7 +117,8 @@ await mkdir(dirname(repair), { recursive: true });
 const resumeRoom = `<script>
   (() => {
     const base = new URL("../", location.href);
-    const resume = new URL(location.href).searchParams.get("resume");
+    const params = new URL(location.href).searchParams;
+    const resume = params.get("resume");
     let target = base;
     try {
       const room = resume && new URL(resume, base);
@@ -128,6 +129,8 @@ const resumeRoom = `<script>
       // A malformed retry URL opens the home screen rather than navigating away.
     }
     document.documentElement.setAttribute("data-boot-recovery", "");
+    const reason = params.get("reason");
+    if (reason) document.documentElement.setAttribute("data-boot-reason", reason);
     history.replaceState(null, "", target);
   })();
 </script>`;

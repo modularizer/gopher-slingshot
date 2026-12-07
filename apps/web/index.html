@@ -56,6 +56,7 @@
       <section>
         <h1>Gopher Slingshot</h1>
         <p id="gopher-opening" role="status">Opening the game…</p>
+        <p id="gopher-crash-reason" role="status" hidden></p>
         <a id="gopher-retry" href="%BASE_URL%street-view-lab/update.html">Game not opening?</a>
         <p id="gopher-report-status" role="status" hidden></p>
         <small>
@@ -63,7 +64,11 @@
             href="%BASE_URL%street-view-lab/update.html?check=1&amp;return=1&amp;from=__GOPHER_BUILD_REVISION__"
             aria-label="Check for updates"
           >
-            Updated <time datetime="__GOPHER_UPDATED_AT__">__GOPHER_UPDATED_AT__</time>
+            Build updated
+            <time id="gopher-boot-build-time" datetime="__GOPHER_UPDATED_AT__"
+              >__GOPHER_UPDATED_AT__</time
+            >
+            <span id="gopher-boot-build-id" hidden></span>
           </a>
         </small>
       </section>
@@ -74,9 +79,47 @@
         const opening = document.getElementById("gopher-opening");
         const link = document.getElementById("gopher-retry");
         const reportStatus = document.getElementById("gopher-report-status");
+        const reason = document.getElementById("gopher-crash-reason");
+        const stamp = document.getElementById("gopher-boot-build-time");
+        const buildId = document.getElementById("gopher-boot-build-id");
+        const revision = document
+          .querySelector('meta[name="gopher-build-revision"]')
+          .getAttribute("content");
+        if (/^[a-f0-9]{7,64}$/.test(revision)) {
+          buildId.textContent = " · " + revision.slice(0, 7);
+          buildId.hidden = false;
+        }
+        const updated = new Date(stamp.dateTime);
+        if (Number.isFinite(updated.getTime()))
+          stamp.textContent = updated.toLocaleString(undefined, {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+            timeZoneName: "short",
+          });
+        const reasons = new Map([
+          ["offline", "The browser reports that you’re offline."],
+          ["module", "A game file couldn’t load."],
+          ["timeout", "The game didn’t finish starting in time."],
+          ["storage-full", "The browser ran out of storage for the game."],
+          ["access-blocked", "The browser blocked access the game needed."],
+          ["code", "A game code error stopped this screen."],
+          ["runtime", "The game stopped unexpectedly. No cause was reported."],
+        ]);
+        let observed = "";
+        function showReason(code) {
+          if (!reasons.has(code)) return;
+          observed = code;
+          reason.textContent = reasons.get(code);
+          reason.hidden = false;
+        }
+        showReason(document.documentElement.getAttribute("data-boot-reason"));
         function currentRecoveryUrl() {
           const url = new URL("%BASE_URL%street-view-lab/play-online.html", location.href);
           url.searchParams.set("resume", location.pathname + location.search + location.hash);
+          if (observed) url.searchParams.set("reason", observed);
           return url.href;
         }
         link.href = currentRecoveryUrl();
@@ -156,6 +199,13 @@
         function retry(kind = "timeout") {
           if (root.hasChildNodes() || started) return;
           recordFailure(kind);
+          const runtimeDetail = root.getAttribute("data-crash-detail");
+          const code = !navigator.onLine
+            ? "offline"
+            : kind !== "module" && reasons.has(runtimeDetail)
+              ? runtimeDetail
+              : kind;
+          if (!observed || !recoveryDocument || code === "offline") showReason(code);
           const destination = currentRecoveryUrl();
           link.href = destination;
           if (alreadyTried(destination) || !navigator.onLine) {
