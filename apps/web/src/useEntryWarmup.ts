@@ -1,5 +1,6 @@
 /** Start constructing the lightweight wardrobe as soon as the player lands. */
 import { useEffect } from "react";
+import { appleInstallHelp } from "./appleInstall";
 import { costumeHistory } from "./gopher/costumeHistory";
 import { costumes } from "./gopher/costumes";
 import { urlCostume } from "./gopher/costumeUrl";
@@ -27,6 +28,12 @@ function warmRigs(index: number): void {
     .catch(() => undefined);
 }
 
+function shouldParkWardrobe(): boolean {
+  // iPhone and iPad can run the intro, location and camera alongside startup.
+  // Keep the poster and preloaded starter bytes, but don't allocate an unseen GPU scene.
+  return !appleInstallHelp(navigator.userAgent, navigator.maxTouchPoints, false);
+}
+
 export function useEntryWarmup(screen: string): void {
   useEffect(() => {
     if (screen === "controller" || screen === "telemetry") return;
@@ -40,6 +47,6 @@ export function useEntryWarmup(screen: string): void {
       return;
     }
     warmPosters(index, matchMedia(compactWardrobeQuery).matches);
-    warmWardrobe(index);
+    if (shouldParkWardrobe()) warmWardrobe(index);
   }, [screen]);
 }

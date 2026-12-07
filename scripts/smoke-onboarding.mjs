@@ -749,6 +749,30 @@ record("Android: GPS denied then granted; camera denied", async (browser) => {
     await ctx.close();
   }
 });
+record("iOS: no parked 3D lobby while the phone asks for permissions", async (browser) => {
+  const { ctx, page } = await context(browser, { apple: true, location: "ok", motion: "ready" });
+  try {
+    const calls = [];
+    const turntable = /turntableScene(?:-|\.ts)/;
+    page.on("request", (request) => {
+      if (turntable.test(request.url())) calls.push(request.url());
+    });
+    await page.goto(url(personal));
+    await skipGuide(page);
+    await page.getByRole("button", { name: "Allow location", exact: true }).click();
+    const motion = page.getByRole("button", { name: "Set up phone aiming" });
+    await shown(motion);
+    await pause(700);
+    assert.equal(calls.length, 0, "3D lobby was created before setup finished");
+    const stage = page.waitForRequest((request) => turntable.test(request.url()));
+    await motion.click();
+    await shown(start(page), 14_000);
+    await stage;
+    return "permissions complete without a hidden GPU scene; the real lobby still opens";
+  } finally {
+    await ctx.close();
+  }
+});
 record("iOS: deny GPS, retry, then separately grant motion", async (browser) => {
   const { ctx, page } = await context(browser, {
     apple: true,
