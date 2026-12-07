@@ -1078,6 +1078,41 @@ record("GPS absent: preset playable, personal route blocked", async (browser) =>
     await ctx.close();
   }
 });
+record("Fresh start: skip remains tappable while the guide streams in", async (browser) => {
+  const { ctx, page } = await context(browser, {}, viewport(360, 740));
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  try {
+    await page.route(
+      /\/(?:src\/onboarding\/GuideSteps\.tsx|assets\/GuideSteps-[^/]+\.js)(?:\?|$)/,
+      async (route) => {
+        await gate;
+        await route.continue();
+      },
+    );
+    await page.goto(url(personal), { waitUntil: "domcontentloaded" });
+    const loading = page.getByText("Opening the guide…");
+    await shown(loading);
+    const skip = guide(page).getByRole("button", { name: "I’ve got it" });
+    const bounds = await skip.boundingBox();
+    assert.ok(bounds);
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await page.mouse.down();
+    release();
+    await loading.waitFor({ state: "hidden" });
+    const loaded = await skip.boundingBox();
+    assert.ok(loaded);
+    assert.ok(Math.abs(bounds.y - loaded.y) < 2, "loading the lesson must not move Skip");
+    await page.mouse.up();
+    await guide(page).waitFor({ state: "hidden", timeout: 2500 });
+    await shown(page.getByRole("button", { name: "Allow location", exact: true }));
+  } finally {
+    release();
+    await ctx.close();
+  }
+});
 record("QR scanner: camera denied, room code still available", async (browser) => {
   const { ctx, page } = await context(browser);
   try {

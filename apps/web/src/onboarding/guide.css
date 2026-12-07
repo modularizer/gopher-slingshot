@@ -55,7 +55,12 @@
 
 .guide-dialog {
   max-width: 35rem;
-  max-height: calc(100dvh - 1rem);
+  /* The lazy lesson must not move the Skip button between pointer-down and pointer-up. */
+  --guide-top: max(0.5rem, env(safe-area-inset-top), min(5dvh, 2.25rem));
+  position: fixed;
+  inset-block: var(--guide-top) auto;
+  margin-block: 0;
+  max-height: calc(100dvh - var(--guide-top) - max(0.5rem, env(safe-area-inset-bottom)));
 }
 
 .guide-dialog::backdrop {

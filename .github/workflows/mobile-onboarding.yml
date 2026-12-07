@@ -18,7 +18,7 @@ permissions:
 
 concurrency:
   group: native-mobile-onboarding-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   ios:
