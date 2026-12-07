@@ -2,9 +2,9 @@
 import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as pause } from "node:timers/promises";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ownerPaths } from "./owner-paths.mjs";
 import { feedbackOrigins, historyEnrollmentFile, historyToken } from "./feedback-wire.mjs";
 
 const name = "gopher-telemetry";
@@ -12,6 +12,7 @@ const image = `${name}:latest`;
 const dashboardUrl = "http://127.0.0.1:7860/";
 const dashboardPort = "127.0.0.1:7860:7860";
 const directory = fileURLToPath(new URL("./", import.meta.url));
+const checkout = fileURLToPath(new URL("../../", import.meta.url)).replace(/[/\\]$/, "");
 
 function docker(args, capture = false) {
   const result = spawnSync("docker", args, {
@@ -46,17 +47,17 @@ function latestImage() {
 const ownerTarget = "/run/secrets/gopher-collector.pem";
 const enrollmentTarget = "/run/secrets/gopher-enrollment";
 function ownerSettings() {
-  const fallback = join(homedir(), ".config", "gopher-slingshot", "collector.pem");
-  const value =
-    process.env.COLLECTOR_PRIVATE_KEY_FILE || (existsSync(fallback) ? fallback : undefined);
+  const { selected: keyFile, enrollmentDir } = ownerPaths(
+    checkout,
+    process.env.COLLECTOR_PRIVATE_KEY_FILE,
+  );
   const enrollment = process.env.HISTORY_ENROLLMENT_KEY;
-  if (!value) return {};
-  const keyFile = resolve(value);
+  if (!existsSync(keyFile) && !process.env.COLLECTOR_PRIVATE_KEY_FILE) return {};
   const keyStat = lstatSync(keyFile);
   if (!keyStat.isFile() || (keyStat.mode & 0o077) !== 0)
     throw new Error("Collector private key must be a regular file with mode 0600 or stricter.");
   if (enrollment && !historyToken(enrollment)) throw new Error("Invalid playtest enrollment key.");
-  const path = join(dirname(keyFile), ".env");
+  const path = join(enrollmentDir, ".env");
   let enrollmentFile;
   if (!enrollment) {
     let stat;

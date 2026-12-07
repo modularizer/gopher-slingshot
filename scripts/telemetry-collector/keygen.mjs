@@ -3,15 +3,12 @@ import { createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes } f
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { chmod, lstat, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { keyFingerprint } from "./owner-envelope.mjs";
 
 import { historyEnrollmentFile } from "./feedback-wire.mjs";
+import { ownerPaths } from "./owner-paths.mjs";
 
-const path = resolve(
-  process.argv[2] || join(homedir(), ".config", "gopher-slingshot", "collector.pem"),
-);
 const publicFile = "apps/web/src/feedback/collector-public.pem";
 function inCheckout(directory) {
   for (let here = directory; ; here = dirname(here)) {
@@ -89,15 +86,18 @@ try {
     throw new Error(
       "Local main is not at origin/main. Sync it yourself; no key or Git changes made.",
     );
-  if (inCheckout(dirname(path))) throw new Error("Choose a private path outside Git.");
-  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-  const directory = await realpath(dirname(path));
-  if (inCheckout(directory)) throw new Error("Choose a private path outside Git.");
+  const paths = ownerPaths(root, process.argv[2] || process.env.COLLECTOR_PRIVATE_KEY_FILE);
+  const path = paths.selected;
+  if (!paths.inRepo && inCheckout(dirname(path)))
+    throw new Error("Choose a private path outside Git.");
+  await mkdir(paths.enrollmentDir, { recursive: true, mode: 0o700 });
+  const directory = await realpath(paths.enrollmentDir);
+  if (inCheckout(directory)) throw new Error("The private .env directory must be outside Git.");
   if (((await stat(directory)).mode & 0o077) !== 0)
     throw new Error(
-      "The private key directory must have mode 0700 or stricter; choose a dedicated directory.",
+      "The private .env directory must have mode 0700 or stricter; choose a dedicated directory.",
     );
-  const privatePath = join(directory, basename(path));
+  const privatePath = paths.inRepo ? path : join(directory, basename(path));
   if (basename(privatePath) === ".env") throw new Error("The private PEM cannot be named .env.");
   const publishedPath = join(root, publicFile);
   const previous = await readFile(publishedPath, "utf8");

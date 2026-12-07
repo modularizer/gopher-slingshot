@@ -101,7 +101,11 @@ Docker mounts the private file read-only, makes a protected tmpfs copy inside
 the container, and drops privileges before starting the Node collector.
 Without the private key it starts a read-only local dashboard and receives no
 new encrypted submissions. For a non-default private path set
-`COLLECTOR_PRIVATE_KEY_FILE` before invoking `pnpm telemetry`.
+`COLLECTOR_PRIVATE_KEY_FILE` before invoking `pnpm telemetry`. An existing,
+Git-ignored `.collector.pem` in the checkout root is also recognized by
+both commands; neither creates or stages a private PEM in the checkout.
+The enrollment `.env` for that case remains under
+`~/.config/gopher-slingshot/`.
 
 Send testers the invite URL printed by `pnpm telemetry:key` privately. The
 invitation key is generated once in `.env` next to the private
