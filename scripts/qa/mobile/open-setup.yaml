@@ -37,6 +37,18 @@ appId: ${BROWSER_ID}
     visible: "I.ve got it"
     timeout: 10000
 - tapOn: "I.ve got it"
+- runFlow:
+    when:
+      true: ${PRIVATE_BROWSING == 'true'}
+      visible: "I.ve got it"
+    commands:
+      # Safari can focus the web control on the first tap after address-bar input.
+      # Retry at its known screen position only if the native test still sees the guide.
+      - takeScreenshot: private-guide-still-visible
+      - tapOn: "83%,15%"
+      - extendedWaitUntil:
+          notVisible: "I.ve got it"
+          timeout: 12000
 - extendedWaitUntil:
     visible: "Allow location"
     timeout: 20000
