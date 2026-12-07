@@ -2,7 +2,11 @@
 import type { PerspectiveCamera } from "three";
 import { optionalReplayGags } from "../sponsors/optionalReplayGags";
 import { mountOptionalGag } from "../sponsors/mountOptionalGag";
-import { landingCutLeadSeconds, type LandingCutId } from "../sponsors/landingGagPolicy";
+import {
+  isScoredOceanCut,
+  landingCutLeadSeconds,
+  type LandingCutId,
+} from "../sponsors/landingGagPolicy";
 import { cinematicContactSeconds, type CinematicRoute } from "./cinematicFlight";
 import type { GopherModel } from "./gopherModel";
 
@@ -11,6 +15,7 @@ const titles = {
   anthill: "Unexpected company",
   "ski-school": "Ski school",
   "whale-express": "Blue Whale Express",
+  "yellow-submarine": "Yellow Submarine",
 } as const;
 
 export function optionalLandingCut(
@@ -20,7 +25,7 @@ export function optionalLandingCut(
   camera: PerspectiveCamera,
   releaseFlight: () => void,
 ) {
-  if (id === "whale-express" && !route.scored) return;
+  if (isScoredOceanCut(id) && !route.scored) return;
   const create = optionalReplayGags[id].peek();
   if (!create) return;
   const make = () => create(gopher);

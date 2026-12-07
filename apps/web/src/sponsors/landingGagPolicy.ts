@@ -5,13 +5,18 @@ export const landingGagSeconds = {
   anthill: 6.55,
   "ski-school": 6.7,
   "whale-express": 10.72,
+  "yellow-submarine": 9.08,
 } as const;
 export type LandingCutId = keyof typeof landingGagSeconds;
 export const rescueGagSeconds = { "ufo-rescue": 5.45, blackberry: 9.45 } as const;
 export type RescueGagId = keyof typeof rescueGagSeconds;
+export function isScoredOceanCut(cut: LandingCutId | undefined): boolean {
+  return cut === "whale-express" || cut === "yellow-submarine";
+}
+
 export function landingCutLeadSeconds(cut: LandingCutId): number {
   // Keep the normal, scored splash before entering the underwater sequence.
-  return cut === "whale-express" ? -0.36 : 1;
+  return isScoredOceanCut(cut) ? -0.36 : 1;
 }
 
 export function allowedLandingGags(
@@ -19,7 +24,7 @@ export function allowedLandingGags(
 ): readonly (LandingCutId | RescueGagId)[] {
   switch (terrain) {
     case "ocean":
-      return ["ufo-rescue", "whale-express"];
+      return ["ufo-rescue", "whale-express", "yellow-submarine"];
     case "forest":
       return ["anthill", "blackberry"];
     case "snow":
@@ -30,14 +35,7 @@ export function allowedLandingGags(
 }
 
 export function landingCutId(cameo?: string): LandingCutId | undefined {
-  if (
-    cameo === "volcano" ||
-    cameo === "anthill" ||
-    cameo === "ski-school" ||
-    cameo === "whale-express"
-  )
-    return cameo;
-  return undefined;
+  return Object.keys(landingGagSeconds).find((id): id is LandingCutId => id === cameo);
 }
 export function rescueGagId(cameo?: string): RescueGagId | undefined {
   if (cameo === "ufo-rescue" || cameo === "blackberry") return cameo;

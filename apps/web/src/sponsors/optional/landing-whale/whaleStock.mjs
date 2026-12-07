@@ -1,35 +1,7 @@
 /** Timeline adapter: exact unmodified game helicopter, rotor blades and rescue buoy. */
 import * as T from "three";
 import { createHelicopter, createBuoy } from "../../../gopher/oceanRescue";
-import { foregroundWater } from "../../../gopher/oceanForegroundWater";
-import { landingPhotoSurface } from "../../../gopher/landingPhotoSurface";
-import { wildLandingBackdrop } from "../../../gopher/wildLandingBackdrop";
-import { rotationForNorthU } from "../../../panoramaNorth";
-
-export async function stockSurface(scene) {
-  const stock = wildLandingBackdrop("ocean");
-  const pano = await new T.TextureLoader().loadAsync(stock.href);
-  pano.colorSpace = T.SRGBColorSpace;
-  pano.anisotropy = 6;
-  const { sea, clock } = foregroundWater(pano);
-  sea.name = "whale-stock-moving-ocean";
-  scene.add(sea);
-  const view = landingPhotoSurface(pano, rotationForNorthU(stock.northU ?? 0.25), 1.8);
-  const anchor = { point: new T.Vector3(), rotationY: 0 };
-  return {
-    update(t, visible, camera, rider) {
-      sea.visible = visible;
-      if (visible) {
-        clock.value = t;
-        view.paint(scene, camera, 1, rider, anchor, true);
-      } else view.remove();
-    },
-    dispose() {
-      view.dispose();
-      pano.dispose();
-    },
-  };
-}
+export { oceanCutSurface as stockSurface } from "../../../gopher/oceanCutSurface";
 
 export function stockPickup(scene) {
   const root = new T.Group();

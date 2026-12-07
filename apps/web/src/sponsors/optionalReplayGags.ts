@@ -76,6 +76,11 @@ export const optionalReplayGags = {
     await mod.warmSpaceWindowWash();
     return mod.createSpaceWindowWash;
   }),
+  "yellow-submarine": optionalFactory(() =>
+    import("./optional/landing-submarine/createSubmarineLanding").then(
+      (mod) => mod.createSubmarineLanding,
+    ),
+  ),
   "whale-express": optionalFactory(() =>
     import("./optional/landing-whale/createWhaleLanding").then((mod) => mod.createWhaleLanding),
   ),

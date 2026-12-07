@@ -2,6 +2,7 @@
 import { apexCameoOf, oceanCameoOf } from "../sponsors/cameoSchedule";
 import { optionalLandingCut } from "./optionalLandingCut";
 import {
+  isScoredOceanCut,
   landingCutId,
   landingCutLeadSeconds,
   landingGagSeconds,
@@ -68,7 +69,7 @@ function rescueEnabled(shot: LaunchPresentation): boolean {
 
 function landingCutForShot(shot: LaunchPresentation) {
   const cut = landingCutId(shot.cameo);
-  if (cut === "whale-express" && (shot.arrivalTerrain !== "ocean" || !shot.cinematic?.track))
+  if (isScoredOceanCut(cut) && (shot.arrivalTerrain !== "ocean" || !shot.cinematic?.track))
     return undefined;
   return cut;
 }
