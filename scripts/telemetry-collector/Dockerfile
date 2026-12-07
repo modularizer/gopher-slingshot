@@ -8,7 +8,7 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts
-COPY collect.mjs store.mjs local-dashboard.mjs dashboard.css dashboard.js feedback.mjs feedback-wire.mjs feedback-store.mjs ./
+COPY collect.mjs store.mjs local-dashboard.mjs dashboard.css dashboard.mjs feedback.mjs feedback-wire.mjs feedback-store.mjs ./
 
 ENV CHROMIUM_BIN=/usr/bin/chromium \
     DASHBOARD_HOST=0.0.0.0 \

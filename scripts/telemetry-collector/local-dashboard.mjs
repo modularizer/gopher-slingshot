@@ -153,7 +153,7 @@ export async function startDashboard({
   now = Date.now,
 }) {
   const [css, js] = await Promise.all(
-    ["dashboard.css", "dashboard.js"].map((name) => readFile(new URL(name, import.meta.url))),
+    ["dashboard.css", "dashboard.mjs"].map((name) => readFile(new URL(name, import.meta.url))),
   );
   const report = openReport(dbPath, source);
   const server = createServer((req, res) => {
