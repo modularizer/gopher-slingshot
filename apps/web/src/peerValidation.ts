@@ -194,6 +194,16 @@ function validRoundOrigins(value: unknown): boolean {
     (Array.isArray(value) && value.length <= 10 && value.every(validOriginId))
   );
 }
+function validMatchColorOrder(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (Array.isArray(value) &&
+      value.length <= roomCapacity &&
+      new Set(value).size === value.length &&
+      value.every(isId))
+  );
+}
+
 function validCollections(value: RecordValue): boolean {
   if (
     !Array.isArray(value.players) ||
@@ -217,7 +227,8 @@ function validState(value: unknown): value is RoomState {
     validIdentity(value) &&
     validConfiguration(value) &&
     validGameRules(value) &&
-    validCollections(value)
+    validCollections(value) &&
+    validMatchColorOrder(value.matchColorOrder)
   );
 }
 function parseHello(payload: RecordValue): PeerMessage | null {

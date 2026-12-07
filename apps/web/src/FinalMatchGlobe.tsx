@@ -10,9 +10,11 @@ const empty: readonly ArchivedShot[] = [];
 export function FinalMatchGlobe({
   shots,
   archive = empty,
+  playerColor,
 }: {
   shots?: readonly MatchGlobeShot[] | undefined;
   archive?: readonly ArchivedShot[] | undefined;
+  playerColor?: string | undefined;
 }): React.JSX.Element | null {
   const [rebuilt, setRebuilt] = useState<MatchGlobeShot[] | null>(null);
   useEffect(() => {
@@ -27,14 +29,14 @@ export function FinalMatchGlobe({
         return;
       }
       const shot = rebuildArchivedShot(entry);
-      if (shot) rebuilt.push(shot);
+      if (shot) rebuilt.push(playerColor ? { ...shot, color: playerColor } : shot);
       task = window.setTimeout(step, 0);
     }
     task = window.setTimeout(step, 0);
     return () => {
       window.clearTimeout(task);
     };
-  }, [shots, archive]);
+  }, [shots, archive, playerColor]);
   if (!shots?.length && !archive.length) return null;
   const ready = shots ?? rebuilt;
   return (

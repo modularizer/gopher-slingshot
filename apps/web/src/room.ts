@@ -88,6 +88,8 @@ export interface RoomState extends RoomResultSettings {
   revealAdvanceAt?: number | null;
   replayGate?: ReplayGate | null;
   matchSerial?: number;
+  /** Color slots by player ID, assigned once and appended as players enter the match. */
+  matchColorOrder?: string[];
   /** What the aim screen shows of each place; absent means everything. */
   placeDisplay?: PlaceDisplay;
   /** The 32-bit seed that fixed this match's targets and launch origins; it makes a course link. */

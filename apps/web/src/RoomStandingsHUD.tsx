@@ -1,6 +1,7 @@
 /** Live room standings, using published totals so blind rounds never leak scores. */
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { publicRoom, type RoomPlayer, type RoomState } from "./room";
+import { roomPlayerColors } from "./roomMatchColors";
 import "./roomStandingsHUD.css";
 
 const wideScreen = "(min-width: 1120px)";
@@ -38,10 +39,12 @@ function StandingRows({
   standings,
   localId,
   showLaunch = false,
+  colors,
 }: {
   standings: Standing[];
   localId: string | undefined;
   showLaunch?: boolean;
+  colors: ReadonlyMap<string, string>;
 }): React.JSX.Element {
   return (
     <ul className="standings-hud-rows">
@@ -53,7 +56,11 @@ function StandingRows({
           >
             {place ?? "–"}
           </span>
-          <span className="standings-hud-name" title={player.name}>
+          <span
+            className="standings-hud-name"
+            title={player.name}
+            style={{ color: player.spectator ? undefined : colors.get(player.id) }}
+          >
             {player.name}
             {player.id === localId && <span className="standings-hud-you"> (you)</span>}
             {showLaunch && (
@@ -100,6 +107,7 @@ export function RoomStandingsHUD({
   localId: string | undefined;
 }): React.JSX.Element {
   const standings = useMemo(() => rankPlayers(publicRoom(state).players), [state]);
+  const colors = useMemo(() => roomPlayerColors(state), [state]);
   const place = standings.find(({ player }) => player.id === localId)?.place;
   const title = useId();
   const modalId = useId();
@@ -130,7 +138,7 @@ export function RoomStandingsHUD({
         <h3>
           <Crown /> Standings
         </h3>
-        <StandingRows standings={standings} localId={localId} showLaunch />
+        <StandingRows colors={colors} standings={standings} localId={localId} showLaunch />
       </aside>
       <button
         type="button"
@@ -174,7 +182,7 @@ export function RoomStandingsHUD({
               ×
             </button>
           </header>
-          <StandingRows standings={standings} localId={localId} showLaunch />
+          <StandingRows colors={colors} standings={standings} localId={localId} showLaunch />
         </section>
       </dialog>
     </div>

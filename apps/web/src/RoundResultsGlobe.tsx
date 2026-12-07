@@ -1,6 +1,6 @@
 /** The round's results on the real textured globe: everyone's shots, draggable, nothing animated. */
 import { useEffect, useRef, useState } from "react";
-import { matchRoundColor, mountMatchGlobe } from "./matchGlobeScene";
+import { globeShotColor, mountMatchGlobe } from "./matchGlobeScene";
 import { useRoundShotPaths } from "./useRoundShotPaths";
 import type { RoomState } from "./room";
 import type { Place } from "./locations";
@@ -50,8 +50,8 @@ export default function RoundResultsGlobe({
       </div>
       <ul className="results-globe-key">
         {shots?.map((shot) => (
-          <li key={shot.round} style={{ borderInlineStartColor: matchRoundColor(shot.round) }}>
-            <strong>{shot.player}</strong>
+          <li key={shot.playerId} style={{ borderInlineStartColor: globeShotColor(shot) }}>
+            <strong style={{ color: globeShotColor(shot) }}>{shot.player}</strong>
             <span>{shot.fired ? `${shot.score.toLocaleString()} pts` : "No shot"}</span>
           </li>
         ))}

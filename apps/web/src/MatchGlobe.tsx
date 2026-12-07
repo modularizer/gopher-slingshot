@@ -1,6 +1,6 @@
 /** Personal, untimed replay globe and accessible round log. */
 import { useEffect, useRef, useState } from "react";
-import { matchRoundColor, mountMatchGlobe, type MatchGlobeShot } from "./matchGlobeScene";
+import { globeShotColor, mountMatchGlobe, type MatchGlobeShot } from "./matchGlobeScene";
 import "./matchGlobe.css";
 
 export type { MatchGlobeShot } from "./matchGlobeScene";
@@ -19,7 +19,7 @@ function RoundLog({
   return (
     <ol className="match-globe-rounds" aria-label="Your rounds">
       {shots.map((shot) => (
-        <li key={shot.round} style={{ borderInlineStartColor: matchRoundColor(shot.round) }}>
+        <li key={shot.round} style={{ borderInlineStartColor: globeShotColor(shot) }}>
           {preview ? (
             <button
               type="button"

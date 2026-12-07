@@ -5,15 +5,18 @@ import { resolveOrigin } from "./launchOrigins";
 import { defaultRoundGlobeMode, type RoundGlobeMode } from "./roundGlobeMode";
 import { defaultResultDelays, type ResultDelays } from "./resultDelays";
 import type { RoomState } from "./room";
+import { roomPlayerColors } from "./roomMatchColors";
 import { roomShotOrigin } from "./roomOrigins";
 import { reconstructRoomShot } from "./roomShotReplay";
 
 export interface RoundGlobeShot extends MatchGlobeShot {
   player: string;
+  playerId: string;
   fired: boolean;
 }
 
 export function roundGlobeInputs(state: RoomState, target: Place) {
+  const colors = roomPlayerColors(state);
   const shots = new Map(state.results.map((shot) => [shot.playerId, shot]));
   // Reveal paced by submission order; unsubmitted active players go last.
   const ids = [
@@ -26,6 +29,8 @@ export function roundGlobeInputs(state: RoomState, target: Place) {
     const shot = shots.get(id);
     return {
       round: index + 1,
+      playerId: id,
+      color: colors.get(id),
       player: state.players.find((player) => player.id === id)?.name ?? "Player",
       origin: resolveOrigin(roomShotOrigin(state, shot?.launch)) ?? target,
       target,
@@ -52,6 +57,8 @@ export function buildRoundGlobeShot(
   return {
     round: input.round,
     player: input.player,
+    playerId: input.playerId,
+    color: input.color,
     fired: Boolean(input.launch),
     origin: input.origin.point,
     originName: input.origin.name,

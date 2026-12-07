@@ -5,6 +5,8 @@ export interface PodiumEntrant {
   costumeId?: string | undefined;
   place: number;
   score: number;
+  /** Optional multiplayer text color, independent of the rank medal. */
+  color?: string | undefined;
 }
 
 type Point = readonly [number, number, number];

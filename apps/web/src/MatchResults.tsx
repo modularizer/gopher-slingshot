@@ -12,14 +12,14 @@ function ShotsPanel({
   shown,
   shots,
 }: {
-  shown: { id: string; name: string } | undefined;
+  shown: { id: string; name: string; color?: string | undefined } | undefined;
   shots: readonly ArchivedShot[];
 }): React.JSX.Element {
   return (
     <div className="match-results-shots">
       {shown && <p className="shot-kind-summary muted">{shotKindSummary(shots)}</p>}
       {shots.length > 0 ? (
-        <FinalMatchGlobe key={shown?.id} archive={shots} />
+        <FinalMatchGlobe key={shown?.id} archive={shots} playerColor={shown?.color} />
       ) : (
         <p className="muted">No shots recorded for this player.</p>
       )}

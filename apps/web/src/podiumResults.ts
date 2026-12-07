@@ -1,8 +1,10 @@
 /** Result podiums use the same published totals as the live standings. */
 import { publicRoom, type RoomPlayer, type RoomState } from "./room";
+import { roomPlayerColors } from "./roomMatchColors";
 import type { PodiumEntrant } from "./gopher/PodiumScene";
 
-function sortedPlayers(players: readonly RoomPlayer[]): PodiumEntrant[] {
+function sortedPlayers(state: RoomState, players: readonly RoomPlayer[]): PodiumEntrant[] {
+  const colors = roomPlayerColors(state);
   const ranked = players.filter((player) => !player.spectator).sort((a, b) => b.total - a.total);
   let place = 0;
   return ranked.map((player, index) => {
@@ -13,6 +15,7 @@ function sortedPlayers(players: readonly RoomPlayer[]): PodiumEntrant[] {
       costumeId: player.costumeId,
       place,
       score: player.total,
+      color: colors.get(player.id),
     };
   });
 }
@@ -24,12 +27,13 @@ export function roomPodium(state: RoomState): {
   const visible = publicRoom(state);
   const scores = new Map(visible.results.map(({ playerId, score }) => [playerId, score]));
   const before = sortedPlayers(
+    visible,
     visible.players.map((player) => ({
       ...player,
       total: player.total - (scores.get(player.id) ?? 0),
     })),
   );
-  return { before, after: sortedPlayers(visible.players) };
+  return { before, after: sortedPlayers(visible, visible.players) };
 }
 
 export function podiumOrder(entries: readonly PodiumEntrant[]): string {

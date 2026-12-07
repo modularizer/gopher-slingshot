@@ -3,6 +3,7 @@ import { admitsGuest } from "./publicLobby";
 import { releaseDuplicates } from "./roomCostumes";
 import { isDefaultName, uniqueNames } from "./roomNames";
 import type { RoomPlayer, RoomState } from "./room";
+import { matchColorOrder } from "./roomMatchColors";
 
 function tutorialMarker(tutorial: boolean, watching: boolean): { tutorial?: true } {
   return tutorial && !watching ? { tutorial: true } : {};
@@ -10,6 +11,8 @@ function tutorialMarker(tutorial: boolean, watching: boolean): { tutorial?: true
 
 export function change(state: RoomState, patch: Partial<RoomState>, renamedId?: string): RoomState {
   const next = { ...state, ...patch, revision: state.revision + 1 };
+  if (next.phase === "lobby") delete next.matchColorOrder;
+  else next.matchColorOrder = matchColorOrder(next);
   return { ...next, players: uniqueNames(next.players, renamedId) };
 }
 function named(player: RoomPlayer, name: string): RoomPlayer {

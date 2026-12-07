@@ -1,7 +1,7 @@
 /** A shared globe reveal between personal replay and the standings. */
 import { playCue } from "./audio/gameAudio";
 import { useEffect, useRef, useState } from "react";
-import { matchRoundColor, mountMatchGlobe } from "./matchGlobeScene";
+import { globeShotColor, mountMatchGlobe } from "./matchGlobeScene";
 import { roundGlobeBeat, roundGlobeTotalMs, type RoundGlobeShot } from "./roundGlobe";
 import { useRoundShotPaths } from "./useRoundShotPaths";
 import { defaultRoundGlobeMode, type RoundGlobeMode } from "./roundGlobeMode";
@@ -105,12 +105,9 @@ function ShotCard({
   compact?: boolean;
 }): React.JSX.Element {
   return (
-    <div
-      className="round-globe-shot"
-      style={{ borderInlineStartColor: matchRoundColor(shot.round) }}
-    >
+    <div className="round-globe-shot" style={{ borderInlineStartColor: globeShotColor(shot) }}>
       <div>
-        <strong>{shot.player}</strong>
+        <strong style={{ color: globeShotColor(shot) }}>{shot.player}</strong>
         {(!compact || !shot.fired) && (
           <small>{shot.fired ? shot.originName + " → " + shot.targetName : "No shot"}</small>
         )}
@@ -185,7 +182,7 @@ export default function RoundGlobeReveal({
       {together && shots && (
         <div className="round-globe-scores" role="status">
           {shots.map((shot) => (
-            <ShotCard key={shot.round} shot={shot} awarded={cue.awarded} compact />
+            <ShotCard key={shot.playerId} shot={shot} awarded={cue.awarded} compact />
           ))}
         </div>
       )}

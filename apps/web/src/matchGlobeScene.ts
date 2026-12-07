@@ -38,6 +38,8 @@ export interface MatchGlobeShot {
   targetName: string;
   trajectory?: readonly TrajectorySample[] | undefined;
   score: number;
+  /** Multiplayer identity; private globes still use a different color for each round. */
+  color?: string | undefined;
   mode?: "flight" | "tunnel" | undefined;
 }
 
@@ -53,8 +55,8 @@ const roundColors = [
   "#ddaff4",
   "#6de0bd",
 ];
-export function matchRoundColor(round: number): string {
-  return roundColors[(round - 1) % roundColors.length] ?? "#a7dfaa";
+export function globeShotColor(shot: Pick<MatchGlobeShot, "color" | "round">): string {
+  return shot.color ?? roundColors[(shot.round - 1) % roundColors.length] ?? "#a7dfaa";
 }
 const radius = 6378137;
 function ecef(point: GeoPoint): Vector3 {
@@ -159,7 +161,7 @@ function shotTrack(shot: MatchGlobeShot, group: Group, color: Color): GlobeTrack
 }
 function addShot(shot: MatchGlobeShot, root: Group): ShotArt {
   const group = new Group();
-  const color = new Color(matchRoundColor(shot.round));
+  const color = new Color(globeShotColor(shot));
   root.add(group);
   const materials: ShotArt["materials"] = [];
   // The launch point is left unmarked; the target is an X and the arc's landing is a dot.

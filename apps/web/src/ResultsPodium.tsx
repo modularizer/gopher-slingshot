@@ -38,12 +38,14 @@ function PodiumRow({
   place,
   name,
   score,
+  color,
   onSelect,
   selected,
 }: {
   place: number;
   name: string;
   score: number;
+  color: string | undefined;
   onSelect: (() => void) | undefined;
   selected: boolean;
 }): React.JSX.Element {
@@ -52,7 +54,7 @@ function PodiumRow({
       <span className="podium-rank" data-place={place} aria-label={`Place ${place.toString()}`}>
         {place}
       </span>
-      <strong>{name}</strong>
+      <strong style={{ color }}>{name}</strong>
       <span className="podium-score">
         {score.toLocaleString()} <small>pts</small>
       </span>
@@ -93,12 +95,13 @@ export function ResultsPodium(props: PodiumProps): React.JSX.Element | null {
       </Suspense>
       {!props.hideRows && (
         <ol className="podium-rows" aria-label="Player standings">
-          {props.after.map(({ id, name, place, score }) => (
+          {props.after.map(({ id, name, place, score, color }) => (
             <li key={id} data-you={id === props.localId} data-selected={id === props.selectedId}>
               <PodiumRow
                 place={place}
                 name={name}
                 score={score}
+                color={color}
                 onSelect={props.onSelect && (() => props.onSelect?.(id))}
                 selected={id === props.selectedId}
               />
