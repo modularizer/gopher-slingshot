@@ -10,6 +10,7 @@ const titles = {
   volcano: "Volcanic landing",
   anthill: "Unexpected company",
   "ski-school": "Ski school",
+  "whale-express": "Blue Whale Express",
 } as const;
 
 export function optionalLandingCut(
@@ -19,10 +20,11 @@ export function optionalLandingCut(
   camera: PerspectiveCamera,
   releaseFlight: () => void,
 ) {
+  if (id === "whale-express" && !route.scored) return;
   const create = optionalReplayGags[id].peek();
   if (!create) return;
   const make = () => create(gopher);
-  const activateAt = route.playbackTime(cinematicContactSeconds) - landingCutLeadSeconds;
+  const activateAt = route.playbackTime(cinematicContactSeconds) - landingCutLeadSeconds(id);
   type Cut = Awaited<ReturnType<typeof create>>;
   let prepared: Cut | undefined;
   let active: Cut | undefined;

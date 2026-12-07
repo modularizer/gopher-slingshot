@@ -2,7 +2,7 @@
 import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { cinematicContactSeconds, createCinematicRoute } from "../../gopher/cinematicFlight";
-import { APEX_GAG_EXTRA_SECONDS, extendApex } from "./apexGagTiming";
+import { APEX_GAG_EXTRA_SECONDS, airGagAnchor, airGagExtra, extendApex } from "./apexGagTiming";
 
 const original = createCinematicRoute(new Vector3(0, 1, 0), {
   launcher: "planet",
@@ -35,4 +35,20 @@ describe("in-scene apex dwell", () => {
       expect(altered.touchdown).toBe(original.touchdown);
     });
   }
+});
+
+it("holds Cloud Cup on ascent and safely returns to the exact shot trajectory", () => {
+  const cameo = "cloud-cup";
+  const anchor = airGagAnchor(original, cameo);
+  const start = original.playbackTime(anchor);
+  const altered = extendApex(original, cameo);
+  expect(anchor).toBeGreaterThan(original.apex * 0.52);
+  expect(anchor).toBeLessThan(original.apex);
+  expect(altered.frame(start + 3.8)).toMatchObject({ time: anchor, hovering: true });
+  expect(altered.frame(start + airGagExtra(cameo) + 0.5).time).toBeCloseTo(
+    original.frame(start + 0.5).time,
+    12,
+  );
+  expect(altered.touchdown).toBe(original.touchdown);
+  expect(altered.altitude(anchor)).toBe(original.altitude(anchor));
 });

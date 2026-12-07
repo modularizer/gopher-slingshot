@@ -22,6 +22,8 @@ export function filterAirCameos(
       case "orbital-sandwich":
       case "space-window-wash":
         return peak.altitude >= 65_000 && peak.aboveStart >= 55_000;
+      case "cloud-cup":
+        return peak.aboveStart >= 2_500;
       case "window-seat":
         return peak.aboveStart >= 6_500;
       case "carry-on-bird":

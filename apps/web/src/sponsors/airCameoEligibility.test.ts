@@ -34,3 +34,9 @@ it("allows only the scenic bands the actual flight reaches", () => {
   ]);
   expect(filterAirCameos(options, track(85_000))).toEqual(options);
 });
+
+it("keeps the coffee break out of low and missing flight tracks", () => {
+  expect(filterAirCameos(["cloud-cup"], undefined)).toEqual([]);
+  expect(filterAirCameos(["cloud-cup"], track(2524))).toEqual([]);
+  expect(filterAirCameos(["cloud-cup"], track(2525))).toEqual(["cloud-cup"]);
+});

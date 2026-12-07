@@ -64,7 +64,7 @@ function piece<G extends BufferGeometry, M extends Material>(
   return mesh;
 }
 
-function createHelicopter(root: Group) {
+export function createHelicopter(root: Group) {
   const body = new Group();
   root.add(body);
   const orange = new MeshStandardMaterial({ color: 0xef4a20, roughness: 0.4 });
@@ -145,7 +145,7 @@ function createHelicopter(root: Group) {
   return { body, rotor, tailRotor, beacon };
 }
 
-function createBuoy(root: Group) {
+export function createBuoy(root: Group) {
   const ring = new Group();
   root.add(ring);
   const orange = new MeshStandardMaterial({ color: 0xff6b24, emissive: 0x5b210c, roughness: 0.52 });

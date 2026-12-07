@@ -53,6 +53,11 @@ export const optionalReplayGags = {
       (module) => module.createBlackberryRescue,
     ),
   ),
+  "cloud-cup": optionalFactory(async () => {
+    const mod = await import("./optional/flight-coffee/coffeeAct");
+    await mod.warmCloudCup();
+    return mod.createCloudCup;
+  }),
   "orbital-sandwich": optionalFactory(() =>
     import("./optional/flight-orbital-sandwich/orbitalSandwich").then(
       (mod) => mod.createOrbitalSandwich,
@@ -71,6 +76,9 @@ export const optionalReplayGags = {
     await mod.warmSpaceWindowWash();
     return mod.createSpaceWindowWash;
   }),
+  "whale-express": optionalFactory(() =>
+    import("./optional/landing-whale/createWhaleLanding").then((mod) => mod.createWhaleLanding),
+  ),
   volcano: optionalFactory(() =>
     import("./optional/volcano/createVolcanoLanding").then((module) => module.createVolcanoLanding),
   ),

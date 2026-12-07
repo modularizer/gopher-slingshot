@@ -6,6 +6,7 @@ export const AIR_CAMEOS = [
   "carry-on-bird",
   "window-seat",
   "space-window-wash",
+  "cloud-cup",
 ] as const;
 export type AirCameoId = (typeof AIR_CAMEOS)[number];
 export type ApexCameoId = "burrow" | "fizz" | AirCameoId;
@@ -17,6 +18,7 @@ const newGagSeconds = {
   "carry-on-bird": 5.67,
   "window-seat": 6.25,
   "space-window-wash": 7.1,
+  "cloud-cup": 7.15,
 } as const;
 
 export function isAirCameo(id: string): id is AirCameoId {
@@ -33,11 +35,15 @@ export function airGagPlaySeconds(id: ApexCameoId): number {
 }
 
 export function daylightCameo(id: ApexCameoId): boolean {
-  return id === "carry-on-bird" || id === "window-seat";
+  return id === "carry-on-bird" || id === "window-seat" || id === "cloud-cup";
 }
 
 export function airGagAnchor(route: CinematicRoute, id: ApexCameoId): number {
   if (!daylightCameo(id)) return route.apex;
+  if (id === "cloud-cup") {
+    const cloud = route.crossing("cloud") ?? route.apex * 0.64;
+    return Math.min(route.apex * 0.85, Math.max(route.apex * 0.53, cloud));
+  }
   if (id === "carry-on-bird") {
     return Math.min(route.apex * 0.62, route.passes.birds ?? route.apex * 0.48);
   }

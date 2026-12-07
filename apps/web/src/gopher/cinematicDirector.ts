@@ -66,16 +66,23 @@ function rescueEnabled(shot: LaunchPresentation): boolean {
   );
 }
 
+function landingCutForShot(shot: LaunchPresentation) {
+  const cut = landingCutId(shot.cameo);
+  if (cut === "whale-express" && (shot.arrivalTerrain !== "ocean" || !shot.cinematic?.track))
+    return undefined;
+  return cut;
+}
+
 export function presentationSeconds(cue: LaunchCue, shot: LaunchPresentation): number {
   if (!shot.cinematic) return spliceSeconds(cue, shot);
-  const cut = landingCutId(shot.cameo);
+  const cut = landingCutForShot(shot);
   if (cut && shot.mode === "flight") {
     const total = filmSeconds(shot.mode, { ...shot, ...shot.cinematic });
     return (
       spliceSeconds(cue, shot) +
       total -
       (cinematicFlightSeconds - cinematicContactSeconds) -
-      landingCutLeadSeconds +
+      landingCutLeadSeconds(cut) +
       landingGagSeconds[cut]
     );
   }
@@ -164,6 +171,7 @@ export function mountJourney(
   const originalRotation = camera.quaternion.clone();
   const originalFov = camera.fov;
   const originalFar = camera.far;
+  const originalNear = camera.near;
   const tunnel = shot.mode === "tunnel";
   const flight = tunnel
     ? undefined
@@ -227,6 +235,7 @@ export function mountJourney(
       camera.quaternion.copy(originalRotation);
       camera.fov = originalFov;
       camera.far = originalFar;
+      camera.near = originalNear;
       camera.updateProjectionMatrix();
     },
   };
@@ -239,6 +248,7 @@ function replayFlightChapter(
 ): string {
   const gag = apexCameoOf(shot.cameo);
   if (gag && daylightCameo(gag) && frame.hovering && frame.time === airGagAnchor(route, gag)) {
+    if (gag === "cloud-cup") return "Coffee break";
     return gag === "window-seat" ? "Past the plane" : "Past the birds";
   }
   return flightChapter(route, frame);
@@ -250,7 +260,7 @@ function specialLanding(
   gopher: GopherModel,
   camera: PerspectiveCamera,
 ) {
-  const id = landingCutId(shot.cameo);
+  const id = landingCutForShot(shot);
   if (!id || !flight) return;
   return optionalLandingCut(id, flight.route, gopher, camera, () => {
     flight.dispose();
