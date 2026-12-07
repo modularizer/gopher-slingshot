@@ -27,6 +27,7 @@ const browsers = new Set([
   "Other",
 ]);
 const systems = new Set(["Android", "iOS", "Windows", "macOS", "Linux", "Other"]);
+const frameScenes = new Set(["home", "lobby", "aim", "replay", "results"]);
 const timingCodes = new Set([
   ...["model", "panorama", "image", "video", "audio", "script", "style", "font"].flatMap((kind) =>
     ["request", "download"].map((phase) => `duration.load.asset-${kind}.${phase}`),
@@ -132,6 +133,14 @@ function cleanTiming(sample) {
   const safe = (ms) => Number.isInteger(ms) && ms >= 0 && ms <= 1_800_000 && ms % 100 === 0;
   if (safe(elapsedMs) && safe(visibleMs) && visibleMs <= elapsedMs) return { elapsedMs, visibleMs };
 }
+function cleanFrames(sample) {
+  if (!object(sample)) return;
+  const { scene, fps, slowPercent, heapMiB } = sample;
+  const within = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
+  if (!frameScenes.has(scene) || !within(fps, 0, 240) || !within(slowPercent, 0, 100)) return;
+  if (heapMiB !== undefined && (!within(heapMiB, 16, 8192) || heapMiB % 16 !== 0)) return;
+  return { scene, fps, slowPercent, ...(heapMiB === undefined ? {} : { heapMiB }) };
+}
 function readEvent(event, privateTransport) {
   if (!object(event) || !matches(uuid, event.id) || !eventCodes.has(event.key)) return;
   const { id, key, game, mode, lobby } = event;
@@ -142,10 +151,12 @@ function readEvent(event, privateTransport) {
     return;
   const timing = timingCodes.has(key) ? cleanTiming(event.timing) : undefined;
   if (timingCodes.has(key) && !timing) return;
+  const frames =
+    key === "session.visible" && privateTransport ? cleanFrames(event.frames) : undefined;
   if (game === undefined && mode === undefined)
-    return { id, key, game: null, mode: null, timing, lobby };
+    return { id, key, game: null, mode: null, timing, lobby, ...(frames ? { frames } : {}) };
   if (matches(uuid, game) && (mode === "solo" || mode === "group"))
-    return { id, key, game, mode, timing };
+    return { id, key, game, mode, timing, ...(frames ? { frames } : {}) };
 }
 export function readHistory(value, { privateTransport = false } = {}) {
   if (
@@ -180,6 +191,9 @@ export function prepareHistory(db) {
     ) STRICT;
     CREATE TABLE IF NOT EXISTS private_session_timings (
       entry TEXT PRIMARY KEY, elapsed_ms INTEGER NOT NULL, visible_ms INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS private_frame_samples (
+      entry TEXT PRIMARY KEY, scene TEXT NOT NULL, fps INTEGER NOT NULL, slow_percent INTEGER NOT NULL, heap_mib INTEGER
     ) STRICT;
     CREATE TABLE IF NOT EXISTS private_install_totals (
       device TEXT PRIMARY KEY, played INTEGER NOT NULL, finished INTEGER NOT NULL
@@ -218,6 +232,10 @@ export function prepareHistory(db) {
     INSERT INTO private_session_timings(entry, elapsed_ms, visible_ms) VALUES (?, ?, ?)
     ON CONFLICT(entry) DO NOTHING
   `);
+  const insertFrames = db.prepare("INSERT INTO private_frame_samples VALUES (?, ?, ?, ?, ?)");
+  const expireFrames = db.prepare(
+    "DELETE FROM private_frame_samples WHERE entry IN (SELECT entry FROM private_history WHERE received < ?)",
+  );
   const expireTimings = db.prepare(
     "DELETE FROM private_session_timings WHERE entry IN (SELECT entry FROM private_history WHERE received < ?)",
   );
@@ -232,6 +250,7 @@ export function prepareHistory(db) {
         if (day !== expiredOn) {
           const cutoff = expireAt(now);
           expireTimings.run(cutoff);
+          expireFrames.run(cutoff);
           expire.run(cutoff);
         }
         expireLiveLobbies.run(now - 90_000);
@@ -268,6 +287,10 @@ export function prepareHistory(db) {
             insertLiveLobby.run(event.id, event.lobby, now);
           if (inserted.changes === 1 && event.timing) {
             insertTiming.run(event.id, event.timing.elapsedMs, event.timing.visibleMs);
+          }
+          if (inserted.changes === 1 && event.frames) {
+            const { scene, fps, slowPercent, heapMiB } = event.frames;
+            insertFrames.run(event.id, scene, fps, slowPercent, heapMiB ?? null);
           }
         }
         db.exec("COMMIT");
@@ -540,6 +563,30 @@ export function readTimingDashboard(dbPath, start, end) {
     WHERE h.received BETWEEN ? AND ?
     GROUP BY h.code ORDER BY h.code
   `,
+        )
+        .all(start, end),
+    [],
+  );
+}
+
+export function readFrameDashboard(dbPath, start, end) {
+  return readPrivate(
+    dbPath,
+    (db) =>
+      db
+        .prepare(
+          `
+        SELECT f.scene,
+          COALESCE(NULLIF(json_extract(h.profile, '$.build'), ''), 'Unknown') AS build,
+          json_extract(h.profile, '$.browser') AS browser,
+          COUNT(*) AS samples, ROUND(AVG(f.fps)) AS fps, MIN(f.fps) AS lowest,
+          ROUND(AVG(f.slow_percent)) AS slow, ROUND(AVG(f.heap_mib)) AS heap,
+          MAX(f.heap_mib) AS peak_heap, COUNT(f.heap_mib) AS heap_samples
+        FROM private_frame_samples f INNER JOIN private_history h ON f.entry = h.entry
+        WHERE h.received BETWEEN ? AND ?
+        GROUP BY f.scene, build, browser
+        ORDER BY f.scene, samples DESC, build, browser LIMIT 150
+      `,
         )
         .all(start, end),
     [],

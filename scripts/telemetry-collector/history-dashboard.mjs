@@ -271,6 +271,39 @@ export function timingView(rows) {
     }</section>`;
 }
 
+export function frameView(rows) {
+  return `<section><h2>3D frame rate and JavaScript heap</h2>
+    <p class="muted">Short samples of browser frame cadence after a 3D scene becomes visible. Slow gaps are 50 ms or longer. JS heap is a coarse estimate when supported, not total memory or graphics memory. “Not reported” is not zero.</p>
+    ${
+      rows.length
+        ? table(
+            [
+              "Scene",
+              "Build",
+              "Browser",
+              "Samples",
+              "Avg. FPS",
+              "Lowest FPS",
+              "Slow gaps",
+              "Mean / highest JS heap",
+            ],
+            rows.map((row) => [
+              eventName(row.scene),
+              escape(row.build.slice(0, 12)),
+              escape(row.browser),
+              digits(row.samples),
+              digits(row.fps),
+              digits(row.lowest),
+              digits(row.slow) + "%",
+              row.heap_samples
+                ? `${digits(row.heap)} / ${digits(row.peak_heap)} MiB (${digits(row.heap_samples)} samples)`
+                : "Not reported",
+            ]),
+          )
+        : "<p>No private 3D frame samples in this date range yet.</p>"
+    }</section>`;
+}
+
 const failureNames = {
   "diagnostic.gpu-lost": "3D graphics context lost",
   "diagnostic.gpu-restored": "3D graphics context restored",

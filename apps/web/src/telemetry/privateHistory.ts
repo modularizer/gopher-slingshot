@@ -1,5 +1,7 @@
 /** Optional per-install QA history. Personal history and failures never enter public RTCChat. */
 import { combinedAbort } from "../combinedAbort";
+import type { FrameSample } from "./frameTelemetry";
+import type { ReadyScene } from "./loadTelemetry";
 import type { TimingKey, TimingSample } from "./elapsedTelemetry";
 import type { PermissionIssue } from "../devicePermissionRecovery";
 import { subscribeTelemetryConsent, telemetryEnabled } from "../telemetryConsent";
@@ -27,14 +29,34 @@ export const historyEndpoint = pinnedOwnerConfigured ? "private-owner-rtc" : dev
 const secretKey = "gopher-private-history-enrollment-v1";
 const listeners = new Set<() => void>();
 type PrivateEvent = TelemetryKey | PrivateFailure | TimingKey;
-let publish: ((key: PrivateEvent, timing?: TimingSample) => void) | undefined;
+type PrivateSample = { timing?: TimingSample; frames?: FrameSample & { scene: ReadyScene } };
+let publish: ((key: PrivateEvent, sample?: PrivateSample) => void) | undefined;
+function publishSafely(sender: typeof publish, key: PrivateEvent, sample?: PrivateSample): void {
+  try {
+    sender?.(key, sample);
+  } catch {
+    // Optional browser APIs or a collector failure must not affect gameplay or permissions.
+  }
+}
 /** Prevent an old timing attempt from being delivered to a later enrollment. */
 export function capturePrivateMeasurements():
   ((key: TimingKey, timing: TimingSample) => void) | undefined {
   const sender = publish;
   if (!sender) return undefined;
   return (key, timing) => {
-    if (publish === sender) sender(key, timing);
+    if (publish === sender) publishSafely(sender, key, { timing });
+  };
+}
+/** Render samples use only the pinned, encrypted owner transport. */
+export function capturePrivateFrames():
+  ((scene: ReadyScene, frames: FrameSample) => void) | undefined {
+  const sender = publish;
+  if (!pinnedOwnerConfigured || !sender || !telemetryEnabled()) return undefined;
+  return (scene, frames) => {
+    if (publish === sender && telemetryEnabled() && !document.hidden) {
+      // New data is optional on a known event. Older collectors can still accept the batch.
+      publishSafely(sender, "session.visible", { frames: { ...frames, scene } });
+    }
   };
 }
 type GameScope = { local: string; mode: "solo" | "group"; active: boolean };
@@ -43,9 +65,9 @@ let lobby: string | undefined;
 type Entry = {
   id: string;
   key: PrivateEvent;
-  timing?: TimingSample;
+  sample?: PrivateSample;
   scope?: GameScope;
-  lobby?: Promise<string | undefined>;
+  lobby?: string;
 };
 
 function stored(key: string): string {
@@ -183,7 +205,7 @@ export function notePrivateCameraFailure(issue: PermissionIssue): void {
   notePrivateFailure(`permission.camera.${state}`);
 }
 export function notePrivateFailure(key: PrivateFailure): void {
-  publish?.(key);
+  publishSafely(publish, key);
 }
 
 /** Keep a tiny in-memory queue and drop failed batches. No background sync or persistent outbox. */
@@ -204,9 +226,7 @@ function setDelivery(state: HistoryDelivery): void {
   for (const listener of deliveryListeners) listener();
 }
 async function sendOwnerBatch(batch: unknown, signal: AbortSignal): Promise<void> {
-  const request = { batch };
-  let reply = await askOwner("history", request, signal);
-  if (!reply && !signal.aborted) reply = await askOwner("history", request, signal);
+  const reply = await askOwner("history", { batch }, signal);
   if (signal.aborted) return;
   setDelivery(
     reply?.saved === true
@@ -241,7 +261,9 @@ export function startPrivateHistory(outer: AbortSignal): (() => void) | undefine
   const pending: Entry[] = [];
   let timer = 0;
   const grouping = pinnedOwnerConfigured
-    ? ownerKey().then((owner) => owner?.id ?? "")
+    ? ownerKey()
+        .then((owner) => owner?.id ?? "")
+        .catch(() => "")
     : Promise.resolve(key);
   const group = (context: string, domain?: string) =>
     grouping.then((fingerprint) => matchId(fingerprint, context, domain));
@@ -270,15 +292,16 @@ export function startPrivateHistory(outer: AbortSignal): (() => void) | undefine
   function eventGameScope(event: PrivateEvent): GameScope | undefined {
     return event.startsWith("session.") && !game?.active ? undefined : game;
   }
-  const send = (event: PrivateEvent, timing?: TimingSample): void => {
-    if (signal.aborted || pending.length >= 32) return;
+  const send = (event: PrivateEvent, sample?: PrivateSample): void => {
+    // Keep room for gameplay and failure events even if performance sampling finishes in a burst.
+    if (signal.aborted || pending.length >= (sample?.frames ? 24 : 32)) return;
     const scope = eventGameScope(event);
     pending.push({
       key: event,
       id: crypto.randomUUID(),
       ...(scope ? { scope } : {}),
-      ...(event === "session.visible" && lobby ? { lobby: lobbyId(lobby) } : {}),
-      ...(timing ? { timing } : {}),
+      ...(event === "session.visible" && lobby ? { lobby } : {}),
+      ...(sample ? { sample } : {}),
     });
     if (!timer) timer = window.setTimeout(flush, 500);
   };
@@ -287,62 +310,63 @@ export function startPrivateHistory(outer: AbortSignal): (() => void) | undefine
     timer = 0;
     if (signal.aborted || pending.length === 0) return;
     const entries = pending.splice(0);
+    // Reserve before any asynchronous work, not just before sending. Saturated
+    // batches are dropped instead of queuing or retrying against gameplay.
+    if (inFlight >= 4) return;
+    inFlight++;
     void Promise.all(
-      entries.map(async ({ key, id, scope, timing, lobby }) => {
-        const lobbyId = lobby && (await lobby);
+      entries.map(async ({ key, id, scope, sample, lobby }) => {
+        const resolvedLobby = lobby && (await lobbyId(lobby));
         return {
           key,
           id,
-          ...(timing ? { timing } : {}),
+          ...sample,
           ...(scope ? { game: await gameId(scope), mode: scope.mode } : {}),
-          ...(lobbyId ? { lobby: lobbyId } : {}),
+          ...(resolvedLobby ? { lobby: resolvedLobby } : {}),
         };
       }),
     )
-      .then((events) => {
-        const batch = { version: 1, device, session, profile: privateHistoryProfile(), events };
-        return sendBatch(batch);
+      .then(async (events) => {
+        if (signal.aborted) return;
+        await sendBatch({ version: 1, device, session, profile: privateHistoryProfile(), events });
+      })
+      .finally(() => {
+        inFlight--;
       })
       .catch(() => undefined);
   }
   async function sendBatch(batch: unknown): Promise<void> {
-    if (signal.aborted || inFlight >= 4) return;
-    inFlight++;
-    try {
-      if (pinnedOwnerConfigured) {
-        await sendOwnerBatch(batch, signal);
-      } else if (devHistoryEndpoint) {
-        await fetch(devHistoryEndpoint + "/history", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
-          body: JSON.stringify(batch),
-          credentials: "omit",
-          cache: "no-store",
-          redirect: "error",
-          referrerPolicy: "no-referrer",
-          keepalive: true,
-          signal,
-        });
-      }
-    } finally {
-      inFlight--;
+    if (pinnedOwnerConfigured) {
+      await sendOwnerBatch(batch, signal);
+    } else if (devHistoryEndpoint) {
+      await fetch(devHistoryEndpoint + "/history", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+        body: JSON.stringify(batch),
+        credentials: "omit",
+        cache: "no-store",
+        redirect: "error",
+        referrerPolicy: "no-referrer",
+        keepalive: true,
+        signal,
+      });
     }
   }
   const heartbeat = (): void => {
-    if (!document.hidden) send("session.visible");
+    if (!document.hidden) publishSafely(send, "session.visible");
   };
   const visibility = (): void => {
-    send(document.hidden ? "session.hidden" : "session.visible");
+    publishSafely(send, document.hidden ? "session.hidden" : "session.visible");
     if (document.hidden) flush();
   };
   const interval = window.setInterval(heartbeat, 30_000);
   document.addEventListener("visibilitychange", visibility);
   const hide = (): void => {
-    send("session.hidden");
+    publishSafely(send, "session.hidden");
     flush();
   };
   window.addEventListener("pagehide", hide);
-  if (game?.active) send("game.started");
+  if (game?.active) publishSafely(send, "game.started");
   heartbeat();
   signal.addEventListener(
     "abort",
@@ -368,5 +392,5 @@ export function startPrivateHistory(outer: AbortSignal): (() => void) | undefine
 }
 
 export function sendPrivateHistoryEvent(key: TelemetryKey): void {
-  publish?.(key);
+  publishSafely(publish, key);
 }

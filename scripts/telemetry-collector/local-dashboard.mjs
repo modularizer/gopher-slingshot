@@ -8,6 +8,7 @@ import { localTime, timeZone, viewWindow } from "./dashboard-time.mjs";
 import {
   failureView,
   feedbackView,
+  frameView,
   historyCards,
   historyView,
   liveCards,
@@ -16,6 +17,7 @@ import {
 import {
   nextLiveExpiry,
   readFailureDashboard,
+  readFrameDashboard,
   readHistoryDashboard,
   readPrivateEventRows,
   readReportAttachment,
@@ -319,7 +321,9 @@ export async function startDashboard({
           content = feedbackView(feedbackDb, zone);
           break;
         case "timing":
-          content = timingView(readTimingDashboard(feedbackDb, start, at));
+          content =
+            timingView(readTimingDashboard(feedbackDb, start, at)) +
+            frameView(readFrameDashboard(feedbackDb, start, at));
           break;
         case "live":
           content = liveCards(readHistoryDashboard(feedbackDb, at).live, zone);

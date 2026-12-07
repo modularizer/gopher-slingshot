@@ -40,12 +40,16 @@ export function resourceKind(url: string, initiator: string): ResourceKind | und
 }
 
 function watchEntries(type: "resource" | "paint", handle: (entry: PerformanceEntry) => void) {
-  if (!PerformanceObserver.supportedEntryTypes.includes(type)) return undefined;
-  const observer = new PerformanceObserver((batch) => {
-    for (const entry of batch.getEntries()) handle(entry);
-  });
-  observer.observe({ type, buffered: true });
-  return observer;
+  try {
+    if (!PerformanceObserver.supportedEntryTypes.includes(type)) return undefined;
+    const observer = new PerformanceObserver((batch) => {
+      for (const entry of batch.getEntries()) handle(entry);
+    });
+    observer.observe({ type, buffered: true });
+    return observer;
+  } catch {
+    return undefined;
+  }
 }
 
 function watchPageMilestones(record: NonNullable<ReturnType<typeof capturePrivateMeasurements>>) {
@@ -57,6 +61,7 @@ function watchPageMilestones(record: NonNullable<ReturnType<typeof capturePrivat
     record(key, measurementSample(value, 0));
   }
   function nav(): void {
+    if (typeof PerformanceNavigationTiming === "undefined") return;
     const entry = performance.getEntriesByType("navigation")[0];
     if (!(entry instanceof PerformanceNavigationTiming)) return;
     mark("duration.load.page.dom-ready", entry.domContentLoadedEventEnd);
@@ -122,19 +127,28 @@ function timed(screen: TelemetryScreen): screen is ReadyScene {
   return Object.hasOwn(readyElements, screen);
 }
 
+export function visibleReadyScene(
+  screen: TelemetryScreen,
+  requireCanvas = false,
+): ReadyScene | undefined {
+  if (!timed(screen)) return;
+  for (const node of document.querySelectorAll(readyElements[screen])) {
+    if (node.closest("[hidden]") || !node.getClientRects().length) continue;
+    if (requireCanvas && !node.matches("canvas") && !node.querySelector("canvas")) continue;
+    return screen;
+  }
+  return undefined;
+}
+
 export function waitForScreenReady(screen: TelemetryScreen) {
   if (!timed(screen)) return undefined;
   const timer = startTelemetryTiming(`load.scene-${screen}`);
   if (!timer) return undefined;
   return {
     check(): boolean {
-      const elements = document.querySelectorAll(readyElements[screen]);
-      for (const node of elements) {
-        if (node.closest("[hidden]") || !node.getClientRects().length) continue;
-        timer.finish("ready");
-        return true;
-      }
-      return false;
+      if (!visibleReadyScene(screen)) return false;
+      timer.finish("ready");
+      return true;
     },
     stop: timer.stop,
   };

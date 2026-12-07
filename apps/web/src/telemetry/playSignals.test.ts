@@ -1,7 +1,7 @@
 /** Check that room milestones are emitted once and carry no room or player information. */
 import { describe, expect, it } from "vitest";
 import { createRoom, startRoom, type RoomState } from "../room";
-import { createPlayMilestones } from "./playSignals";
+import { createPlayMilestones, noteRoundFired, registerPlaySignals } from "./playSignals";
 import type { TelemetryKey } from "./telemetryEvents";
 
 describe("room telemetry milestones", () => {
@@ -35,6 +35,17 @@ describe("room telemetry milestones", () => {
     ]);
     observe({ ...match, matchSerial: (match.matchSerial ?? 0) + 4 }, "private-player", "classic");
     expect(reports.slice(-2)).toEqual(["round.1.reached", "costume.classic"]);
+  });
+
+  it("does not interrupt a shot when the telemetry sink throws", () => {
+    const release = registerPlaySignals(() => {
+      throw new Error("telemetry unavailable");
+    });
+    try {
+      expect(() => noteRoundFired(0, true)).not.toThrow();
+    } finally {
+      release();
+    }
   });
 
   it("does not invent completed shots or accept private costume strings or unbounded rounds", () => {

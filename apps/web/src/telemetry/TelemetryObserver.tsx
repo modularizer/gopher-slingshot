@@ -3,6 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { recentDiagnosticErrors } from "../diagnostics/diagnosticErrors";
 import { subscribeTelemetryConsent, telemetryEnabled } from "../telemetryConsent";
 import { startTelemetryTiming } from "./elapsedTelemetry";
+import { watchVisibleFrames } from "./frameTelemetry";
 import { registerPlaySignals } from "./playSignals";
 import { roundCounter, type TelemetryKey, type TelemetryScreen } from "./telemetryEvents";
 import {
@@ -55,6 +56,7 @@ function listenForCounters(signal: AbortSignal, rootId: string): void {
   let home = false;
   const flushPrivate = startPrivateHistory(signal);
   const stopAssetWatch = watchAssetPerformance();
+  const frames = watchVisibleFrames(currentScreen);
   let waitForScene: ReturnType<typeof waitForScreenReady>;
   function send(key: TelemetryKey): void {
     if (!signal.aborted && telemetryEnabled()) sendPrivateHistoryEvent(key);
@@ -80,6 +82,7 @@ function listenForCounters(signal: AbortSignal, rootId: string): void {
   }
   function reportScreen(): void {
     if (signal.aborted) return;
+    frames.check();
     const screen = currentScreen();
     const atHome = Boolean(document.querySelector(".room-entrance"));
     if (atHome && !home) {
@@ -105,15 +108,15 @@ function listenForCounters(signal: AbortSignal, rootId: string): void {
     send(key);
   }
   const release = registerPlaySignals(send);
-  reportScreen();
-  if (recentDiagnosticErrors().includes("Startup module could not load"))
-    errorOnce("error.startup");
-  for (const key of takeRecoveryCounts()) send(key);
   const changes = new MutationObserver(() => {
     if (tick) return;
     tick = window.setTimeout(() => {
       tick = 0;
-      reportScreen();
+      try {
+        reportScreen();
+      } catch {
+        // Optional instrumentation must not throw while a game is running.
+      }
     }, 160);
   });
   changes.observe(root, {
@@ -132,6 +135,7 @@ function listenForCounters(signal: AbortSignal, rootId: string): void {
     subtree: true,
   });
   const leave = (event: PageTransitionEvent): void => {
+    frames.stop();
     dwell?.finish("left");
     dwell = undefined;
     if (event.persisted) {
@@ -151,8 +155,12 @@ function listenForCounters(signal: AbortSignal, rootId: string): void {
     errorOnce("error.graphics");
   };
   const restore = (event: PageTransitionEvent): void => {
-    if (event.persisted && last) dwell = startTelemetryTiming(`screen.${last}`);
+    if (event.persisted && last) {
+      dwell = startTelemetryTiming(`screen.${last}`);
+      frames.check();
+    }
   };
+  document.addEventListener("visibilitychange", frames.check);
   window.addEventListener("pagehide", leave);
   window.addEventListener("pageshow", restore);
   window.addEventListener("error", runtime, true);
@@ -165,6 +173,8 @@ function listenForCounters(signal: AbortSignal, rootId: string): void {
       dwell?.stop();
       waitForScene?.stop();
       stopAssetWatch();
+      frames.stop();
+      document.removeEventListener("visibilitychange", frames.check);
       changes.disconnect();
       window.clearTimeout(tick);
       window.removeEventListener("pagehide", leave);
@@ -175,6 +185,10 @@ function listenForCounters(signal: AbortSignal, rootId: string): void {
     },
     { once: true },
   );
+  reportScreen();
+  if (recentDiagnosticErrors().includes("Startup module could not load"))
+    errorOnce("error.startup");
+  for (const key of takeRecoveryCounts()) send(key);
 }
 
 export function TelemetryObserver({
@@ -191,7 +205,11 @@ export function TelemetryObserver({
   useEffect(() => {
     if (!reporting || !available || !privateEnabled) return;
     const session = new AbortController();
-    listenForCounters(session.signal, rootId);
+    try {
+      listenForCounters(session.signal, rootId);
+    } catch {
+      session.abort();
+    }
     return () => {
       session.abort();
     };

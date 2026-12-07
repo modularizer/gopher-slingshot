@@ -23,8 +23,16 @@ export function registerPlaySignals(publish: Send): () => void {
   };
 }
 
+function tryReport(report: Send | undefined, key: TelemetryKey): void {
+  try {
+    report?.(key);
+  } catch {
+    // An optional diagnostic must not interrupt a permission action or shot.
+  }
+}
+
 export function notePlay(type: TelemetryKey): void {
-  if (isTelemetryKey(type)) send?.(type);
+  if (isTelemetryKey(type)) tryReport(send, type);
 }
 
 export function localPlaying(view: RoomView | null, localOnly = false): boolean {
@@ -83,7 +91,7 @@ export function createPlayMilestones(report: Send) {
     return true;
   }
   function once(context: string, key: TelemetryKey | undefined): void {
-    if (key && first(JSON.stringify([context, key]))) report(key);
+    if (key && first(JSON.stringify([context, key]))) tryReport(report, key);
   }
   return function observe(state: MilestoneState, id: string, costume: string | undefined): void {
     if (state.phase === "lobby") {
@@ -96,7 +104,8 @@ export function createPlayMilestones(report: Send) {
       once(match, roundCounter(round, "reached"));
       // Count one resolved costume per match, not carousel previews or every round.
       const choice = `costume.${costume ?? ""}`;
-      if (isTelemetryKey(choice) && first(JSON.stringify([match, "costume"]))) report(choice);
+      if (isTelemetryKey(choice) && first(JSON.stringify([match, "costume"])))
+        tryReport(report, choice);
     }
     if (
       (state.phase === "reveal" || state.phase === "complete") &&

@@ -157,6 +157,13 @@ SQLite. Data is shown in the dashboard browser’s time zone. New aggregates
 preserve enough UTC precision for fractional-offset calendar days; earlier
 UTC-hour-only totals near a local midnight are approximate.
 
+The **Timing** dashboard also groups private foreground 3D performance samples
+by scene, build, and browser. It shows browser frame cadence, the share of gaps
+of 50 ms or longer, and coarse JavaScript heap estimates where supported. A missing
+heap estimate is not zero and does not indicate normal total memory use. These
+short windows are sampled in the running app and are not a crash log or GPU
+profiler. Samples follow the same reporting switch and encrypted transport.
+
 Playtest timing records monotonic elapsed and foreground durations, rounded to
 100 ms and capped at 30 minutes. The dashboard separates time to required setup
 from time to full setup with an eligible camera. It also shows screen dwell,
