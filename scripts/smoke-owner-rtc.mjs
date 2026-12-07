@@ -60,7 +60,7 @@ const vite = spawn(
     cwd: web,
     env: {
       ...process.env,
-      VITE_FEEDBACK_PUBLIC_KEY: pair.publicKey.toString("base64url"),
+      VITE_TEST_COLLECTOR_PUBLIC_KEY: pair.publicKey.toString("base64url"),
       VITE_MQTT_BROKER: broker,
       VITE_ICE_SERVERS: '[{"urls":"stun:127.0.0.1:9999"}]',
     },

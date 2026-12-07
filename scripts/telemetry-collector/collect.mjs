@@ -8,7 +8,8 @@ import { openStore, storageKey } from "./store.mjs";
 import { openFeedbackStore } from "./feedback-store.mjs";
 import { ownerDecryptor } from "./owner-envelope.mjs";
 import { createOwnerRelay } from "./owner-relay.mjs";
-import { historyToken } from "./history-store.mjs";
+import { historyEnrollmentFile, historyToken } from "./feedback-wire.mjs";
+import { trackRelease } from "./release-tracker.mjs";
 import { startDashboard } from "./local-dashboard.mjs";
 
 const defaultGame = "https://modularizer.github.io/gopher-slingshot/";
@@ -147,8 +148,14 @@ async function openOwnerHost(dbPath) {
   const keyPath = process.env.COLLECTOR_PRIVATE_KEY_FILE;
   if (!keyPath) return undefined;
   const recipient = ownerDecryptor(await readFile(keyPath));
-  const enrollment = historyToken(process.env.HISTORY_ENROLLMENT_KEY);
-  if (process.env.HISTORY_ENROLLMENT_KEY && !enrollment)
+  const enrollmentFile = process.env.COLLECTOR_ENROLLMENT_FILE;
+  const enrollmentOverride = process.env.HISTORY_ENROLLMENT_KEY;
+  const enrollment = enrollmentOverride
+    ? historyToken(enrollmentOverride)
+    : enrollmentFile
+      ? historyEnrollmentFile(await readFile(enrollmentFile, "utf8"))
+      : undefined;
+  if ((enrollmentOverride || enrollmentFile) && !enrollment)
     throw new Error("Invalid playtest enrollment key.");
   const feedbackPath = process.env.FEEDBACK_DB || join(dirname(dbPath), "feedback.sqlite");
   await mkdir(dirname(feedbackPath), { recursive: true });
@@ -191,12 +198,14 @@ async function main() {
   openStore(dbPath, base).close();
   const owner = await openOwnerHost(dbPath);
   let connection = owner ? "waiting" : "unconfigured";
+  const latestRelease = trackRelease(base, controller.signal);
   const dashboard = await startDashboard({
     dbPath,
     feedbackDb: process.env.FEEDBACK_DB,
     source: base,
     host: process.env.DASHBOARD_HOST,
     status: () => connection,
+    releaseStatus: latestRelease,
   });
   try {
     if (!owner) {

@@ -6,11 +6,20 @@ export type OwnerKey = { cipher: CryptoKey; id: string };
 const configuredPem = /-----BEGIN PUBLIC KEY-----([A-Za-z0-9+/=\s]+)-----END PUBLIC KEY-----/.exec(
   checkedInKey,
 )?.[1];
-const compiledPublicKey = configuredPem
-  ? configuredPem.replace(/\s/g, "").replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")
-  : import.meta.env.DEV
-    ? (import.meta.env.VITE_FEEDBACK_PUBLIC_KEY as string | undefined)
-    : undefined;
+function activeKey(): string | undefined {
+  // Explicit test-only knobs allow isolated smoke runs even after the real PEM is published.
+  if (import.meta.env.DEV) {
+    if (import.meta.env.VITE_TEST_LEGACY_FEEDBACK === "1") return undefined;
+    const override = import.meta.env.VITE_TEST_COLLECTOR_PUBLIC_KEY as string | undefined;
+    if (override) return override;
+  }
+  return configuredPem
+    ?.replace(/\s/g, "")
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
+}
+const compiledPublicKey = activeKey();
 export const pinnedOwnerConfigured = Boolean(compiledPublicKey);
 const text = new TextEncoder();
 let imported: Promise<OwnerKey | undefined> | undefined;

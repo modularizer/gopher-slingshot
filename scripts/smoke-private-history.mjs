@@ -37,7 +37,7 @@ const vite = spawn(
   ["--host", "127.0.0.1", "--port", port, "--strictPort"],
   {
     cwd: web,
-    env: { ...process.env, VITE_FEEDBACK_URL: receiver },
+    env: { ...process.env, VITE_TEST_LEGACY_FEEDBACK: "1", VITE_FEEDBACK_URL: receiver },
     stdio: "ignore",
   },
 );

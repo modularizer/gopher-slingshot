@@ -222,3 +222,10 @@ export function sanitizeFeedback(value) {
     screenshot,
   };
 }
+
+/** Read the one supported setting from the owner-only local file; never execute it. */
+export function historyEnrollmentFile(contents) {
+  if (typeof contents !== "string" || contents.length > 160) return undefined;
+  const line = /^HISTORY_ENROLLMENT_KEY=([A-Za-z0-9_-]{32,128})\r?\n?$/.exec(contents);
+  return historyToken(line?.[1]);
+}

@@ -147,3 +147,47 @@ test(
     }
   },
 );
+
+test("mounts the local invitation read-only without passing its contents to Docker", async () => {
+  const temp = await mkdtemp(join(tmpdir(), "gopher-owner-control-"));
+  const log = join(temp, "calls.jsonl");
+  const keyPath = join(temp, "collector.pem");
+  const invitePath = join(temp, ".env");
+  const invite = "x".repeat(43);
+  try {
+    await writeFile(join(temp, "docker"), fake, { mode: 0o700 });
+    await writeFile(keyPath, "fixture key", { mode: 0o600 });
+    await writeFile(invitePath, "HISTORY_ENROLLMENT_KEY=" + invite + "\n", { mode: 0o600 });
+    const env = {
+      ...process.env,
+      MODE: "new",
+      CALLS: log,
+      PATH: temp + delimiter + process.env.PATH,
+      COLLECTOR_PRIVATE_KEY_FILE: keyPath,
+    };
+    for (const key of ["HISTORY_ENROLLMENT_KEY", "FEEDBACK_ENABLED", "LEGACY_DEV_FEEDBACK"])
+      delete env[key];
+    const result = spawnSync(process.execPath, ["control.mjs", "--no-open"], {
+      env,
+      encoding: "utf8",
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const output = await readFile(log, "utf8");
+    assert(!output.includes(invite));
+    assert(!output.includes("7861:7861"));
+    const command = output
+      .trim()
+      .split("\n")
+      .map(JSON.parse)
+      .find(([cmd]) => cmd === "run");
+    assert(
+      command.includes(`type=bind,src=${keyPath},dst=/run/secrets/gopher-collector.pem,readonly`),
+    );
+    assert(
+      command.includes(`type=bind,src=${invitePath},dst=/run/secrets/gopher-enrollment,readonly`),
+    );
+    assert(!command.includes("HISTORY_ENROLLMENT_KEY"));
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});

@@ -23,7 +23,11 @@ const web = fileURLToPath(new URL("../apps/web/", import.meta.url));
 const vite = spawn(
   join(web, "node_modules", ".bin", "vite"),
   ["--host", "127.0.0.1", "--port", String(port), "--strictPort"],
-  { cwd: web, env: { ...process.env, VITE_FEEDBACK_URL: receiver }, stdio: "ignore" },
+  {
+    cwd: web,
+    env: { ...process.env, VITE_TEST_LEGACY_FEEDBACK: "1", VITE_FEEDBACK_URL: receiver },
+    stdio: "ignore",
+  },
 );
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_BIN,

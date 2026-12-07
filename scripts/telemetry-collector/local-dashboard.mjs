@@ -226,6 +226,7 @@ export async function startDashboard({
   feedbackDb = join(dirname(dbPath), "feedback.sqlite"),
   source,
   status,
+  releaseStatus = () => undefined,
   host = "127.0.0.1",
   port = 7860,
   now = Date.now,
@@ -293,6 +294,7 @@ export async function startDashboard({
         now: at,
         device: url.searchParams.get("device"),
         game: url.searchParams.get("game"),
+        release: releaseStatus(),
         page: Math.max(1, Math.min(10_000, Math.trunc(Number(url.searchParams.get("page"))) || 1)),
       };
       const start = range === "all" ? at - 90 * 86_400_000 : viewWindow(at, range, zone).start;
