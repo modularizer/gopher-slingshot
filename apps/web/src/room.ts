@@ -21,10 +21,10 @@ import type { PlaceDisplay } from "./placeDisplay";
 import { seededShuffle } from "./seededRandom";
 import { allowedRoomOrigin, resolveOrigin, roundOriginIds, sharesOrigin } from "./launchOrigins";
 import {
-  canShareCostumes,
   fillCostumes,
   releaseDuplicates,
   releaseMatchAssignments,
+  restorePlayerSeats,
   validCostume,
 } from "./roomCostumes";
 export { canContinueEarly, configureRoomTurnLimit, expireRoomTurn } from "./roomTurn";
@@ -39,6 +39,8 @@ export interface RoomPlayer {
   name: string;
   /** True while the name follows the player's character instead of a typed choice. */
   autoName?: boolean;
+  /** Typed name retained temporarily while its displayed nickname has a suffix. */
+  requestedName?: string;
   supportsAimScoring?: boolean;
   supportsRouteScoring?: boolean;
   supportsLandingScoring?: boolean;
@@ -166,7 +168,7 @@ export function claimRoomCostume(state: RoomState, id: string, costumeId: string
   const taken = state.players.some(
     (member) => !member.spectator && member.id !== id && member.costumeId === costumeId,
   );
-  if (taken && !canShareCostumes(state.players)) return state;
+  if (taken) return state;
   return change(state, {
     players: state.players.map((member) => (member.id === id ? { ...member, costumeId } : member)),
   });
@@ -255,7 +257,7 @@ export function startRoom(
     turnTimedOut: false,
     firstShotAt: null,
     results: [],
-    players: fillCostumes(state.players).map((p) => ({
+    players: fillCostumes(restorePlayerSeats(state.players)).map((p) => ({
       ...p,
       submitted: false,
       total: 0,
@@ -329,10 +331,9 @@ export function advanceRoom(state: RoomState, now = Date.now()): RoomState {
     round: state.round + 1,
     results: [],
     players: fillCostumes(
-      state.players.map((p) => ({
+      restorePlayerSeats(state.players).map((p) => ({
         ...p,
         submitted: false,
-        spectator: p.watchOnly,
       })),
     ),
   });
@@ -349,12 +350,11 @@ export function resetRoom(state: RoomState): RoomState {
     roundOriginIds: [],
     results: [],
     players: releaseDuplicates(
-      releaseMatchAssignments(state.players).map((p) => ({
+      restorePlayerSeats(releaseMatchAssignments(state.players)).map((p) => ({
         ...p,
         total: 0,
         submitted: false,
-        spectator: p.watchOnly,
-        ready: p.id === state.hostId,
+        ready: !p.spectator && p.id === state.hostId,
       })),
     ),
   });

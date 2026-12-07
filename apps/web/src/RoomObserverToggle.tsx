@@ -1,19 +1,19 @@
 /** A small stage control that asks before changing a player's room role. */
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { RoomPlayer } from "./room";
 import "./roomObserver.css";
 
 export function RoomObserverToggle({
   player,
   onChange,
+  canPlay = true,
 }: {
   player: RoomPlayer | undefined;
   onChange: (observing: boolean) => void;
+  canPlay?: boolean;
 }): React.JSX.Element | null {
   const [pending, setPending] = useState<boolean>();
   const dialog = useRef<HTMLDialogElement>(null);
-  const heading = useId();
-  const description = useId();
   const observed = player?.watchOnly;
   useEffect(() => {
     if (pending === undefined) return;
@@ -30,6 +30,7 @@ export function RoomObserverToggle({
   }, [observed, pending]);
   if (!player) return null;
   const observing = pending ?? player.watchOnly;
+  const blocked = observing && !canPlay;
   return (
     <div className="room-observer">
       <button
@@ -54,39 +55,63 @@ export function RoomObserverToggle({
           <circle cx="17" cy="13" r="3.5" stroke="currentColor" strokeWidth="1.65" />
         </svg>
       </button>
-      <dialog
-        className="room-observer-confirm"
-        ref={dialog}
-        aria-labelledby={heading}
-        aria-describedby={description}
-      >
-        <h2 id={heading}>{observing ? "Switch to player?" : "Watch as an observer?"}</h2>
-        <p id={description}>
-          {observing
-            ? "Choose a gopher and join the game."
-            : "Stay in the room and watch without taking shots."}
-        </p>
-        <form method="dialog">
-          <button type="submit" className="secondary" autoFocus>
-            {observing ? "Keep watching" : "Keep playing"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              dialog.current?.close();
-              setPending(!observing);
-              onChange(!observing);
-            }}
-          >
-            {observing ? "Switch to player" : "Observe"}
-          </button>
-        </form>
-      </dialog>
+      <ObserverDialog
+        dialog={dialog}
+        observing={observing}
+        blocked={blocked}
+        onChange={() => {
+          dialog.current?.close();
+          setPending(!observing);
+          onChange(!observing);
+        }}
+      />
       {player.spectator && !player.watchOnly && (
         <span className="room-observer-status" role="status">
-          Playing next round
+          {canPlay ? "Playing next round" : "Waiting for a character"}
         </span>
       )}
     </div>
+  );
+}
+
+function ObserverDialog({
+  dialog,
+  observing,
+  blocked,
+  onChange,
+}: {
+  dialog: RefObject<HTMLDialogElement | null>;
+  observing: boolean;
+  blocked: boolean;
+  onChange: () => void;
+}) {
+  const heading = useId();
+  const description = useId();
+  const title = observing ? "Switch to player?" : "Watch as an observer?";
+  const message = observing
+    ? "Choose a gopher and join the game."
+    : "Stay in the room and watch without taking shots.";
+  return (
+    <dialog
+      className="room-observer-confirm"
+      ref={dialog}
+      aria-labelledby={heading}
+      aria-describedby={description}
+    >
+      <h2 id={heading}>{blocked ? "All characters are taken" : title}</h2>
+      <p id={description}>
+        {blocked ? "You can keep watching until a character opens up." : message}
+      </p>
+      <form method="dialog">
+        <button type="submit" className="secondary" autoFocus>
+          {observing ? "Keep watching" : "Keep playing"}
+        </button>
+        {!blocked && (
+          <button type="button" onClick={onChange}>
+            {observing ? "Switch to player" : "Observe"}
+          </button>
+        )}
+      </form>
+    </dialog>
   );
 }

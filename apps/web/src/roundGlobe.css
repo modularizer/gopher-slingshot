@@ -73,3 +73,15 @@
     height: clamp(480px, 62vh, 820px);
   }
 }
+
+.round-globe-you {
+  display: inline-block;
+  margin-inline-start: 0.42em;
+  padding: 0.08em 0.46em;
+  border: 1px solid currentColor;
+  border-radius: 1em;
+  font-size: 0.74em;
+  font-weight: 750;
+  line-height: 1.2;
+  vertical-align: 0.1em;
+}

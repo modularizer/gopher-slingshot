@@ -1,10 +1,15 @@
 /** Builds every player's shot path for a round off the main thread, one shot per tick. */
-import { useEffect, useState } from "react";
-import { buildRoundGlobeShot, roundGlobeInputs, type RoundGlobeShot } from "./roundGlobe";
+import { useEffect, useMemo, useState } from "react";
+import {
+  buildRoundGlobeShot,
+  markLocalRoundShot,
+  roundGlobeInputs,
+  type RoundGlobeShot,
+} from "./roundGlobe";
 import type { RoomState } from "./room";
 import type { Place } from "./locations";
 
-export function useRoundShotPaths(state: RoomState, target: Place) {
+export function useRoundShotPaths(state: RoomState, target: Place, localId: string | undefined) {
   const [inputs] = useState(() => roundGlobeInputs(state, target));
   const [shots, setShots] = useState<RoundGlobeShot[]>();
   useEffect(() => {
@@ -24,5 +29,5 @@ export function useRoundShotPaths(state: RoomState, target: Place) {
       window.clearTimeout(work);
     };
   }, [inputs]);
-  return shots;
+  return useMemo(() => markLocalRoundShot(shots, localId), [shots, localId]);
 }

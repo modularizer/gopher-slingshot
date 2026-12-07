@@ -1,6 +1,7 @@
 /** The round's results on the real textured globe: everyone's shots, draggable, nothing animated. */
 import { useEffect, useRef, useState } from "react";
 import { globeShotColor, mountMatchGlobe } from "./matchGlobeScene";
+import { RoundGlobePlayerLabel } from "./RoundGlobePlayerLabel";
 import { useRoundShotPaths } from "./useRoundShotPaths";
 import type { RoomState } from "./room";
 import type { Place } from "./locations";
@@ -10,11 +11,13 @@ import "./roundGlobe.css";
 export default function RoundResultsGlobe({
   state,
   target,
+  localId,
 }: {
   state: RoomState;
   target: Place;
+  localId: string | undefined;
 }): React.JSX.Element {
-  const shots = useRoundShotPaths(state, target);
+  const shots = useRoundShotPaths(state, target, localId);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [unavailable, setUnavailable] = useState(false);
   useEffect(() => {
@@ -51,7 +54,7 @@ export default function RoundResultsGlobe({
       <ul className="results-globe-key">
         {shots?.map((shot) => (
           <li key={shot.playerId} style={{ borderInlineStartColor: globeShotColor(shot) }}>
-            <strong style={{ color: globeShotColor(shot) }}>{shot.player}</strong>
+            <RoundGlobePlayerLabel shot={shot} />
             <span>{shot.fired ? `${shot.score.toLocaleString()} pts` : "No shot"}</span>
           </li>
         ))}

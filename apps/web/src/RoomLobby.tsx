@@ -16,7 +16,7 @@ import { chooseLobbyPlayMode, lobbyPlayMode } from "./lobbyPlayMode";
 import { LobbyPlayModePicker } from "./LobbyPlayModePicker";
 import { RoomCoursePicker } from "./RoomCoursePicker";
 import { RoomRoster } from "./RoomRoster";
-import { canShareCostumes, lobbyWardrobeAllocation } from "./roomCostumes";
+import { hasOpenCharacterSeat, lobbyWardrobeAllocation } from "./roomCostumes";
 import { costumeHistory, savedRoomPick, storeRoomPick } from "./gopher/costumeHistory";
 import { urlCostume } from "./gopher/costumeUrl";
 import { useRoundAssetWarmup } from "./useRoundAssetWarmup";
@@ -133,10 +133,16 @@ function LobbyWardrobe(props: Props): React.JSX.Element {
 }
 
 function RoomWardrobeStage(props: Props): React.JSX.Element | null {
-  const { me, onObserve } = props;
+  const { state, me, onObserve } = props;
   if (!me) return null;
   if (!me.spectator) return <LobbyWardrobe {...props} />;
-  const control = <RoomObserverToggle player={me} onChange={onObserve} />;
+  const control = (
+    <RoomObserverToggle
+      player={me}
+      onChange={onObserve}
+      canPlay={hasOpenCharacterSeat(state.players)}
+    />
+  );
   return (
     <Suspense fallback={<div className="room-wardrobe-loading">{control}</div>}>
       <RoomObserverSeat control={control} onSettled={props.onWardrobeSettled} />
@@ -155,13 +161,11 @@ export function RoomLobby(props: Props): React.JSX.Element {
     settled,
     props.personalCamera,
   );
-  const sharing = canShareCostumes(state.players);
   return (
     <div className="room-lobby-landing" data-lobby-placements data-has-stage={Boolean(me)}>
       <aside className="room-lobby-roster" aria-label="Room members">
         <RoomNameEditor name={props.name} current={shownName(me)} onSave={props.onName} />
         <RoomRoster state={state} localId={me?.id} />
-        {sharing && <p className="muted room-lobby-wait">Costumes can be shared in this room.</p>}
         {!props.compactDeviceSetup && props.deviceSetup}
         {me && !props.connecting && !parsePublicRoom(state.code) && (
           <>

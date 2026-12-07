@@ -3,7 +3,7 @@ import { gamePath, withDefaults, type Game } from "./games";
 import { eachDestination } from "./locations";
 import type { RoomState } from "./room";
 import { eachPlan } from "./roomEach";
-import { roomCapacity } from "./roomCostumes";
+import { characterSeats, roomCapacity } from "./roomCostumes";
 
 /** Inclusive player counts a public lobby needs before and until it launches. */
 export interface PublicRules {
@@ -25,7 +25,8 @@ export function parsePublicRoom(code: string): PublicRules | null {
   const match = pattern.exec(code);
   const min = Number(match?.[1]);
   const max = Number(match?.[2]);
-  return min >= 1 && max >= 2 && min <= max && max <= roomCapacity ? { min, max } : null;
+  if (min < 1 || max < 2 || min > max || min > characterSeats || max > roomCapacity) return null;
+  return match ? { min, max: Math.min(max, characterSeats) } : null;
 }
 /** Canonical code for a public lobby. */
 export function publicRoomCode({ min, max }: PublicRules): string {

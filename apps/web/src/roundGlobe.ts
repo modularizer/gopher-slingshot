@@ -15,6 +15,15 @@ export interface RoundGlobeShot extends MatchGlobeShot {
   fired: boolean;
 }
 
+/** Apply viewer-relative emphasis without altering shot order, names or identity colors. */
+export function markLocalRoundShot(
+  shots: readonly RoundGlobeShot[] | undefined,
+  localId: string | undefined,
+): readonly RoundGlobeShot[] | undefined {
+  if (!localId || !shots?.some((shot) => shot.playerId === localId)) return shots;
+  return shots.map((shot) => (shot.playerId === localId ? { ...shot, local: true } : shot));
+}
+
 export function roundGlobeInputs(state: RoomState, target: Place) {
   const colors = roomPlayerColors(state);
   const shots = new Map(state.results.map((shot) => [shot.playerId, shot]));

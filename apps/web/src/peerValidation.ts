@@ -161,7 +161,11 @@ function validParticipantCostume(value: RecordValue): boolean {
 function validParticipantExtras(value: RecordValue): boolean {
   return (
     validParticipantCostume(value) &&
-    (value.locationId === undefined || validOriginId(value.locationId))
+    (value.locationId === undefined || validOriginId(value.locationId)) &&
+    (value.requestedName === undefined ||
+      (typeof value.requestedName === "string" &&
+        value.requestedName.length > 0 &&
+        value.requestedName.length <= 50))
   );
 }
 

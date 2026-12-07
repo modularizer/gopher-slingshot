@@ -1,13 +1,10 @@
 /** Update one unlocked player's recent usable spotlight without claiming it. */
 import type { RoomPlayer, RoomState } from "./room";
 import { uniqueNames } from "./roomNames";
-import { canShareCostumes, validCostume } from "./roomCostumes";
+import { validCostume } from "./roomCostumes";
 
 function isAvailable(state: RoomState, first: string): boolean {
-  return (
-    canShareCostumes(state.players) ||
-    !state.players.some((p) => !p.spectator && p.costumeId === first)
-  );
+  return !state.players.some((p) => !p.spectator && p.costumeId === first);
 }
 
 function canPreview(player: RoomPlayer | undefined): player is RoomPlayer {

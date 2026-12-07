@@ -1,13 +1,22 @@
 /** Spotlighted wardrobe for the room lobby and the standalone picker. */
 import { playCue } from "../audio/gameAudio";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { costumes } from "./costumes";
 import { writeUrlCostume } from "./costumeUrl";
 import { WardrobeCheckmark, WardrobeName, WardrobeOwner } from "./WardrobeCaption";
-import { randomStop, wrapStop } from "./turntableMotion";
+import { randomStop } from "./turntableMotion";
 import type { TurntableView } from "./turntableScene";
 import { zoomKeyFactor } from "./turntableView";
 import { useWardrobeStage } from "./useWardrobeStage";
+import { findSpotlight, focusableCostume, wardrobeSpotlight } from "./wardrobeSpotlight";
 import { WardrobeStageFrame } from "./WardrobeStageFrame";
 
 interface Props {
@@ -47,29 +56,14 @@ function WardrobeIcon({ kind }: { kind: keyof typeof glyphs }): React.JSX.Elemen
   );
 }
 
-function keyStop(key: string, current: number, count: number): number | undefined {
-  if (key === "ArrowLeft") return wrapStop(current - 1, count);
-  if (key === "ArrowRight") return wrapStop(current + 1, count);
-  if (key === "Home") return 0;
-  if (key === "End") return count - 1;
+function keyStop(key: string, index: number, occupied?: ReadonlySet<string>): number | undefined {
+  const count = costumes.length;
+  const allows = (i: number): boolean => focusableCostume(i, occupied);
+  if (key === "ArrowLeft") return findSpotlight(index - 1, -1, count, allows);
+  if (key === "ArrowRight") return findSpotlight(index + 1, 1, count, allows);
+  if (key === "Home") return findSpotlight(0, 1, count, allows);
+  if (key === "End") return findSpotlight(count - 1, -1, count, allows);
   return undefined;
-}
-
-function initialStop(
-  value: string | undefined,
-  occupied: ReadonlySet<string> | undefined,
-  preferred: readonly string[] | undefined,
-): number {
-  const selected = costumes.findIndex(({ id }) => id === value);
-  if (selected >= 0) return selected;
-  const usable = (id: string): boolean => !occupied?.has(id);
-  const recommended = preferred?.find(usable);
-  const match = costumes.findIndex(({ id }) => id === recommended);
-  if (match >= 0) return match;
-  return Math.max(
-    0,
-    costumes.findIndex(({ id }) => usable(id)),
-  );
 }
 
 /** Plus, minus, and zero move the camera; returns whether the key was one of them. */
@@ -122,9 +116,9 @@ function WardrobeFallback({
 }
 
 /** Keep `c=<character>` in the address while the lobby turntable is browsing. */
-function useUrlSpotlight(index: number, enabled: boolean): void {
+function useUrlSpotlight(index: number | undefined, enabled: boolean): void {
   useEffect(() => {
-    const id = costumes[index]?.id;
+    const id = index === undefined ? undefined : costumes[index]?.id;
     if (enabled && id) writeUrlCostume(id);
   }, [index, enabled]);
 }
@@ -149,10 +143,11 @@ function useSpotlightPreview(
 }
 
 function showPosterShuffle(
+  index: number | undefined,
   enabled: boolean | undefined,
   preview: "loading" | "ready" | "unavailable",
 ): boolean {
-  return enabled === false || preview === "unavailable";
+  return index !== undefined && (enabled === false || preview === "unavailable");
 }
 
 /** Follow reconciled room state until the player deliberately browses another seat. */
@@ -165,14 +160,27 @@ function useWardrobeSpotlight({
   onClose,
 }: Pick<Props, "value" | "assigned" | "occupied" | "preferred" | "stageEnabled" | "onClose">) {
   const [browsed, setIndex] = useState<number>();
-  const defaultIndex = initialStop(value ?? assigned, occupied, preferred);
-  const index = browsed ?? defaultIndex;
+  const index = wardrobeSpotlight(browsed, [value, assigned, ...(preferred ?? [])], occupied);
+  useEffect(() => {
+    if (browsed !== undefined && !focusableCostume(browsed, occupied)) setIndex(undefined);
+  }, [browsed, occupied]);
   // The connecting poster has no roster; don't turn its default into a linked preference.
   useUrlSpotlight(index, !onClose && (stageEnabled !== false || browsed !== undefined));
   function step(direction: number): void {
-    setIndex((current) => wrapStop((current ?? defaultIndex) + direction, costumes.length));
+    if (index === undefined) return;
+    const next = findSpotlight(index + direction, direction, costumes.length, (i) =>
+      focusableCostume(i, occupied),
+    );
+    if (next !== undefined) setIndex(next);
   }
-  return { index, setIndex, step };
+  return {
+    index,
+    setIndex,
+    step,
+    option: index === undefined ? undefined : costumes[index],
+    live: stageEnabled !== false && index !== undefined,
+    stageIndex: index ?? 0,
+  };
 }
 
 function publishableSpotlight(stageEnabled: boolean | undefined, selection: string): boolean {
@@ -193,7 +201,7 @@ export default function CharacterTurntable({
   onClose,
   onSettled,
 }: Props): React.JSX.Element {
-  const { index, setIndex, step } = useWardrobeSpotlight({
+  const { index, setIndex, step, option, live, stageIndex } = useWardrobeSpotlight({
     value,
     assigned,
     preferred,
@@ -208,8 +216,6 @@ export default function CharacterTurntable({
   const host = useRef<HTMLDivElement>(null);
   const title = useId();
   const help = useId();
-  const option = costumes[index];
-  const count = costumes.length;
   const owner = option ? claims?.get(option.id) : undefined;
   const selection = selectionState(option?.id, value, occupied, Boolean(onClose));
 
@@ -223,10 +229,11 @@ export default function CharacterTurntable({
   }, []);
 
   const view = useWardrobeStage({
-    enabled: stageEnabled !== false,
+    enabled: live,
     phoneMotion,
     host,
-    index,
+    index: stageIndex,
+    occupied,
     description: help,
     claims,
     onSettled,
@@ -235,8 +242,8 @@ export default function CharacterTurntable({
     onLever,
   });
 
-  useEffect(() => {
-    view.current?.aim(index);
+  useLayoutEffect(() => {
+    if (index !== undefined) view.current?.aim(index);
   }, [index]);
 
   useEffect(() => {
@@ -265,17 +272,32 @@ export default function CharacterTurntable({
       return;
     }
     if (zoomStage(event, view.current)) return;
-    const next = keyStop(event.key, index, count);
+    const next = index === undefined ? undefined : keyStop(event.key, index, occupied);
     if (next === undefined) return;
     event.preventDefault();
     setIndex(next);
   }
 
   function shuffle(): void {
+    if (index === undefined) return;
     const next = shuffleIndex(index, occupied);
     if (next === index) return;
     view.current?.spinTo(next);
     setIndex(next);
+  }
+
+  function stagePreview(): typeof preview {
+    return index === undefined ? "ready" : preview;
+  }
+
+  function canvasHost(): React.JSX.Element {
+    return index === undefined ? (
+      <p className="wardrobe-status" role="status">
+        All characters are reserved.
+      </p>
+    ) : (
+      <div className="wardrobe-canvas-host" ref={host} onKeyDown={keyboard} />
+    );
   }
 
   const content = (
@@ -290,12 +312,12 @@ export default function CharacterTurntable({
         trick or R to pull the spin lever.
       </p>
       <WardrobeStageFrame
-        preview={preview}
+        preview={stagePreview()}
         stageControl={stageControl}
         posterIndex={preview === "ready" ? undefined : index}
         claims={claims}
       >
-        <div className="wardrobe-canvas-host" ref={host} onKeyDown={keyboard} />
+        {canvasHost()}
         {onClose && (
           <button
             type="button"
@@ -319,6 +341,7 @@ export default function CharacterTurntable({
             className="secondary wardrobe-icon"
             aria-label="Previous character"
             title="Previous character"
+            disabled={index === undefined}
             onClick={() => {
               step(-1);
             }}
@@ -334,6 +357,7 @@ export default function CharacterTurntable({
             className="secondary wardrobe-icon"
             aria-label="Next character"
             title="Next character"
+            disabled={index === undefined}
             onClick={() => {
               step(1);
             }}
@@ -341,7 +365,10 @@ export default function CharacterTurntable({
             <WardrobeIcon kind="right" />
           </button>
         </div>
-        <WardrobeFallback visible={showPosterShuffle(stageEnabled, preview)} onRandom={shuffle} />
+        <WardrobeFallback
+          visible={showPosterShuffle(index, stageEnabled, preview)}
+          onRandom={shuffle}
+        />
       </div>
     </>
   );

@@ -29,6 +29,8 @@ describe("public room codes", () => {
     expect(parsePublicRoom("PUBLIC-1-1")).toBeNull();
     expect(parsePublicRoom("PUBLIC-3-2")).toBeNull();
     expect(parsePublicRoom("PUBLIC-4-10")).toEqual({ min: 4, max: 10 });
+    expect(parsePublicRoom("PUBLIC-2-32")).toEqual({ min: 2, max: 20 });
+    expect(parsePublicRoom("PUBLIC-21-32")).toBeNull();
     expect(parsePublicRoom("PUBLIC-1-2")).toEqual({ min: 1, max: 2 });
     for (const bad of [
       "PUBLIC-0-2",

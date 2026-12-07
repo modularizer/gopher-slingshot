@@ -40,6 +40,8 @@ export interface MatchGlobeShot {
   score: number;
   /** Multiplayer identity; private globes still use a different color for each round. */
   color?: string | undefined;
+  /** This viewer’s own shot on a shared globe. */
+  local?: boolean | undefined;
   mode?: "flight" | "tunnel" | undefined;
 }
 
@@ -118,17 +120,27 @@ function originalDistances(
   const distances = geometry.getAttribute("instanceDistanceEnd");
   return Float32Array.from({ length: count }, (_, i) => distances.getX(i));
 }
+export function globeBeamStyle(local: boolean, underground: boolean) {
+  return {
+    linewidth: local ? 3.8 : 2.1,
+    opacity: underground ? (local ? 0.94 : 0.67) : local ? 1 : 0.96,
+    renderOrder: (underground ? 2 : 1) + (local ? 0.5 : 0),
+    markerScale: local ? 1.28 : 1,
+  };
+}
+
 function shotTrack(shot: MatchGlobeShot, group: Group, color: Color): GlobeTrack | undefined {
   const path = shot.trajectory?.map(({ position }) => ecef(position));
   if (!path || path.length < 2) return;
   const underground = isUnderground(shot);
+  const style = globeBeamStyle(shot.local === true, underground);
   const geometry = new LineGeometry().setPositions(path.flatMap((point) => point.toArray()));
   const material = new LineMaterial({
     color: color.getHex(),
-    linewidth: 2.1,
+    linewidth: style.linewidth,
     alphaToCoverage: true,
     transparent: true,
-    opacity: underground ? 0.67 : 0.96,
+    opacity: style.opacity,
     dashed: underground,
     dashSize: 0.028,
     gapSize: 0.024,
@@ -136,14 +148,14 @@ function shotTrack(shot: MatchGlobeShot, group: Group, color: Color): GlobeTrack
     depthWrite: !underground,
   });
   const track = new Line2(geometry, material);
-  track.renderOrder = underground ? 2 : 1;
+  track.renderOrder = style.renderOrder;
   if (underground) track.computeLineDistances();
   group.add(track);
   const ending = path.at(-1);
   const beginning = path[0];
   if (!ending || !beginning) return;
-  const landing = marker(group, ending, color, 0.011);
-  const cursor = marker(group, beginning, color, 0.016);
+  const landing = marker(group, ending, color, 0.011 * style.markerScale);
+  const cursor = marker(group, beginning, color, 0.016 * style.markerScale);
   cursor.visible = false;
   if (underground) {
     cursor.renderOrder = 3;
@@ -254,7 +266,7 @@ export function mountMatchGlobe(
   const scene = new Scene();
   const texture = makeEarth(scene);
   const camera = new PerspectiveCamera(40, 1, 0.025, 55);
-  const first = shots[0];
+  const first = shots.find((shot) => shot.local && (shot.trajectory?.length ?? 0) >= 2) ?? shots[0];
   const orientation = first
     ? surface(first.origin).add(surface(first.target).multiplyScalar(0.48))
     : new Vector3(1, 0.4, 0);

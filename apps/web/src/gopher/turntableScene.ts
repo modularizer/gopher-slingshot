@@ -1,6 +1,6 @@
 /** WebGL scene for the wardrobe, kept independent of simulation and saved selection. */
 import { releaseRenderer } from "./releaseRenderer";
-import { ACESFilmicToneMapping, Vector3, WebGLRenderer, type Group } from "three";
+import { ACESFilmicToneMapping, WebGLRenderer } from "three";
 import { backgroundAssetPolicy } from "../backgroundAssetPolicy";
 import { turntableHandheld } from "./turntableHandheld";
 import { createRenderPressure } from "./renderBudget";
@@ -23,6 +23,8 @@ import {
   spinPosition,
   wrapStop,
 } from "./turntableMotion";
+import { tapSlot } from "./turntableHit";
+import { dragSpotlight } from "./wardrobeSpotlight";
 import { connectTurntablePointer } from "./turntablePointer";
 import { shouldDeferWardrobeDetail } from "./wardrobeLoadPolicy";
 import { publishWardrobe } from "./wardrobeVitals";
@@ -40,38 +42,9 @@ export interface TurntableView {
   resetView(): void;
   dispose(): void;
 }
-function tapSlot(
-  slots: readonly Group[],
-  art: ReturnType<typeof buildTurntable>,
-  canvas: HTMLCanvasElement,
-  x: number,
-  y: number,
-  compactPosition?: number,
-): number | undefined {
-  const bounds = canvas.getBoundingClientRect();
-  const point = new Vector3();
-  let best = Math.max(30, bounds.height * 0.1);
-  let hit: number | undefined;
-  for (const [i, slot] of slots.entries()) {
-    if (!slot.visible) continue;
-    slot.getWorldPosition(point);
-    if (point.z < 0.55) continue;
-    const scale =
-      compactPosition === undefined ? 1 : compactSpotlightScale(compactPosition, i, slots.length);
-    point.y += 0.61 + (scale - 1) * 0.44;
-    point.project(art.camera);
-    const distance = Math.hypot(
-      bounds.left + ((point.x + 1) * bounds.width) / 2 - x,
-      bounds.top + ((1 - point.y) * bounds.height) / 2 - y,
-    );
-    if (distance >= best) continue;
-    best = distance;
-    hit = i;
-  }
-  return hit;
-}
 export interface TurntableActions {
   select: (index: number) => void;
+  canFocus?: (index: number) => boolean;
   status: (preview: Preview) => void;
   spinRandomly: () => void;
   settled?: ((full: boolean) => void) | undefined;
@@ -157,7 +130,13 @@ export function mountTurntable(
     cast.keepDetail(target, seatsAt(position), layout.isCompact());
     if (!dragging && !spin && position === goal && cast.hasAll(target)) cast.pumpDetail();
   }
+  const canFocus = (index: number): boolean => actions.canFocus?.(index) ?? true;
   function aim(index: number): void {
+    if (!canFocus(index)) return;
+    if (!canFocus(requested)) {
+      snap = true;
+      report("loading");
+    }
     if (spin && index === requested) return;
     spin = undefined;
     dragging = false;
@@ -191,14 +170,24 @@ export function mountTurntable(
       dragTarget = value;
       repaint();
     },
-    select: choose,
+    select(index) {
+      const next = dragSpotlight(closestStop(dragTarget, index, count), requested, count, canFocus);
+      choose(wrapStop(next, count));
+    },
     tap(x, y) {
       if (hitsOperator(x, y)) {
         operate();
         return;
       }
-      const hit = tapSlot(art.slots, art, canvas, x, y, layout.isCompact() ? position : undefined);
-      if (hit === undefined) return;
+      const hit = tapSlot(
+        art.slots,
+        art.camera,
+        canvas,
+        x,
+        y,
+        layout.isCompact() ? position : undefined,
+      );
+      if (hit === undefined || !canFocus(hit)) return;
       if (hit === requested) {
         cast.trick(hit);
         repaint();
@@ -254,7 +243,7 @@ export function mountTurntable(
       canvas.dataset.seats = String(art.slots.filter((slot) => slot.visible).length);
       for (const [i, silhouette] of art.shadows.entries()) {
         const visible = needed.includes(i);
-        const scale = layout.isCompact() ? compactSpotlightScale(next, i, count) : 1;
+        const scale = layout.isCompact() && canFocus(i) ? compactSpotlightScale(next, i, count) : 1;
         plaques.show(i, visible, scale);
         silhouette.visible = !cast.show(i, visible, scale);
       }
@@ -269,7 +258,7 @@ export function mountTurntable(
     return seconds;
   }
   function advance(now: number, seconds: number): number {
-    if (dragging) return dragTarget;
+    if (dragging) return dragSpotlight(dragTarget, requested, count, canFocus);
     if (snap || reduced.matches) return goal;
     if (!spin) return approachStop(position, goal, seconds);
     if (!canLoadDetail() || cast.anyFailed(roster)) {
@@ -334,7 +323,7 @@ export function mountTurntable(
       now,
       movement / Math.max(1 / 120, seconds),
       seconds,
-      settled,
+      settled && canFocus(wrapStop(Math.round(position), count)),
       reduced.matches,
       shake?.wobble ?? 0,
     );
@@ -366,6 +355,7 @@ export function mountTurntable(
     },
     operate,
     spinTo(index: number): void {
+      if (!canFocus(index)) return;
       aim(index);
       if (reduced.matches || contextLost) return;
       goal = fullSpinGoal(position, index, count);

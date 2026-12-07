@@ -26,6 +26,7 @@ async function createDock(index: number): Promise<Dock> {
   try {
     const stage = mountTurntable(canvas, index, {
       parked: true,
+      canFocus: (index) => consume?.canFocus?.(index) ?? true,
       select: (next) => {
         consume?.select(next);
       },
@@ -44,7 +45,8 @@ async function createDock(index: number): Promise<Dock> {
       stage,
       attach(host, next, actions) {
         consume = actions;
-        host.append(canvas);
+        // Keep the projected HTML claim layer beside its canvas when leaving parking.
+        host.append(...parking.childNodes);
         parking.remove();
         stage.reveal(next);
       },

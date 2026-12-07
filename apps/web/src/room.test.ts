@@ -101,12 +101,12 @@ describe("player names", () => {
     expect(names[3]).toBe("sam 2");
   });
 
-  it("follows the character and lets the existing holder keep a name", () => {
+  it("follows the character without numbering its canonical name", () => {
     let state = joinRoom(createRoom("ROOM", "host", "Gopher"), "g1", "Gopher", false);
     state = claimRoomCostume(state, "g1", "ninja");
     expect(state.players[1]?.name).toBe("Kenji");
     state = renameRoomPlayer(state, "host", "Kenji");
-    expect(state.players[0]?.name).toBe("Kenji 2");
+    expect(state.players[0]?.name).toBe("Kenji");
     expect(state.players[1]?.name).toBe("Kenji");
   });
 });

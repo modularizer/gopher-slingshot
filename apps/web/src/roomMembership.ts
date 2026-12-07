@@ -1,6 +1,6 @@
 /** Lobby membership, names, and replicated readiness. */
 import { admitsGuest } from "./publicLobby";
-import { releaseDuplicates } from "./roomCostumes";
+import { hasOpenCharacterSeat, releaseDuplicates } from "./roomCostumes";
 import { isDefaultName, uniqueNames } from "./roomNames";
 import type { RoomPlayer, RoomState } from "./room";
 import { matchColorOrder } from "./roomMatchColors";
@@ -18,6 +18,7 @@ export function change(state: RoomState, patch: Partial<RoomState>, renamedId?: 
 function named(player: RoomPlayer, name: string): RoomPlayer {
   const rest: RoomPlayer = { ...player };
   delete rest.autoName;
+  delete rest.requestedName;
   return isDefaultName(name) ? { ...rest, name, autoName: true } : { ...rest, name };
 }
 function scoringMarker(aim?: boolean, route?: boolean, landing?: boolean): Partial<RoomPlayer> {
@@ -26,6 +27,12 @@ function scoringMarker(aim?: boolean, route?: boolean, landing?: boolean): Parti
     ...(route && { supportsRouteScoring: true }),
     ...(landing && { supportsLandingScoring: true }),
   };
+}
+
+function admittedRole(state: RoomState, spectator: boolean) {
+  const late = state.phase !== "lobby";
+  const watchOnly = spectator || (!late && !hasOpenCharacterSeat(state.players));
+  return { watchOnly, spectator: watchOnly || late };
 }
 
 export function joinRoom(
@@ -56,8 +63,7 @@ export function joinRoom(
       id,
     );
   if (!admitsGuest(state, spectator)) return state;
-  const late = state.phase !== "lobby";
-  const watching = spectator || late;
+  const role = admittedRole(state, spectator);
   return change(state, {
     players: [
       ...state.players,
@@ -66,9 +72,8 @@ export function joinRoom(
         name,
         ...scoringMarker(supportsAimScoring, supportsRouteScoring, supportsLandingScoring),
         ...(isDefaultName(name) ? { autoName: true } : {}),
-        ...tutorialMarker(tutorial, watching),
-        spectator: watching,
-        watchOnly: spectator,
+        ...tutorialMarker(tutorial, role.spectator),
+        ...role,
         ready: false,
         submitted: false,
         total: 0,
@@ -86,7 +91,7 @@ export function renameRoomPlayer(state: RoomState, id: string, name: string): Ro
   const player = state.players.find((member) => member.id === id);
   const cleaned = name.trim();
   if (!player || cleaned.length < 1 || cleaned.length > 40) return state;
-  if (player.name === cleaned && !player.autoName) return state;
+  if ((player.requestedName ?? player.name) === cleaned && !player.autoName) return state;
   if (player.autoName && isDefaultName(cleaned)) return state;
   return change(
     state,

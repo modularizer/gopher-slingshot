@@ -2,12 +2,14 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type { TurntableView } from "./turntableScene";
 import { takeWardrobe } from "./wardrobeDock";
+import { focusableCostume } from "./wardrobeSpotlight";
 
 export function useWardrobeStage({
   enabled,
   phoneMotion,
   host,
   index,
+  occupied,
   claims,
   description,
   onSettled,
@@ -19,6 +21,7 @@ export function useWardrobeStage({
   phoneMotion: boolean | undefined;
   host: RefObject<HTMLDivElement | null>;
   index: number;
+  occupied: ReadonlySet<string> | undefined;
   claims: ReadonlyMap<string, string> | undefined;
   description: string;
   onSettled: ((full: boolean) => void) | undefined;
@@ -26,8 +29,8 @@ export function useWardrobeStage({
   status: (next: "loading" | "ready" | "unavailable") => void;
   onLever: RefObject<() => void>;
 }) {
-  const latest = useRef({ index, claims, onSettled, status, phoneMotion });
-  latest.current = { index, claims, onSettled, status, phoneMotion };
+  const latest = useRef({ index, claims, onSettled, status, phoneMotion, occupied });
+  latest.current = { index, claims, onSettled, status, phoneMotion, occupied };
   const view = useRef<TurntableView | undefined>(undefined);
   useEffect(() => {
     const element = host.current;
@@ -50,6 +53,7 @@ export function useWardrobeStage({
         dock.stage.setPhoneMotion(latest.current.phoneMotion ?? true);
         dock.attach(element, openingIndex, {
           select,
+          canFocus: (i) => focusableCostume(i, latest.current.occupied),
           status(next) {
             latest.current.status(next);
           },

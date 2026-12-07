@@ -169,7 +169,12 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
       {!showScores && <PersonalRoomScore {...props} />}
       {showGlobe && (
         <Suspense fallback={<p role="status">Opening the globe…</p>}>
-          <RoundGlobeReveal state={state} target={props.target} onDone={flow.completeGlobe} />
+          <RoundGlobeReveal
+            state={state}
+            target={props.target}
+            localId={props.me?.id}
+            onDone={flow.completeGlobe}
+          />
         </Suspense>
       )}
       {showScores && (
@@ -242,7 +247,7 @@ function RoundScores({
         <div className="round-scores-globe">
           {revealed?.adjusted.landing && <LandingPhoto point={revealed.adjusted.landing} />}
           <Suspense fallback={<p role="status">Opening the globe…</p>}>
-            <RoundResultsGlobe state={state} target={target} />
+            <RoundResultsGlobe state={state} target={target} localId={me?.id} />
           </Suspense>
         </div>
       </div>

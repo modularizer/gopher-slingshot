@@ -3,6 +3,7 @@ import { playCue } from "./audio/gameAudio";
 import { useEffect, useRef, useState } from "react";
 import { globeShotColor, mountMatchGlobe } from "./matchGlobeScene";
 import { roundGlobeBeat, roundGlobeTotalMs, type RoundGlobeShot } from "./roundGlobe";
+import { RoundGlobePlayerLabel } from "./RoundGlobePlayerLabel";
 import { useRoundShotPaths } from "./useRoundShotPaths";
 import { defaultRoundGlobeMode, type RoundGlobeMode } from "./roundGlobeMode";
 import { resultDelaysFor, type ResultDelays } from "./resultDelays";
@@ -107,7 +108,7 @@ function ShotCard({
   return (
     <div className="round-globe-shot" style={{ borderInlineStartColor: globeShotColor(shot) }}>
       <div>
-        <strong style={{ color: globeShotColor(shot) }}>{shot.player}</strong>
+        <RoundGlobePlayerLabel shot={shot} />
         {(!compact || !shot.fired) && (
           <small>{shot.fired ? shot.originName + " → " + shot.targetName : "No shot"}</small>
         )}
@@ -157,13 +158,15 @@ function RoundGlobeViewport({
 export default function RoundGlobeReveal({
   state,
   target,
+  localId,
   onDone,
 }: {
   state: RoomState;
   target: Place;
+  localId: string | undefined;
   onDone: () => void;
 }): React.JSX.Element {
-  const shots = useRoundShotPaths(state, target);
+  const shots = useRoundShotPaths(state, target, localId);
   const mode = state.roundGlobeMode ?? defaultRoundGlobeMode;
   const together = mode === "simultaneous";
   const hold = resultDelaysFor(state).globeSeconds;
