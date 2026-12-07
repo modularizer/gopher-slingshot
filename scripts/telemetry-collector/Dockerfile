@@ -3,7 +3,8 @@ FROM node:24-bookworm-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends chromium sqlite3 util-linux \
     && rm -rf /var/lib/apt/lists/* \
-    && install -d -o node -g node /data
+    && install -d -o node -g node /data \
+    && install -d -m 0700 -o node -g node /home/node/.config /home/node/.cache
 WORKDIR /app
 
 COPY package.json package-lock.json ./

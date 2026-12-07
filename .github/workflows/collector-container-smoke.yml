@@ -1,0 +1,54 @@
+name: Collector container smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/collector-container-smoke.yml
+      - scripts/telemetry-collector/**
+
+permissions:
+  contents: read
+
+jobs:
+  owner-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the collector image
+        run: docker build -t gopher-telemetry-smoke scripts/telemetry-collector
+      - name: Launch Chromium through the real Docker owner entry point
+        run: |
+          set -eu
+          fixture="$(mktemp)"
+          trap 'rm -f "$fixture"' EXIT
+          printf '%s\n' 'test-only mount; not a PEM' > "$fixture"
+          docker run --rm --network none --user 0:0 \
+            --env HOME=/root --env XDG_CONFIG_HOME=/root/.config --env XDG_CACHE_HOME=/root/.cache \
+            --mount "type=bind,src=$fixture,dst=/run/secrets/gopher-collector.pem,readonly" \
+            --tmpfs /run/collector-secret:rw,noexec,nosuid,nodev,mode=0700,size=64k \
+            --entrypoint /app/owner-entry.sh gopher-telemetry-smoke \
+            node --input-type=module -e '
+              import assert from "node:assert/strict";
+              import { readFile, stat } from "node:fs/promises";
+              import { chromium } from "playwright-core";
+              assert.notEqual(process.getuid(), 0);
+              assert.equal(process.env.HOME, "/home/node");
+              assert.equal(
+                await readFile(process.env.COLLECTOR_PRIVATE_KEY_FILE, "utf8"),
+                "test-only mount; not a PEM\n",
+              );
+              assert.equal((await stat(process.env.COLLECTOR_PRIVATE_KEY_FILE)).mode & 0o777, 0o600);
+              const browser = await chromium.launch({
+                executablePath: process.env.CHROMIUM_BIN,
+                args: ["--disable-dev-shm-usage"],
+              });
+              try {
+                const page = await browser.newPage();
+                await page.goto("data:text/html,%3Ctitle%3ECollector smoke%3C/title%3E");
+                assert.equal(await page.title(), "Collector smoke");
+              } finally {
+                await browser.close();
+              }
+            '

@@ -56,11 +56,15 @@ export async function runCollector({
   const database = openStore(dbPath, base);
   let browser;
   try {
-    browser = await chromium.launch({
-      executablePath: chromiumBin,
-      // Chromium in a container does not rely on the tiny default IPC volume.
-      args: ["--disable-dev-shm-usage"],
-    });
+    try {
+      browser = await chromium.launch({
+        executablePath: chromiumBin,
+        // Chromium in a container does not rely on the tiny default IPC volume.
+        args: ["--disable-dev-shm-usage"],
+      });
+    } catch (error) {
+      throw new OwnerBridgeError("browser-unavailable", String(error));
+    }
     const context = await browser.newContext({
       storageState: {
         cookies: [],

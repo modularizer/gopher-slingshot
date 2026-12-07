@@ -333,6 +333,7 @@ export async function startDashboard({
           connected: "Collector listening for gameplay reports",
           unconfigured: "No private collector key configured",
           "pin-mismatch": "Collector key does not match the deployed game",
+          "browser-unavailable": "Collector Chromium could not start · retrying",
           "bridge-missing": "Deployed game has no usable collector bridge",
           "signaling-unreachable": "Collector could not reach RTCChat signaling · retrying",
         }[state] ?? "Waiting for a collector transport connection";
