@@ -1,0 +1,206 @@
+/** Private views are served only by the existing loopback collector dashboard. */
+import { localTime } from "./dashboard-time.mjs";
+import { readFeedbackDashboard, readHistoryDashboard } from "./history-store.mjs";
+
+const escape = (input) =>
+  String(input ?? "").replace(
+    /[&<>"']/g,
+    (ch) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[ch],
+  );
+
+const table = (headers, rows) =>
+  `<div class="private-table"><table><thead><tr>${headers.map((header) => `<th scope="col">${header}</th>`).join("")}</tr></thead><tbody>${rows.map((cells) => `<tr>${cells.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+const eventName = (code) =>
+  escape(code?.replaceAll(".", " · ").replaceAll("-", " ") ?? "Not reported");
+const short = (id) => id?.slice(0, 8) ?? "";
+function profile(value) {
+  try {
+    const { os, osMajor, browser, browserMajor, form, country, build, deviceType } =
+      JSON.parse(value);
+    return {
+      browser: escape([browser, browserMajor || ""].filter(Boolean).join(" ")),
+      os: escape([os, osMajor || ""].filter(Boolean).join(" ")),
+      form: escape(form),
+      deviceType: escape(deviceType),
+      country: escape(country || "Not shared"),
+      build: escape(build?.slice(0, 12) || "Unknown"),
+    };
+  } catch {
+    return {
+      browser: "Unknown",
+      os: "Unknown",
+      form: "Unknown",
+      deviceType: "Unknown",
+      country: "Not shared",
+      build: "Unknown",
+    };
+  }
+}
+const stamp = (value, zone) =>
+  Number.isFinite(value) ? escape(localTime(value, zone)) : "Not available";
+const digits = (value) => Number(value ?? 0).toLocaleString("en-US");
+
+export function liveCards(live) {
+  return `<section><h2>Live now</h2><div class="cards">
+    <div><strong>${digits(live?.devices)}</strong><span>Enrolled installs live</span></div>
+    <div><strong>${digits(live?.games)}</strong><span>Distinct games live</span></div>
+    </div><p class="muted">Private playtest heartbeats in the last 90 seconds. Does not include the public online count.</p></section>`;
+}
+export function historyCards(stats) {
+  const cards = [
+    ["Installs ever seen", "visited"],
+    ["Installs ever played", "played"],
+    ["Installs ever finished", "finished"],
+    ["Games started", "games"],
+  ];
+  return `<section class="private-history-cards"><h2>Private playtest totals</h2>
+    <p class="muted">Enrolled browser installs only. Public report counts cannot identify distinct players or games.</p>
+    <div class="cards">${cards.map(([title, field]) => `<div><strong>${digits(stats?.[field])}</strong><span>${title}</span></div>`).join("")}</div></section>`;
+}
+
+function linkTo(kind, id, zone) {
+  return `<a href="/?view=devices&amp;${kind}=${escape(id)}&amp;tz=${escape(zone)}">${escape(short(id))}</a>`;
+}
+const rate = (finished, played) => (played ? `${Math.round((finished * 100) / played)}%` : "—");
+const breakdownValues = (row) => [
+  digits(row.visited),
+  digits(row.played),
+  digits(row.finished),
+  rate(row.finished, row.played),
+];
+export function cohortView(data) {
+  if (!data.cohorts?.length) return "";
+  const metrics = ["Installs seen", "Played", "Finished", "Finished / played"];
+  return `<section><h2>Completion by browser</h2>${table(
+    ["Browser", ...metrics],
+    data.browsers.map((row) => [escape(row.browser), ...breakdownValues(row)]),
+  )}
+    <h3>Browser, device OS and app mode</h3>
+    <p class="muted">Versions are major versions reported by the browser. Some hide their OS version. A single install can appear in more than one mode or version; row totals are not additive.</p>
+    ${table(
+      ["Browser", "OS", "Device", "App mode", ...metrics],
+      data.cohorts.map((row) => [
+        escape([row.browser, row.browser_major || ""].filter(Boolean).join(" ")),
+        escape([row.os, row.os_major || ""].filter(Boolean).join(" ")),
+        escape(row.device_type),
+        row.form === "installed" ? "Installed PWA" : "Browser tab",
+        ...breakdownValues(row),
+      ]),
+    )}</section>`;
+}
+export function historyView(dbPath, { now, zone, device, game, page = 1 }) {
+  const data = readHistoryDashboard(dbPath, now, device, game, page);
+  if (data.players)
+    return `<section><p><a href="/?view=devices&amp;tz=${escape(zone)}">All installs</a></p>
+    <h2>Game ${escape(short(game))}</h2>${
+      data.players.length
+        ? table(
+            ["Install", "Browser / device", "Mode", "Last seen", "Shots", "Outcome"],
+            data.players.map((row) => {
+              const detail = profile(row.profile);
+              return [
+                linkTo("device", row.device, zone),
+                `${detail.browser} · ${detail.os} · ${detail.deviceType} · ${detail.form}`,
+                escape(row.mode),
+                stamp(row.last, zone),
+                digits(row.shots),
+                row.complete ? "Finished" : "No finish recorded",
+              ];
+            }),
+          )
+        : "<p>No recent participants for this game.</p>"
+    }</section>`;
+  if (data.timeline) {
+    const details = profile(data.timeline[0]?.profile);
+    const timelineLink = (number, label) =>
+      `<a href="/?view=devices&amp;device=${escape(device)}&amp;tz=${escape(zone)}&amp;page=${number}">${label}</a>`;
+    return `<section><p><a href="/?view=devices&amp;tz=${escape(zone)}">All installs</a></p><h2>Install ${escape(short(device))}</h2>
+      <p>${details.browser} · ${details.os} · ${details.deviceType} · ${details.form} · ${details.country} · Build ${details.build}</p>
+      <h3>Games played</h3>
+      ${
+        data.games.length
+          ? table(
+              ["Game", "Mode", "Last update", "Shots", "Outcome"],
+              data.games.map((game) => [
+                linkTo("game", game.game, zone),
+                escape(game.mode),
+                stamp(game.latest, zone),
+                digits(game.shots),
+                game.complete ? "Finished" : "No finish recorded",
+              ]),
+            )
+          : "<p>No games reported in the last 90 days.</p>"
+      }
+      <h3>Recent history</h3>
+      ${
+        data.timeline.length
+          ? table(
+              ["Time", "Event", "Game", "Session"],
+              data.timeline.map((event) => [
+                stamp(event.received, zone),
+                eventName(event.code),
+                escape(short(event.game)),
+                escape(short(event.session)),
+              ]),
+            )
+          : "<p>No recent events for this install.</p>"
+      }
+      <nav aria-label="History pages">${page > 1 ? timelineLink(page - 1, "Newer events") : ""}${data.older ? timelineLink(page + 1, "Older events") : ""}</nav>
+    </section>`;
+  }
+  return `${historyCards(data.stats)}<section><h2>Browser installs</h2>
+    <p class="muted">Last reported state, not live tracking. Up to 250 installs. Detailed events are kept for 90 days.</p>
+    ${
+      data.devices?.length
+        ? table(
+            [
+              "Install",
+              "Device",
+              "Country",
+              "Last seen",
+              "Last screen or exit",
+              "Games",
+              "Failures",
+            ],
+            data.devices.map((item) => {
+              const info = profile(item.profile);
+              return [
+                `<a href="/?view=devices&amp;device=${escape(item.device)}&amp;tz=${escape(zone)}">${escape(short(item.device))}</a>`,
+                `${info.os} · ${info.browser} · ${info.deviceType} · ${info.form}`,
+                info.country,
+                stamp(item.last, zone),
+                eventName(item.current),
+                digits(item.games),
+                digits(item.errors),
+              ];
+            }),
+          )
+        : "<p>No enrolled browser installs have sent history yet.</p>"
+    }</section>${cohortView(data)}`;
+}
+
+export function feedbackView(dbPath, zone) {
+  const reports = readFeedbackDashboard(dbPath);
+  return `<section><h2>Private feedback</h2><p class="muted">Up to 100 saved reports. Treat descriptions and screenshots as private.</p>
+    ${
+      reports.length
+        ? reports
+            .map(
+              (report) => `<article class="private-feedback">
+      <p class="muted">${escape(report.category)} · ${stamp(Date.parse(report.saved_at), zone)} · ${escape(report.id)}</p>
+      <h3>${escape(report.summary)}</h3><p>${escape(report.description)}</p>
+      ${report.diagnostics !== "{}" ? `<p class="muted">Diagnostics: ${escape(report.diagnostics)}</p>` : ""}
+      ${report.screenshot ? `<a download href="/attachment?id=${escape(report.id)}">Download attached screenshot</a>` : ""}
+    </article>`,
+            )
+            .join("")
+        : "<p>No feedback reports have been saved yet.</p>"
+    }</section>`;
+}

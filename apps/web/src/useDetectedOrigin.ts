@@ -1,6 +1,16 @@
 /** Get a device fix for a location-based lobby, with retry after refusal or timeout. */
 import { useEffect, useRef, useState } from "react";
+import { notePrivateFailure, type PrivateFailure } from "./telemetry/privateHistory";
 import { readDeviceOrigin } from "./deviceOrigin";
+
+function locationTelemetry(error: unknown): PrivateFailure {
+  const message = error instanceof Error ? error.message : "";
+  if (message.startsWith("Location permission denied")) return "permission.location.denied";
+  if (message.startsWith("Location didn’t come through") || message.startsWith("No location fix"))
+    return "permission.location.timeout";
+  if (message.startsWith("This browser cannot")) return "permission.location.unsupported";
+  return "permission.location.unavailable";
+}
 
 export function useDetectedOrigin(choose: (originId: string) => void) {
   const pending = useRef<AbortController | undefined>(undefined);
@@ -17,6 +27,7 @@ export function useDetectedOrigin(choose: (originId: string) => void) {
     if (pending.current) return;
     const attempt = new AbortController();
     pending.current = attempt;
+    notePrivateFailure("permission.location.requested");
     setLocating(true);
     setFailed(false);
     setStatus("Finding your location…");
@@ -27,11 +38,13 @@ export function useDetectedOrigin(choose: (originId: string) => void) {
         // If the high-accuracy fix stalled, let the browser use a quicker estimate on retry.
         standardAccuracy: failed,
       });
+      notePrivateFailure("permission.location.granted");
       choose(result.place.id);
       setLocated(true);
       setStatus("");
     } catch (error) {
       if (attempt.signal.aborted) return;
+      notePrivateFailure(locationTelemetry(error));
       setFailed(true);
       setStatus(error instanceof Error ? error.message : "Location unavailable.");
     } finally {

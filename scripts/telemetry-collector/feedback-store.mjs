@@ -1,5 +1,6 @@
 /** Keep UUID receipts and private reports in one durable, transactionally written SQLite file. */
 import { createHash } from "node:crypto";
+import { prepareHistory } from "./history-store.mjs";
 import { DatabaseSync } from "node:sqlite";
 
 export function openFeedbackStore(path) {
@@ -35,6 +36,7 @@ export function openFeedbackStore(path) {
       ON CONFLICT(id) DO UPDATE SET tick = (tick + 1) % 2
     `);
     return {
+      history: prepareHistory(database),
       assertWritable() {
         probe.run();
       },

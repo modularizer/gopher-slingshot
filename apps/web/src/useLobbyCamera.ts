@@ -1,6 +1,7 @@
 /** Keep the phone camera pinned to lobby setup and a player's own live aim view. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LobbyCamera } from "./useCameraFeed";
+import { notePrivateCameraFailure } from "./telemetry/privateHistory";
 import { cameraPermissionIssue, type PermissionIssue } from "./devicePermissionRecovery";
 import { queryPermission } from "./permissionStatus";
 
@@ -83,7 +84,9 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean) {
         failed.current = true;
         authorized.current = false;
         setStatus("unavailable");
-        setIssue(cameraPermissionIssue(error));
+        const issue = cameraPermissionIssue(error);
+        setIssue(issue);
+        notePrivateCameraFailure(issue);
       }
     } finally {
       if (ticket === generation.current) inFlight.current = false;
@@ -96,6 +99,7 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean) {
       if (allowed(ticket)) {
         setStatus("unavailable");
         setIssue("no-camera");
+        notePrivateCameraFailure("no-camera");
       }
       return;
     }

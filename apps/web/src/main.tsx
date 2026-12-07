@@ -23,6 +23,7 @@ import { guessRoom } from "./roomGuess";
 import { GuideHost, GuidePage } from "./onboarding/GuideEntry";
 import { useEntryWarmup } from "./useEntryWarmup";
 import { RoomNavigation } from "./roomNavigation";
+import { PrivateHistoryInvite } from "./telemetry/PrivateHistoryInvite";
 import { TelemetryObserver } from "./telemetry/TelemetryObserver";
 import { OnlinePresence } from "./GameOnlineCount";
 import { RoomEntrance } from "./RoomEntrance";
@@ -217,7 +218,8 @@ function App(): React.JSX.Element {
   return (
     <RoomNavigation.Provider value={navigate}>
       {gameEntry && <AudioUi />}
-      <TelemetryObserver enabled={reportGameplay} />
+      <PrivateHistoryInvite />
+      <TelemetryObserver enabled={reportGameplay} privateEnabled={gameEntry} />
       {current !== "controller" && <DesktopCorners home={base} />}
       <GuideHost autoOpen={gameEntry}>
         <OnlinePresence enabled={gameEntry}>

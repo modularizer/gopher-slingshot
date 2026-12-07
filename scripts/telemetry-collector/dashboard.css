@@ -152,3 +152,29 @@ footer {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.private-table {
+  overflow-x: auto;
+}
+.private-table td:first-child {
+  text-align: left;
+}
+.private-table a,
+.private-feedback a,
+#dashboard-data section > p > a {
+  color: #ace6bd;
+}
+.private-feedback {
+  padding-block: 0.7rem;
+  border-bottom: 1px solid #476258;
+}
+.private-feedback p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.private-history-cards {
+  margin-block: 0.7rem;
+}
+#dashboard-data > section + section {
+  margin-top: 0.75rem;
+}

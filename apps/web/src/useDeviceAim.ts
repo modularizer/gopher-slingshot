@@ -1,5 +1,6 @@
 /** A consistent motion permission, sample, and known-bearing calibration flow. */
 import { useEffect, useRef, useState } from "react";
+import { notePrivateFailure } from "./telemetry/privateHistory";
 import { correctHeading, noHarmonics } from "./compassSwing";
 import {
   captureWindow,
@@ -143,6 +144,7 @@ export function useDeviceAim(
         liveReading.current = false;
         setTracking(false);
         setStatus(motionInterrupted);
+        notePrivateFailure("permission.motion.interrupted");
       },
     );
     return () => {
@@ -182,6 +184,7 @@ export function useDeviceAim(
     const access = motionAccess();
     if (access === "insecure") {
       setStatus(insecureMotionMessage);
+      notePrivateFailure("permission.motion.insecure");
       return false;
     }
     // A device with no motion sensors has nothing to enable; manual aiming stays in charge.
@@ -194,10 +197,12 @@ export function useDeviceAim(
         return true;
       } else {
         setStatus("Motion permission denied. Use manual aiming.");
+        notePrivateFailure("permission.motion.denied");
       }
     } catch {
       if (attempt !== permissionAttempt.current) return false;
       setStatus("Motion could not be enabled. Use manual aiming.");
+      notePrivateFailure("permission.motion.unavailable");
     }
     liveReading.current = false;
     setTracking(false);

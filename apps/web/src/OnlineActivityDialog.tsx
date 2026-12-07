@@ -13,6 +13,7 @@ import {
   telemetryEnabled,
 } from "./telemetryConsent";
 import { OnlineActivityGlobe } from "./OnlineActivityGlobe";
+import { PrivateHistorySettings } from "./telemetry/PrivateHistorySettings";
 import { OnlineCrowd } from "./OnlineCrowd";
 import "./onlineActivity.css";
 
@@ -159,6 +160,7 @@ export function OnlineActivityDialog({ summary }: { summary: OnlineSummary | und
               </p>
               <a href={base + "telemetry"}>Open public telemetry</a>
             </section>
+            <PrivateHistorySettings reporting={reporting} />
           </>
         )}
       </dialog>

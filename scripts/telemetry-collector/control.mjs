@@ -2,6 +2,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { historyToken } from "./history-store.mjs";
 import { feedbackOrigins } from "./feedback-wire.mjs";
 
 const name = "gopher-telemetry";
@@ -99,6 +100,11 @@ function start() {
 function startFeedback() {
   const originList = [...feedbackOrigins(process.env.FEEDBACK_ORIGINS)].join(",");
   const feedbackName = "gopher-feedback";
+  const enrollment = process.env.HISTORY_ENROLLMENT_KEY;
+  if (enrollment && !historyToken(enrollment))
+    throw new Error(
+      "Use a long, random playtest enrollment key (32–128 alphanumeric, dash, or underscore characters).",
+    );
   const environment = `FEEDBACK_ORIGINS=${originList}`;
   const existing = inspectContainer(feedbackName);
   if (existing) {
@@ -119,7 +125,9 @@ function startFeedback() {
     if (
       loopback &&
       existing.Image === latestImage() &&
-      existing.Config.Env?.includes(environment)
+      existing.Config.Env?.includes(environment) &&
+      existing.Config.Env?.find((value) => value.startsWith("HISTORY_ENROLLMENT_KEY=")) ===
+        (enrollment ? "HISTORY_ENROLLMENT_KEY=" + enrollment : undefined)
     ) {
       if (!existing.State.Running) run(["container", "start", feedbackName]);
       console.log("Private feedback is bound to host loopback on port 7861.");
@@ -146,6 +154,7 @@ function startFeedback() {
     "FEEDBACK_HOST=0.0.0.0",
     "-e",
     environment,
+    ...(enrollment ? ["-e", "HISTORY_ENROLLMENT_KEY"] : []),
     image,
     "node",
     "feedback.mjs",

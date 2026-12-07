@@ -97,6 +97,11 @@ export function openStore(path, source) {
       count INTEGER NOT NULL CHECK (count >= 0),
       PRIMARY KEY (source, event)
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS telemetry_quarters (
+      source TEXT NOT NULL, utc_ms INTEGER NOT NULL, event TEXT NOT NULL,
+      count INTEGER NOT NULL CHECK (count >= 0),
+      PRIMARY KEY (source, utc_ms, event)
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS telemetry_hourly (
       source TEXT NOT NULL,
       hour_utc TEXT NOT NULL,
@@ -116,6 +121,12 @@ export function openStore(path, source) {
     INSERT INTO telemetry_hourly(source, hour_utc, event, count) VALUES (?, ?, ?, ?)
     ON CONFLICT(source,hour_utc,event) DO UPDATE SET count = count + excluded.count
   `);
+  const quarter = db.prepare(`
+    INSERT INTO telemetry_quarters(source, utc_ms, event, count) VALUES (?, ?, ?, ?)
+    ON CONFLICT(source,utc_ms,event) DO UPDATE SET count = count + excluded.count
+  `);
+  const trim = db.prepare("DELETE FROM telemetry_quarters WHERE source = ? AND utc_ms < ?");
+  let prunedDay = -1;
   const read = () => Object.fromEntries(all.all(source).map(({ event, count }) => [event, count]));
   return {
     read,
@@ -126,15 +137,20 @@ export function openStore(path, source) {
       db.exec("BEGIN IMMEDIATE");
       try {
         const previous = read();
+        const today = Math.floor(now / 86_400_000);
+        if (prunedDay !== today) trim.run(source, now - 10 * 86_400_000);
+        const start = Math.floor(now / 900_000) * 900_000;
         let added = 0;
         for (const [event, count] of Object.entries(safe)) {
           const delta = count - (previous[event] ?? 0);
           if (delta <= 0) continue;
           bucket.run(source, hour, event, delta);
+          quarter.run(source, start, event, delta);
           total.run(source, event, count);
           added += delta;
         }
         db.exec("COMMIT");
+        prunedDay = today;
         return added;
       } catch (error) {
         db.exec("ROLLBACK");

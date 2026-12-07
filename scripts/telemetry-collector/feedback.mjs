@@ -10,10 +10,13 @@ import {
   maxRequestBytes,
   sanitizeFeedback,
 } from "./feedback-wire.mjs";
+import { authorizedHistory, historyToken, maxHistoryBytes, readHistory } from "./history-store.mjs";
 export { feedbackOrigins } from "./feedback-wire.mjs";
 
 const capabilities = "/feedback/capabilities";
 const reports = "/feedback/reports";
+const history = "/feedback/history";
+const historyEnroll = "/feedback/history/enroll";
 
 function reply(res, status, body, headers = {}) {
   res.writeHead(status, {
@@ -26,13 +29,13 @@ function reply(res, status, body, headers = {}) {
   res.end(body === undefined ? undefined : JSON.stringify(body));
 }
 
-function readPayload(req) {
+function readPayload(req, maximum = maxRequestBytes) {
   return new Promise((resolve) => {
     let size = 0;
     const parts = [];
     req.on("data", (part) => {
       size += part.length;
-      if (size > maxRequestBytes) {
+      if (size > maximum) {
         parts.length = 0;
         resolve({ status: 413 });
         return;
@@ -42,7 +45,7 @@ function readPayload(req) {
     req.once("error", () => resolve({ status: 400 }));
     req.once("aborted", () => resolve({ status: 400 }));
     req.once("end", () => {
-      if (size > maxRequestBytes) return;
+      if (size > maximum) return;
       try {
         const text = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(parts));
         resolve({ value: JSON.parse(text) });
@@ -71,9 +74,11 @@ function supportedPost(req) {
   return type === "application/json" && !req.headers["content-encoding"];
 }
 
-export function feedbackServer({ origins, store, postLimit = 12, readLimit = 120 }) {
+export function feedbackServer({ origins, store, postLimit = 12, readLimit = 120, enrollment }) {
   const takePost = limit(postLimit);
   const takeRead = limit(readLimit);
+  const takeHistory = limit(240);
+  const takeEnrollment = limit(300);
   let activePosts = 0;
   return createServer(
     {
@@ -83,24 +88,33 @@ export function feedbackServer({ origins, store, postLimit = 12, readLimit = 120
       connectionsCheckingInterval: 1000,
     },
     async (req, res) => {
-      if (req.url !== capabilities && req.url !== reports) {
+      const receivingHistory = req.url === history && Boolean(enrollment);
+      const checkingEnrollment = req.url === historyEnroll && Boolean(enrollment);
+      const privateHistory = receivingHistory || checkingEnrollment;
+      if (req.url !== capabilities && req.url !== reports && !privateHistory) {
         return reply(res, 404, { error: "Not found." });
       }
       const origin = req.headers.origin;
       if (!origins.has(origin)) return reply(res, 403, { error: "Origin not allowed." });
       const cors = { "Access-Control-Allow-Origin": origin };
-      const verb = req.url === capabilities ? "GET" : "POST";
+      const verb = req.url === capabilities || checkingEnrollment ? "GET" : "POST";
+      const allowedHeaders = privateHistory ? "Authorization, Content-Type" : "Content-Type";
       if (req.method === "OPTIONS") {
         const headers = req.headers["access-control-request-headers"];
         if (
           req.headers["access-control-request-method"] !== verb ||
-          (headers && headers.toLowerCase().trim() !== "content-type")
+          (headers &&
+            headers
+              .toLowerCase()
+              .split(",")
+              .map((value) => value.trim())
+              .some((value) => !allowedHeaders.toLowerCase().split(", ").includes(value)))
         )
           return reply(res, 403, { error: "Preflight not allowed." }, cors);
         return reply(res, 204, undefined, {
           ...cors,
           "Access-Control-Allow-Methods": verb,
-          "Access-Control-Allow-Headers": "Content-Type",
+          "Access-Control-Allow-Headers": allowedHeaders,
           Vary: "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
         });
       }
@@ -117,12 +131,27 @@ export function feedbackServer({ origins, store, postLimit = 12, readLimit = 120
           return reply(res, 503, { error: "Feedback storage is unavailable." }, cors);
         }
       }
+      if (privateHistory && !takeEnrollment())
+        return reply(res, 429, { error: "Try again later." }, cors);
+      if (privateHistory && !authorizedHistory(req.headers.authorization, enrollment)) {
+        return reply(
+          res,
+          401,
+          { error: "Playtest enrollment required." },
+          { ...cors, Connection: "close" },
+        );
+      }
+      if (checkingEnrollment)
+        return takeRead()
+          ? reply(res, 204, undefined, cors)
+          : reply(res, 429, { error: "Try again later." }, cors);
+      const maximum = receivingHistory ? maxHistoryBytes : maxRequestBytes;
       if (!supportedPost(req))
         return reply(res, 415, { error: "Expected JSON." }, { ...cors, Connection: "close" });
-      if (Number(req.headers["content-length"]) > maxRequestBytes) {
+      if (Number(req.headers["content-length"]) > maximum) {
         return reply(res, 413, { error: "Report is too large." }, { ...cors, Connection: "close" });
       }
-      if (activePosts >= 3 || !takePost()) {
+      if (activePosts >= 3 || !(receivingHistory ? takeHistory() : takePost())) {
         return reply(
           res,
           429,
@@ -132,7 +161,7 @@ export function feedbackServer({ origins, store, postLimit = 12, readLimit = 120
       }
       activePosts++;
       try {
-        const packet = await readPayload(req);
+        const packet = await readPayload(req, maximum);
         if (packet.status) {
           if (!res.destroyed)
             reply(
@@ -142,6 +171,12 @@ export function feedbackServer({ origins, store, postLimit = 12, readLimit = 120
               { ...cors, Connection: "close" },
             );
           return;
+        }
+        if (receivingHistory) {
+          const batch = readHistory(packet.value);
+          if (!batch) return reply(res, 400, { error: "Invalid playtest history." }, cors);
+          store().history.save(batch);
+          return reply(res, 202, { saved: true }, cors);
         }
         const report = sanitizeFeedback(packet.value);
         if (!report)
@@ -169,6 +204,9 @@ async function main() {
     throw new Error("Private feedback is off. Start it explicitly with FEEDBACK_ENABLED=1.");
   }
   const origins = feedbackOrigins(process.env.FEEDBACK_ORIGINS);
+  const enrollment = historyToken(process.env.HISTORY_ENROLLMENT_KEY);
+  if (process.env.HISTORY_ENROLLMENT_KEY && !enrollment)
+    throw new Error("Invalid playtest enrollment key.");
   const path = process.env.FEEDBACK_DB || "./data/feedback.sqlite";
   const host = process.env.FEEDBACK_HOST || "127.0.0.1";
   const port = Number(process.env.FEEDBACK_PORT || "7861");
@@ -182,7 +220,11 @@ async function main() {
     /* Retry on next start. */
   }
   let database;
-  const server = feedbackServer({ origins, store: () => (database ??= openFeedbackStore(path)) });
+  const server = feedbackServer({
+    origins,
+    enrollment,
+    store: () => (database ??= openFeedbackStore(path)),
+  });
   server.maxConnections = 16;
   server.keepAliveTimeout = 2000;
   const close = () => {

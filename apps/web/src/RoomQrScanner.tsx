@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
 import { PermissionRecovery } from "./PermissionRecovery";
+import { notePrivateCameraFailure } from "./telemetry/privateHistory";
 import { cameraPermissionIssue, type PermissionIssue } from "./devicePermissionRecovery";
 
 function scanFrame(video: HTMLVideoElement, context: CanvasRenderingContext2D): string | undefined {
@@ -34,6 +35,7 @@ export default function RoomQrScanner({
     const devices = Reflect.get(navigator, "mediaDevices") as MediaDevices | undefined;
     if (!context || !output || !devices) {
       setIssue("unsupported");
+      notePrivateCameraFailure("unsupported");
       return;
     }
     let stream: MediaStream | undefined;
@@ -73,7 +75,11 @@ export default function RoomQrScanner({
         tick();
       })
       .catch((error: unknown) => {
-        if (!lifetime.signal.aborted) setIssue(cameraPermissionIssue(error));
+        if (!lifetime.signal.aborted) {
+          const issue = cameraPermissionIssue(error);
+          setIssue(issue);
+          notePrivateCameraFailure(issue);
+        }
         stop();
       });
     return stop;

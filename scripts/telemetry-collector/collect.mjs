@@ -142,6 +142,7 @@ async function main() {
   let connection = "waiting";
   const dashboard = await startDashboard({
     dbPath,
+    feedbackDb: process.env.FEEDBACK_DB,
     source: base,
     host: process.env.DASHBOARD_HOST,
     status: () => connection,

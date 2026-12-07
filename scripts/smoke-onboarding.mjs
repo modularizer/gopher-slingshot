@@ -745,7 +745,7 @@ record("iOS: deny GPS, retry, then separately grant motion", async (browser) => 
     await page.getByRole("button", { name: "Allow location", exact: true }).click();
     await shown(page.getByRole("button", { name: "Try location again" }));
     await checkSetupHelp(page);
-    await shown(page.getByText(/In Safari: Page Menu/));
+    await shown(page.getByText(/In Safari, tap Page Menu/));
     await page.evaluate(() => {
       window.__qa.location = "ok";
     });

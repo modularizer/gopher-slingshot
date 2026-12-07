@@ -4,6 +4,12 @@ import { plainRoomCode } from "../publicLobby";
 import { discoverableRoomCode } from "../publicActivityWire";
 import type { RoomState } from "../room";
 import type { RoomView } from "../roomView";
+import {
+  markPrivateGameEnded,
+  privateGameScope,
+  releasePrivateGame,
+  sendPrivateHistoryEvent,
+} from "./privateHistory";
 import { isTelemetryKey, roundCounter, type TelemetryKey } from "./telemetryEvents";
 
 type Send = (type: TelemetryKey) => void;
@@ -50,15 +56,17 @@ export function roundMarker(state: RoomState | null, playing: boolean): number |
   return state && playing && roundActive(state) ? state.round + 1 : undefined;
 }
 
-export function noteRoundFired(round: number, playing: boolean): void {
-  if (!playing) return;
-  notePlay("round.fired");
+export function noteRoundFired(round: number, playing: boolean, privateSolo = false): void {
+  const publish = playing ? notePlay : privateSolo ? sendPrivateHistoryEvent : undefined;
+  if (!publish) return;
+  publish("round.fired");
   const counter = roundCounter(round + 1, "fired");
-  if (counter) notePlay(counter);
+  if (counter) publish(counter);
 }
 
-export function noteMatchRestart(playing: boolean): void {
+export function noteMatchRestart(playing: boolean, privateSolo = false): void {
   if (playing) notePlay("match.restarted");
+  else if (privateSolo) sendPrivateHistoryEvent("match.restarted");
 }
 
 /** Remember only keys used for deduplication in this mounted player. Never send them. */
@@ -105,12 +113,23 @@ export function usePlayMilestones(
   id: string,
   playing: boolean,
   view: RoomView | null,
+  solo = false,
 ): void {
   const costume = view?.me?.costumeId;
+  const reports = playing || (solo && localPlaying(view));
   const milestones = useRef<ReturnType<typeof createPlayMilestones> | undefined>(undefined);
+  useEffect(() => releasePrivateGame, []);
   useEffect(() => {
-    if (!state || !playing) return;
-    milestones.current ??= createPlayMilestones(notePlay);
+    if (!state || !reports) return;
+    const phase = state.phase;
+    if (phase === "lobby") releasePrivateGame();
+    else
+      privateGameScope(
+        JSON.stringify([state.code, state.matchSerial, state.matchSeed]),
+        solo ? "solo" : "group",
+      );
+    milestones.current ??= createPlayMilestones(solo ? sendPrivateHistoryEvent : notePlay);
     milestones.current(state, id, costume);
-  }, [state, id, playing, costume]);
+    if (phase === "complete") markPrivateGameEnded();
+  }, [state, id, reports, costume, solo]);
 }

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { insecureMotionMessage, motionAccess, readOrientation } from "./controls";
 import { cameraSetupWindow, mobileCameraDevice, needsLobbySetup } from "./lobbyDevicePolicy";
+import { notePrivateFailure } from "./telemetry/privateHistory";
 import type { PermissionIssue } from "./devicePermissionRecovery";
 import type { useDeviceAim } from "./useDeviceAim";
 import { usePermissionStatus, type Status } from "./permissionStatus";
@@ -111,6 +112,10 @@ function useLocationSetup(options: Options, active: boolean, mobile: boolean) {
   const location = useDetectedOrigin(chooseOrigin);
   const needed = needsLocation(usesLocation, location.located, mobile, personalOrigin);
   const permission = usePermissionStatus("geolocation", active && needed);
+  useEffect(() => {
+    if (!active || !needed) return;
+    notePrivateFailure(`permission.location.state-${permission}`);
+  }, [active, needed, permission]);
   const latest = useRef(location);
   latest.current = location;
   useEffect(() => {
@@ -183,6 +188,9 @@ function useMotionChecklist(
     needsPhone: needed,
     showMotionAction: retry,
   });
+  useEffect(() => {
+    if (message.startsWith("No motion reading")) notePrivateFailure("permission.motion.timeout");
+  }, [message]);
   return {
     row,
     needed,

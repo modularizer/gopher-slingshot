@@ -11,4 +11,10 @@ async function refresh() {
     // Keep the last good snapshot visible when the local collector restarts.
   }
 }
+const activeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const view = new URL(location.href);
+if (activeZone && view.searchParams.get("tz") !== activeZone) {
+  view.searchParams.set("tz", activeZone);
+  location.replace(view.href);
+}
 window.setInterval(() => void refresh(), 12_000);

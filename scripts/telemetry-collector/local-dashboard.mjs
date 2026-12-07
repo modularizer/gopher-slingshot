@@ -2,10 +2,13 @@
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
+import { dirname, join } from "node:path";
+import { localTime, timeZone, viewWindow } from "./dashboard-time.mjs";
+import { feedbackView, historyCards, historyView, liveCards } from "./history-dashboard.mjs";
+import { readHistoryDashboard, readReportAttachment } from "./history-store.mjs";
 import { knownEvents } from "./store.mjs";
 
 const HOUR = 3_600_000;
-const DAY = HOUR * 24;
 const hourKey = (time) => new Date(time).toISOString().slice(0, 13) + ":00:00Z";
 const countText = (count) => new Intl.NumberFormat("en-US").format(count);
 const title = (slug) => slug.replaceAll("-", " ").replace(/^./, (letter) => letter.toUpperCase());
@@ -20,13 +23,13 @@ function openReport(dbPath, source) {
   const db = new DatabaseSync(dbPath, { readOnly: true });
   db.exec("PRAGMA busy_timeout = 1000");
   const all = db.prepare("SELECT event, count FROM telemetry_totals WHERE source = ?");
-  const window = db.prepare(`
-    SELECT event, SUM(count) AS count FROM telemetry_hourly
-    WHERE source = ? AND hour_utc >= ? AND hour_utc <= ? GROUP BY event
+  const hours = db.prepare(`
+    SELECT hour_utc, event, count FROM telemetry_hourly
+    WHERE source = ? AND hour_utc >= ? AND hour_utc <= ?
   `);
-  const chart = db.prepare(`
-    SELECT hour_utc, SUM(count) AS count FROM telemetry_hourly
-    WHERE source = ? AND hour_utc >= ? AND hour_utc <= ? GROUP BY hour_utc ORDER BY hour_utc
+  const quarters = db.prepare(`
+    SELECT utc_ms, event, count FROM telemetry_quarters
+    WHERE source = ? AND utc_ms >= ? AND utc_ms <= ?
   `);
   const rows = (entries) =>
     Object.fromEntries(
@@ -35,27 +38,36 @@ function openReport(dbPath, source) {
         .map(({ event, count }) => [event, count]),
     );
   return {
-    read(range, now) {
-      const end = Math.floor(now / HOUR) * HOUR;
-      const step = range === "24h" ? HOUR : DAY;
-      const length = range === "24h" ? 24 : 7;
-      const chartStart = Math.floor(end / step) * step - (length - 1) * step;
-      const start = chartStart;
-      const endKey = hourKey(end);
-      const trend = Array.from({ length }, (_, index) => ({
-        at: chartStart + index * step,
-        count: 0,
-      }));
-      for (const { hour_utc, count } of chart.all(source, hourKey(chartStart), endKey)) {
-        const index = Math.floor((Date.parse(hour_utc) - chartStart) / step);
-        if (trend[index]) trend[index].count += count;
-      }
-      return {
-        totals: rows(
-          range === "all" ? all.all(source) : window.all(source, hourKey(start), endKey),
-        ),
-        trend,
+    read(range, now, zone) {
+      const view = viewWindow(now, range, zone);
+      const hourlyStart = Math.floor(view.start / HOUR) * HOUR;
+      const report = {
+        trend: view.intervals,
+        totals: range === "all" ? rows(all.all(source)) : {},
       };
+      function append(event, count, at) {
+        if (!knownEvents.has(event) || count <= 0 || at < view.start) return;
+        const bucket = report.trend[view.index(at)];
+        if (!bucket) return;
+        bucket.count += count;
+        if (range !== "all") report.totals[event] = (report.totals[event] ?? 0) + count;
+      }
+      const recent = new Map();
+      for (const { utc_ms, event, count } of quarters.all(source, hourlyStart, now)) {
+        const key = hourKey(utc_ms) + event;
+        recent.set(key, (recent.get(key) ?? 0) + count);
+        append(event, count, utc_ms);
+      }
+      for (const { hour_utc, event, count } of hours.all(
+        source,
+        hourKey(hourlyStart),
+        hourKey(now),
+      )) {
+        // Older collector builds saved only UTC hours. Preserve those counts without doubling the
+        // part of each hour captured by the newer quarter-hour table.
+        append(event, count - (recent.get(hour_utc + event) ?? 0), Date.parse(hour_utc));
+      }
+      return report;
     },
     close: () => db.close(),
   };
@@ -76,21 +88,31 @@ function group(totals, heading, prefix) {
   );
 }
 
-function trendBars(trend, hourly) {
+function trendBars(trend, hourly, zone) {
   const max = Math.max(1, ...trend.map(({ count }) => count));
   return `<section><h2>Received ${hourly ? "by hour" : "by day"}</h2><div class="bars">${trend
     .map(({ at, count }) => {
-      const atIso = new Date(at).toISOString();
-      const label = hourly ? atIso.slice(11, 16) : atIso.slice(5, 10);
-      const full = (hourly ? atIso.slice(0, 16).replace("T", " ") : atIso.slice(0, 10)) + " UTC";
+      const label = localTime(
+        at,
+        zone,
+        hourly ? { hour: "numeric" } : { month: "short", day: "numeric" },
+      );
+      const full =
+        localTime(
+          at,
+          zone,
+          hourly ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "full" },
+        ) +
+        " " +
+        zone;
       return `<div title="${full}: ${countText(count)} reports"><meter aria-label="${full}" max="${max}" value="${count}">${count}</meter><small>${label}</small></div>`;
     })
     .join(
       "",
-    )}</div><p class="muted">UTC, based on when the collector saved each report.</p></section>`;
+    )}</div><p class="muted">Times use ${zone}, based on when the collector saved each report.</p></section>`;
 }
 
-function renderData(report, range, state) {
+function renderData(report, range, state, zone, privateStats) {
   const { totals, trend } = report;
   const cards = [
     ["Lobby visits", "screen.lobby"],
@@ -116,7 +138,9 @@ function renderData(report, range, state) {
   return `<div id="dashboard-data">
     <p class="status">${state === "connected" ? "Listening for reports" : "Waiting for a live connection"}</p>
     <div class="cards">${cards.map(([label, key]) => `<div><strong>${show(totals, key)}</strong><span>${label}</span></div>`).join("")}</div>
-    ${trendBars(trend, range === "24h")}
+    ${liveCards(privateStats.live)}
+    ${historyCards(privateStats.stats)}
+    ${trendBars(trend, range === "24h", zone)}
     <div class="grid">
       ${table("Round progress", ["Round", "Reached", "Fired", "Scored", "Exit signals"], rounds)}
       ${table("Screen use", ["Screen", "Opened", "Exit signals"], screens)}
@@ -126,15 +150,25 @@ function renderData(report, range, state) {
     </div></div>`;
 }
 
-function page(data, range) {
+function page(data, range, view, zone) {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Gopher Slingshot · Collector</title><link rel="stylesheet" href="/dashboard.css">
+    <title>Gopher Slingshot · Collector</title><link rel="stylesheet" href="/dashboard.css"><link rel="stylesheet" href="/dashboard-polish.css">
     <main><header><p class="eyebrow">GOPHER SLINGSHOT</p><h1>Telemetry collector</h1>
       <p>Saved gameplay counts from this collector, not the public live dashboard.</p>
-      <nav aria-label="Date range">${windowOptions.map(([key, label]) => `<a href="/?range=${key}"${key === range ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>
+      <nav aria-label="Collector views">${[
+        ["overview", "Overview"],
+        ["devices", "Devices & games"],
+        ["feedback", "Feedback"],
+      ]
+        .map(
+          ([id, label]) =>
+            `<a href="/?view=${id}&amp;tz=${zone}"${view === id ? ' aria-current="page"' : ""}>${label}</a>`,
+        )
+        .join("")}</nav>
+      ${view === "overview" ? `<nav aria-label="Date range">${windowOptions.map(([key, label]) => `<a href="/?range=${key}&amp;tz=${zone}"${key === range ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>` : ""}
     </header>${data}
-    <footer>Reports are approximate, not unique players. Exit signals don’t prove players quit. Private feedback is not shown here.</footer></main>
-    <script type="module" src="/dashboard.js"></script></html>`;
+    <footer>Public totals are event counts, not unique players. Private records stay on this collector. Exit signals don’t prove players quit.</footer></main>
+    <script type="module" src="/dashboard.js"></script><script type="module" src="/dashboard-interaction.js"></script></html>`;
 }
 
 function localRequest(req) {
@@ -146,14 +180,28 @@ function localRequest(req) {
 
 export async function startDashboard({
   dbPath,
+  feedbackDb = join(dirname(dbPath), "feedback.sqlite"),
   source,
   status,
   host = "127.0.0.1",
   port = 7860,
   now = Date.now,
 }) {
-  const [css, js] = await Promise.all(
-    ["dashboard.css", "dashboard.mjs"].map((name) => readFile(new URL(name, import.meta.url))),
+  const assets = new Map(
+    await Promise.all(
+      [
+        ["/dashboard.css", "dashboard.css", "text/css"],
+        ["/dashboard.js", "dashboard.mjs", "text/javascript"],
+        ["/dashboard-polish.css", "dashboard-polish.css", "text/css"],
+        ["/dashboard-interaction.js", "dashboard-interaction.mjs", "text/javascript"],
+      ].map(async ([route, file, contentType]) => [
+        route,
+        {
+          contentType,
+          body: await readFile(new URL(file, import.meta.url)),
+        },
+      ]),
+    ),
   );
   const report = openReport(dbPath, source);
   const server = createServer((req, res) => {
@@ -171,18 +219,47 @@ export async function startDashboard({
       return res.writeHead(400).end();
     }
     if (url.pathname === "/health") return res.writeHead(200).end("gopher-telemetry-dashboard");
-    if (url.pathname === "/dashboard.css")
-      return res.writeHead(200, { "Content-Type": "text/css" }).end(css);
-    if (url.pathname === "/dashboard.js")
-      return res.writeHead(200, { "Content-Type": "text/javascript" }).end(js);
+    const asset = assets.get(url.pathname);
+    if (asset) return res.writeHead(200, { "Content-Type": asset.contentType }).end(asset.body);
+    if (url.pathname === "/attachment") {
+      const jpeg = readReportAttachment(feedbackDb, url.searchParams.get("id"));
+      return jpeg
+        ? res
+            .writeHead(200, {
+              "Content-Type": "image/jpeg",
+              "Content-Disposition": 'attachment; filename="report.jpg"',
+            })
+            .end(jpeg)
+        : res.writeHead(404).end();
+    }
     if (url.pathname !== "/" && url.pathname !== "/snapshot") return res.writeHead(404).end();
     const wanted = url.searchParams.get("range");
     const range = wanted === "24h" || wanted === "7d" ? wanted : "all";
     try {
-      const data = renderData(report.read(range, now()), range, status());
+      const zone = timeZone(url.searchParams.get("tz"));
+      const viewId = url.searchParams.get("view");
+      const view = viewId === "devices" || viewId === "feedback" ? viewId : "overview";
+      const at = now();
+      const scope = {
+        zone,
+        now: at,
+        device: url.searchParams.get("device"),
+        game: url.searchParams.get("game"),
+        page: Math.max(1, Math.min(10_000, Math.trunc(Number(url.searchParams.get("page"))) || 1)),
+      };
+      const overview = view === "overview";
+      const data = overview
+        ? renderData(
+            report.read(range, at, zone),
+            range,
+            status(),
+            zone,
+            readHistoryDashboard(feedbackDb, at),
+          )
+        : `<div id="dashboard-data">${view === "devices" ? historyView(feedbackDb, scope) : feedbackView(feedbackDb, zone)}</div>`;
       return res
         .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
-        .end(url.pathname === "/" ? page(data, range) : data);
+        .end(url.pathname === "/" ? page(data, range, view, zone) : data);
     } catch {
       return res.writeHead(503).end("Saved reports are temporarily unavailable.");
     }

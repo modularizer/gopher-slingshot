@@ -160,3 +160,53 @@ node scripts/smoke-feedback.mjs
 It needs Playwright with Chromium installed (or `PLAYWRIGHT_MODULE` and
 `CHROME_BIN` set to local paths). It uses two loopback ports and a temporary
 SQLite file, with no connection to production.
+
+## Private playtest history
+
+The public RTCChat feed is unchanged. It contains anonymous counters only, so
+you cannot turn past public counts into distinct devices or games. For a
+private beta, run the companion feedback receiver with a random enrollment key:
+
+```sh
+export HISTORY_ENROLLMENT_KEY="$(openssl rand -hex 24)"
+FEEDBACK_ENABLED=1 FEEDBACK_ORIGINS=https://modularizer.github.io pnpm telemetry
+```
+
+Use the existing HTTPS feedback proxy and `VITE_FEEDBACK_URL` deployment setup.
+Additionally forward only **GET/OPTIONS /feedback/history/enroll** and
+**POST/OPTIONS /feedback/history** to the receiver. Do not log request bodies,
+Authorization headers, or client addresses on these proxy routes. Do not expose
+the dashboard on port 7860, the SQLite files, or any read routes via the proxy.
+Keep the enrollment key out of Git and share it only with the testers you want
+to enroll. For an invite that makes setup faster, append
+`#playtest=YOUR_ENROLLMENT_KEY` to the game home page link and send it privately.
+The app clears the fragment from the visible URL; the user must press
+**Share history**. They can also enter the key under **Online activity → Private
+playtest history**. Turning off gameplay statistics pauses both public counts
+and private history. **Stop private history** also forgets the key and install
+ID on that browser.
+
+The collector’s local **Devices & games** view shows each enrolled browser
+install, its last reported screen, and its games and timeline. An install is a
+random browser-storage ID, not a hardware identifier or verified person.
+Browser, device class, OS and available major versions come from browser info,
+not fingerprinting; some browsers hide or reduce version details. Tabs and
+installed versions are shown separately when reported. Clearing storage or
+using another browser can appear as a new install. A tester may appear in
+multiple cohort rows after an upgrade or changing mode. Distinct group games
+are matched via a keyed identifier, not by sending room codes, match seeds,
+names, or URLs. No GPS or IP-based location is collected; only an optional
+country the tester already chose to share. The local **Feedback** view shows
+durably saved reports and can download their attachments.
+
+The **Live now** cards count recently visible enrolled installs and their
+distinct active games, not the public player estimate. Visible sessions pulse
+every 30 seconds and expire after 90 seconds, so abrupt exits or dropped
+connections can leave stale counts briefly. The overview counts install
+visits, plays and completions once, plus observed distinct games. A collector
+must be reachable to record an event at all. Detailed device history is
+retained for 90 days (pruned when private history arrives); the deduplication
+keys and coarse completion cohorts for all-time counts remain in local
+SQLite. Data is shown in the dashboard browser’s time zone. New aggregates
+preserve enough UTC precision for fractional-offset calendar days; earlier
+UTC-hour-only totals near a local midnight are approximate.

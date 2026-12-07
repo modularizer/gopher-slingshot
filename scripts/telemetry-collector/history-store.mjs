@@ -1,0 +1,330 @@
+/** Store allowlisted, private playtest history in SQLite; never store headers or free-form logs. */
+import { timingSafeEqual } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { knownEvents } from "./store.mjs";
+
+export const historyRetentionDays = 90;
+export const maxHistoryBytes = 12_288;
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const token = /^[A-Za-z0-9_-]{32,128}$/;
+const browsers = new Set([
+  "Meta in-app",
+  "Instagram",
+  "Google app",
+  "DuckDuckGo",
+  "Samsung Internet",
+  "Edge",
+  "Firefox",
+  "Chromium",
+  "Safari",
+  "Other",
+]);
+const systems = new Set(["Android", "iOS", "Windows", "macOS", "Linux", "Other"]);
+const eventCodes = new Set([
+  ...knownEvents,
+  "game.started",
+  "session.visible",
+  "session.hidden",
+  ...["granted", "denied", "prompt", "unknown"].map(
+    (state) => "permission.location.state-" + state,
+  ),
+  ...["requested", "granted", "denied", "timeout", "unavailable", "unsupported"].map(
+    (s) => "permission.location." + s,
+  ),
+  ...["denied", "timeout", "interrupted", "unavailable", "insecure"].map(
+    (s) => "permission.motion." + s,
+  ),
+  ...["denied", "busy", "no-camera", "unavailable"].map((s) => "permission.camera." + s),
+]);
+const object = (o) => o !== null && typeof o === "object" && !Array.isArray(o);
+const major = (v) => Number.isInteger(v) && v >= 0 && v <= 999;
+const matches = (re, v) => typeof v === "string" && re.test(v);
+
+export function historyToken(value) {
+  return matches(token, value) ? value : undefined;
+}
+export function authorizedHistory(header, secret) {
+  if (!historyToken(secret) || typeof header !== "string" || !header.startsWith("Bearer "))
+    return false;
+  const candidate = header.slice(7);
+  return (
+    candidate.length === secret.length &&
+    matches(token, candidate) &&
+    timingSafeEqual(Buffer.from(candidate), Buffer.from(secret))
+  );
+}
+function profile(value) {
+  if (!object(value)) return;
+  const { browser, browserMajor, os, osMajor, build, country, form, deviceType } = value;
+  if (!browsers.has(browser) || !systems.has(os) || !major(browserMajor) || !major(osMajor)) return;
+  if (!matches(/^(?:[a-f0-9]{7,64})?$/, build) || !matches(/^(?:[A-Z]{2})?$/, country)) return;
+  if (form !== "installed" && form !== "tab") return;
+  if (!["mobile", "tablet", "desktop"].includes(deviceType)) return;
+  return { browser, browserMajor, os, osMajor, build, country, form, deviceType };
+}
+function readEvent(event) {
+  if (!object(event) || !matches(uuid, event.id) || !eventCodes.has(event.key)) return;
+  const { id, key, game, mode } = event;
+  if (game === undefined && mode === undefined) return { id, key, game: null, mode: null };
+  if (matches(uuid, game) && (mode === "solo" || mode === "group")) return { id, key, game, mode };
+}
+export function readHistory(value) {
+  if (
+    !object(value) ||
+    value.version !== 1 ||
+    !matches(uuid, value.device) ||
+    !matches(uuid, value.session)
+  )
+    return;
+  const deviceProfile = profile(value.profile);
+  if (
+    !deviceProfile ||
+    !Array.isArray(value.events) ||
+    value.events.length === 0 ||
+    value.events.length > 32
+  )
+    return;
+  const events = value.events.map(readEvent);
+  if (events.some((event) => !event)) return;
+  return { device: value.device, session: value.session, profile: deviceProfile, events };
+}
+
+export function prepareHistory(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS private_history (
+      entry TEXT PRIMARY KEY, device TEXT NOT NULL, session TEXT NOT NULL,
+      received INTEGER NOT NULL, code TEXT NOT NULL, game TEXT, mode TEXT,
+      profile TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS private_install_totals (
+      device TEXT PRIMARY KEY, played INTEGER NOT NULL, finished INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS private_channel_totals (
+      device TEXT NOT NULL, browser TEXT NOT NULL, browser_major INTEGER NOT NULL,
+      os TEXT NOT NULL, os_major INTEGER NOT NULL, form TEXT NOT NULL, device_type TEXT NOT NULL,
+      played INTEGER NOT NULL, finished INTEGER NOT NULL,
+      PRIMARY KEY (device, browser, browser_major, os, os_major, form, device_type)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS private_match_totals (
+      game TEXT PRIMARY KEY
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS private_history_date ON private_history(received);
+    CREATE INDEX IF NOT EXISTS private_history_device ON private_history(device, received);
+  `);
+  const insert = db.prepare(`
+    INSERT INTO private_history(entry, device, session, received, code, game, mode, profile)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(entry) DO NOTHING
+  `);
+  const countInstall = db.prepare(`
+    INSERT INTO private_install_totals(device, played, finished) VALUES (?, ?, ?)
+    ON CONFLICT(device) DO UPDATE SET played = MAX(played, excluded.played), finished = MAX(finished, excluded.finished)
+  `);
+  const countChannel = db.prepare(`
+    INSERT INTO private_channel_totals VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(device,browser,browser_major,os,os_major,form,device_type)
+    DO UPDATE SET played = MAX(played, excluded.played), finished = MAX(finished, excluded.finished)
+  `);
+  const countMatch = db.prepare(
+    "INSERT INTO private_match_totals(game) VALUES (?) ON CONFLICT(game) DO NOTHING",
+  );
+  const expire = db.prepare("DELETE FROM private_history WHERE received < ?");
+  const expireAt = (now) => now - historyRetentionDays * 86_400_000;
+  let expiredOn = -1;
+  return {
+    save(history, now = Date.now()) {
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const day = Math.floor(now / 86_400_000);
+        if (day !== expiredOn) expire.run(expireAt(now));
+        const played = history.events.some(({ game }) => game !== null);
+        const finished = history.events.some(
+          ({ game, key }) => game !== null && key === "match.completed",
+        );
+        countInstall.run(history.device, Number(played), Number(finished));
+        const { browser, browserMajor, os, osMajor, form, deviceType } = history.profile;
+        countChannel.run(
+          history.device,
+          browser,
+          browserMajor,
+          os,
+          osMajor,
+          form,
+          deviceType,
+          Number(played),
+          Number(finished),
+        );
+        for (const event of history.events) {
+          if (event.game && event.key === "game.started") countMatch.run(event.game);
+          insert.run(
+            event.id,
+            history.device,
+            history.session,
+            now,
+            event.key,
+            event.game,
+            event.mode,
+            JSON.stringify(history.profile),
+          );
+        }
+        db.exec("COMMIT");
+        expiredOn = day;
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  };
+}
+
+function readPrivate(dbPath, callback, fallback) {
+  let db;
+  try {
+    db = new DatabaseSync(dbPath, { readOnly: true });
+    db.exec("PRAGMA busy_timeout=750");
+    return callback(db);
+  } catch {
+    return fallback;
+  } finally {
+    db?.close();
+  }
+}
+
+export function readHistoryDashboard(dbPath, now, device, game, page = 1) {
+  const since = now - historyRetentionDays * 86_400_000;
+  return readPrivate(
+    dbPath,
+    (db) => {
+      if (matches(uuid, game)) {
+        const players = db
+          .prepare(
+            `
+        WITH plays AS (
+          SELECT device, MIN(received) AS first, MAX(received) AS last,
+            MAX(rowid) AS latest, MAX(mode) AS mode, SUM(code = 'round.fired') AS shots,
+            MAX(code = 'match.completed') AS complete
+          FROM private_history WHERE game = ? AND received >= ? GROUP BY device
+        )
+        SELECT plays.*, current.profile FROM plays JOIN private_history AS current ON current.rowid = plays.latest
+        ORDER BY first LIMIT 250
+      `,
+          )
+          .all(game, since);
+        return { players };
+      }
+      if (matches(uuid, device)) {
+        const timeline = db
+          .prepare(
+            `
+        SELECT received, code, game, mode, session, profile FROM private_history
+        WHERE device = ? AND received >= ? AND code NOT LIKE 'session.%' ORDER BY received DESC, rowid DESC LIMIT 101 OFFSET ?
+      `,
+          )
+          .all(device, since, (page - 1) * 100);
+        const games = db
+          .prepare(
+            `
+        SELECT game, MAX(received) AS latest, MAX(mode) AS mode,
+               SUM(code = 'round.fired') AS shots, MAX(code = 'match.completed') AS complete,
+               COUNT(*) AS events
+        FROM private_history WHERE device = ? AND received >= ? AND game IS NOT NULL
+        GROUP BY game ORDER BY latest DESC LIMIT 100
+      `,
+          )
+          .all(device, since);
+        return { timeline: timeline.slice(0, 100), games, older: timeline.length > 100 };
+      }
+      const devices = db
+        .prepare(
+          `
+      WITH totals AS (
+        SELECT device, MAX(rowid) AS latest, MIN(received) AS first, MAX(received) AS last,
+          COUNT(DISTINCT game) AS games, COUNT(DISTINCT session) AS sessions,
+          SUM(code LIKE 'permission.%' AND code NOT IN ('permission.location.requested', 'permission.location.granted') AND code NOT LIKE 'permission.location.state-%'
+            OR code LIKE 'error.%') AS errors
+        FROM private_history WHERE received >= ? GROUP BY device
+      )
+      SELECT totals.*, profile,
+        (SELECT code FROM private_history
+          WHERE device = totals.device AND (code LIKE 'screen.%' OR code LIKE 'exit.%')
+          ORDER BY received DESC, rowid DESC LIMIT 1) AS current
+      FROM totals JOIN private_history ON private_history.rowid = totals.latest
+      ORDER BY totals.last DESC LIMIT 250
+    `,
+        )
+        .all(since);
+      const stats = db
+        .prepare(
+          `
+      SELECT COUNT(*) AS visited, COALESCE(SUM(played), 0) AS played,
+        COALESCE(SUM(finished), 0) AS finished, (SELECT COUNT(*) FROM private_match_totals) AS games
+      FROM private_install_totals
+    `,
+        )
+        .get();
+      const cohorts = db
+        .prepare(
+          `
+      SELECT browser, browser_major, os, os_major, form, device_type, COUNT(*) AS visited,
+        SUM(played) AS played, SUM(finished) AS finished
+      FROM private_channel_totals GROUP BY browser, browser_major, os, os_major, form, device_type
+      ORDER BY visited DESC, browser, browser_major DESC, os, os_major DESC, form LIMIT 500
+    `,
+        )
+        .all();
+      const browsers = db
+        .prepare(
+          `
+      SELECT browser, COUNT(*) AS visited, SUM(played) AS played, SUM(finished) AS finished
+      FROM (
+        SELECT browser, device, MAX(played) AS played, MAX(finished) AS finished
+        FROM private_channel_totals GROUP BY browser, device
+      )
+      GROUP BY browser ORDER BY visited DESC, browser
+    `,
+        )
+        .all();
+      const live = db
+        .prepare(
+          `
+      WITH fresh AS (
+        SELECT session, MAX(rowid) AS rowid FROM private_history
+        WHERE received >= ? AND code IN ('session.visible', 'session.hidden')
+        GROUP BY session
+      )
+      SELECT COUNT(DISTINCT active.device) AS devices, COUNT(DISTINCT active.game) AS games
+      FROM fresh JOIN private_history AS active ON active.rowid = fresh.rowid
+      WHERE active.code = 'session.visible'
+    `,
+        )
+        .get(now - 90_000);
+      return { devices, stats, cohorts, browsers, live };
+    },
+    {},
+  );
+}
+
+export function readFeedbackDashboard(dbPath) {
+  return readPrivate(
+    dbPath,
+    (db) =>
+      db
+        .prepare(
+          `
+    SELECT id, saved_at, category, summary, description, diagnostics, screenshot_jpeg IS NOT NULL AS screenshot
+    FROM feedback_reports ORDER BY saved_at DESC LIMIT 100
+  `,
+        )
+        .all(),
+    [],
+  );
+}
+
+export function readReportAttachment(dbPath, id) {
+  if (typeof id !== "string" || !uuid.test(id)) return;
+  return readPrivate(
+    dbPath,
+    (db) =>
+      db.prepare("SELECT screenshot_jpeg AS jpeg FROM feedback_reports WHERE id = ?").get(id)?.jpeg,
+    undefined,
+  );
+}
