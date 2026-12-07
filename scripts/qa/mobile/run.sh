@@ -18,9 +18,9 @@ cleanup() {
   if [[ "$platform" == "ios" ]]; then
     node scripts/qa/mobile/with-deadline.mjs 15 xcrun simctl io "$IOS_DEVICE" screenshot \
       mobile-qa-output/final.png || true
-    node scripts/qa/mobile/with-deadline.mjs 25 xcrun simctl spawn "$IOS_DEVICE" log show \
+    node scripts/qa/mobile/with-deadline.mjs 45 xcrun simctl spawn "$IOS_DEVICE" log show \
       --last 15m --style compact \
-      --predicate 'eventMessage CONTAINS[c] "memorystatus" OR eventMessage CONTAINS[c] "jetsam" OR process CONTAINS[c] "WebKit" OR process == "MobileSafari"' \
+      --predicate 'eventMessage CONTAINS[c] "memorystatus" OR eventMessage CONTAINS[c] "processDidTerminate" OR eventMessage CONTAINS[c] "WebProcessProxy::didClose" OR eventMessage CONTAINS[c] "exceeded mem limit" OR (eventMessage CONTAINS[c] "jetsam" AND eventMessage CONTAINS[c] "kill")' \
       >mobile-qa-output/ios-webkit.log 2>&1 || true
     if [[ -d "$HOME/Library/Logs/maestro/xctest_runner_logs" ]]; then
       cp -R "$HOME/Library/Logs/maestro/xctest_runner_logs" mobile-qa-output/ || true
@@ -52,7 +52,14 @@ report=0
 for case_name in "${cases[@]}"; do
   host=127.0.0.1
   if [[ "$case_name" != "deny" ]]; then host=localhost; fi
-  node scripts/qa/mobile/with-deadline.mjs 210 maestro --device "$device" test \
+  deadline=210
+  if [[ "$case_name" == "motion" ]]; then
+    # Test the site and Motion prompts, not Safari's unrelated initial OS location dialog.
+    xcrun simctl privacy "$device" grant location "$browser" || true
+    # Cold XCTest startup in the previous run consumed most of the original deadline.
+    deadline=420
+  fi
+  node scripts/qa/mobile/with-deadline.mjs "$deadline" maestro --device "$device" test \
     -e "BROWSER_ID=$browser" -e "PLATFORM_NAME=$platform" \
     -e "ROOM_URL=http://$host:4173/me/world/5/easy/QANATIVE?solo=1" \
     --test-output-dir "mobile-qa-output/$case_name" \
