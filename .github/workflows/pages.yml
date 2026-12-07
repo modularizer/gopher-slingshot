@@ -36,8 +36,7 @@ jobs:
           VITE_MQTT_USERNAME: ${{ vars.VITE_MQTT_USERNAME }}
           VITE_MQTT_PASSWORD: ${{ vars.VITE_MQTT_PASSWORD }}
           VITE_ICE_SERVERS: ${{ vars.VITE_ICE_SERVERS }}
-          # Optional public address, not a credential. An unset or unhealthy endpoint hides feedback.
-          VITE_FEEDBACK_URL: ${{ vars.VITE_FEEDBACK_URL }}
+          # Recipient public key is the checked-in apps/web/src/feedback/collector-public.pem.
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,6 +1,9 @@
 /** Two-word entry point for the collector; the container is replaceable, its data volume isn't. */
 import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as pause } from "node:timers/promises";
+import { existsSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { feedbackOrigins, historyToken } from "./feedback-wire.mjs";
 
@@ -40,10 +43,32 @@ function latestImage() {
   return result.stdout.trim();
 }
 
-function alreadyCurrent(container, id, gameUrl) {
+const ownerTarget = "/run/secrets/gopher-collector.pem";
+function ownerSettings() {
+  const fallback = join(homedir(), ".config", "gopher-slingshot", "collector.pem");
+  const value =
+    process.env.COLLECTOR_PRIVATE_KEY_FILE || (existsSync(fallback) ? fallback : undefined);
+  const enrollment = process.env.HISTORY_ENROLLMENT_KEY;
+  if (!value) return {};
+  const keyFile = resolve(value);
+  if (!statSync(keyFile).isFile())
+    throw new Error("Collector private key path must be a regular file.");
+  if (enrollment && !historyToken(enrollment)) throw new Error("Invalid playtest enrollment key.");
+  return { keyFile, enrollment };
+}
+
+function alreadyCurrent(container, id, gameUrl, owner) {
   const currentUrl = container.Config.Env?.find((value) => value.startsWith("GAME_URL="));
   const bindings = container.HostConfig?.PortBindings?.["7860/tcp"] ?? [];
+  const keyMount = container.Mounts?.find((mount) => mount.Destination === ownerTarget);
+  const currentEnrollment = container.Config.Env?.find((value) =>
+    value.startsWith("HISTORY_ENROLLMENT_KEY="),
+  );
   return (
+    keyMount?.Source === owner.keyFile &&
+    (!keyMount || keyMount.RW === false) &&
+    currentEnrollment ===
+      (owner.enrollment ? "HISTORY_ENROLLMENT_KEY=" + owner.enrollment : undefined) &&
     container.Image === id &&
     (!gameUrl || `GAME_URL=${gameUrl}` === currentUrl) &&
     bindings.length === 1 &&
@@ -54,6 +79,7 @@ function alreadyCurrent(container, id, gameUrl) {
 
 function start() {
   const existing = inspectContainer();
+  const owner = ownerSettings();
   const knownImage = [name, image].includes(existing?.Config.Image);
   if (existing && !knownImage) {
     throw new Error(`A different container already uses the name ${name}; it was left alone.`);
@@ -70,7 +96,7 @@ function start() {
   const gameUrl = process.env.GAME_URL || savedUrl;
   run(["build", "-t", image, directory]);
   const id = latestImage();
-  if (existing && alreadyCurrent(existing, id, gameUrl)) {
+  if (existing && alreadyCurrent(existing, id, gameUrl, owner)) {
     if (!existing.State.Running) run(["container", "start", name]);
     return;
   }
@@ -92,7 +118,23 @@ function start() {
     "-v",
     `${name}:/data`,
     ...(gameUrl ? ["-e", `GAME_URL=${gameUrl}`] : []),
+    ...(owner.keyFile
+      ? [
+          "--mount",
+          `type=bind,src=${owner.keyFile},dst=${ownerTarget},readonly`,
+          "--tmpfs",
+          "/run/collector-secret:rw,noexec,nosuid,nodev,mode=0700,size=64k",
+          "--user",
+          "0:0",
+          "--entrypoint",
+          "/app/owner-entry.sh",
+        ]
+      : []),
+    ...(owner.enrollment ? ["-e", "HISTORY_ENROLLMENT_KEY"] : []),
     image,
+    ...(owner.keyFile
+      ? ["flock", "--no-fork", "--nonblock", "/data/.collector.lock", "node", "collect.mjs"]
+      : []),
   ]);
 }
 
@@ -149,6 +191,8 @@ function startFeedback() {
     "127.0.0.1:7861:7861",
     "-e",
     "FEEDBACK_ENABLED=1",
+    "-e",
+    "LEGACY_DEV_FEEDBACK=1",
     "-e",
     "FEEDBACK_HOST=0.0.0.0",
     "-e",
@@ -226,7 +270,8 @@ try {
   else {
     start();
     await openDashboard();
-    if (process.env.FEEDBACK_ENABLED === "1") startFeedback();
+    if (process.env.FEEDBACK_ENABLED === "1" && process.env.LEGACY_DEV_FEEDBACK === "1")
+      startFeedback();
   }
 } catch (error) {
   console.error(error.message);

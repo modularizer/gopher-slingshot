@@ -8,7 +8,9 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts
-COPY collect.mjs store.mjs local-dashboard.mjs dashboard.css dashboard.mjs feedback.mjs feedback-wire.mjs feedback-store.mjs history-store.mjs history-dashboard.mjs dashboard-time.mjs dashboard-interaction.mjs dashboard-polish.css favicon.svg ./
+COPY collect.mjs store.mjs local-dashboard.mjs dashboard.css dashboard.mjs feedback.mjs feedback-wire.mjs feedback-store.mjs history-store.mjs history-dashboard.mjs dashboard-time.mjs dashboard-interaction.mjs dashboard-polish.css favicon.svg owner-envelope.mjs owner-relay.mjs ./
+
+COPY --chmod=0755 owner-entry.sh /app/owner-entry.sh
 
 ENV CHROMIUM_BIN=/usr/bin/chromium \
     DASHBOARD_HOST=0.0.0.0 \

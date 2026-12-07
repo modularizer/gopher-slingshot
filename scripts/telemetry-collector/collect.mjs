@@ -1,10 +1,14 @@
 /** Run the game's own receive-only RTCChat dashboard and checkpoint its roll-ups. */
 import { chromium } from "playwright-core";
-import { mkdir } from "node:fs/promises";
-import { dirname } from "node:path";
+import { mkdir, readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as pause } from "node:timers/promises";
 import { openStore, storageKey } from "./store.mjs";
+import { openFeedbackStore } from "./feedback-store.mjs";
+import { ownerDecryptor } from "./owner-envelope.mjs";
+import { createOwnerRelay } from "./owner-relay.mjs";
+import { historyToken } from "./history-store.mjs";
 import { startDashboard } from "./local-dashboard.mjs";
 
 const defaultGame = "https://modularizer.github.io/gopher-slingshot/";
@@ -35,6 +39,8 @@ export async function runCollector({
   signal,
   interval = snapshotInterval,
   onConnection = () => undefined,
+  ownerRelay,
+  ownerKeyId,
   log = (line) => console.log(line),
 }) {
   const { base, dashboard } = dashboardAddress(gameUrl);
@@ -68,27 +74,51 @@ export async function runCollector({
       const current = new URL(page.url());
       return current.origin === origin && current.pathname.replace(/\/$/, "") === dashboardPath;
     }
+    if (ownerRelay) {
+      await page.exposeBinding("__gopherOwnerRelay", ({ frame }, data, sender) => {
+        if (frame !== page.mainFrame() || !onDashboard()) return;
+        return ownerRelay(data, sender);
+      });
+    }
     await page.goto(dashboard, { waitUntil: "domcontentloaded", timeout: 30_000 });
     if (!onDashboard()) throw new Error("The app redirected away from the expected telemetry page");
     await page.locator(dashboardSelector).waitFor({ state: "attached", timeout: 30_000 });
-    log("Telemetry collector open; waiting for live RTCChat reports.");
+    if (ownerRelay) {
+      const bridge = page.locator("[data-owner-key]");
+      await bridge.waitFor({ state: "attached", timeout: 20_000 });
+      if ((await bridge.getAttribute("data-owner-key")) !== ownerKeyId)
+        throw new Error(
+          "The game's published public key does not match this collector. Check the Pages deploy and private PEM.",
+        );
+    }
+    log("Telemetry collector open; waiting for private RTCChat reports.");
     let wasLive;
     async function snapshot() {
       if (!onDashboard() || !(await page.locator(dashboardSelector).count())) {
         throw new Error("The telemetry dashboard is no longer open");
       }
-      const { totals, live } = await page.evaluate(
+      const { totals, live, ownerLive } = await page.evaluate(
         (key) => ({
           totals: localStorage.getItem(key),
           live: document.querySelector(".telemetry-live")?.getAttribute("data-live") === "true",
+          ownerLive: Boolean(
+            document.querySelector("[data-owner-relay=ready], [data-owner-relay=linked]"),
+          ),
         }),
         storageKey,
       );
-      const count = database.checkpoint(totals);
-      if (live !== wasLive) {
-        onConnection(live);
-        log(live ? "RTCChat connected." : "RTCChat disconnected; waiting for reconnect.");
-        wasLive = live;
+      const count = ownerRelay ? 0 : database.checkpoint(totals);
+      const connected = ownerRelay ? ownerLive : live;
+      if (connected !== wasLive) {
+        onConnection(connected);
+        log(
+          connected
+            ? ownerRelay
+              ? "Collector browser ready."
+              : "RTCChat connected."
+            : "Collector browser waiting for transport.",
+        );
+        wasLive = connected;
       }
       if (count) log(`Saved +${count} reports.`);
     }
@@ -111,6 +141,26 @@ export async function runCollector({
       database.close();
     }
   }
+}
+
+async function openOwnerHost(dbPath) {
+  const keyPath = process.env.COLLECTOR_PRIVATE_KEY_FILE;
+  if (!keyPath) return undefined;
+  const recipient = ownerDecryptor(await readFile(keyPath));
+  const enrollment = historyToken(process.env.HISTORY_ENROLLMENT_KEY);
+  if (process.env.HISTORY_ENROLLMENT_KEY && !enrollment)
+    throw new Error("Invalid playtest enrollment key.");
+  const feedbackPath = process.env.FEEDBACK_DB || join(dirname(dbPath), "feedback.sqlite");
+  await mkdir(dirname(feedbackPath), { recursive: true });
+  const store = openFeedbackStore(feedbackPath);
+  console.log("Private RTC collector fingerprint:", recipient.id);
+  return {
+    id: recipient.id,
+    receive: createOwnerRelay({ recipient, store, enrollment }),
+    close() {
+      store.close();
+    },
+  };
 }
 
 async function main() {
@@ -139,7 +189,8 @@ async function main() {
   await mkdir(dirname(dbPath), { recursive: true });
   // Initialize a new database before the read-only dashboard opens it.
   openStore(dbPath, base).close();
-  let connection = "waiting";
+  const owner = await openOwnerHost(dbPath);
+  let connection = owner ? "waiting" : "unconfigured";
   const dashboard = await startDashboard({
     dbPath,
     feedbackDb: process.env.FEEDBACK_DB,
@@ -148,6 +199,14 @@ async function main() {
     status: () => connection,
   });
   try {
+    if (!owner) {
+      console.log("Showing saved history. No private collector key is configured.");
+      if (!controller.signal.aborted)
+        await new Promise((resolve) =>
+          controller.signal.addEventListener("abort", resolve, { once: true }),
+        );
+      return;
+    }
     while (!controller.signal.aborted) {
       try {
         await runCollector({
@@ -155,12 +214,14 @@ async function main() {
           dbPath,
           chromiumBin: process.env.CHROMIUM_BIN,
           signal: controller.signal,
+          ownerRelay: owner.receive,
+          ownerKeyId: owner.id,
           onConnection: (live) => {
-            connection = live ? "connected" : "waiting";
+            connection = owner ? (live ? "connected" : "waiting") : "unconfigured";
           },
         });
       } catch (error) {
-        connection = "waiting";
+        connection = owner ? "waiting" : "unconfigured";
         if (controller.signal.aborted) break;
         console.warn("Live collection paused; retrying in 10 seconds:", error.message);
         await pause(10_000, undefined, { signal: controller.signal }).catch(() => undefined);
@@ -168,6 +229,7 @@ async function main() {
     }
   } finally {
     await dashboard.close();
+    owner?.close();
   }
 }
 

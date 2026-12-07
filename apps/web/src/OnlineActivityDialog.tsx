@@ -152,13 +152,12 @@ export function OnlineActivityDialog({ summary }: { summary: OnlineSummary | und
                     setTelemetryConsent(event.currentTarget.checked);
                   }}
                 />
-                Share anonymous gameplay counts
+                Share private playtest diagnostics when enrolled
               </label>
               <p>
-                Screen, round, character, feature, and error counts. No names, rooms, locations, or
-                error text.
+                Screen, round, character, feature and error codes go only to the pinned collector
+                after enrollment. Online player counts are separate.
               </p>
-              <a href={base + "telemetry"}>Open public telemetry</a>
             </section>
             <PrivateHistorySettings reporting={reporting} />
           </>

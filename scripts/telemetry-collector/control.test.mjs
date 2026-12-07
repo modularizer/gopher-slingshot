@@ -72,6 +72,7 @@ test("explicit feedback opt-in adds a second container on host loopback only", a
       CALLS: log,
       PATH: temp + delimiter + process.env.PATH,
       FEEDBACK_ENABLED: "1",
+      LEGACY_DEV_FEEDBACK: "1",
       FEEDBACK_ORIGINS: "https://example.test",
     };
     const result = spawnSync(process.execPath, ["control.mjs", "--no-open"], {

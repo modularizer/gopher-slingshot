@@ -1,4 +1,7 @@
 /** Private, versioned report protocol. No alternate submit destination or success guesses. */
+import { ownerKey, pinnedOwnerConfigured } from "./ownerEnvelope";
+import { askOwner } from "./ownerRelay";
+
 export type FeedbackCategory = "bug" | "idea" | "other";
 export type FeedbackDiagnosticKey =
   "build" | "browser" | "platform" | "screen" | "permissions" | "graphics";
@@ -16,11 +19,11 @@ export type FeedbackReport = {
 export const summaryLength = 120;
 export const descriptionLength = 4000;
 export const maxFeedbackImageBytes = 1_572_864;
-// Keep the legacy receiver usable by local smoke tests while owner-authenticated RTC is prepared.
 export const feedbackEndpoint = import.meta.env.DEV
   ? (import.meta.env.VITE_FEEDBACK_URL as string | undefined)
   : undefined;
-export type FeedbackReceiver = { prefix: string; maxImageBytes: number };
+export type FeedbackReceiver = { prefix: string; maxImageBytes: number; fingerprint?: string };
+export const feedbackConfigured = pinnedOwnerConfigured || Boolean(feedbackEndpoint);
 
 const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -92,12 +95,33 @@ function field(body: unknown, key: string): unknown {
     : undefined;
 }
 
+async function ownerCapabilities(signal?: AbortSignal): Promise<FeedbackReceiver | undefined> {
+  const owner = await ownerKey();
+  if (!owner) return;
+  const capability = await askOwner("probe", null, signal);
+  const size = capability?.maxImageBytes;
+  if (
+    capability?.available !== true ||
+    typeof size !== "number" ||
+    !Number.isSafeInteger(size) ||
+    size < 1
+  )
+    return;
+  return {
+    prefix: "private-owner-rtc",
+    maxImageBytes: Math.min(size, maxFeedbackImageBytes),
+    fingerprint: owner.id,
+  };
+}
+
 export async function feedbackCapabilities(
   endpoint: string | undefined,
   dev: boolean,
   fetcher: typeof fetch = fetch,
   signal?: AbortSignal,
 ): Promise<FeedbackReceiver | undefined> {
+  if (pinnedOwnerConfigured) return ownerCapabilities(signal);
+  if (!import.meta.env.DEV) return;
   const prefix = parseFeedbackPrefix(endpoint, dev);
   if (!prefix) return;
   const capability = await exchange(
@@ -118,6 +142,8 @@ export async function saveFeedback(
   report: FeedbackReport,
   fetcher: typeof fetch = fetch,
 ): Promise<boolean> {
+  if (pinnedOwnerConfigured) return saveToOwner(receiver, report);
+  if (!import.meta.env.DEV || receiver.prefix === "private-owner-rtc") return false;
   const receipt = await exchange(
     receiver.prefix + "/reports",
     {
@@ -135,4 +161,11 @@ export async function saveFeedback(
     field(receipt, "saved") === true &&
     field(receipt, "id") === report.id,
   );
+}
+
+async function saveToOwner(receiver: FeedbackReceiver, report: FeedbackReport): Promise<boolean> {
+  const owner = await ownerKey();
+  if (!owner || receiver.fingerprint !== owner.id || receiver.prefix !== "private-owner-rtc")
+    return false;
+  return (await askOwner("report", report))?.saved === true;
 }

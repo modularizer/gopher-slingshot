@@ -46,26 +46,18 @@ function currentRound(): number | undefined {
   return value ? Number(value) : undefined;
 }
 
-function listenForCounters(signal: AbortSignal, rootId: string, enabled: boolean): void {
+function listenForCounters(signal: AbortSignal, rootId: string): void {
   const root = document.getElementById(rootId);
   if (!root || signal.aborted) return;
   let last: TelemetryScreen | undefined;
   let dwell: ReturnType<typeof startTelemetryTiming>;
   let lastRound: number | undefined;
   let home = false;
-  let connected = false;
-  let started = false;
-  let publish: ((key: TelemetryKey) => void) | undefined;
-  const waiting: TelemetryKey[] = [];
   const flushPrivate = startPrivateHistory(signal);
   const stopAssetWatch = watchAssetPerformance();
   let waitForScene: ReturnType<typeof waitForScreenReady>;
   function send(key: TelemetryKey): void {
-    if (signal.aborted || !telemetryEnabled()) return;
-    sendPrivateHistoryEvent(key);
-    if (!enabled) return;
-    if (connected) publish?.(key);
-    else if (!started && waiting.length < 128) waiting.push(key);
+    if (!signal.aborted && telemetryEnabled()) sendPrivateHistoryEvent(key);
   }
   function exit(): void {
     if (last) send(`exit.${last}`);
@@ -116,20 +108,7 @@ function listenForCounters(signal: AbortSignal, rootId: string, enabled: boolean
   reportScreen();
   if (recentDiagnosticErrors().includes("Startup module could not load"))
     errorOnce("error.startup");
-  // Queue only a small startup burst in memory while the optional connection opens.
-  if (enabled)
-    void import("./telemetryTransport")
-      .then(({ createTelemetryPublisher }) => {
-        if (signal.aborted) return;
-        publish = createTelemetryPublisher(signal, (online) => {
-          connected = online;
-          if (!online || signal.aborted || !telemetryEnabled()) return;
-          started = true;
-          for (const key of waiting.splice(0)) publish?.(key);
-          for (const key of takeRecoveryCounts()) send(key);
-        });
-      })
-      .catch(() => undefined);
+  for (const key of takeRecoveryCounts()) send(key);
   const changes = new MutationObserver(() => {
     if (tick) return;
     tick = window.setTimeout(() => {
@@ -159,7 +138,7 @@ function listenForCounters(signal: AbortSignal, rootId: string, enabled: boolean
       flushPrivate?.();
       return;
     }
-    if (connected || flushPrivate) exit();
+    if (flushPrivate) exit();
     flushPrivate?.();
   };
   const runtime = (event: Event): void => {
@@ -210,12 +189,12 @@ export function TelemetryObserver({
   const reporting = useSyncExternalStore(subscribeTelemetryConsent, telemetryEnabled);
   const enrolled = useSyncExternalStore(subscribeHistoryEnrollment, hasHistoryEnrollment);
   useEffect(() => {
-    if (!reporting || (!enabled && !(privateEnabled && enrolled))) return;
+    if (!reporting || !enrolled || !privateEnabled) return;
     const session = new AbortController();
-    listenForCounters(session.signal, rootId, enabled);
+    listenForCounters(session.signal, rootId);
     return () => {
       session.abort();
     };
-  }, [enabled, enrolled, privateEnabled, reporting, rootId]);
+  }, [enrolled, privateEnabled, reporting, rootId]);
   return null;
 }

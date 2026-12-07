@@ -2,6 +2,8 @@
 import type { TimingKey, TimingSample } from "./elapsedTelemetry";
 import type { PermissionIssue } from "../devicePermissionRecovery";
 import { activityCountry } from "../activityCountry";
+import { pinnedOwnerConfigured } from "../feedback/ownerEnvelope";
+import { askOwner } from "../feedback/ownerRelay";
 import { feedbackEndpoint, parseFeedbackPrefix } from "../feedback/feedbackReceiver";
 import { privateBrowserProfile } from "./privateBrowserProfile";
 import type { TelemetryKey } from "./telemetryEvents";
@@ -17,7 +19,10 @@ export type PrivateFailure =
   | `permission.location.${"requested" | "granted" | "denied" | "timeout" | "unavailable" | "unsupported"}`
   | `permission.motion.${"denied" | "timeout" | "interrupted" | "unavailable" | "insecure"}`
   | `permission.camera.${"denied" | "busy" | "no-camera" | "unavailable"}`;
-export const historyEndpoint = parseFeedbackPrefix(feedbackEndpoint, import.meta.env.DEV);
+const devHistoryEndpoint = pinnedOwnerConfigured
+  ? undefined
+  : parseFeedbackPrefix(feedbackEndpoint, import.meta.env.DEV);
+export const historyEndpoint = pinnedOwnerConfigured ? "private-owner-rtc" : devHistoryEndpoint;
 const secretKey = "gopher-private-history-enrollment-v1";
 const deviceKey = "gopher-private-history-install-v1";
 const listeners = new Set<() => void>();
@@ -65,8 +70,11 @@ export function clearHistoryInvite(): void {
 export async function validateHistoryEnrollment(input: string): Promise<boolean> {
   const key = input.trim();
   if (!historyEndpoint || !validCode(key)) return false;
+  if (pinnedOwnerConfigured)
+    return (await askOwner("enroll", { enrollment: key }))?.enrolled === true;
+  if (!devHistoryEndpoint) return false;
   try {
-    const response = await fetch(historyEndpoint + "/history/enroll", {
+    const response = await fetch(devHistoryEndpoint + "/history/enroll", {
       headers: { Authorization: "Bearer " + key },
       credentials: "omit",
       cache: "no-store",
@@ -209,7 +217,7 @@ export function startPrivateHistory(signal: AbortSignal): (() => void) | undefin
   } catch {
     return;
   }
-  const address = endpoint + "/history";
+  let inFlight = 0;
   const session = crypto.randomUUID();
   const pending: Entry[] = [];
   let timer = 0;
@@ -238,11 +246,25 @@ export function startPrivateHistory(signal: AbortSignal): (() => void) | undefin
       })),
     )
       .then((events) => {
-        if (signal.aborted) return;
-        return fetch(address, {
+        const batch = { version: 1, device, session, profile: profile(), events };
+        return sendBatch(batch);
+      })
+      .catch(() => undefined);
+  }
+  async function sendBatch(batch: unknown): Promise<void> {
+    if (signal.aborted || inFlight >= 4) return;
+    inFlight++;
+    try {
+      if (pinnedOwnerConfigured) {
+        const request = { enrollment: key, batch };
+        if ((await askOwner("history", request, signal))?.saved !== true) {
+          await askOwner("history", request, signal);
+        }
+      } else if (devHistoryEndpoint) {
+        await fetch(devHistoryEndpoint + "/history", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
-          body: JSON.stringify({ version: 1, device, session, profile: profile(), events }),
+          body: JSON.stringify(batch),
           credentials: "omit",
           cache: "no-store",
           redirect: "error",
@@ -250,8 +272,10 @@ export function startPrivateHistory(signal: AbortSignal): (() => void) | undefin
           keepalive: true,
           signal,
         });
-      })
-      .catch(() => undefined);
+      }
+    } finally {
+      inFlight--;
+    }
   }
   const heartbeat = (): void => {
     if (!document.hidden) send("session.visible");

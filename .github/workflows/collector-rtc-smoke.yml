@@ -1,0 +1,39 @@
+name: Encrypted collector RTC smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/collector-rtc-smoke.yml
+      - apps/web/src/feedback/owner*.ts
+      - scripts/smoke-owner-rtc.mjs
+      - scripts/telemetry-collector/owner*.mjs
+
+permissions:
+  contents: read
+
+jobs:
+  local-peer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: pnpm install --frozen-lockfile
+      - name: Install isolated test dependencies
+        run: |
+          dir="$RUNNER_TEMP/collector-rtc"
+          mkdir -p "$dir"
+          npm install --prefix "$dir" --no-audit --no-fund             aedes@0.51.3 mqtt@5.14.1 ws@8.23.1 playwright@1.65.2
+          "$dir/node_modules/.bin/playwright" install chromium
+          echo "OWNER_RTC_DEPS=$dir" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_MODULE=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Browser crypto through test DM transport
+        run: node scripts/smoke-owner-rtc.mjs
+      - name: Actual RTChat data channels and local broker
+        run: OWNER_RTC_NATIVE=1 node scripts/smoke-owner-rtc.mjs

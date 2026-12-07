@@ -1,9 +1,10 @@
 # Persistent telemetry collector
 
-Run a receive-only copy of Gopher Slingshot’s existing telemetry dashboard in
-headless Chromium. It uses the same RTCChat broker as the game. There’s no game
-server, public incoming port, browser profile to maintain, or new endpoint for players.
-The collector does not play the game or emit any gameplay reports.
+Gopher's private playtest receiver is itself an RTChat peer in headless Chromium.
+MQTT is used for WebRTC discovery and signaling only. Game builds no longer
+publish their gameplay statistics to the public RTCChat channel. Online counts
+are a separate feature, and existing aggregate history is still readable.
+The receiver opens no public port and has no hosted HTTPS ingestion API.
 
 Start from the repo root with Docker running:
 
@@ -18,10 +19,11 @@ a second collector. When it's ready, the command opens the local dashboard at
 it prints the link instead. Use `pnpm telemetry --no-open` to skip opening the browser.
 
 The local dashboard reads your saved SQLite counts, including those from earlier
-runs, and refreshes while you watch. It has 24-hour, seven-day, and all-time views,
-a recent activity chart, round progress, feature and screen use, errors, and
-character rankings. Time buckets are UTC. It is bound to loopback on the Docker
-host and never displays private feedback or screenshots.
+runs, and refreshes while you watch. It opens to Bug triage and has separate
+Live now, Overview, Devices & games, Performance, and Feedback views. Use the
+time filters and search by failure, browser, build, or install. Dates use the
+viewing browser's time zone. The dashboard, including saved feedback and
+screenshots, is bound to loopback on the Docker host.
 
 The default app is `https://modularizer.github.io/gopher-slingshot/`. To use
 another published deployment, prefix the start command with
@@ -75,116 +77,57 @@ To also test the real dashboard with a fake RTCChat feed, add
 `GOPHER_DIST=/absolute/path/to/apps/web/dist` pointing to a local production
 build made with base `/`. The fake receiver never opens a broker connection.
 
-## Optional private feedback
+## Configure encrypted playtest collection
 
-The feedback receiver is separate from RTCChat counts. It is off by default,
-starts no HTTP server in collector mode, and needs no inbound port unless you
-explicitly enable it. The game can play without it. An unavailable collector
-should leave the report on the player's device and never show a saved receipt.
-
-The same command can also start a separate feedback container published
-**only on host loopback**:
+On the **collector owner's computer**, sync the existing main branch, then run:
 
 ```sh
-FEEDBACK_ENABLED=1 FEEDBACK_ORIGINS=https://modularizer.github.io pnpm telemetry
-curl -fsS -H 'Origin: https://modularizer.github.io' \
-  http://127.0.0.1:7861/feedback/capabilities
+pnpm telemetry:key
 ```
 
-For a Node run outside Docker, use the same environment variables and
-`node feedback.mjs`. The default bind is `127.0.0.1:7861`, and the
-default SQLite path is `./data/feedback.sqlite` (in Docker, `/data/feedback.sqlite`).
-The runtime requires Node 24 and uses its built-in SQLite library; no npm
-dependencies are needed for this mode.
-
-For the **HTTPS GitHub Pages app**, use your own HTTPS reverse proxy to
-forward only `/feedback/capabilities` and `/feedback/reports` to the
-loopback listener. Use a different HTTPS origin from the app itself: the
-receiver expects the browser’s cross-origin request to carry an Origin header.
-In GitHub, under **Settings → Secrets and variables → Actions → Variables**,
-set `VITE_FEEDBACK_URL` to the public HTTPS prefix, for example
-`https://feedback.example.net/feedback`, and rerun **Deploy static site to
-GitHub Pages**. For Vite development, a loopback HTTP receiver URL also works.
-Without a configured, reachable, writable receiver, Settings hides the private
-form; the separate public GitHub issue link remains. Do not publish the raw
-receiver or mount its data directory in a web server. Keep access/body
-logging disabled on these proxy routes, and apply a body cap such as **2,121,728
-bytes** plus abuse/rate protection. CORS checks exact browser origins, not
-identities: non-browser clients can spoof an Origin, and Pages repositories on
-the same host share that origin. Use a dedicated origin if you need separation.
-The receiver also rate-limits POSTs globally without tracking addresses.
-
-Only explicitly submitted feedback goes into SQLite. It stores the receipt ID,
-save time, selected category, text, optional allowlisted diagnostics, and
-optional JPEG bytes with metadata stripped. The API doesn't store request
-headers or full diagnostics dumps. It removes recognizable links, addresses,
-coordinate pairs, and key patterns from report text as a backstop, not a guarantee.
-Keep credentials and personal details out of voluntary report text and screenshots;
-metadata removal does not
-erase anything visible in screenshot pixels. Treat this volume and any exports
-as private. Nothing publishes this data to RTCChat. The process does not log
-report bodies or attach IPs to receipts.
-
-Retrieve reports directly on the collector host; there is no public read API:
-
-```sh
-docker exec gopher-feedback sqlite3 -header -column /data/feedback.sqlite \
-  'SELECT id, saved_at, category, summary FROM feedback_reports ORDER BY saved_at DESC LIMIT 25;'
-docker exec gopher-feedback sqlite3 -json /data/feedback.sqlite \
-  'SELECT id, saved_at, category, summary, description, diagnostics FROM feedback_reports;' \
-  > feedback-private.json
-```
-
-To inspect an attachment, substitute its report UUID and keep it local:
-
-```sh
-docker exec gopher-feedback sqlite3 /data/feedback.sqlite \
-  "SELECT writefile('/tmp/feedback.jpg', screenshot_jpeg) FROM feedback_reports WHERE id='REPORT_UUID' AND screenshot_jpeg IS NOT NULL;"
-docker cp gopher-feedback:/tmp/feedback.jpg ./feedback-private.jpg
-docker exec gopher-feedback rm -f /tmp/feedback.jpg
-```
-
-The receiver returns `{ "saved": true, "id": "…" }` only after the report
-has committed to SQLite, or when the identical UUID and payload already
-committed. Retrying the same UUID with different content returns a conflict.
-Keep enough disk space for screenshots and set your own retention policy;
-to stop receiving reports, stop the feedback container. The independent counts
-collector keeps running.
-
-To run the end-to-end feedback check with Node 24 from the repo root:
-
-```sh
-node scripts/smoke-feedback.mjs
-```
-
-It needs Playwright with Chromium installed (or `PLAYWRIGHT_MODULE` and
-`CHROME_BIN` set to local paths). It uses two loopback ports and a temporary
-SQLite file, with no connection to production.
-
-## Private playtest history
-
-The public RTCChat feed is unchanged. It contains anonymous counters only, so
-you cannot turn past public counts into distinct devices or games. For a
-private beta, run the companion feedback receiver with a random enrollment key:
+This generates the key pair there. The private key is
+`~/.config/gopher-slingshot/collector.pem` (directory 0700, file 0600). The
+command commits **only** the public PEM to main and does a normal, non-force
+push; it stops on a different branch, divergent updates, or conflicting key.
+It does not overwrite a key. Unrelated staged changes are not included. After
+GitHub Pages builds the pinned release, share the public fingerprint if you
+want testers to verify the key in Settings.
 
 ```sh
 export HISTORY_ENROLLMENT_KEY="$(openssl rand -hex 24)"
-FEEDBACK_ENABLED=1 FEEDBACK_ORIGINS=https://modularizer.github.io pnpm telemetry
+pnpm telemetry
 ```
 
-Use the existing HTTPS feedback proxy and `VITE_FEEDBACK_URL` deployment setup.
-Additionally forward only **GET/OPTIONS /feedback/history/enroll** and
-**POST/OPTIONS /feedback/history** to the receiver. Do not log request bodies,
-Authorization headers, or client addresses on these proxy routes. Do not expose
-the dashboard on port 7860, the SQLite files, or any read routes via the proxy.
-Keep the enrollment key out of Git and share it only with the testers you want
-to enroll. For an invite that makes setup faster, append
-`#playtest=YOUR_ENROLLMENT_KEY` to the game home page link and send it privately.
-The app clears the fragment from the visible URL; the user must press
-**Share history**. They can also enter the key under **Online activity → Private
-playtest history**. Turning off gameplay statistics pauses both public counts
-and private history. **Stop private history** also forgets the key and install
-ID on that browser.
+Docker mounts the private file read-only, makes a protected tmpfs copy inside
+the container, and drops privileges before starting the Node collector.
+Without the private key it starts a read-only local dashboard and receives no
+new encrypted submissions. For a non-default private path set
+`COLLECTOR_PRIVATE_KEY_FILE` before invoking `pnpm telemetry`.
+
+Send the four testers the playtest key privately, or append
+`#playtest=YOUR_ENROLLMENT_KEY` to the game link and send that privately.
+The app strips the fragment and asks them to confirm. Testers can also enter
+the key under **Online activity → Private playtest history**. Turning off
+gameplay statistics pauses private history; **Stop private history** forgets
+the key and random install ID.
+
+Each report, screenshot, playtest batch and enrollment request is encrypted
+in the game for the checked-in owner key (RSA-OAEP-SHA-256 + AES-256-GCM), then
+sent through a direct RTChat WebRTC data channel. The owner’s Node process
+authenticates and decrypts it. Incoming browser messages contain ciphertext
+only. A matching encrypted acknowledgment is created only after successful
+validation and storage. Feedback forms appear only after the owner proves
+availability; no matching recipient, timeout, failed storage, or wrong key
+means no receipt. Data channels can be unavailable behind restrictive NATs; in
+that case drafts stay on the page and private history is best effort. There
+is no unencrypted retry path in a published game.
+
+As with the game itself, this trusts the published web code and the collector
+host. Encryption protects content in transit, not ordinary local SQLite
+storage, a compromised publisher/browser, or connection metadata such as time,
+packet size, and network routing. Keep the data volume and private key private.
+The collector operator reads reports on the loopback dashboard. Private
+history and screenshots are never available on the public game site.
 
 The collector’s local **Devices & games** view shows each enrolled browser
 install, its last reported screen, and its games and timeline. An install is a
@@ -218,3 +161,8 @@ permission request outcomes, average time, and the slowest observed attempt.
 Background time is excluded from **Visible**, not **Elapsed**. A stalled camera
 prompt records a pending sample after 15 seconds. A browser termination can
 interrupt the final event before it is sent.
+
+To test the native RTC path locally, install `aedes`, `ws`, and `mqtt` in a
+throwaway directory. With Playwright Chromium installed, set `OWNER_RTC_DEPS`
+to that directory and run `node scripts/smoke-owner-rtc.mjs`. It uses an
+ephemeral test key and broker, never the owner key or a public broker.

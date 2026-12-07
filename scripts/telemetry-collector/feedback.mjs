@@ -200,8 +200,10 @@ export function feedbackServer({ origins, store, postLimit = 12, readLimit = 120
 }
 
 async function main() {
-  if (process.env.FEEDBACK_ENABLED !== "1") {
-    throw new Error("Private feedback is off. Start it explicitly with FEEDBACK_ENABLED=1.");
+  if (process.env.FEEDBACK_ENABLED !== "1" || process.env.LEGACY_DEV_FEEDBACK !== "1") {
+    throw new Error(
+      "The legacy HTTP feedback fixture is off. Run the private RTC collector instead.",
+    );
   }
   const origins = feedbackOrigins(process.env.FEEDBACK_ORIGINS);
   const enrollment = historyToken(process.env.HISTORY_ENROLLMENT_KEY);

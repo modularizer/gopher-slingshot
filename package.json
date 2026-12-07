@@ -13,6 +13,7 @@
     "build": "pnpm --filter @gopher/web build",
     "serve": "node scripts/serve.mjs",
     "telemetry": "node scripts/telemetry-collector/control.mjs",
+    "telemetry:key": "node scripts/telemetry-collector/keygen.mjs",
     "telemetry:report": "node scripts/telemetry-collector/control.mjs report",
     "cert": "node scripts/make-dev-cert.mjs",
     "bserve": "pnpm build && node scripts/serve.mjs",
