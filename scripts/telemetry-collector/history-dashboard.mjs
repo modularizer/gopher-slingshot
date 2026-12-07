@@ -222,36 +222,58 @@ export function timingView(rows) {
             eventName(row.code.slice(9)),
             digits(row.samples),
             duration(row.elapsed),
-            duration(row.visible),
+            row.code.startsWith("duration.load.") && !row.code.includes(".scene-")
+              ? "—"
+              : duration(row.visible),
             duration(row.slowest),
           ]),
         )}`
       : "";
   return `<section><h2>Setup and screen timing</h2>
-    <p class="muted">Playtest only. Visible time excludes time in the background. Required setup is measured separately from setup with any eligible optional camera ready.</p>
+    <p class="muted">Playtest only. Visible time excludes time in the background. Required setup is separate from optional camera readiness. Download is response-body time when the browser exposes it. Request includes waiting; cache hits and hidden cross-origin transfer details don’t count as downloads.</p>
     ${
       rows.length
         ? timings("Permission requests and failures", byGroup("permission")) +
           timings("Lobby setup", byGroup("setup")) +
-          timings("Time on screens", byGroup("screen"))
+          timings("Time on screens", byGroup("screen")) +
+          timings("Screen readiness, network and downloads", byGroup("load"))
         : "<p>No private timing samples in this date range yet.</p>"
     }</section>`;
 }
 
+const failureNames = {
+  "diagnostic.gpu-lost": "3D graphics context lost",
+  "diagnostic.gpu-restored": "3D graphics context restored",
+  "diagnostic.bundle-load": "App update chunk could not load",
+  "diagnostic.script-load": "Script could not load",
+  "diagnostic.image-load": "Image could not load",
+  "diagnostic.media-load": "Audio or video could not load",
+  "diagnostic.runtime-storage": "Browser storage limit reached",
+  "permission.location.denied": "Location permission denied",
+  "permission.location.timeout": "Location request timed out",
+  "permission.motion.interrupted": "Motion tracking stopped",
+  "permission.camera.busy": "Camera already in use",
+  "error.startup": "App startup failed",
+};
+
 export function failureView(rows, zone) {
-  return `<section><h2>Recent failures and recoveries</h2><p class="muted">Private playtest reports, with the latest screen and build available to the collector.</p>
+  return `<section><h2>Recent failures and recoveries</h2><p class="muted">Open an install to see its permissions, timings, and game history.</p>
     ${
       rows.length
         ? table(
-            ["Time", "Failure", "Screen", "Build", "Install"],
-            rows.map((row) => [
-              stamp(row.received, zone),
-              eventName(row.code),
-              eventName(row.screen),
-              profile(row.profile).build,
-              linkTo("device", row.device, zone),
-            ]),
+            ["Time", "Failure", "Screen", "Browser / device", "Build", "Install"],
+            rows.map((row) => {
+              const environment = profile(row.profile);
+              return [
+                stamp(row.received, zone),
+                escape(failureNames[row.code] ?? eventName(row.code)),
+                row.screen ? eventName(row.screen.slice(7)) : "Not reported",
+                `${environment.browser} · ${environment.os} · ${environment.deviceType}`,
+                environment.build,
+                linkTo("device", row.device, zone),
+              ];
+            }),
           )
-        : "<p>No private startup, permission, or browser failures reported in this date range.</p>"
+        : "<p class='collector-empty'>No private failure reports in this time range.</p>"
     }</section>`;
 }

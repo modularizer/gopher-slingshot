@@ -15,6 +15,7 @@ import {
 import {
   readFailureDashboard,
   readHistoryDashboard,
+  readPrivateEventRows,
   readReportAttachment,
   readTimingDashboard,
 } from "./history-store.mjs";
@@ -85,6 +86,20 @@ function openReport(dbPath, source) {
   };
 }
 
+function readPlaytestReport(feedbackDb, range, now, zone) {
+  const view = viewWindow(now, range, zone);
+  const start = range === "all" ? now - 90 * 86_400_000 : view.start;
+  const totals = Object.create(null);
+  let available = false;
+  for (const { event, at, count } of readPrivateEventRows(feedbackDb, start, now)) {
+    available = true;
+    totals[event] = (totals[event] ?? 0) + count;
+    const bucket = view.intervals[view.index(at)];
+    if (bucket) bucket.count += count;
+  }
+  return available ? { totals, trend: view.intervals, current: true } : undefined;
+}
+
 function table(heading, columns, rows) {
   return `<section><h2>${heading}</h2><table><thead><tr>${columns.map((col) => `<th scope="col">${col}</th>`).join("")}</tr></thead><tbody>${rows.map(([first, ...values]) => `<tr><th scope="row">${first}</th>${values.map((n) => `<td>${n}</td>`).join("")}</tr>`).join("")}</tbody></table></section>`;
 }
@@ -124,7 +139,7 @@ function trendBars(trend, hourly, zone) {
     )}</div><p class="muted">Times use ${zone}, based on when the collector saved each report.</p></section>`;
 }
 
-function renderData(report, range, state, zone, privateStats, timings, failures) {
+function renderData(report, range, zone, privateStats) {
   const { totals, trend } = report;
   const cards = [
     ["Lobby visits", "screen.lobby"],
@@ -147,13 +162,10 @@ function renderData(report, range, state, zone, privateStats, timings, failures)
       const name = key.slice(7);
       return [title(name), show(totals, key), show(totals, "exit." + name)];
     });
-  return `<div id="dashboard-data">
-    <p class="status">${state === "connected" ? "Listening for reports" : "Waiting for a live connection"}</p>
-    ${liveCards(privateStats.live)}
-    ${historyCards(privateStats.stats)}
-    ${failureView(failures, zone)}
-    ${timingView(timings)}
-    <section><h2>Public event counts</h2><p class="muted">Reports from the separate public RTCChat feed, not unique installs.</p>
+  return `${historyCards(privateStats.stats)}
+    <section><h2>${report.current ? "Playtest activity" : "Legacy public counts"}</h2><p class="muted">
+      ${report.current ? 'Private reports in this date range. <a href="/?view=overview&amp;source=archive">Open legacy archive</a>.' : 'Historical anonymous counts, not unique installs. <a href="/?view=overview">Back to playtest overview</a>.'}
+    </p>
     <div class="cards">${cards.map(([label, key]) => `<div><strong>${show(totals, key)}</strong><span>${label}</span></div>`).join("")}</div></section>
     ${trendBars(trend, range === "24h", zone)}
     <div class="grid">
@@ -162,27 +174,43 @@ function renderData(report, range, state, zone, privateStats, timings, failures)
       ${group(totals, "Character rankings", "costume.")}
       ${group(totals, "Feature use", "feature.")}
       ${group(totals, "Errors", "error.")}
-    </div></div>`;
+    </div>`;
 }
 
+const views = [
+  [
+    "triage",
+    "Bug triage",
+    "Start with what broke. Open an install to see the events leading up to it.",
+  ],
+  ["live", "Live now", "See enrolled players and games reporting in right now."],
+  [
+    "overview",
+    "Overview",
+    "See how many installs played and finished, and browse historical counts.",
+  ],
+  ["devices", "Devices & games", "Find a browser install, then open its games and event history."],
+  ["timing", "Performance", "Separate slow downloads, screen loads, and permission waits."],
+  ["feedback", "Feedback", "Read reports and open saved screenshots."],
+];
+
 function page(data, range, view, zone) {
+  const [, title, description] = views.find(([id]) => id === view);
+  const dated = ["triage", "overview", "timing"].includes(view);
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Gopher Slingshot · Collector</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/dashboard.css"><link rel="stylesheet" href="/dashboard-polish.css">
-    <main><header><p class="eyebrow">GOPHER SLINGSHOT</p><h1>Telemetry collector</h1>
-      <p>Saved gameplay counts from this collector, not the public live dashboard.</p>
-      <nav aria-label="Collector views">${[
-        ["overview", "Overview"],
-        ["devices", "Devices & games"],
-        ["feedback", "Feedback"],
-      ]
+    <title>${title} · Gopher Slingshot</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/dashboard.css"><link rel="stylesheet" href="/dashboard-polish.css">
+    <main><header>
+      <p class="eyebrow">GOPHER SLINGSHOT · TELEMETRY</p>
+      <nav aria-label="Collector views">${views
         .map(
           ([id, label]) =>
             `<a href="/?view=${id}&amp;tz=${zone}"${view === id ? ' aria-current="page"' : ""}>${label}</a>`,
         )
         .join("")}</nav>
-      ${view === "overview" ? `<nav aria-label="Date range">${windowOptions.map(([key, label]) => `<a href="/?range=${key}&amp;tz=${zone}"${key === range ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>` : ""}
+      <h1>${title}</h1><p>${description}</p>
+      ${dated ? `<nav aria-label="Date range">${windowOptions.map(([key, label]) => `<a href="/?view=${view}&amp;range=${key}&amp;tz=${zone}"${key === range ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>` : ""}
     </header>${data}
-    <footer>Public totals are event counts, not unique players. Private records stay on this collector. Exit signals don’t prove players quit.</footer></main>
+    <footer>Private records stay on this collector. Dates use ${zone}.</footer></main>
     <script type="module" src="/dashboard.js"></script><script type="module" src="/dashboard-interaction.js"></script></html>`;
 }
 
@@ -249,12 +277,16 @@ export async function startDashboard({
         : res.writeHead(404).end();
     }
     if (url.pathname !== "/" && url.pathname !== "/snapshot") return res.writeHead(404).end();
-    const wanted = url.searchParams.get("range");
-    const range = wanted === "24h" || wanted === "7d" ? wanted : "all";
     try {
       const zone = timeZone(url.searchParams.get("tz"));
+      const wanted = url.searchParams.get("range");
       const viewId = url.searchParams.get("view");
-      const view = viewId === "devices" || viewId === "feedback" ? viewId : "overview";
+      const view = views.some(([id]) => id === viewId) ? viewId : wanted ? "overview" : "triage";
+      const range = ["24h", "7d", "all"].includes(wanted)
+        ? wanted
+        : view === "overview"
+          ? "all"
+          : "24h";
       const at = now();
       const scope = {
         zone,
@@ -263,19 +295,38 @@ export async function startDashboard({
         game: url.searchParams.get("game"),
         page: Math.max(1, Math.min(10_000, Math.trunc(Number(url.searchParams.get("page"))) || 1)),
       };
-      const overview = view === "overview";
       const start = range === "all" ? at - 90 * 86_400_000 : viewWindow(at, range, zone).start;
-      const data = overview
-        ? renderData(
-            report.read(range, at, zone),
+      let content;
+      switch (view) {
+        case "overview":
+          content = renderData(
+            (url.searchParams.get("source") !== "archive"
+              ? readPlaytestReport(feedbackDb, range, at, zone)
+              : undefined) ?? report.read(range, at, zone),
             range,
-            status(),
             zone,
             readHistoryDashboard(feedbackDb, at),
-            readTimingDashboard(feedbackDb, start, at),
-            readFailureDashboard(feedbackDb, start, at),
-          )
-        : `<div id="dashboard-data">${view === "devices" ? historyView(feedbackDb, scope) : feedbackView(feedbackDb, zone)}</div>`;
+          );
+          break;
+        case "devices":
+          content = historyView(feedbackDb, scope);
+          break;
+        case "feedback":
+          content = feedbackView(feedbackDb, zone);
+          break;
+        case "timing":
+          content = timingView(readTimingDashboard(feedbackDb, start, at));
+          break;
+        case "live":
+          content = liveCards(readHistoryDashboard(feedbackDb, at).live);
+          break;
+        default:
+          content = failureView(readFailureDashboard(feedbackDb, start, at), zone);
+      }
+      const state = status();
+      const statusLabel =
+        state === "connected" ? "Collector listening" : "Waiting for a connection";
+      const data = `<div id="dashboard-data"><p class="status" data-connected="${state === "connected"}">${statusLabel}</p>${content}</div>`;
       return res
         .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
         .end(url.pathname === "/" ? page(data, range, view, zone) : data);

@@ -137,7 +137,7 @@ test("enrollment is authenticated and the private dashboard separates installs, 
         { browser: "Firefox", visited: 1, played: 1, finished: 0 },
       ],
     );
-    const overview = await (await fetch(web)).text();
+    const overview = await (await fetch(web + "/?view=overview")).text();
     assert.match(overview, /rel="icon"[^>]+href="\/favicon.svg"/);
     const favicon = await fetch(web + "/favicon.svg");
     assert.equal(favicon.headers.get("content-type"), "image/svg+xml");
@@ -158,7 +158,10 @@ test("enrollment is authenticated and the private dashboard separates installs, 
     const invalidTiming = batch(device, "Safari", ["duration.permission.location.granted"]);
     invalidTiming.events[0].timing = { elapsedMs: 510, visibleMs: 800 };
     assert.equal((await request("/history", invalidTiming, key)).status, 400);
-    const timingOverview = await (await fetch(web)).text();
+    const triage = await (await fetch(web)).text();
+    assert.match(triage, /3D graphics context lost/);
+    assert.match(overview, /Playtest activity/);
+    const timingOverview = await (await fetch(web + "/?view=timing")).text();
     assert.match(timingOverview, /Permission requests and failures/);
     assert.match(timingOverview, /<td>17 s<\/td><td>4.2 s<\/td>/);
     const history = await (await fetch(web + `/?view=devices&device=${device}`)).text();

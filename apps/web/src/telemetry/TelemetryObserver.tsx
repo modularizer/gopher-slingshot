@@ -12,6 +12,7 @@ import {
   subscribeHistoryEnrollment,
   releasePrivateGame,
 } from "./privateHistory";
+import { waitForScreenReady, watchAssetPerformance } from "./loadTelemetry";
 import { takeRecoveryCounts } from "./recoveryCounts";
 
 const screens: readonly (readonly [string, TelemetryScreen])[] = [
@@ -57,6 +58,8 @@ function listenForCounters(signal: AbortSignal, rootId: string, enabled: boolean
   let publish: ((key: TelemetryKey) => void) | undefined;
   const waiting: TelemetryKey[] = [];
   const flushPrivate = startPrivateHistory(signal);
+  const stopAssetWatch = watchAssetPerformance();
+  let waitForScene: ReturnType<typeof waitForScreenReady>;
   function send(key: TelemetryKey): void {
     if (signal.aborted || !telemetryEnabled()) return;
     sendPrivateHistoryEvent(key);
@@ -77,6 +80,11 @@ function listenForCounters(signal: AbortSignal, rootId: string, enabled: boolean
   function trackScreen(screen: TelemetryScreen): void {
     dwell?.finish("left");
     dwell = startTelemetryTiming(`screen.${screen}`);
+    waitForScene?.stop();
+    waitForScene = waitForScreenReady(screen);
+  }
+  function checkLoad(): void {
+    if (waitForScene?.check()) waitForScene = undefined;
   }
   function reportScreen(): void {
     if (signal.aborted) return;
@@ -90,9 +98,13 @@ function listenForCounters(signal: AbortSignal, rootId: string, enabled: boolean
     }
     home = atHome;
     lastRound = currentRound();
-    if (!screen || screen === last) return;
+    if (!screen || screen === last) {
+      checkLoad();
+      return;
+    }
     trackScreen(screen);
     last = screen;
+    checkLoad();
     if (screen !== "home") send(`screen.${screen}`);
   }
   function errorOnce(key: TelemetryKey): void {
@@ -127,7 +139,16 @@ function listenForCounters(signal: AbortSignal, rootId: string, enabled: boolean
   });
   changes.observe(root, {
     attributes: true,
-    attributeFilter: ["data-game-phase", "data-review-phase", "data-telemetry-round", "open"],
+    attributeFilter: [
+      "data-game-phase",
+      "data-review-phase",
+      "data-telemetry-round",
+      "open",
+      "data-scene",
+      "data-live",
+      "data-preview",
+      "data-match-globe",
+    ],
     childList: true,
     subtree: true,
   });
@@ -163,6 +184,8 @@ function listenForCounters(signal: AbortSignal, rootId: string, enabled: boolean
     () => {
       release();
       dwell?.stop();
+      waitForScene?.stop();
+      stopAssetWatch();
       changes.disconnect();
       window.clearTimeout(tick);
       window.removeEventListener("pagehide", leave);

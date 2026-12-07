@@ -238,3 +238,25 @@ section > p a,
     transition: none;
   }
 }
+
+main > header .eyebrow {
+  margin-block-end: 0.65rem;
+}
+nav[aria-label="Collector views"] {
+  padding-block-end: 0.5rem;
+  border-block-end: 1px solid var(--rule);
+}
+nav[aria-label="Date range"] {
+  margin-block-start: 0.75rem;
+}
+.status[data-connected="true"]::before {
+  background: var(--accent);
+  color: var(--accent);
+}
+.collector-empty {
+  border: 1px dashed var(--rule);
+  border-radius: 0.45rem;
+  padding: 0.8rem;
+  color: var(--muted);
+  margin-block-start: 0.6rem;
+}

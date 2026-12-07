@@ -31,13 +31,16 @@ test("shows persisted history and only selected-deployment aggregate data", asyn
       status: () => "connected",
     });
     const address = `http://127.0.0.1:${dashboard.port}`;
-    const all = await fetch(address);
+    const triage = await (await fetch(address)).text();
+    assert.match(triage, /<h1>Bug triage<\/h1>/);
+    assert.match(triage, /<h2>Recent failures and recoveries<\/h2>/);
+    const all = await fetch(address + "/?view=overview");
     assert.equal(all.status, 200);
     assert.equal(all.headers.get("cache-control"), "no-store");
     assert.match(all.headers.get("content-security-policy"), /frame-ancestors 'none'/);
     const html = await all.text();
     assert.match(html, /<strong>93<\/strong><span>Shots/);
-    assert.match(html, /Listening for reports/);
+    assert.match(html, /Collector listening/);
     assert.match(html, /<th scope="row">Pilot<\/th><td>5<\/td>/);
     assert.ok(html.indexOf(">Pilot<") < html.indexOf(">Classic<"));
     assert.doesNotMatch(html, /911|other\.example|example\.test/);

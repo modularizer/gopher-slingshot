@@ -22,6 +22,11 @@ const browsers = new Set([
 ]);
 const systems = new Set(["Android", "iOS", "Windows", "macOS", "Linux", "Other"]);
 const timingCodes = new Set([
+  ...["model", "panorama", "image", "video", "audio", "script", "style", "font"].flatMap((kind) =>
+    ["request", "download"].map((phase) => `duration.load.asset-${kind}.${phase}`),
+  ),
+  ...["home", "lobby", "aim", "replay", "results"].map((key) => `duration.load.scene-${key}.ready`),
+  ...["first-content", "dom-ready", "window-load"].map((key) => `duration.load.page.${key}`),
   ...Array.from(knownEvents)
     .filter((key) => key.startsWith("screen."))
     .map((key) => `duration.${key}.left`),
@@ -442,10 +447,32 @@ export function readFailureDashboard(dbPath, start, end) {
        OR h.code LIKE 'permission.%.insecure' OR h.code LIKE 'permission.%.interrupted'
        OR h.code LIKE 'permission.%.busy' OR h.code LIKE 'permission.%.no-camera'
        OR h.code LIKE 'diagnostic.%' OR h.code = 'error.startup')
-    ORDER BY h.received DESC, h.rowid DESC LIMIT 12
+    ORDER BY h.received DESC, h.rowid DESC LIMIT 100
   `,
         )
         .all(start, end),
+    [],
+  );
+}
+
+/** Use the same allowlist for private dashboard rollups without exposing raw history. */
+export function readPrivateEventRows(dbPath, start, end) {
+  return readPrivate(
+    dbPath,
+    (db) =>
+      db
+        .prepare(
+          `
+    SELECT code AS event, received AS at, COUNT(*) AS count
+    FROM private_history
+    WHERE received BETWEEN ? AND ? AND code NOT LIKE 'duration.%'
+      AND code NOT LIKE 'permission.%' AND code NOT LIKE 'diagnostic.%'
+      AND code NOT LIKE 'session.%'
+    GROUP BY code, received
+  `,
+        )
+        .all(start, end)
+        .filter(({ event }) => knownEvents.has(event)),
     [],
   );
 }

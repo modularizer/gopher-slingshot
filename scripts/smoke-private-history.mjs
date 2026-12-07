@@ -111,6 +111,15 @@ try {
   assert.equal(latest().stats.visited, 0, "no history before explicit enrollment");
   await page.getByRole("button", { name: "Share history", exact: true }).click();
   await until(() => latest().stats?.visited === 1, "saved client profile");
+  const [initial] = latest().devices;
+  await until(
+    () =>
+      readHistoryDashboard(feedbackDb, Date.now(), initial.device).timeline?.some(
+        ({ code, elapsed_ms }) =>
+          code === "duration.load.page.dom-ready" && Number.isFinite(elapsed_ms),
+      ),
+    "real navigation timing delivered privately",
+  );
   await page.goto(origin + "/me/world/5/easy/QA-HISTORY?solo=1");
   await page.getByRole("button", { name: "Allow location", exact: true }).click();
   await page.getByRole("button", { name: "Try location again", exact: true }).waitFor();

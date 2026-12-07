@@ -69,9 +69,13 @@ function addFilter(table, key, lastFocus) {
   if (!rows.length) return false;
   const labels = labelColumns(table);
   if (
-    !["Browser installs", "Completion by browser", "Install"].some((prefix) =>
-      key.startsWith(prefix),
-    )
+    ![
+      "Browser installs",
+      "Completion by browser",
+      "Install",
+      "Recent failures",
+      "Setup and screen timing",
+    ].some((prefix) => key.startsWith(prefix))
   )
     return false;
   const failures = labels.indexOf("Failures");
@@ -79,7 +83,11 @@ function addFilter(table, key, lastFocus) {
   const form = element("label", "Filter");
   const search = element("input");
   search.type = "search";
-  search.placeholder = failures >= 0 ? "Browser, device, state, or install ID" : "Search rows";
+  search.placeholder = key.startsWith("Recent failures")
+    ? "Permission, browser, screen, or build"
+    : failures >= 0
+      ? "Browser, device, state, or install ID"
+      : "Search rows";
   search.autocomplete = "off";
   search.dataset.dashboardFocus = key;
   const note = element("span", "", "filter-count");
