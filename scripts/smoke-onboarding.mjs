@@ -1218,6 +1218,10 @@ record("Fresh start: skip remains tappable while the guide streams in", async (b
     const skip = guide(page).getByRole("button", { name: "I’ve got it" });
     const bounds = await skip.boundingBox();
     assert.ok(bounds);
+    const viewportBottom = await page.evaluate(() => visualViewport?.height ?? innerHeight);
+    const bottomGap = viewportBottom - bounds.y - bounds.height;
+    assert(bounds.height >= 44, "Skip should be a full-size touch target");
+    assert(bottomGap >= 0 && bottomGap <= 64, "Skip should be near the phone’s bottom edge");
     await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     await page.mouse.down();
     release();
@@ -1498,6 +1502,53 @@ record(
     }
   },
 );
+record("Drag aiming frames the launcher before the first gesture", async (browser) => {
+  for (const elevation of [12, 70]) {
+    const { ctx, page } = await context(browser, { apple: true, motion: "ready" });
+    try {
+      await ctx.addInitScript((pitch) => {
+        const id = "camera000001";
+        localStorage.setItem("gopher-aim-controls", "drag");
+        sessionStorage.setItem("gopher-peer-id-v1", id);
+        if (pitch !== 12)
+          sessionStorage.setItem(
+            "gopher-room-aim:QALAYOUT:" + id,
+            JSON.stringify({
+              at: Date.now(),
+              value: { round: 0, heading: 0, elevation: pitch, power: 0 },
+            }),
+          );
+      }, elevation);
+      await page.goto(url(preset));
+      await skipGuide(page);
+      await shown(start(page), 14_000);
+      await start(page).click();
+      await assertRenderedCompass(page);
+      const scene = await page
+        .locator('.gopher-webgl canvas[data-manual-aim="true"]')
+        .evaluate((canvas) => {
+          const ring = canvas.dataset.compassRing?.split(",").map(Number);
+          const entries = Object.entries(sessionStorage);
+          const snapshot = entries.find(([key]) => key.startsWith("gopher-room-aim:"));
+          return {
+            riderY: Number(canvas.dataset.pullY),
+            pedestal: ring?.[2],
+            elevation: snapshot ? JSON.parse(snapshot[1]).value.elevation : null,
+          };
+        });
+      assert.equal(scene.elevation, elevation);
+      assert(scene.riderY > 0.2 && scene.riderY < 0.8, JSON.stringify(scene));
+      assert(scene.pedestal > 0.05 && scene.pedestal < 0.75, JSON.stringify(scene));
+      if (screenshotDir)
+        await page.screenshot({
+          path: pathJoin(screenshotDir, "drag-camera-first-frame-" + elevation + ".png"),
+        });
+    } finally {
+      await ctx.close();
+    }
+  }
+  return "fresh and restored steep aim frame rider and compass before any drag";
+});
 record("Compass switches aiming during the round without moving a loaded shot", async (browser) => {
   const { ctx, page } = await context(browser, { apple: true, motion: "ready", liveCamera: true });
   try {
@@ -1550,6 +1601,78 @@ record("Compass switches aiming during the round without moving a loaded shot", 
   } finally {
     await ctx.close();
   }
+});
+record("Mobile lobby fits with both play selectors", async (browser) => {
+  const layouts = [];
+  for (const [width, height] of [
+    [390, 844],
+    [360, 740],
+    [320, 560],
+  ]) {
+    const { ctx, page } = await context(
+      browser,
+      { apple: true, motion: "ready" },
+      viewport(width, height),
+    );
+    try {
+      await ctx.addInitScript(() => localStorage.setItem("gopher-aim-controls", "drag"));
+      await page.goto(url(preset));
+      await skipGuide(page);
+      await shown(start(page), 14_000);
+      const lobby = page.locator(".room-lobby-landing");
+      await shown(lobby.locator(".wardrobe-view"), 14_000);
+      await shown(lobby.locator(".lobby-play-options fieldset").nth(1), 14_000);
+      assert.equal(await lobby.locator(".lobby-play-options fieldset").count(), 2);
+      await page.evaluate(() => document.fonts.ready);
+      const layout = await page.evaluate(() => {
+        const root = document.scrollingElement;
+        const rows = [...document.querySelectorAll(".lobby-play-options fieldset")].map((field) => {
+          const [first, last] = [...field.querySelectorAll("label")].map((label) =>
+            label.getBoundingClientRect(),
+          );
+          return {
+            labelsStayOnOneRow: Math.abs(first.y - last.y) < 2,
+            right: Math.round(last.right),
+          };
+        });
+        return { scroll: root.scrollHeight - innerHeight, width: root.scrollWidth, rows };
+      });
+      const sizes = await page
+        .locator(
+          ".room-lobby-landing, .wardrobe-view, .room-lobby-roster, .lobby-play-options, .game-entry-meta",
+        )
+        .evaluateAll((elements) =>
+          elements.map((element) => [
+            element.className,
+            Math.round(element.getBoundingClientRect().height),
+          ]),
+        );
+      console.log(JSON.stringify({ width, height, layout, sizes }));
+      layouts.push(`${width}×${height}: ${layout.scroll}px scroll`);
+      if (screenshotDir)
+        await page.screenshot({
+          path: pathJoin(screenshotDir, `lobby-${width}x${height}.png`),
+          fullPage: true,
+        });
+      assert(layout.width <= width, "no horizontal scrolling");
+      assert(layout.rows.every((row) => row.labelsStayOnOneRow && row.right <= width));
+      if (height >= 740) {
+        assert(layout.scroll <= 1, "normal phone lobby fits without scrolling");
+      } else {
+        assert(layout.scroll > 0, "tiny phone can scroll to the remaining controls");
+        const footer = lobby.locator(".apple-install-hint summary");
+        await footer.scrollIntoViewIfNeeded();
+        const reached = await footer.evaluate((element) => {
+          const { top, bottom } = element.getBoundingClientRect();
+          return scrollY > 0 && top >= 0 && bottom <= innerHeight;
+        });
+        assert(reached, "scrolling reveals the footer controls");
+      }
+    } finally {
+      await ctx.close();
+    }
+  }
+  return layouts.join("; ");
 });
 record("Direct invite with session storage refused", async (browser) => {
   const { ctx, page } = await context(browser);

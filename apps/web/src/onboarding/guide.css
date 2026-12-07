@@ -57,10 +57,11 @@
   max-width: 35rem;
   /* The lazy lesson must not move the Skip button between pointer-down and pointer-up. */
   --guide-top: max(0.5rem, env(safe-area-inset-top), min(5dvh, 2.25rem));
+  --guide-bottom: max(0.5rem, env(safe-area-inset-bottom));
   position: fixed;
   inset-block: var(--guide-top) auto;
   margin-block: 0;
-  max-height: calc(100dvh - var(--guide-top) - max(0.5rem, env(safe-area-inset-bottom)));
+  max-height: calc(100dvh - var(--guide-top) - var(--guide-bottom));
 }
 
 .guide-dialog::backdrop {
@@ -184,6 +185,34 @@ button.guide-skip {
   .guide-dialog {
     padding: 0.82rem;
     border-radius: 0.9rem;
+  }
+}
+
+/* Keep the same Skip control in place while the welcome, video, and lessons swap or scroll. */
+@media (max-width: 480px), (max-width: 900px) and (max-height: 500px) and (pointer: coarse) {
+  .guide-dialog[open] {
+    --guide-inset: 0.82rem;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    height: calc(100dvh - var(--guide-top) - var(--guide-bottom));
+    overflow: hidden;
+    padding-block-end: calc(44px + 1.35rem);
+  }
+
+  .guide-dialog .guide-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-block-end: 0.25rem;
+    border-block-end: 1px solid var(--guide-line);
+  }
+
+  .guide-dialog button.guide-skip {
+    position: absolute;
+    inset-inline: var(--guide-inset);
+    inset-block-end: 0.65rem;
   }
 }
 

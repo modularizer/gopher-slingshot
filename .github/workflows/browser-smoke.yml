@@ -50,7 +50,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Verify intro playback, device defaults, and aiming switches
         env:
-          CASE: "Idle guide announces|Guide autoplay continues|Choosing the written guide|City invite on iOS preserves|New games default by device|From here with Drag|City to city with Phone motion|fallback panorama|Compass switches aiming"
+          CASE: "Idle guide announces|Guide autoplay continues|Choosing the written guide|City invite on iOS preserves|New games default by device|From here with Drag|City to city with Phone motion|fallback panorama|Drag aiming frames|Compass switches aiming|Fresh start: skip remains|Mobile lobby fits"
           ENGINES: chromium
           GAME_URL: http://127.0.0.1:4182/
           VITE_TEST_LEGACY_FEEDBACK: "1"

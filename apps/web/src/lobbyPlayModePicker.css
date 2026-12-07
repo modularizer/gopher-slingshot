@@ -54,3 +54,24 @@
     display: inline;
   }
 }
+
+/* The lobby has room for inline captions when the option labels get shorter. */
+@media (max-width: 660px) {
+  @container (min-width: 18rem) and (max-width: 21rem) {
+    .room-lobby-roster .lobby-play-options .choice-strip legend {
+      float: left;
+      width: 5.4rem;
+      margin-bottom: 0;
+      padding-top: 0.46rem;
+    }
+    .room-lobby-roster .lobby-play-options .choice-strip span {
+      padding-inline: 0.38rem;
+    }
+    .room-lobby-roster .choice-strip-full {
+      display: none;
+    }
+    .room-lobby-roster .choice-strip-short {
+      display: inline;
+    }
+  }
+}

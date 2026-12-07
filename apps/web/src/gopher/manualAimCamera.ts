@@ -1,4 +1,4 @@
-/** Desktop orbit keeps the camera behind the launcher and aligned with the aim vector. */
+/** Manual orbit follows shot heading while keeping the rider and launcher in view. */
 import { Vector3, type Group, type PerspectiveCamera } from "three";
 
 export interface ManualAim {
@@ -28,6 +28,7 @@ export function createManualAimCamera(
 ) {
   const focus = new Vector3();
   const direction = new Vector3();
+  const orbit = new Vector3();
   const rider = new Vector3();
   const axis = new Vector3(0, 1, 0);
   const defaultFov = camera.fov;
@@ -50,9 +51,13 @@ export function createManualAimCamera(
     manualLookDirection(direction, aim.heading, aim.elevation);
     focus.copy(rider).addScaledVector(direction, 0.48);
     focus.y = Math.max(1.24, focus.y);
-    // Shorten the orbit at steep upward angles rather than putting the eye below the floor.
-    const radius = Math.min(5.35 * aim.zoom, (focus.y - 0.14) / Math.max(0.01, direction.y));
-    camera.position.copy(focus).addScaledVector(direction, -radius);
+    // Aiming up must not send the eye under the compass. Keep a generous viewing orbit
+    // independent of shot pitch, especially at steep angles and with shorter launchers.
+    const viewPitch = Math.max(-40, Math.min(18, -9 + aim.elevation * 0.31));
+    const radius = 5.65 * aim.zoom;
+    manualLookDirection(orbit, aim.heading, viewPitch);
+    camera.position.copy(focus).addScaledVector(orbit, -radius);
+    camera.position.y = Math.max(1.45, camera.position.y);
     camera.up.set(0, 1, 0);
     camera.lookAt(focus);
     // Zooming out also widens the field of view, which is what reveals more of the panorama.

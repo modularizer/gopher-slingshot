@@ -110,12 +110,14 @@ export function GuideHost({
             I’ve got it
           </button>
         </header>
-        {open && (
-          <Suspense fallback={<p role="status">Opening the guide…</p>}>
-            <GuideSteps doneLabel="Continue to game" onDone={close} />
-          </Suspense>
-        )}
-        <BuildVersion entry />
+        <div className="guide-body">
+          {open && (
+            <Suspense fallback={<p role="status">Opening the guide…</p>}>
+              <GuideSteps doneLabel="Continue to game" onDone={close} />
+            </Suspense>
+          )}
+          <BuildVersion entry />
+        </div>
       </dialog>
     </OpenGuide.Provider>
   );

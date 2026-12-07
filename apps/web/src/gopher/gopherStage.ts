@@ -86,7 +86,8 @@ export function mountStage(
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   const pressure = createRenderPressure();
-  const camera = new PerspectiveCamera(view ? 37 : 32, 1, 0.08, initial.photo ? 90 : 38);
+  const aspect = () => canvas.clientWidth / Math.max(canvas.clientHeight, 1) || 1;
+  const camera = new PerspectiveCamera(view ? 37 : 32, aspect(), 0.08, initial.photo ? 90 : 38);
   const dual = createLaunchDualView(renderer, canvas, () => pressure.reduced);
   const positionGrip = createSlingGripProjection(canvas);
   const focus = new Vector3();
@@ -119,7 +120,7 @@ export function mountStage(
   });
   const resize = new ResizeObserver(() => {
     fitRenderBuffer(renderer, canvas, pressure.reduced);
-    camera.aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1) || 1;
+    camera.aspect = aspect();
     camera.updateProjectionMatrix();
     loop.wake();
   });
