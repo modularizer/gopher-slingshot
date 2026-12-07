@@ -11,16 +11,20 @@ const maxAge = 24 * 60 * 60 * 1000;
 interface Failure {
   id: string;
   build: string;
-  kind: "module" | "timeout";
+  kind: "module" | "timeout" | "runtime";
   at: number;
 }
+function validKind(kind: unknown): kind is Failure["kind"] {
+  return kind === "module" || kind === "timeout" || kind === "runtime";
+}
+
 function parseFailure(raw: string): Failure | undefined {
   const data = JSON.parse(raw) as Partial<Failure> | null;
   if (!data || typeof data.at !== "number" || !Number.isFinite(data.at)) return;
   const { id, build, kind } = data;
   if (typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id)) return;
   if (typeof build !== "string" || !/^(?:[a-f0-9]{7,64})?$/.test(build)) return;
-  if (kind !== "module" && kind !== "timeout") return;
+  if (!validKind(kind)) return;
   return { at: data.at, id, build, kind };
 }
 
@@ -81,7 +85,11 @@ function startBootReporter(root: HTMLElement): void {
       ? [{ id: crypto.randomUUID(), key: "session.visible" }]
       : [];
     const item = failure?.data;
-    if (item) events.push({ id: item.id, key: "error.startup" });
+    if (item)
+      events.push({
+        id: item.id,
+        key: item.kind === "runtime" ? "diagnostic.runtime-other" : "error.startup",
+      });
     const reply = await askOwner(
       "history",
       {

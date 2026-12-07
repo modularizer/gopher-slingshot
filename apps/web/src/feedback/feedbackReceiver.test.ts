@@ -8,6 +8,12 @@ import {
   type FeedbackReport,
 } from "./feedbackReceiver";
 
+// These cases exercise the legacy HTTP fixture, irrespective of the published owner key.
+vi.mock("./ownerEnvelope", () => ({
+  pinnedOwnerConfigured: false,
+  ownerKey: () => Promise.resolve(undefined),
+}));
+
 const prefix = "https://feedback.example.test/feedback";
 const sample: FeedbackReport = {
   id: "5333f369-961e-4079-9bb4-057c6f467e95",

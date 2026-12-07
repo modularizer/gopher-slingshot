@@ -74,9 +74,12 @@
         const opening = document.getElementById("gopher-opening");
         const link = document.getElementById("gopher-retry");
         const reportStatus = document.getElementById("gopher-report-status");
-        const destination = new URL("%BASE_URL%street-view-lab/play-online.html", location.href);
-        destination.searchParams.set("resume", location.pathname + location.search + location.hash);
-        link.href = destination.href;
+        function currentRecoveryUrl() {
+          const url = new URL("%BASE_URL%street-view-lab/play-online.html", location.href);
+          url.searchParams.set("resume", location.pathname + location.search + location.hash);
+          return url.href;
+        }
+        link.href = currentRecoveryUrl();
         const key = "gopher-boot-retry";
         const failureKey = "gopher-pending-boot-failure-v1";
         let reporter;
@@ -114,7 +117,13 @@
           if (!diagnosticsAllowed()) return;
           try {
             const past = JSON.parse(localStorage.getItem(failureKey));
-            if (past && Date.now() - past.at < 86400000 && Date.now() >= past.at) return;
+            if (
+              past &&
+              !(kind === "runtime" && past.kind !== "runtime") &&
+              Date.now() - past.at < 86400000 &&
+              Date.now() >= past.at
+            )
+              return;
             const build = document
               .querySelector('meta[name="gopher-build-revision"]')
               .getAttribute("content");
@@ -135,31 +144,38 @@
           if (!root.hasChildNodes() || pendingFailure()) openReporter();
         }, 2300);
         let started = false;
-        let recovered = document.documentElement.hasAttribute("data-boot-recovery");
-        try {
-          recovered ||= sessionStorage.getItem(key) === destination.href;
-        } catch {
-          // The recovery document itself also prevents a second retry.
+        const recoveryDocument = document.documentElement.hasAttribute("data-boot-recovery");
+        function alreadyTried(destination) {
+          if (recoveryDocument) return true;
+          try {
+            return sessionStorage.getItem(key) === destination;
+          } catch {
+            return false;
+          }
         }
         function retry(kind = "timeout") {
           if (root.hasChildNodes() || started) return;
           recordFailure(kind);
-          if (recovered || !navigator.onLine) {
+          const destination = currentRecoveryUrl();
+          link.href = destination;
+          if (alreadyTried(destination) || !navigator.onLine) {
             openReporter();
             opening.textContent = navigator.onLine
-              ? "The game couldn’t open. Try again to reconnect."
+              ? kind === "runtime"
+                ? "The game closed unexpectedly. Try again to reopen your room."
+                : "The game couldn’t open. Try again to reconnect."
               : "You’re offline. Try again when you’re connected.";
             link.textContent = "Try again";
             return;
           }
           started = true;
           try {
-            sessionStorage.setItem(key, destination.href);
+            sessionStorage.setItem(key, destination);
           } catch {
             // Navigation is still safe when tab storage is disabled.
           }
           opening.textContent = "Reconnecting to your game…";
-          location.replace(destination.href);
+          location.replace(destination);
         }
         const timer = setTimeout(retry, 9000);
         function onError(event) {
@@ -168,13 +184,24 @@
           retry("module");
         }
         link.addEventListener("click", () => {
+          link.href = currentRecoveryUrl();
           if (!root.hasChildNodes()) recordFailure("timeout");
         });
         window.addEventListener("error", onError, true);
+        let mounted = false;
         const watch = new MutationObserver(() => {
-          if (!root.hasChildNodes()) return;
+          if (!root.hasChildNodes()) {
+            if (mounted) {
+              reporter?.remove();
+              reporter = undefined;
+              reportStatus.removeAttribute("data-reporter");
+              retry("runtime");
+            }
+            return;
+          }
+          if (mounted) return;
+          mounted = true;
           clearTimeout(timer);
-          watch.disconnect();
           window.removeEventListener("error", onError, true);
           try {
             sessionStorage.removeItem(key);

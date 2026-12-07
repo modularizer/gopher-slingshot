@@ -277,15 +277,67 @@ try {
   await player.waitForFunction(() => !localStorage.getItem("gopher-pending-boot-failure-v1"));
   assert.equal(readHistoryDashboard(dbPath, Date.now()).live.devices, 1);
   await player.getByText("Startup report saved.").waitFor();
+  // Reproduce the post-start crash separately: a running room loses its React root after
+  // a screen transition, not a missing initial script. Preserve the newly selected room.
+  const roomPath = "/cities/world/5/easy/QA-BOOT-CRASH?solo=1";
+  const active = await tester.newPage();
+  let recoveryTarget;
+  await active.route(repair + "?*", async (route) => {
+    recoveryTarget = new URL(route.request().url()).searchParams.get("resume");
+    assert.equal(recoveryTarget, roomPath);
+    const shell = await fetch(origin).then((response) => response.text());
+    await route.fulfill({
+      contentType: "text/html",
+      body: shell
+        .replace('<html lang="en">', '<html lang="en" data-boot-recovery>')
+        .replace(
+          "<head>",
+          "<head><script>history.replaceState(null,''," + JSON.stringify(roomPath) + ")</script>",
+        ),
+    });
+  });
+  await active.route("**/src/main.tsx", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `
+        const root = document.getElementById("root");
+        if (document.documentElement.hasAttribute("data-boot-recovery")) {
+          root.textContent = "Room ready again";
+        } else {
+          const motion = document.createElement("button");
+          motion.textContent = "Continue after Motion";
+          motion.onclick = () => {
+            history.pushState(null, "", ${JSON.stringify(roomPath)});
+            root.replaceChildren();
+          };
+          root.append(motion);
+        }
+      `,
+    }),
+  );
+  await active.goto(origin + "/");
+  await active.getByRole("button", { name: "Continue after Motion" }).click();
+  await active.getByText("Room ready again").waitFor({ timeout: 8000 });
+  assert.equal(active.url(), origin + roomPath);
+  assert.equal(recoveryTarget, roomPath);
+  await until(
+    () =>
+      readHistoryDashboard(dbPath, Date.now(), device).timeline.some(
+        (row) => row.code === "diagnostic.runtime-other",
+      ),
+    "the collector saves a crash report after an already-mounted game recovers",
+  );
+  await active.close();
+
   assert.ok(telegrams.length > 8, "screenshot arrived as multiple encrypted fragments");
   if (process.env.OWNER_RTC_NATIVE === "1") assert.ok(signaling.length > 0);
   assert.doesNotMatch(
     signaling.join(" "),
-    /Private test report|diagnostic\.runtime-type|error\.startup|local-rtc-playtest|code-known-only-by-the-tester/,
+    /Private test report|diagnostic\.runtime-type|error\.startup|diagnostic\.runtime-other|QA-BOOT-CRASH|local-rtc-playtest|code-known-only-by-the-tester/,
   );
   assert.doesNotMatch(
     telegrams.join(" "),
-    /Private test report|diagnostic\.runtime-type|error\.startup|local-rtc-playtest|code-known-only-by-the-tester/,
+    /Private test report|diagnostic\.runtime-type|error\.startup|diagnostic\.runtime-other|QA-BOOT-CRASH|local-rtc-playtest|code-known-only-by-the-tester/,
   );
   console.log(
     (process.env.OWNER_RTC_NATIVE === "1" ? "Native RTChat WebRTC" : "RTChat DM fixture") +
