@@ -106,7 +106,7 @@ export function GuideVideo({
           onFinish();
         }}
         poster={media + ".webp"}
-        src={media + (lite ? "-lite.mp4?v=4" : ".mp4?v=7")}
+        src={media + (lite ? "-lite.mp4?v=5" : ".mp4?v=8")}
         onPlaying={() => {
           if (active && !counted.current) {
             counted.current = true;
@@ -118,7 +118,7 @@ export function GuideVideo({
           setFailed(true);
         }}
       >
-        <track kind="captions" src={media + ".vtt?v=7"} srcLang="en" label="English" default />
+        <track kind="captions" src={media + ".vtt?v=8"} srcLang="en" label="English" default />
       </video>
       {!lite && ((slow && !started) || failed) && (
         <button type="button" className="secondary guide-video-lite" onClick={switchToLite}>
