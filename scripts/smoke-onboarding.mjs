@@ -56,6 +56,7 @@ const context = async (browser, cfg = {}, size = viewport(390, 844), mobile = tr
         motion: 0,
         location: cfg.location ?? "ok",
         positionPermission: cfg.location === "denied" ? "denied" : "prompt",
+        cameraPermission: "denied",
         motionAllowed: cfg.motionAllowed ?? true,
         pulse: cfg.pulse ?? true,
       });
@@ -91,7 +92,7 @@ const context = async (browser, cfg = {}, size = viewport(390, 844), mobile = tr
           configurable: true,
           value: {
             query: async ({ name }) => ({
-              state: name === "geolocation" ? test.positionPermission : "denied",
+              state: name === "geolocation" ? test.positionPermission : test.cameraPermission,
               addEventListener() {},
               removeEventListener() {},
             }),
@@ -101,6 +102,15 @@ const context = async (browser, cfg = {}, size = viewport(390, 844), mobile = tr
       const devices = {
         getUserMedia: async () => {
           test.camera++;
+          if (cfg.liveCamera) {
+            await new Promise((resolve) => setTimeout(resolve, 120));
+            const track = Object.assign(new EventTarget(), {
+              readyState: "live",
+              enabled: true,
+              stop() {},
+            });
+            return { getTracks: () => [track], getVideoTracks: () => [track] };
+          }
           throw new DOMException("Denied by QA", "NotAllowedError");
         },
       };
@@ -115,6 +125,13 @@ const context = async (browser, cfg = {}, size = viewport(390, 844), mobile = tr
         if (cfg.apple)
           QAMotion.requestPermission = async () => {
             test.motion++;
+            if (cfg.liveCamera && test.motionAllowed) {
+              // Safari can deliver all three events as a system prompt closes.
+              test.cameraPermission = "granted";
+              document.dispatchEvent(new Event("visibilitychange"));
+              window.dispatchEvent(new Event("pageshow"));
+              window.dispatchEvent(new Event("focus"));
+            }
             return test.motionAllowed ? "granted" : "denied";
           };
         Object.defineProperty(window, "DeviceOrientationEvent", {
@@ -773,6 +790,43 @@ record("iOS: no parked 3D lobby while the phone asks for permissions", async (br
     await ctx.close();
   }
 });
+record(
+  "iOS: Motion prompt return opens at most one already-authorized camera stream",
+  async (browser) => {
+    const { ctx, page } = await context(browser, {
+      apple: true,
+      location: "ok",
+      motion: "ready",
+      liveCamera: true,
+    });
+    try {
+      await page.goto(url(personal));
+      await skipGuide(page);
+      await page.getByRole("button", { name: "Allow location", exact: true }).click();
+      const motion = page.getByRole("button", { name: "Set up phone aiming" });
+      await shown(motion);
+      assert.equal((await read(page)).camera, 0);
+      await page.evaluate(() => {
+        // Safari can emit all of these signals as the native prompt returns.
+        window.__qa.cameraPermission = "granted";
+        document.dispatchEvent(new Event("visibilitychange"));
+        window.dispatchEvent(new Event("pageshow"));
+        window.dispatchEvent(new Event("focus"));
+      });
+      await motion.click();
+      await shown(start(page), 14_000);
+      await pause(200);
+      assert.equal(
+        (await read(page)).camera,
+        1,
+        "one authorized camera may open, never parallel streams",
+      );
+      return "visibility, focus and pageshow share one native camera request";
+    } finally {
+      await ctx.close();
+    }
+  },
+);
 record("iOS: deny GPS, retry, then separately grant motion", async (browser) => {
   const { ctx, page } = await context(browser, {
     apple: true,

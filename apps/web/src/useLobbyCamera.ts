@@ -58,15 +58,28 @@ export function useLobbyCamera(eligible: boolean, openNow: boolean) {
     // Automatic resume must never open a first-time prompt. Explicit taps keep their gesture.
     const permission = (await queryPermission("camera"))?.state;
     const reusable = permission === undefined && authorized.current && !failed.current;
-    return (permission === "granted" || reusable) && mayOpen(ticket) && canRequest();
+    return (permission === "granted" || reusable) && mayOpen(ticket);
+  }
+
+  function availableDevices(): MediaDevices | undefined {
+    if (!canRequest()) return;
+    return navigator.mediaDevices;
+  }
+
+  function reserveCamera(ticket: number): boolean {
+    // Focus, pageshow and visibility can all resume after the same permission query.
+    // Recheck and reserve the camera without yielding between the two operations.
+    if (!mayOpen(ticket) || !canRequest()) return false;
+    inFlight.current = true;
+    return true;
   }
 
   async function request(explicit = false): Promise<void> {
-    const devices = Reflect.get(navigator, "mediaDevices") as MediaDevices | undefined;
-    if (!canRequest() || !devices) return;
+    const devices = availableDevices();
+    if (!devices) return;
     const ticket = generation.current;
     if (!explicit && !(await canResume(ticket))) return;
-    inFlight.current = true;
+    if (!reserveCamera(ticket)) return;
     const timing = startTelemetryTiming("permission.camera");
     const pending = timing
       ? window.setTimeout(() => {

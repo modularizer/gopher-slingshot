@@ -1,5 +1,6 @@
 /** Manage a short-lived county lookup; keep only the coarse Census code on the app thread. */
 import { subscribeTelemetryConsent, telemetryEnabled } from "../telemetryConsent";
+import { pinnedOwnerConfigured } from "../feedback/ownerEnvelope";
 import { validReading } from "./installAreaGeometry";
 
 let current: string | undefined;
@@ -47,12 +48,16 @@ function lookup(latitude: number, longitude: number, accuracy: number): Promise<
   });
 }
 
+function allowedToResolve(): boolean {
+  return pinnedOwnerConfigured && telemetryEnabled() && typeof Worker === "function";
+}
+
 export async function resolvePrivateInstallArea(
   latitude: number,
   longitude: number,
   accuracy: number,
 ): Promise<boolean> {
-  if (!telemetryEnabled() || typeof Worker !== "function") return false;
+  if (!allowedToResolve()) return false;
   const request = ++measurement;
   cancelLookup?.();
   const area = validReading(latitude, longitude, accuracy)
