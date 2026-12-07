@@ -287,6 +287,14 @@ record("Objective first in five skimmable guide steps at 320px", async (browser)
         const art = modal.getByRole("img", { name: /shot traced across the globe/ });
         await shown(art);
         await art.evaluate((image) => image.decode());
+        assert(
+          await modal.getByRole("button", { name: "Next", exact: true }).evaluate((button) => {
+            const dialog = button.closest("dialog");
+            const bottom = dialog.getBoundingClientRect().bottom;
+            return button.getBoundingClientRect().bottom <= bottom;
+          }),
+          "the objective's Next button fits without scrolling at 320 × 568",
+        );
       }
       if (index === 3) {
         await shown(

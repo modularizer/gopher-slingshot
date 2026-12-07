@@ -123,8 +123,8 @@
   height: auto;
 }
 
-.guide-objective-art img {
-  width: min(100%, 20rem);
+.guide-objective-art {
+  width: min(100%, 20rem, 34dvh);
   margin-inline: auto;
 }
 
