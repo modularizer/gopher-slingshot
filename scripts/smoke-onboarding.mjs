@@ -1368,14 +1368,29 @@ record("City to city with Phone motion uses motion only", async (browser) => {
         path: pathJoin(screenshotDir, "mobile-city-to-city-motion-setup.png"),
         fullPage: true,
       });
-    const buttons = page.locator(".lobby-play-options fieldset").last().locator("label");
+    const picker = page.locator(".lobby-play-options");
+    const buttons = picker.locator("fieldset").last().locator("label");
     const assertOneRow = async () => {
-      const [motion, drag] = await Promise.all([
+      // Measure after resize and container queries have settled on mobile Chromium.
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => {
+              requestAnimationFrame(resolve);
+            }),
+          ),
+      );
+      const [motion, drag, box] = await Promise.all([
         buttons.nth(0).boundingBox(),
         buttons.nth(1).boundingBox(),
+        picker.boundingBox(),
       ]);
-      assert(drag && motion && Math.abs(drag.y - motion.y) < 2);
-      assert(drag.x + drag.width <= (page.viewportSize()?.width ?? 0));
+      assert(drag && motion && box && Math.abs(drag.y - motion.y) < 2);
+      const right = Math.min(box.x + box.width, page.viewportSize()?.width ?? 0);
+      assert(
+        drag.x + drag.width <= right + 0.5,
+        "Drag button ends at " + (drag.x + drag.width) + "px; row ends at " + right + "px",
+      );
     };
     await assertOneRow();
     await page.setViewportSize(viewport(320, 740));

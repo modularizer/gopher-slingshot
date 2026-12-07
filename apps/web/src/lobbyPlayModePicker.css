@@ -34,10 +34,16 @@
 .choice-strip-short {
   display: none;
 }
-@container (max-width: 19rem) {
+@container (max-width: 21rem) {
+  /* Give the two options the whole row, rather than competing with the legend. */
   .lobby-play-options .choice-strip legend {
-    width: 4.8rem;
+    float: none;
+    width: auto;
+    margin-bottom: 0.25rem;
+    padding-top: 0;
   }
+}
+@container (max-width: 19rem) {
   .lobby-play-options .choice-strip span {
     padding-inline: 0.38rem;
   }
@@ -46,13 +52,5 @@
   }
   .choice-strip-short {
     display: inline;
-  }
-}
-@container (max-width: 16.8rem) {
-  .lobby-play-options .choice-strip legend {
-    float: none;
-    width: auto;
-    margin-bottom: 0.25rem;
-    padding-top: 0;
   }
 }
