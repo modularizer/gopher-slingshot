@@ -2,6 +2,13 @@
 # Serve a built game and test real browser/OS prompts, using emulator GPS rather than JS overrides.
 set -euo pipefail
 platform="${1:?Provide ios or android}"
+cases=(allow deny)
+if [[ "${2:-}" == "motion" && "$platform" == "ios" ]]; then
+  cases=(motion)
+elif [[ -n "${2:-}" ]]; then
+  echo "Usage: $0 ios [motion] | android" >&2
+  exit 2
+fi
 mkdir -p mobile-qa-output
 export MAESTRO_CLI_NO_ANALYTICS=true
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=90000
@@ -9,7 +16,12 @@ pnpm --filter @gopher/web preview --host 127.0.0.1 --port 4173 --strictPort >mob
 server=$!
 cleanup() {
   if [[ "$platform" == "ios" ]]; then
-    xcrun simctl io "$IOS_DEVICE" screenshot mobile-qa-output/final.png || true
+    node scripts/qa/mobile/with-deadline.mjs 15 xcrun simctl io "$IOS_DEVICE" screenshot \
+      mobile-qa-output/final.png || true
+    node scripts/qa/mobile/with-deadline.mjs 25 xcrun simctl spawn "$IOS_DEVICE" log show \
+      --last 15m --style compact \
+      --predicate 'eventMessage CONTAINS[c] "memorystatus" OR eventMessage CONTAINS[c] "jetsam" OR process CONTAINS[c] "WebKit" OR process == "MobileSafari"' \
+      >mobile-qa-output/ios-webkit.log 2>&1 || true
     if [[ -d "$HOME/Library/Logs/maestro/xctest_runner_logs" ]]; then
       cp -R "$HOME/Library/Logs/maestro/xctest_runner_logs" mobile-qa-output/ || true
     fi
@@ -37,9 +49,9 @@ else
 fi
 # Separate loopback origins prevent sharing site permission, localStorage, and service worker state.
 report=0
-for case_name in allow deny; do
+for case_name in "${cases[@]}"; do
   host=127.0.0.1
-  if [[ "$case_name" == "allow" ]]; then host=localhost; fi
+  if [[ "$case_name" != "deny" ]]; then host=localhost; fi
   node scripts/qa/mobile/with-deadline.mjs 210 maestro --device "$device" test \
     -e "BROWSER_ID=$browser" -e "PLATFORM_NAME=$platform" \
     -e "ROOM_URL=http://$host:4173/me/world/5/easy/QANATIVE?solo=1" \

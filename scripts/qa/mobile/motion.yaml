@@ -1,0 +1,23 @@
+appId: ${BROWSER_ID}
+name: Fresh iOS invite, grant native Motion permission after location
+---
+- runFlow: allow.yaml
+- extendedWaitUntil:
+    visible: "Set up phone aiming"
+    timeout: 15000
+- tapOn: "Set up phone aiming"
+# Require the real native prompt. Do not count a missing/suppressed prompt as a pass.
+- extendedWaitUntil:
+    visible: ".*[Mm]otion.*[Oo]rientation.*"
+    timeout: 12000
+- tapOn: "^Allow$"
+# No physical sensor readings are promised by this simulator. Check that either
+# the lobby is playable or the in-app no-reading recovery is shown, not a boot crash.
+- extendedWaitUntil:
+    visible: "Start game|No motion reading yet.*"
+    timeout: 30000
+- assertNotVisible: "Opening the game…"
+- assertNotVisible: "Game not opening?"
+- assertNotVisible: "The game couldn.t open.*"
+- assertNotVisible: "The game closed unexpectedly.*"
+- takeScreenshot: motion-handoff

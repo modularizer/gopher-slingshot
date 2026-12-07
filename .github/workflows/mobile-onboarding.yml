@@ -1,6 +1,11 @@
 name: Native mobile onboarding
 on:
   workflow_dispatch:
+    inputs:
+      ios_motion:
+        description: "Run the targeted Safari location → Motion permission regression (simulated iPhone)"
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -63,7 +68,11 @@ jobs:
           xcrun simctl location "$device" set 44.06,-121.31
           printf 'IOS_DEVICE=%s\n' "$device" >> "$GITHUB_ENV"
       - name: Exercise real Safari location prompts
+        if: ${{ !inputs.ios_motion && (github.event_name != 'push' || matrix.ios != '18.5') }}
         run: bash scripts/qa/mobile/run.sh ios
+      - name: Exercise Safari Motion permission handoff
+        if: ${{ inputs.ios_motion || (github.event_name == 'push' && matrix.ios == '18.5') }}
+        run: bash scripts/qa/mobile/run.sh ios motion
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -71,6 +80,7 @@ jobs:
           path: mobile-qa-output
 
   android:
+    if: ${{ !inputs.ios_motion }}
     name: Chrome on Android API ${{ matrix.api }}
     strategy:
       fail-fast: false
