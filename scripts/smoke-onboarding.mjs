@@ -870,6 +870,67 @@ record(
     }
   },
 );
+for (const [brand, token, apple, help] of [
+  ["DuckDuckGo on iPhone", " DuckDuckGo/7.0", true, /Location Services → DuckDuckGo/],
+  ["DuckDuckGo on Android", " DuckDuckGo/5.0", false, /Allow Location in DuckDuckGo/],
+  ["Google app on Android", " GSA/16.0", false, /opened inside the Google app/],
+  ["Samsung Internet", " SamsungBrowser/28.0", false, /Allow Location in Samsung Internet/],
+  ["Edge on iPhone", " EdgiOS/140.0", true, /Location Services → Edge/],
+  ["Messenger on iPhone", " [FBAN/MessengerForiOS;FBAV/490.0]", true, /opened inside Messenger/],
+]) {
+  record(`Location help: ${brand}`, async (browser) => {
+    const { ctx, page } = await context(
+      browser,
+      { apple, embedded: token, location: "denied" },
+      viewport(360, 740),
+    );
+    try {
+      await page.goto(url(personal));
+      await skipGuide(page);
+      await page.getByRole("button", { name: "Allow location", exact: true }).click();
+      await shown(page.getByText(help));
+      await shown(page.getByRole("button", { name: "Try location again", exact: true }));
+      assert.equal(await start(page).count(), 0);
+      await page.evaluate(() => {
+        window.__qa.location = "ok";
+      });
+      await page.getByRole("button", { name: "Try location again", exact: true }).click();
+      await shown(start(page), 14000);
+    } finally {
+      await ctx.close();
+    }
+  });
+}
+
+record("iPhone standalone: location denied then recovered after Settings", async (browser) => {
+  const { ctx, page } = await context(
+    browser,
+    { apple: true, location: "denied" },
+    viewport(320, 568),
+  );
+  try {
+    await ctx.addInitScript(() =>
+      Object.defineProperty(navigator, "standalone", { configurable: true, value: true }),
+    );
+    await page.goto(url(personal));
+    await skipGuide(page);
+    const allow = page.getByRole("button", { name: "Allow location", exact: true });
+    await shown(allow);
+    await assertLayout(page, allow);
+    await allow.click();
+    await shown(page.getByText(/Allow Gopher Slingshot or its browser/));
+    await shown(page.getByRole("button", { name: "Try location again", exact: true }));
+    await page.evaluate(() => {
+      window.__qa.positionPermission = "granted";
+      window.__qa.location = "ok";
+      window.dispatchEvent(new Event("pageshow"));
+    });
+    await shown(start(page), 14000);
+  } finally {
+    await ctx.close();
+  }
+});
+
 record("Already allowed GPS is reused after the guide", async (browser) => {
   const { ctx, page } = await context(browser);
   try {
@@ -893,6 +954,101 @@ record("Already allowed GPS is reused after the guide", async (browser) => {
     assert.equal(await page.evaluate(() => window.__flashedSetupChecklist), false);
     assert.equal(await page.locator(".room-setup").count(), 0);
     return "no checks behind guide; existing GPS grant is reused without flashing setup";
+  } finally {
+    await ctx.close();
+  }
+});
+
+for (const [mobile, maskedGrant] of [
+  [true, false],
+  [false, false],
+  [true, true],
+]) {
+  record(
+    `Native geolocation API: existing site grant on ${mobile ? "a phone viewport" : "desktop"}${maskedGrant ? " with permission status masked" : ""}`,
+    async (browser) => {
+      const { ctx, page } = await context(
+        browser,
+        { overrideGeo: false, apple: browser.browserType().name() === "webkit" },
+        mobile ? viewport(390, 760) : viewport(1000, 760),
+        mobile,
+      );
+      try {
+        await ctx.addInitScript(() => {
+          const geo = navigator.geolocation;
+          const read = geo.watchPosition.bind(geo);
+          window.__nativePositionReads = 0;
+          Object.defineProperty(geo, "watchPosition", {
+            configurable: true,
+            value: (success, failure, options) =>
+              read(
+                (position) => {
+                  window.__nativePositionReads++;
+                  success(position);
+                },
+                failure,
+                options,
+              ),
+          });
+        });
+        if (maskedGrant) {
+          await ctx.addInitScript(() => {
+            const query = navigator.permissions.query.bind(navigator.permissions);
+            Object.defineProperty(navigator.permissions, "query", {
+              configurable: true,
+              value: (request) =>
+                request.name === "geolocation"
+                  ? Promise.resolve({
+                      state: "prompt",
+                      addEventListener() {},
+                      removeEventListener() {},
+                    })
+                  : query(request),
+            });
+          });
+        }
+        await ctx.setGeolocation({ latitude: 44.06, longitude: -121.31, accuracy: 75 });
+        await ctx.grantPermissions(["geolocation"], { origin: new URL(root).origin });
+        await page.goto(url(personal));
+        await skipGuide(page);
+        const allow = page.getByRole("button", { name: "Allow location", exact: true });
+        if (maskedGrant) {
+          await shown(allow);
+          assert.equal(await page.evaluate(() => window.__nativePositionReads), 0);
+        }
+        await Promise.race([
+          start(page).waitFor({ state: "visible" }),
+          allow.waitFor({ state: "visible" }),
+        ]);
+        if ((await allow.isVisible()) && !(await start(page).isVisible())) {
+          await allow.click().catch(async (error) => {
+            if (!(await start(page).isVisible())) throw error;
+          });
+        }
+        await shown(start(page), 14000);
+        await page.waitForFunction(() => window.__nativePositionReads >= 1);
+        return "used the browser’s own Geolocation API with an emulated device fix";
+      } finally {
+        await ctx.close();
+      }
+    },
+  );
+}
+
+record("Location permission granted in settings is picked up on return", async (browser) => {
+  const { ctx, page } = await context(browser, { location: "denied" });
+  try {
+    await page.goto(url(personal));
+    await skipGuide(page);
+    await shown(page.getByText("Location is blocked."));
+    assert.equal((await read(page)).geo, 0);
+    await page.evaluate(() => {
+      window.__qa.positionPermission = "granted";
+      window.__qa.location = "ok";
+      window.dispatchEvent(new Event("focus"));
+    });
+    await shown(start(page), 14000);
+    assert.equal((await read(page)).geo, 1);
   } finally {
     await ctx.close();
   }
@@ -941,13 +1097,13 @@ record("Preset on phone: motion exists but emits no data", async (browser) => {
     await page.goto(url(preset));
     await skipGuide(page);
     await shown(page.getByText(/No motion reading yet/), 9500);
-    await pause(2000);
-    if ((await start(page).count()) === 0)
-      return {
-        issue:
-          "Lobby blocked even though no GPS/camera is needed; only retry motion or return home. Manual aim isn’t offered.",
-      };
-    return "manual entry available";
+    assert.equal(await start(page).count(), 0);
+    await page.getByRole("button", { name: "Aim manually", exact: true }).click();
+    await shown(start(page));
+    await start(page).click();
+    await shown(page.locator(".aim-scene"));
+    assert.equal((await read(page)).geo, 0);
+    return "stalled sensors allow explicit manual aim in a preset room";
   } finally {
     await ctx.close();
   }
@@ -965,12 +1121,12 @@ record("Preset on iOS: motion permission denied", async (browser) => {
     await page.getByRole("button", { name: "Set up phone aiming" }).click();
     await shown(page.getByText(/Allow motion in your browser settings/));
     assert.equal((await read(page)).geo, 0);
-    if ((await start(page).count()) === 0)
-      return {
-        issue:
-          "Denying optional motion traps the user outside even a preset room; manual aim isn’t offered.",
-      };
-    return "manual entry available";
+    await page.getByRole("button", { name: "Aim manually", exact: true }).click();
+    await shown(start(page));
+    await start(page).click();
+    await shown(page.locator(".aim-scene"));
+    assert.equal((await read(page)).geo, 0);
+    return "denying motion still allows explicit manual aim in a preset room";
   } finally {
     await ctx.close();
   }

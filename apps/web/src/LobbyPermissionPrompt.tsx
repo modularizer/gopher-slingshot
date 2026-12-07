@@ -136,10 +136,12 @@ function SetupHelp({
   message,
   locationHelp,
   entrance,
+  useManualAim,
 }: {
   message: string;
   locationHelp: string | undefined;
   entrance: boolean;
+  useManualAim?: (() => void) | undefined;
 }) {
   return (
     <div className="room-setup-help">
@@ -148,6 +150,11 @@ function SetupHelp({
         <p>Still waiting? Check your device permissions in Diagnostics.</p>
       )}
       <div className="room-setup-actions">
+        {useManualAim && (
+          <button type="button" className="secondary" onClick={useManualAim}>
+            Aim manually
+          </button>
+        )}
         {locationHelp && canCopyLocationRecoveryLink(navigator.userAgent) && (
           <CopyLocationRecoveryLink />
         )}
@@ -226,7 +233,14 @@ function DeviceSetupCard({
         ))}
       </ul>
       {message && <p role="status">{message}</p>}
-      {showHelp && <SetupHelp message={message} locationHelp={locationHelp} entrance={entrance} />}
+      {showHelp && (
+        <SetupHelp
+          message={message}
+          locationHelp={locationHelp}
+          entrance={entrance}
+          useManualAim={devices.useManualAim}
+        />
+      )}
     </section>
   );
 }

@@ -17,6 +17,7 @@ const embeddedApps: ReadonlyArray<readonly [RegExp, string]> = [
   [/Instagram[ /]/i, "Instagram"],
   [/FBAN\/|FBAV\/|FB_IAB\//i, "Facebook"],
   [/TikTok[ /]|musical_ly/i, "TikTok"],
+  [/Android.*GSA\//i, "the Google app"],
   [/; wv\)/i, "an in-app browser"],
 ];
 
@@ -34,7 +35,7 @@ export function appleLocationDevice(mobile: boolean, ua: string): boolean {
 
 function appleMobileHelp(brand: string | undefined, installed: boolean): string {
   if (installed)
-    return "Open iPhone Settings → Privacy & Security → Location Services. Allow Gopher Slingshot or its browser if listed, then reopen the game and retry.";
+    return "Open iPhone Settings → Privacy & Security → Location Services. Allow Gopher Slingshot or its browser if listed. If it’s already allowed and no prompt appears, swipe the app closed, reopen it, and retry.";
   if (brand === "Google app")
     return "In the Google app, tap Share → Open in your browser. Or use Copy URL and paste this room link into your browser. Then tap Allow location in that browser.";
   if (brand === "Safari")

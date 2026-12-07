@@ -17,7 +17,10 @@ interface Options {
   usesLocation: boolean;
   personalOrigin: string | undefined;
   chooseOrigin: (id: string) => void;
-  aim: Pick<ReturnType<typeof useDeviceAim>, "enable" | "enabled" | "tracking" | "status">;
+  aim: Pick<
+    ReturnType<typeof useDeviceAim>,
+    "enable" | "enabled" | "tracking" | "status" | "manual" | "disable"
+  >;
 }
 
 export function useLobbyDevices(options: Options) {
@@ -28,7 +31,7 @@ export function useLobbyDevices(options: Options) {
   const phone = mobile && access === "ready";
   const active = lobby && !guideOpen;
   const location = useLocationSetup(options, active, mobile, ua);
-  const motion = useMotionChecklist(aim, active, phone, access);
+  const motion = useMotionChecklist(aim, active, phone, access, !options.usesLocation);
   const cameraEligible = options.cameraAllowed && options.usesLocation && phone;
   const camera = useLobbyCamera(
     cameraEligible,
@@ -51,6 +54,7 @@ export function useLobbyDevices(options: Options) {
     locationFailed: location.failed,
     status: location.message,
     motionStatus: motion.message,
+    useManualAim: motion.manualFallback,
     locationHelp: location.help,
   };
 }
@@ -122,25 +126,47 @@ function locationStatus(needed: boolean, status: string, failed: boolean, denied
   return denied ? "Location is blocked." : "";
 }
 
+function needsMotion(aim: Options["aim"], phone: boolean, manualAllowed: boolean): boolean {
+  return phone && !aim.tracking && !(manualAllowed && aim.manual);
+}
+
 function useMotionChecklist(
   aim: Options["aim"],
   active: boolean,
   phone: boolean,
   access: ReturnType<typeof motionAccess>,
+  manualAllowed: boolean,
 ) {
-  const needed = phone && !aim.tracking;
+  const needed = needsMotion(aim, phone, manualAllowed);
   const gesture =
     phone && typeof Reflect.get(DeviceOrientationEvent, "requestPermission") === "function";
   const actions = useRef({ aim });
   actions.current = { aim };
   const retry = useMotionSetup(active && needed, gesture, aim.enabled, actions);
   const action = retry || (active && gesture && !aim.enabled);
-  const row = motionRow(needed, phone, aim.enabled, action ? () => void aim.enable() : undefined);
+  const row = motionRow(
+    needed,
+    phone && !aim.manual,
+    aim.enabled,
+    action ? () => void aim.enable() : undefined,
+  );
+  const message = motionMessage(active, {
+    aim,
+    access,
+    needsPhone: needed,
+    showMotionAction: retry,
+  });
   return {
     row,
     needed,
-    message: motionMessage(active, { aim, access, needsPhone: needed, showMotionAction: retry }),
+    message,
+    manualFallback: presetManualFallback(manualAllowed, message) ? aim.disable : undefined,
   };
+}
+
+/** A preset course can use manual aiming if the browser cannot deliver motion data. */
+function presetManualFallback(allowed: boolean, message: string): boolean {
+  return allowed && /^(Allow motion|No motion reading)/.test(message);
 }
 
 function getLocationHelp(failed: boolean, blocked: boolean, ua: string, mobile: boolean) {

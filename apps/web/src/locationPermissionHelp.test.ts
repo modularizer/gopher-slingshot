@@ -34,6 +34,7 @@ describe("location permission recovery", () => {
     ["Mozilla/5.0 (Linux; Android 14; wv) Chrome/140.0 [FB_IAB/MESSENGER;FBAV/1]", "Messenger"],
     [`${ios}${tail} Instagram 280.0`, "Instagram"],
     ["Mozilla/5.0 (Linux; Android 14; wv) Chrome/140.0", "an in-app browser"],
+    ["Mozilla/5.0 (Linux; Android 14) Chrome/140.0 GSA/16.0", "the Google app"],
   ])("does not send embedded browsers to regular Chrome or Safari settings", (ua, name) => {
     const help = locationPermissionHelp(ua, true);
     expect(help).toContain("inside " + name);
