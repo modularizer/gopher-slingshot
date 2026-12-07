@@ -1,4 +1,4 @@
-/** Picture-led lessons with the unexpected geography up front. */
+/** Picture-led lessons: objective, geography, and controls. */
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import { GuidePlayPhotos } from "./GuidePlayPhotos";
 import { GuideGreeting } from "./GuideGreeting";
@@ -28,6 +28,7 @@ const ExtendedGuide = lazy(async () => {
 
 const lessons = [
   { title: "Meet Jerry", kind: "welcome" },
+  { title: "Land close to the target", kind: "objective" },
   { title: "East and west loop", kind: "poles" },
   { title: "Tokyo is south. Aim northwest.", kind: "globe" },
   { title: "Aim your shot", kind: "aim" },
@@ -71,6 +72,30 @@ function LessonCopy({ kind }: { kind: keyof typeof quickTips }): React.JSX.Eleme
   );
 }
 
+function ObjectiveLesson(): React.JSX.Element {
+  return (
+    <>
+      <figure className="guide-art guide-objective-art">
+        <img
+          src={import.meta.env.BASE_URL + "guide/objective.webp"}
+          width={324}
+          height={258}
+          alt="A gopher’s shot traced across the globe in the game replay."
+        />
+      </figure>
+      <ul className="guide-copy">
+        <li>Launch a gopher at real places like Paris or Tokyo.</li>
+        <li>
+          <strong>Five rounds by default.</strong> A new target each round.
+        </li>
+        <li>
+          <strong>Land closer to score more.</strong> Play solo or with friends.
+        </li>
+      </ul>
+    </>
+  );
+}
+
 function LessonBody({
   kind,
   hemisphere,
@@ -82,6 +107,7 @@ function LessonBody({
   choose: (hemisphere: Hemisphere) => void;
   announcing: boolean;
 }): React.JSX.Element {
+  if (kind === "objective") return <ObjectiveLesson />;
   if (kind === "poles") return <PoleLesson hemisphere={hemisphere} choose={choose} />;
   if (kind === "globe") return <GlobeLesson hemisphere={hemisphere} />;
   if (kind === "welcome") return <GuideGreeting announcing={announcing} />;
@@ -184,7 +210,7 @@ export default function GuideSteps({
         <section className="guide-lesson" data-kind={lesson.kind} aria-labelledby={headingId}>
           {step > 0 && (
             <p className="guide-progress">
-              Step {step + 1} of {lessons.length}
+              Step {step} of {lessons.length - 1}
             </p>
           )}
           <h2 id={headingId} ref={heading} tabIndex={-1}>

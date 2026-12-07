@@ -46,8 +46,9 @@ apps/web/public/launch-scenes/flight-earth.webp -filter -diff -merge -text
 # Compact representative terrain panoramas for replay fallbacks.
 apps/web/public/landing-scenes/*.webp -filter -diff -merge -text
 
-# Tiny first-run guide art; keep both available before any 3D model downloads.
+# Tiny first-run guide art; keep it available before any 3D model downloads.
 apps/web/public/guide/welcome.webp -filter -diff -merge -text
+apps/web/public/guide/objective.webp -filter -diff -merge -text
 apps/web/src/onboarding/RouteGlobeTexture.webp -filter -diff -merge -text
 apps/web/src/onboarding/RouteGlobeSouth.webp -filter -diff -merge -text
 

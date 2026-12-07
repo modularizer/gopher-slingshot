@@ -250,7 +250,7 @@ for (const [name, w, h] of [
     }
   });
 }
-record("Five skimmable guide steps at 320px", async (browser) => {
+record("Objective first in five skimmable guide steps at 320px", async (browser) => {
   const { ctx, page } = await context(browser, {}, viewport(320, 568));
   try {
     await page.goto(url());
@@ -258,6 +258,7 @@ record("Five skimmable guide steps at 320px", async (browser) => {
     await shown(modal);
     for (const [index, title] of [
       "Meet Jerry",
+      "Land close to the target",
       "East and west loop",
       "Tokyo is south. Aim northwest.",
       "Aim your shot",
@@ -270,14 +271,24 @@ record("Five skimmable guide steps at 320px", async (browser) => {
         assert.equal(await modal.locator('.guide-lesson[data-kind="welcome"] details').count(), 0);
         await shown(modal.getByRole("button", { name: "Watch the video" }));
       } else {
-        assert.equal(await bullets.getByRole("listitem").count(), index >= 3 ? 3 : 2);
+        assert.equal(
+          await bullets.getByRole("listitem").count(),
+          index === 1 || index >= 4 ? 3 : 2,
+        );
         assert(
           await bullets.evaluate(
             (element) => parseFloat(getComputedStyle(element).fontSize) >= 16.9,
           ),
         );
       }
-      if (index === 2) {
+      if (index === 1) {
+        await shown(modal.getByText("Step 1 of 5"));
+        await shown(bullets.getByText(/Paris or Tokyo/));
+        const art = modal.getByRole("img", { name: /shot traced across the globe/ });
+        await shown(art);
+        await art.evaluate((image) => image.decode());
+      }
+      if (index === 3) {
         await shown(
           bullets.getByText(/Quick tip: In the Northern Hemisphere, long shots.*more north/),
         );
@@ -286,7 +297,7 @@ record("Five skimmable guide steps at 320px", async (browser) => {
         assert.equal(await compare.getAttribute("aria-pressed"), "true");
         await shown(modal.getByRole("img", { name: /due-west route misses Tokyo/i }));
       }
-      if (index >= 3) {
+      if (index >= 4) {
         await page.waitForFunction(() => {
           const images = Array.from(
             document.querySelectorAll(".guide-dialog[open] .guide-play-photo img"),
@@ -328,6 +339,7 @@ record("Guide mirrors the polar lesson for a known Southern Hemisphere", async (
     const modal = guide(page);
     const next = modal.getByRole("button", { name: "Next", exact: true });
     await modal.getByRole("button", { name: "Read the guide" }).click();
+    await next.click();
     const south = modal.getByRole("button", { name: "Southern Hemisphere", exact: true });
     assert.equal(await south.getAttribute("aria-pressed"), "true");
     await shown(modal.getByRole("img", { name: /latitude ring circles the South Pole/ }));
@@ -371,6 +383,7 @@ for (const { name, saved, tip } of [
       const modal = guide(page);
       const next = modal.getByRole("button", { name: "Next", exact: true });
       await modal.getByRole("button", { name: "Read the guide" }).click();
+      await next.click();
       await next.click();
       await shown(modal.getByText(tip));
       await assertLayout(page, next);
@@ -430,7 +443,7 @@ record("Guide greets and offers an optional narrated video", async (browser) => 
       true,
     );
     await modal.getByRole("button", { name: "Read the guide" }).click();
-    await shown(modal.getByRole("heading", { name: "East and west loop" }));
+    await shown(modal.getByRole("heading", { name: "Land close to the target" }));
     assert.equal(await modal.locator("video").count(), 0);
     return "the hidden player buffers before the tap and keeps its buffer when revealed";
   } finally {
@@ -580,7 +593,7 @@ record("Guide FAQ opens from the last step and supports direct topic links", asy
     const modal = guide(page);
     const next = modal.getByRole("button", { name: "Next", exact: true });
     await modal.getByRole("button", { name: "Read the guide" }).click();
-    for (let i = 0; i < 4; i++) await next.click();
+    for (let i = 0; i < 5; i++) await next.click();
     await shown(modal.getByRole("heading", { name: "Ready to play?" }));
     await modal.getByRole("button", { name: "FAQ", exact: true }).click();
     await shown(modal.getByRole("heading", { name: "More help", exact: true }));

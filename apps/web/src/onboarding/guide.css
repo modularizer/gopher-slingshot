@@ -123,6 +123,11 @@
   height: auto;
 }
 
+.guide-objective-art img {
+  width: min(100%, 20rem);
+  margin-inline: auto;
+}
+
 .guide-copy {
   display: grid;
   gap: 0.32rem;
