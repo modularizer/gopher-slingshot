@@ -30,6 +30,7 @@ function applyPreference(value: boolean): void {
 export function setTelemetryConsent(value: boolean): void {
   try {
     globalThis.localStorage.setItem(key, value ? "1" : "0");
+    if (!value) globalThis.localStorage.removeItem("gopher-pending-boot-failure-v1");
   } catch {
     // Choice is still applied to the current document.
   }

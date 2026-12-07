@@ -76,6 +76,56 @@
         destination.searchParams.set("resume", location.pathname + location.search + location.hash);
         link.href = destination.href;
         const key = "gopher-boot-retry";
+        const failureKey = "gopher-pending-boot-failure-v1";
+        let reporter;
+        function diagnosticsAllowed() {
+          try {
+            const setting = localStorage.getItem("gopher-public-telemetry");
+            return setting === null || setting === "1";
+          } catch {
+            return false;
+          }
+        }
+        function openReporter() {
+          if (reporter || !diagnosticsAllowed()) return;
+          reporter = document.createElement("iframe");
+          reporter.hidden = true;
+          reporter.title = "Startup diagnostics";
+          reporter.referrerPolicy = "no-referrer";
+          reporter.src = "%BASE_URL%street-view-lab/boot-diagnostics.html";
+          document.body.append(reporter);
+        }
+        function pendingFailure() {
+          try {
+            return localStorage.getItem(failureKey) !== null;
+          } catch {
+            return false;
+          }
+        }
+        function recordFailure(kind) {
+          if (!diagnosticsAllowed()) return;
+          try {
+            const past = JSON.parse(localStorage.getItem(failureKey));
+            if (past && Date.now() - past.at < 86400000 && Date.now() >= past.at) return;
+            const build = document
+              .querySelector('meta[name="gopher-build-revision"]')
+              .getAttribute("content");
+            localStorage.setItem(
+              failureKey,
+              JSON.stringify({
+                id: crypto.randomUUID(),
+                at: Date.now(),
+                build: /^[a-f0-9]{7,64}$/.test(build) ? build : "",
+                kind,
+              }),
+            );
+          } catch {
+            // Retry still works when diagnostics cannot use storage.
+          }
+        }
+        setTimeout(() => {
+          if (!root.hasChildNodes() || pendingFailure()) openReporter();
+        }, 2300);
         let started = false;
         let recovered = document.documentElement.hasAttribute("data-boot-recovery");
         try {
@@ -83,9 +133,11 @@
         } catch {
           // The recovery document itself also prevents a second retry.
         }
-        function retry() {
+        function retry(kind = "timeout") {
           if (root.hasChildNodes() || started) return;
+          recordFailure(kind);
           if (recovered || !navigator.onLine) {
+            openReporter();
             opening.textContent = navigator.onLine
               ? "The game couldn’t open. Try again to reconnect."
               : "You’re offline. Try again when you’re connected.";
@@ -105,13 +157,11 @@
         function onError(event) {
           if (!(event.target instanceof HTMLScriptElement && event.target.type === "module"))
             return;
-          try {
-            sessionStorage.setItem("gopher-diagnostic-boot", "module-load");
-          } catch {
-            // Do not retain any URLs, script names or error details.
-          }
-          retry();
+          retry("module");
         }
+        link.addEventListener("click", () => {
+          if (!root.hasChildNodes()) recordFailure("timeout");
+        });
         window.addEventListener("error", onError, true);
         const watch = new MutationObserver(() => {
           if (!root.hasChildNodes()) return;

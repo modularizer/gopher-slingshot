@@ -2,11 +2,10 @@
 import type { TimingKey, TimingSample } from "./elapsedTelemetry";
 import type { PermissionIssue } from "../devicePermissionRecovery";
 import { subscribeTelemetryConsent, telemetryEnabled } from "../telemetryConsent";
-import { activityCountry } from "../activityCountry";
 import { ownerKey, pinnedOwnerConfigured } from "../feedback/ownerEnvelope";
 import { askOwner } from "../feedback/ownerRelay";
 import { feedbackEndpoint, parseFeedbackPrefix } from "../feedback/feedbackReceiver";
-import { privateBrowserProfile } from "./privateBrowserProfile";
+import { deviceKey, privateHistoryProfile, privateInstallId } from "./historyIdentity";
 import type { TelemetryKey } from "./telemetryEvents";
 
 export type PrivateDiagnostic =
@@ -25,7 +24,6 @@ const devHistoryEndpoint = pinnedOwnerConfigured
   : parseFeedbackPrefix(feedbackEndpoint, import.meta.env.DEV);
 export const historyEndpoint = pinnedOwnerConfigured ? "private-owner-rtc" : devHistoryEndpoint;
 const secretKey = "gopher-private-history-enrollment-v1";
-const deviceKey = "gopher-private-history-install-v1";
 const listeners = new Set<() => void>();
 type PrivateEvent = TelemetryKey | PrivateFailure | TimingKey;
 let publish: ((key: PrivateEvent, timing?: TimingSample) => void) | undefined;
@@ -187,31 +185,6 @@ export function notePrivateFailure(key: PrivateFailure): void {
   publish?.(key);
 }
 
-function installId(): string {
-  const existing = stored(deviceKey);
-  if (/^[a-f\d-]{36}$/.test(existing)) return existing;
-  const id = crypto.randomUUID();
-  localStorage.setItem(deviceKey, id);
-  return id;
-}
-
-function profile() {
-  const ua = navigator.userAgent;
-  const version = document.querySelector<HTMLMetaElement>(
-    'meta[name="gopher-build-revision"]',
-  )?.content;
-  return {
-    ...privateBrowserProfile(ua, navigator.maxTouchPoints),
-    build: version && /^[a-f0-9]{7,64}$/.test(version) ? version : "",
-    country: activityCountry(),
-    form:
-      matchMedia("(display-mode: standalone)").matches ||
-      Reflect.get(navigator, "standalone") === true
-        ? "installed"
-        : "tab",
-  };
-}
-
 /** Keep a tiny in-memory queue and drop failed batches. No background sync or persistent outbox. */
 type HistoryDelivery =
   "idle" | "waiting" | "saved" | "unreachable" | "enrollment-required" | "storage-unavailable";
@@ -256,7 +229,7 @@ export function startPrivateHistory(outer: AbortSignal): (() => void) | undefine
   const signal = AbortSignal.any([outer, optedOut.signal]);
   let device: string;
   try {
-    device = installId();
+    device = privateInstallId();
   } catch {
     setDelivery("storage-unavailable");
     return;
@@ -326,7 +299,7 @@ export function startPrivateHistory(outer: AbortSignal): (() => void) | undefine
       }),
     )
       .then((events) => {
-        const batch = { version: 1, device, session, profile: profile(), events };
+        const batch = { version: 1, device, session, profile: privateHistoryProfile(), events };
         return sendBatch(batch);
       })
       .catch(() => undefined);

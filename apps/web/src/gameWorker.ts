@@ -4,8 +4,8 @@ import { createUpdateNotice } from "./gameWorkerNotice";
 
 const updateCheckMs = 120_000;
 const activateUpdate = "GOPHER_ACTIVATE_UPDATE";
-const matchSelector =
-  '[data-game-phase="aim"], [data-game-phase="reveal"], [data-game-phase="complete"], .match-results';
+const deferRefreshSelector =
+  '[data-game-phase="aim"], [data-game-phase="reveal"], [data-game-phase="complete"], .match-results, .room-setup, .calibration-dialog[open]';
 
 const warmOffline = "GOPHER_WARM_OFFLINE";
 const reportBuild = "GOPHER_BUILD_REVISION";
@@ -18,8 +18,8 @@ function loadedBuild(): string | undefined {
   return revision && revisionPattern.test(revision) ? revision : undefined;
 }
 
-function inMatch(): boolean {
-  return document.querySelector(matchSelector) !== null;
+function deferRefresh(): boolean {
+  return document.querySelector(deferRefreshSelector) !== null;
 }
 
 function canCheck(): boolean {
@@ -207,7 +207,7 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
 
   const notice = createUpdateNotice(
     () => {
-      if (inMatch()) return;
+      if (deferRefresh()) return;
       const update = indicatedUpdate();
       if (update && update === pendingReload) reload();
       else if (update?.state === "installed") {
@@ -225,7 +225,12 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
 
   function renderNotice(): void {
     const update = indicatedUpdate();
-    if (!update || dismissed.has(update) || inMatch() || document.visibilityState === "hidden") {
+    if (
+      !update ||
+      dismissed.has(update) ||
+      deferRefresh() ||
+      document.visibilityState === "hidden"
+    ) {
       notice();
       return;
     }
@@ -236,7 +241,7 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
   function applyWhenSafe(): void {
     if (reloading) return;
     if (pendingReload) {
-      if (inMatch() || document.visibilityState !== "visible") observeMatch();
+      if (deferRefresh() || document.visibilityState !== "visible") observeUntilSafe();
       else {
         reload();
         return;
@@ -245,11 +250,15 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
     renderNotice();
   }
 
-  function observeMatch(): void {
+  function observeUntilSafe(): void {
     const root = document.getElementById("root");
     if (!watch && root) {
       watch = new MutationObserver(applyWhenSafe);
-      watch.observe(root, { subtree: true, childList: true, attributeFilter: ["data-game-phase"] });
+      watch.observe(root, {
+        subtree: true,
+        childList: true,
+        attributeFilter: ["data-game-phase", "open"],
+      });
     }
   }
 
@@ -276,7 +285,7 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
     waitingVisible = false;
     renderNotice();
     if (!candidate) return;
-    observeMatch();
+    observeUntilSafe();
     // Normally the worker auto-activates; only show an action if it's actually waiting.
     pendingNotice = window.setTimeout(() => {
       if (waiting !== candidate) return;
@@ -301,7 +310,7 @@ export function registerGameWorker(base: string): void {
         watchWaiting(registration, watchCandidate, retry);
         // This is opportunistic. It never holds up the worker's activation or an active round.
         window.setTimeout(() => {
-          if (canCheck() && !inMatch()) worker.controller?.postMessage(warmOffline);
+          if (canCheck() && !deferRefresh()) worker.controller?.postMessage(warmOffline);
         }, 3_000);
       })
       .catch((error: unknown) => {

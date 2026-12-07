@@ -234,19 +234,59 @@ try {
   });
   await delay(750);
   assert.equal(telegrams.length, sent, "opt-out sends no more private heartbeats");
+  const repair = origin + "/street-view-lab/play-online.html";
+  await player.route("**/src/main.tsx", (route) => route.abort());
+  await player.route(repair + "?*", async (route) => {
+    const shell = await fetch(origin).then((response) => response.text());
+    await route.fulfill({
+      contentType: "text/html",
+      body: shell.replace('<html lang="en">', '<html lang="en" data-boot-recovery>'),
+    });
+  });
+  await player.goto(origin + "/", { waitUntil: "commit" });
+  await player.waitForURL(repair + "?*");
+  await player.getByText(/The game couldn’t open/).waitFor();
+  assert.equal(await player.locator('iframe[title="Startup diagnostics"]').count(), 0);
+  assert.equal(
+    await player.evaluate(() => localStorage.getItem("gopher-pending-boot-failure-v1")),
+    null,
+  );
+  assert.equal(telegrams.length, sent, "the startup fallback respects opt-out");
+
+  await player.evaluate(() => {
+    localStorage.removeItem("gopher-public-telemetry");
+    sessionStorage.removeItem("gopher-boot-retry");
+  });
+  await player.goto(origin + "/", { waitUntil: "commit" });
+  await player.waitForURL(repair + "?*");
+  await player.getByText(/The game couldn’t open/).waitFor();
+  const device = await player.evaluate(() =>
+    localStorage.getItem("gopher-private-history-install-v1"),
+  );
+  assert.ok(device);
+  await until(
+    () =>
+      readHistoryDashboard(dbPath, Date.now(), device).timeline.some(
+        (row) => row.code === "error.startup",
+      ),
+    "boot error arrives while both game entry requests fail",
+  );
+  assert.equal(await player.locator("#root").evaluate((element) => element.hasChildNodes()), false);
+  await player.waitForFunction(() => !localStorage.getItem("gopher-pending-boot-failure-v1"));
+  assert.equal(readHistoryDashboard(dbPath, Date.now()).live.devices, 1);
   assert.ok(telegrams.length > 8, "screenshot arrived as multiple encrypted fragments");
   if (process.env.OWNER_RTC_NATIVE === "1") assert.ok(signaling.length > 0);
   assert.doesNotMatch(
     signaling.join(" "),
-    /Private test report|diagnostic\.runtime-type|local-rtc-playtest|code-known-only-by-the-tester/,
+    /Private test report|diagnostic\.runtime-type|error\.startup|local-rtc-playtest|code-known-only-by-the-tester/,
   );
   assert.doesNotMatch(
     telegrams.join(" "),
-    /Private test report|diagnostic\.runtime-type|local-rtc-playtest|code-known-only-by-the-tester/,
+    /Private test report|diagnostic\.runtime-type|error\.startup|local-rtc-playtest|code-known-only-by-the-tester/,
   );
   console.log(
     (process.env.OWNER_RTC_NATIVE === "1" ? "Native RTChat WebRTC" : "RTChat DM fixture") +
-      ": authenticated probe, encrypted report, enroll and history, and SQLite commit passed; signaling contained no report.",
+      ": authenticated probe, encrypted report, history, boot failure without the game, opt-out, and SQLite commit passed; signaling contained no report.",
   );
 } finally {
   await browser.close();

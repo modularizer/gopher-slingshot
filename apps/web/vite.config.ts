@@ -73,6 +73,9 @@ export default defineConfig({
         }),
         // Every shipped worker lets this prefix load directly from the network.
         guide: fileURLToPath(new URL("./street-view-lab/guide.html", import.meta.url)),
+        bootDiagnostics: fileURLToPath(
+          new URL("./street-view-lab/boot-diagnostics.html", import.meta.url),
+        ),
       },
     },
   },

@@ -31,8 +31,12 @@ function appPage(alreadyInstalled: boolean) {
   const reload = vi.fn();
   const body = new ElementStub();
   let phase = "lobby";
+  let setupOpen = false;
   const playing = vi.fn((selector: string) =>
-    selector.includes(`[data-game-phase="${phase}"]`) ? body : null,
+    selector.includes(`[data-game-phase="${phase}"]`) ||
+    (setupOpen && selector.includes(".room-setup"))
+      ? body
+      : null,
   );
   const stopped = vi.fn();
   const observerHooks: (() => void)[] = [];
@@ -67,6 +71,10 @@ function appPage(alreadyInstalled: boolean) {
     phase = next;
     for (const observe of observerHooks) observe();
   }
+  function setSetup(open: boolean): void {
+    setupOpen = open;
+    for (const observe of observerHooks) observe();
+  }
   function notice(): ElementStub | undefined {
     return body.children.find((item) => item.isConnected);
   }
@@ -79,6 +87,7 @@ function appPage(alreadyInstalled: boolean) {
     worker,
     reload,
     setPhase,
+    setSetup,
     stopped,
     observerHooks,
     replaceController,
@@ -125,6 +134,19 @@ describe("installed app controller changes", () => {
     expect(page.notice()).toBeUndefined();
     expect(page.reload).toHaveBeenCalledTimes(1);
     expect(page.stopped).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not reload during permissions setup, including when returning from a system prompt", async () => {
+    const page = appPage(true);
+    await boot();
+    page.setSetup(true);
+    page.replaceController();
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+    expect(page.notice()).toBeUndefined();
+    expect(page.reload).not.toHaveBeenCalled();
+    page.setSetup(false);
+    expect(page.reload).toHaveBeenCalledTimes(1);
   });
 
   it("hides a waiting notice when the game starts, and restores it on return to the lobby", async () => {
