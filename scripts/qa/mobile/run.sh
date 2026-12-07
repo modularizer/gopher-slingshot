@@ -65,7 +65,7 @@ for case_name in "${cases[@]}"; do
   fi
   node scripts/qa/mobile/with-deadline.mjs "$deadline" maestro --device "$device" test \
     -e "BROWSER_ID=$browser" -e "PLATFORM_NAME=$platform" \
-    -e "PRIVATE_BROWSING=$private_browsing" -e "WARMUP_URL=http://$host:4173/current-build.json" \
+    -e "PRIVATE_BROWSING=$private_browsing" -e "WARMUP_URL=http://$host:4173/street-view-lab/current-build.json" \
     -e "ROOM_URL=http://$host:4173/me/world/5/easy/QANATIVE?solo=1" \
     --test-output-dir "mobile-qa-output/$case_name" \
     --debug-output "mobile-qa-output/$case_name/debug" \

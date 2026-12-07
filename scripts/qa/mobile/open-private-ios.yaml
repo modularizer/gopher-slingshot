@@ -19,10 +19,17 @@ appId: ${BROWSER_ID}
       # Default bottom toolbar on the CI iPhone 16 (iOS 18.5).
       - longPressOn: "92%,92%"
 - tapOn: "New Private Tab"
+- runFlow:
+    when:
+      visible: "Locked Private Browsing"
+    commands:
+      # Fresh Safari prompts here before exposing the actual private tab.
+      - tapOn: "^Not Now$"
+- assertNotVisible: "Locked Private Browsing"
 - extendedWaitUntil:
     visible: "Private Browsing.*"
     timeout: 12000
 - takeScreenshot: private-safari-start
-- tapOn: ".*Search or enter website name.*"
+- tapOn: ".*(Search or enter website name|Address).*"
 - inputText: ${ROOM_URL}
 - pressKey: Enter
