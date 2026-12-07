@@ -167,14 +167,21 @@ export default function GuideSteps({
     go(1);
   }
 
-  const watch = useCallback(() => {
+  const showVideo = useCallback(() => {
     setFinished(undefined);
     setWatching(true);
-    void video.current?.play().catch(() => {
-      // Native play controls remain available if the browser requires another tap.
-    });
   }, []);
-  const announcing = useGuideAutoplay(welcomeVisible(step, watching, finished, showTopics), watch);
+  const watch = useCallback(() => {
+    showVideo();
+    // A button tap can authorize audible playback. Timed playback waits for a visible player.
+    void video.current?.play().catch(() => {
+      // The visible player retries, including in muted mode if the browser requires it.
+    });
+  }, [showVideo]);
+  const announcing = useGuideAutoplay(
+    welcomeVisible(step, watching, finished, showTopics),
+    showVideo,
+  );
 
   if (showTopics) {
     return (

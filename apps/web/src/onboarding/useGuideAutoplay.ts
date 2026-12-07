@@ -6,15 +6,17 @@ const handoffDelayMs = 1_500;
 
 export function useGuideAutoplay(enabled: boolean, watch: () => void): boolean {
   const declined = useRef(false);
+  const visitedWelcome = useRef(false);
   const [announcing, setAnnouncing] = useState(false);
   useEffect(() => {
-    if (!enabled || declined.current) return;
-    let timer = 0;
-    function cancel(): void {
-      declined.current = true;
-      window.clearTimeout(timer);
-      setAnnouncing(false);
+    if (!enabled) {
+      // Leaving the welcome by choice also prevents a later Back tap from restarting autoplay.
+      if (visitedWelcome.current) declined.current = true;
+      return;
     }
+    if (declined.current) return;
+    visitedWelcome.current = true;
+    let timer = 0;
     function wait(): void {
       window.clearTimeout(timer);
       setAnnouncing(false);
@@ -28,14 +30,11 @@ export function useGuideAutoplay(enabled: boolean, watch: () => void): boolean {
         }, handoffDelayMs);
       }, welcomeDelayMs);
     }
+    // Tapping Jerry or enabling sound is not a request to skip the video.
     wait();
-    window.addEventListener("pointerdown", cancel, true);
-    window.addEventListener("keydown", cancel, true);
     document.addEventListener("visibilitychange", wait);
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener("pointerdown", cancel, true);
-      window.removeEventListener("keydown", cancel, true);
       document.removeEventListener("visibilitychange", wait);
     };
   }, [enabled, watch]);

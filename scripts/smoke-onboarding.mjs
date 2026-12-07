@@ -457,12 +457,12 @@ record("Guide greets and offers an optional narrated video", async (browser) => 
       .locator("track[default]")
       .evaluate((element) => [...element.track.cues].slice(0, 7).map((cue) => cue.text));
     assert.match(opening[0], /Frank/);
-    assert.match(opening[1], /Launch a gopher.*real/s);
-    assert.match(opening[2], /Paris or Tokyo/);
-    assert.match(opening[3], /five rounds.*new target/s);
-    assert.match(opening[4], /more points/);
-    assert.match(opening[5], /solo.*friends/);
-    assert.match(opening[6], /Pick a gopher/);
+    assert.match(opening[1], /Launch a gopher.*real.*Paris or Tokyo/s);
+    assert.match(opening[2], /more points/);
+    assert.match(opening[3], /East and west follow circles/);
+    assert.match(opening[4], /gopher flies straight/);
+    const duration = await video.evaluate((element) => element.duration);
+    assert(duration >= 23 && duration <= 25, "expects the approved 24-second intro");
     assert.equal(
       await video.evaluate((element) => element.getBoundingClientRect().right <= innerWidth),
       true,
@@ -500,6 +500,24 @@ record("Idle guide announces and autoplays muted when required", async (browser)
     assert.equal(await movie.locator('track[kind="captions"][default]').count(), 1);
     assert.equal(await modal.getByRole("button", { name: "I’ve got it" }).count(), 1);
     return "waits on Jerry, uses captions and muted fallback, leaves Skip available";
+  } finally {
+    await ctx.close();
+  }
+});
+
+record("Guide autoplay continues after an audio-control tap", async (browser) => {
+  const { ctx, page } = await context(browser, { apple: false });
+  try {
+    await page.goto(url());
+    const modal = guide(page);
+    await shown(modal.getByRole("heading", { name: "Meet Jerry" }));
+    await modal.locator("[data-scene-audio-toggle]").click();
+    await shown(modal.getByText("Okay, here goes!", { exact: true }), 10_500);
+    await page.waitForFunction(() => {
+      const video = document.querySelector(".guide-walkthrough");
+      return video && !video.paused && video.currentTime > 0.1;
+    });
+    return "turning the sound on or off does not cancel the automatic handoff";
   } finally {
     await ctx.close();
   }

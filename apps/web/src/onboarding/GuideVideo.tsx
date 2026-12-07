@@ -47,7 +47,14 @@ export function GuideVideo({
     title.current?.focus();
     let cancelled = false;
     void element.play().catch((error: unknown) => {
-      if (cancelled || !(error instanceof DOMException) || error.name !== "NotAllowedError") return;
+      if (
+        cancelled ||
+        !error ||
+        typeof error !== "object" ||
+        !("name" in error) ||
+        error.name !== "NotAllowedError"
+      )
+        return;
       // Start with captions on a device that requires a tap before audible playback.
       element.muted = true;
       void element.play().catch(() => undefined);
@@ -55,7 +62,7 @@ export function GuideVideo({
     return () => {
       cancelled = true;
     };
-  }, [active, playerRef]);
+  }, [active, lite, playerRef]);
   useEffect(() => {
     const element = playerRef.current;
     return () => {

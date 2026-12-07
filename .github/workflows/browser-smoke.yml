@@ -36,9 +36,37 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.test_peers
         run: TEST_PEERS=1 node scripts/smoke-browser.mjs
 
+  guide-autoplay:
+    name: Intro playback on a fresh browser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pnpm install --frozen-lockfile
+      - name: Verify idle playback and audio-control taps
+        env:
+          CASE: "Idle guide announces|Guide autoplay continues|Choosing the written guide"
+          ENGINES: chromium
+          GAME_URL: http://127.0.0.1:4182/
+          VITE_TEST_LEGACY_FEEDBACK: "1"
+        run: |
+          dir="$RUNNER_TEMP/guide-autoplay"
+          npm install --prefix "$dir" --no-audit --no-fund playwright@1.65.2
+          pnpm --filter @gopher/web dev --host 127.0.0.1 --port 4182 --strictPort &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 10 --retry-connrefused "$GAME_URL" -o /dev/null
+          PLAYWRIGHT_MODULE="$dir/node_modules/playwright/index.mjs" \
+            CHROME_BIN="$(command -v google-chrome)" node scripts/smoke-onboarding.mjs
+
   deploy:
     name: Deploy static site to GitHub Pages
-    needs: smoke
+    needs: [smoke, guide-autoplay]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
