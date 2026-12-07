@@ -13,6 +13,7 @@ elif [[ -n "${2:-}" ]]; then
   echo "Usage: $0 ios [motion|private-motion] | android" >&2
   exit 2
 fi
+asset_prefix="${ASSET_URL_PREFIX:-}"
 mkdir -p mobile-qa-output
 export MAESTRO_CLI_NO_ANALYTICS=true
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=90000
@@ -37,10 +38,10 @@ cleanup() {
 }
 trap cleanup EXIT
 for (( attempt=0; attempt<60; attempt++ )); do
-  if curl -fsS http://127.0.0.1:4173/ -o /dev/null; then break; fi
+  if curl -fsS "http://127.0.0.1:4173${asset_prefix}/" -o /dev/null; then break; fi
   sleep 1
 done
-curl -fsS http://127.0.0.1:4173/ -o /dev/null
+curl -fsS "http://127.0.0.1:4173${asset_prefix}/" -o /dev/null
 if [[ "$platform" == "android" ]]; then
   adb reverse tcp:4173 tcp:4173
   adb emu geo fix -121.31 44.06
@@ -65,8 +66,8 @@ for case_name in "${cases[@]}"; do
   fi
   node scripts/qa/mobile/with-deadline.mjs "$deadline" maestro --device "$device" test \
     -e "BROWSER_ID=$browser" -e "PLATFORM_NAME=$platform" \
-    -e "PRIVATE_BROWSING=$private_browsing" -e "WARMUP_URL=http://$host:4173/street-view-lab/current-build.json" \
-    -e "ROOM_URL=http://$host:4173/me/world/5/easy/QANATIVE?solo=1" \
+    -e "PRIVATE_BROWSING=$private_browsing" -e "WARMUP_URL=http://$host:4173${asset_prefix}/street-view-lab/current-build.json" \
+    -e "ROOM_URL=http://$host:4173${asset_prefix}/me/world/5/easy/QANATIVE?solo=1" \
     --test-output-dir "mobile-qa-output/$case_name" \
     --debug-output "mobile-qa-output/$case_name/debug" \
     --format JUNIT --output "mobile-qa-output/$case_name.xml" \

@@ -1,47 +1,17 @@
-name: Native mobile onboarding
+name: Native private Safari historical Motion
 on:
-  workflow_dispatch:
-    inputs:
-      ios_motion:
-        description: "Run the targeted Safari location → Motion permission regression (simulated iPhone)"
-        type: boolean
-        default: false
   push:
-    branches: [main]
-    paths:
-      - .github/workflows/mobile-onboarding.yml
-      - scripts/qa/mobile/**
-      - apps/web/src/devicePermissionRecovery.ts
-      - apps/web/src/useDetectedOrigin.ts
-      - apps/web/src/useLobbyDevices.ts
-      - apps/web/src/onboarding/GuideEntry.tsx
-      - apps/web/src/onboarding/guide.css
-      - apps/web/src/roundAimPlan.ts
-
+    branches: [qa/iphone-motion-baseline]
 permissions:
   contents: read
-
-concurrency:
-  group: native-mobile-onboarding-${{ github.ref }}
-  cancel-in-progress: false
-
+  actions: read
 jobs:
   ios:
-    name: Safari on iOS ${{ matrix.ios }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-15
-            ios: "18.5"
-          - runner: macos-26
-            ios: "26"
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 26
+    name: Safari 18.5 Private Browsing against build 5925baf
+    runs-on: macos-15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-        with:
-          lfs: true
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -50,79 +20,35 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - run: pnpm install --frozen-lockfile && pnpm build
-      - name: Install Maestro
-        run: bash scripts/qa/mobile/install-maestro.sh
-      - name: Boot a clean iPhone
-        env:
-          IOS_VERSION: ${{ matrix.ios }}
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages-1
+          run-id: 47737248625
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/historical
+      - name: Use and verify the build that was live near the first crash report
         run: |
-          runtime="$(xcrun simctl list runtimes -j | jq -er --arg ios "$IOS_VERSION" '
-            [.runtimes[] | select(.isAvailable and (.identifier | contains(".iOS-")))
-            | select(.version == $ios or (.version | startswith($ios + ".")))]
-            | last | .identifier')"
-          device="$(xcrun simctl create 'Gopher QA' com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$runtime")"
+          mkdir -p apps/web/dist
+          tar -xf "$RUNNER_TEMP/historical/artifact.tar" -C apps/web/dist
+          grep -F '5925baf2c5dd5b9092731debcc1757717590cbb2' apps/web/dist/index.html
+      - run: bash scripts/qa/mobile/install-maestro.sh
+      - name: Boot a fresh configured iPhone
+        run: |
+          runtime="$(xcrun simctl list runtimes -j | jq -er '[.runtimes[] | select(.isAvailable and .version == "18.5" and (.identifier | contains(".iOS-")))] | last | .identifier')"
+          device="$(xcrun simctl create 'Gopher archived build QA' com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$runtime")"
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
           xcrun simctl status_bar "$device" override --time "9:41"
           xcrun simctl location "$device" set 44.06,-121.31
           printf 'IOS_DEVICE=%s\n' "$device" >> "$GITHUB_ENV"
-      - name: Exercise real Safari location prompts
-        if: ${{ !inputs.ios_motion && (github.event_name != 'push' || matrix.ios != '18.5') }}
-        run: bash scripts/qa/mobile/run.sh ios
-      - name: Exercise Safari Motion permission handoff
-        if: ${{ inputs.ios_motion || (github.event_name == 'push' && matrix.ios == '18.5') }}
-        run: |
-          mode=motion
-          if [[ "${{ matrix.ios }}" == "18.5" ]]; then mode=private-motion; fi
-          bash scripts/qa/mobile/run.sh ios "$mode"
+      - name: Grant native Safari Motion in a fresh private tab
+        env:
+          ASSET_URL_PREFIX: /gopher-slingshot
+          GITHUB_PAGES: "true"
+        run: bash scripts/qa/mobile/run.sh ios private-motion
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: safari-ios-${{ matrix.ios }}-onboarding
-          path: mobile-qa-output
-
-  android:
-    if: ${{ !inputs.ios_motion }}
-    name: Chrome on Android API ${{ matrix.api }}
-    strategy:
-      fail-fast: false
-      matrix:
-        api: [34, 35]
-    runs-on: ubuntu-latest
-    timeout-minutes: 26
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: true
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-      - run: pnpm install --frozen-lockfile && pnpm build
-      - name: Install Maestro
-        run: bash scripts/qa/mobile/install-maestro.sh
-      - name: Enable Android hardware acceleration
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Exercise real Chrome location prompts
-        uses: ReactiveCircus/android-emulator-runner@b530d96654c385303d652368551fb075bc2f0b6b # v2.35.0
-        with:
-          api-level: ${{ matrix.api }}
-          target: google_apis_playstore
-          arch: x86_64
-          profile: pixel_6
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash scripts/qa/mobile/run.sh android
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: chrome-android-${{ matrix.api }}-onboarding
+          name: safari-ios-18.5-historical-motion
           path: mobile-qa-output
