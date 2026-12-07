@@ -3,10 +3,14 @@
 set -euo pipefail
 platform="${1:?Provide ios or android}"
 cases=(allow deny)
-if [[ "${2:-}" == "motion" && "$platform" == "ios" ]]; then
+private_browsing=false
+if [[ "${2:-}" == "private-motion" && "$platform" == "ios" ]]; then
+  cases=(motion)
+  private_browsing=true
+elif [[ "${2:-}" == "motion" && "$platform" == "ios" ]]; then
   cases=(motion)
 elif [[ -n "${2:-}" ]]; then
-  echo "Usage: $0 ios [motion] | android" >&2
+  echo "Usage: $0 ios [motion|private-motion] | android" >&2
   exit 2
 fi
 mkdir -p mobile-qa-output
@@ -61,6 +65,7 @@ for case_name in "${cases[@]}"; do
   fi
   node scripts/qa/mobile/with-deadline.mjs "$deadline" maestro --device "$device" test \
     -e "BROWSER_ID=$browser" -e "PLATFORM_NAME=$platform" \
+    -e "PRIVATE_BROWSING=$private_browsing" -e "WARMUP_URL=http://$host:4173/current-build.json" \
     -e "ROOM_URL=http://$host:4173/me/world/5/easy/QANATIVE?solo=1" \
     --test-output-dir "mobile-qa-output/$case_name" \
     --debug-output "mobile-qa-output/$case_name/debug" \

@@ -1,8 +1,16 @@
 appId: ${BROWSER_ID}
 ---
-- openLink:
-    link: ${ROOM_URL}
-    autoVerify: true
+- runFlow:
+    when:
+      true: ${PRIVATE_BROWSING == 'true'}
+    file: open-private-ios.yaml
+- runFlow:
+    when:
+      true: ${PRIVATE_BROWSING != 'true'}
+    commands:
+      - openLink:
+          link: ${ROOM_URL}
+          autoVerify: true
 - runFlow:
     when:
       true: ${PLATFORM_NAME == 'android'}

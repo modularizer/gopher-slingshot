@@ -1,0 +1,28 @@
+appId: ${BROWSER_ID}
+---
+# Opening an external URL after choosing Private can create a regular tab.
+# Use Safari's own address field after verifying the native private start page.
+- openLink: ${WARMUP_URL}
+- extendedWaitUntil:
+    visible: ".*(Tabs|localhost|127.0.0.1).*"
+    timeout: 20000
+- tapOn:
+    id: xmark.circle.fill
+    optional: true
+- longPressOn:
+    text: "^Tabs$|^Show Tabs$|^Tab Overview$"
+    optional: true
+- runFlow:
+    when:
+      notVisible: "New Private Tab"
+    commands:
+      # Default bottom toolbar on the CI iPhone 16 (iOS 18.5).
+      - longPressOn: "92%,92%"
+- tapOn: "New Private Tab"
+- extendedWaitUntil:
+    visible: "Private Browsing.*"
+    timeout: 12000
+- takeScreenshot: private-safari-start
+- tapOn: ".*Search or enter website name.*"
+- inputText: ${ROOM_URL}
+- pressKey: Enter

@@ -72,7 +72,10 @@ jobs:
         run: bash scripts/qa/mobile/run.sh ios
       - name: Exercise Safari Motion permission handoff
         if: ${{ inputs.ios_motion || (github.event_name == 'push' && matrix.ios == '18.5') }}
-        run: bash scripts/qa/mobile/run.sh ios motion
+        run: |
+          mode=motion
+          if [[ "${{ matrix.ios }}" == "18.5" ]]; then mode=private-motion; fi
+          bash scripts/qa/mobile/run.sh ios "$mode"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
