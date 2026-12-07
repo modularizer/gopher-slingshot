@@ -7,29 +7,162 @@ const activateUpdate = "GOPHER_ACTIVATE_UPDATE";
 const matchSelector =
   '[data-game-phase="aim"], [data-game-phase="reveal"], [data-game-phase="complete"], .match-results';
 
-function keepBuildFresh(registration: ServiceWorkerRegistration, controlled: boolean): void {
+const warmOffline = "GOPHER_WARM_OFFLINE";
+const reportBuild = "GOPHER_BUILD_REVISION";
+const revisionPattern = /^[a-f0-9]{40,64}$/;
+
+function loadedBuild(): string | undefined {
+  const revision = document.querySelector<HTMLMetaElement>(
+    'meta[name="gopher-build-revision"]',
+  )?.content;
+  return revision && revisionPattern.test(revision) ? revision : undefined;
+}
+
+function inMatch(): boolean {
+  return document.querySelector(matchSelector) !== null;
+}
+
+function canCheck(): boolean {
+  return document.visibilityState === "visible" && navigator.onLine;
+}
+
+async function publishedBuild(base: string): Promise<string | undefined> {
+  try {
+    const found = await fetch(base + "street-view-lab/current-build.json", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(3_000),
+    });
+    if (!found.ok) return undefined;
+    const body = (await found.json()) as { revision?: unknown };
+    return typeof body.revision === "string" && revisionPattern.test(body.revision)
+      ? body.revision
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function servedBuild(controller: ServiceWorker | null): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    if (!controller || typeof controller.postMessage !== "function") {
+      resolve(undefined);
+      return;
+    }
+    const { port1, port2 } = new MessageChannel();
+    const timeout = window.setTimeout(() => {
+      finish();
+    }, 650);
+    function finish(revision?: string): void {
+      window.clearTimeout(timeout);
+      port1.close();
+      resolve(revision);
+    }
+    port1.onmessage = (event: MessageEvent<unknown>) => {
+      const revision = event.data;
+      finish(typeof revision === "string" && revisionPattern.test(revision) ? revision : undefined);
+    };
+    try {
+      controller.postMessage(reportBuild, [port2]);
+    } catch {
+      finish();
+    }
+  });
+}
+
+function keepBuildFresh(
+  registration: ServiceWorkerRegistration,
+  base: string,
+  refresh: (worker: ServiceWorker) => void,
+): () => void {
   let previousCheck = -Infinity;
-  const check = (): void => {
-    if (document.visibilityState !== "visible" || !navigator.onLine) return;
+  let checking = false;
+  let recentRetries = 0;
+  let retry: number | undefined;
+  const retrySoon = (): void => {
+    if (retry !== undefined || recentRetries >= 4) return;
+    retry = window.setTimeout(
+      () => {
+        retry = undefined;
+        recentRetries++;
+        void check(true);
+      },
+      2_000 * (recentRetries + 1),
+    );
+  };
+  async function check(retrying = false): Promise<void> {
+    if (!canCheck() || checking) return;
     const now = performance.now();
     // Android often emits focus, visibility and pageshow together on resume.
     if (now - previousCheck < 1_500) return;
     previousCheck = now;
-    void registration.update().catch((error: unknown) => {
+    if (!retrying) recentRetries = 0;
+    checking = true;
+    try {
+      await checkInstalled(registration, base, refresh, retrySoon);
+    } finally {
+      checking = false;
+    }
+  }
+  const wake = (): void => {
+    void check();
+  };
+  document.addEventListener("visibilitychange", wake);
+  window.addEventListener("focus", wake);
+  window.addEventListener("pageshow", wake);
+  window.addEventListener("online", wake);
+  window.setInterval(wake, updateCheckMs);
+  wake();
+  return retrySoon;
+}
+
+function refreshCachedPage(
+  controller: ServiceWorker | null,
+  current: string | undefined,
+  served: string | undefined,
+  refresh: (worker: ServiceWorker) => void,
+): boolean {
+  if (!controller || !current || !served || served === current) return false;
+  refresh(controller);
+  return true;
+}
+
+function retryStaggeredDeploy(
+  current: string | undefined,
+  published: string | undefined,
+  registration: ServiceWorkerRegistration,
+  retrySoon: () => void,
+): void {
+  if (registration.waiting?.state === "installed") registration.waiting.postMessage(activateUpdate);
+  if (current && published && current !== published && !registration.installing) retrySoon();
+}
+
+async function checkInstalled(
+  registration: ServiceWorkerRegistration,
+  base: string,
+  refresh: (worker: ServiceWorker) => void,
+  retrySoon: () => void,
+): Promise<void> {
+  const current = loadedBuild();
+  const checkingDeploy = current ? publishedBuild(base) : undefined;
+  // register() owns the initial installation; update() is the explicit launch/resume check.
+  if (registration.active) {
+    await registration.update().catch((error: unknown) => {
       console.debug("Game update check did not complete.", error);
     });
-  };
-  document.addEventListener("visibilitychange", check);
-  window.addEventListener("focus", check);
-  window.addEventListener("pageshow", check);
-  window.addEventListener("online", check);
-  window.setInterval(check, updateCheckMs);
-  if (controlled) check();
+  }
+  const controller = navigator.serviceWorker.controller;
+  const [served, published] = await Promise.all([
+    current ? servedBuild(controller) : undefined,
+    checkingDeploy,
+  ]);
+  if (refreshCachedPage(controller, current, served, refresh)) return;
+  retryStaggeredDeploy(current, published, registration, retrySoon);
 }
 
 function watchWaiting(
   registration: ServiceWorkerRegistration,
   waiting: (worker?: ServiceWorker) => void,
+  retry: () => void,
 ): void {
   let watched: ServiceWorker | undefined;
   const watch = (): void => {
@@ -39,6 +172,7 @@ function watchWaiting(
     const sync = (): void => {
       // A failed install goes redundant, not ready; first-time offline setup stays silent.
       if (watched === candidate) waiting(candidate.state === "installed" ? candidate : undefined);
+      if (candidate.state === "redundant") retry();
       if (candidate.state === "activated" || candidate.state === "redundant")
         candidate.removeEventListener("statechange", sync);
     };
@@ -52,7 +186,6 @@ function watchWaiting(
 function refreshAfterActivation(worker: ServiceWorkerContainer) {
   let current = worker.controller;
   let pendingReload: ServiceWorker | undefined;
-  let deferred = false;
   let reloading = false;
   let restartChosen = false;
   let waiting: ServiceWorker | undefined;
@@ -66,10 +199,6 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
     reloading = true;
     watch?.disconnect();
     location.reload();
-  }
-
-  function inMatch(): boolean {
-    return document.querySelector(matchSelector) !== null;
   }
 
   function indicatedUpdate(): ServiceWorker | undefined {
@@ -107,10 +236,8 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
   function applyWhenSafe(): void {
     if (reloading) return;
     if (pendingReload) {
-      if (inMatch()) {
-        deferred = true;
-        observeMatch();
-      } else if (!deferred && document.visibilityState !== "hidden") {
+      if (inMatch() || document.visibilityState !== "visible") observeMatch();
+      else {
         reload();
         return;
       }
@@ -132,16 +259,17 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
     // The initial offline setup takes control without interrupting the page.
     const replaced = current !== null;
     current = next;
-    if (!replaced) return;
-    pendingReload = next;
-    deferred = false;
-    applyWhenSafe();
+    if (replaced) markUpdated(next);
   });
+  function markUpdated(next: ServiceWorker): void {
+    pendingReload = next;
+    applyWhenSafe();
+  }
   document.addEventListener("visibilitychange", applyWhenSafe);
   window.addEventListener("focus", applyWhenSafe);
 
   let pendingNotice: number | undefined;
-  return (candidate?: ServiceWorker): void => {
+  function watchCandidate(candidate?: ServiceWorker): void {
     window.clearTimeout(pendingNotice);
     waiting = candidate;
     restartChosen = false;
@@ -155,7 +283,8 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
       waitingVisible = true;
       renderNotice();
     }, 850);
-  };
+  }
+  return { watchCandidate, markUpdated };
 }
 
 export function registerGameWorker(base: string): void {
@@ -163,13 +292,17 @@ export function registerGameWorker(base: string): void {
   if (!("serviceWorker" in navigator)) return;
   const worker = navigator.serviceWorker;
   const controlled = worker.controller !== null;
-  const waiting = refreshAfterActivation(worker);
+  const { watchCandidate, markUpdated } = refreshAfterActivation(worker);
   const register = (): void => {
     void worker
       .register(base + "sw.js", { updateViaCache: "none" })
       .then((registration) => {
-        watchWaiting(registration, waiting);
-        keepBuildFresh(registration, controlled);
+        const retry = keepBuildFresh(registration, base, markUpdated);
+        watchWaiting(registration, watchCandidate, retry);
+        // This is opportunistic. It never holds up the worker's activation or an active round.
+        window.setTimeout(() => {
+          if (canCheck() && !inMatch()) worker.controller?.postMessage(warmOffline);
+        }, 3_000);
       })
       .catch((error: unknown) => {
         console.warn("Offline game setup did not complete.", error);
@@ -179,10 +312,14 @@ export function registerGameWorker(base: string): void {
     register();
     return;
   }
-  // Let the first lobby paint before the first download of the offline library.
-  const later = (): void => {
-    window.setTimeout(register, 2_000);
-  };
-  if (document.readyState === "complete") later();
-  else window.addEventListener("load", later, { once: true });
+  // A first install is lower priority, but never wait for unrelated assets or ads to finish.
+  // An existing registration may be present before Safari attaches its controller.
+  if (typeof worker.getRegistration !== "function") {
+    window.setTimeout(register, 1_200);
+    return;
+  }
+  void worker.getRegistration(base).then((existing) => {
+    if (existing) register();
+    else window.setTimeout(register, 1_200);
+  }, register);
 }

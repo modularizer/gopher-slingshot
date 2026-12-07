@@ -1,0 +1,186 @@
+/** Exercise an A → B deploy under real browser service workers, not mocked registrations. */
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { renderGameWorker } from "./game-worker-template.mjs";
+
+const modulePath = process.env.PLAYWRIGHT_MODULE;
+const engines = await import(modulePath ? pathToFileURL(modulePath).href : "playwright");
+const selected = (process.env.PWA_ENGINES ?? "chromium").split(",");
+const cases = new Set((process.env.PWA_CASES ?? "launch,round,optional").split(","));
+const web = fileURLToPath(new URL("../apps/web/", import.meta.url));
+
+const scratch = await mkdtemp(join(tmpdir(), "gopher-pwa-update-"));
+const pending = new Set();
+const variants = { A: "a".repeat(40), B: "b".repeat(40) };
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let edition = "A";
+let stallOptional = false;
+let times = { worker: 0 };
+
+const app = join(scratch, "app.ts");
+const config = join(scratch, "vite.config.mjs");
+await writeFile(
+  app,
+  `import { registerGameWorker } from ${JSON.stringify(join(web, "src", "gameWorker.ts"))};
+    const root = document.getElementById("root");
+    const phase = document.createElement("section");
+    root.append(phase);
+    phase.dataset.gamePhase = sessionStorage.getItem("pwa-phase") || "lobby";
+    window.setPhase = (value) => {
+      sessionStorage.setItem("pwa-phase", value);
+      phase.dataset.gamePhase = value;
+    };
+    registerGameWorker("/");
+  `,
+);
+for (const [label, revision] of Object.entries(variants)) {
+  const dir = join(scratch, label);
+  const chunk = `assets/fixture-${revision.slice(0, 8)}.js`;
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="gopher-build-revision" content="${revision}"></head><body><main id="root"><output id="edition">${label}</output></main><script type="module" crossorigin src="/${chunk}"></script></body></html>`;
+  await writeFile(
+    config,
+    `export default ${JSON.stringify({
+      configFile: false,
+      publicDir: false,
+      define: { __GOPHER_BUILD__: JSON.stringify({ revision, updatedAt: "2026-12-07" }) },
+      build: {
+        outDir: dir,
+        emptyOutDir: true,
+        rollupOptions: { input: app, output: { entryFileNames: chunk } },
+      },
+    })}`,
+  );
+  execFileSync(join(web, "node_modules", ".bin", "vite"), ["build", "--config", config], {
+    cwd: web,
+    stdio: "ignore",
+  });
+  await mkdir(join(dir, "street-view-lab"), { recursive: true });
+  await writeFile(join(dir, "index.html"), html);
+  await writeFile(join(dir, "street-view-lab", "play-online.html"), html);
+  await writeFile(join(dir, "street-view-lab", "current-build.json"), JSON.stringify({ revision }));
+  const source = renderGameWorker({
+    version: "gopher-fixture-" + label,
+    coreFiles: ["./index.html", "./" + chunk],
+    optionalFiles: ["./bonus.webp"],
+    appEntry: "/" + chunk,
+    revision,
+  });
+  await writeFile(join(dir, "sw.js"), source);
+}
+const server = createServer(async (request, response) => {
+  const { pathname } = new URL(request.url, "http://localhost");
+  const current = pathname.includes("fixture-aaaaaaaa")
+    ? "A"
+    : pathname.includes("fixture-bbbbbbbb")
+      ? "B"
+      : edition;
+  const filename = pathname === "/" ? "/index.html" : pathname;
+  const type = filename.endsWith(".js")
+    ? "text/javascript"
+    : filename.endsWith(".css")
+      ? "text/css"
+      : filename.endsWith(".json")
+        ? "application/json"
+        : "text/html";
+  if (filename === "/bonus.webp") {
+    if (current === "B" && stallOptional) {
+      const timer = setTimeout(() => response.writeHead(200).end("optional asset"), 18_000);
+      pending.add(timer);
+      response.on("close", () => {
+        clearTimeout(timer);
+        pending.delete(timer);
+      });
+    } else response.writeHead(200).end("optional asset");
+    return;
+  }
+  if (filename === "/sw.js" && edition === "B") times.worker++;
+  try {
+    const body = await readFile(join(scratch, current, filename));
+    response.writeHead(200, { "Content-Type": type, "Cache-Control": "no-store" }).end(body);
+  } catch {
+    response.writeHead(404).end();
+  }
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const url = `http://127.0.0.1:${server.address().port}/`;
+const label = (page) => page.locator("#edition").textContent();
+let failures = 0;
+try {
+  for (const name of selected) {
+    const browser = await engines[name].launch(
+      name === "chromium" && process.env.CHROME_BIN
+        ? { executablePath: process.env.CHROME_BIN, args: ["--no-sandbox"] }
+        : {},
+    );
+    try {
+      for (const test of cases) {
+        edition = "A";
+        stallOptional = false;
+        times = { worker: 0 };
+        const context = await browser.newContext();
+        const page = await context.newPage();
+        try {
+          await page.goto(url);
+          await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, {
+            timeout: 20_000,
+          });
+          assert.equal(await label(page), "A");
+          if (test === "round") {
+            await page.evaluate(() => {
+              window.__controllerChanged = false;
+              navigator.serviceWorker.addEventListener("controllerchange", () => {
+                window.__controllerChanged = true;
+              });
+              window.setPhase("aim");
+            });
+          }
+          // Give any startup de-duplication window a chance to expire.
+          if (test !== "launch") await delay(1_600);
+          edition = "B";
+          stallOptional = test === "optional";
+          if (test === "launch") await page.goto(url);
+          else await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+          if (test === "round") {
+            await page.waitForFunction(async () =>
+              (await caches.keys()).includes("gopher-fixture-B"),
+            );
+            // The controller really changes while the old application continues running.
+            await page.waitForFunction(async () => {
+              const html = await fetch("/index.html").then((r) => r.text());
+              return html.includes('<output id="edition">B</output>');
+            });
+            assert.equal(await label(page), "A", "must not reload during the round");
+            await page.evaluate(() => window.setPhase("lobby"));
+          }
+          await page.waitForFunction(
+            () => document.querySelector("#edition")?.textContent === "B",
+            undefined,
+            { timeout: test === "optional" ? 8_000 : 12_000 },
+          );
+          assert.ok(times.worker > 0, "the browser requested the updated worker");
+          console.log(`PASS ${name}: ${test}`);
+        } catch (error) {
+          failures++;
+          console.error(
+            `FAIL ${name}: ${test}: ${error.message}; B worker fetches=${times.worker}`,
+          );
+        } finally {
+          await context.close();
+        }
+      }
+    } finally {
+      await browser.close();
+    }
+  }
+} finally {
+  for (const timer of pending) clearTimeout(timer);
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(resolve));
+  await rm(scratch, { force: true, recursive: true });
+}
+if (failures) process.exitCode = 1;

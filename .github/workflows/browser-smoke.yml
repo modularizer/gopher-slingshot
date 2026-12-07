@@ -27,6 +27,11 @@ jobs:
       - run: pnpm build
       - name: Play a full game and reload offline in headless Chrome
         run: node scripts/smoke-browser.mjs
+      - name: Upgrade a cached app using a real browser service worker
+        run: |
+          dir="$RUNNER_TEMP/gopher-pwa"
+          npm install --prefix "$dir" --no-audit --no-fund playwright@1.65.2
+          PLAYWRIGHT_MODULE="$dir/node_modules/playwright/index.mjs"             CHROME_BIN="$(command -v google-chrome)" node scripts/smoke-pwa-update.mjs
       - name: RTChat live broker handshake (QA only)
         if: github.event_name == 'workflow_dispatch' && inputs.test_peers
         run: TEST_PEERS=1 node scripts/smoke-browser.mjs

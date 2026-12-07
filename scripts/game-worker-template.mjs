@@ -1,0 +1,141 @@
+/** Render the worker used by both production manifests and real-browser upgrade fixtures. */
+export function renderGameWorker({ version, coreFiles, optionalFiles, appEntry, revision }) {
+  return `/* Generated from the actual production build; do not edit directly. */
+const CACHE = ${JSON.stringify(version)};
+const BUILD_REVISION = ${JSON.stringify(revision)};
+const CORE = ${JSON.stringify(coreFiles)};
+const OPTIONAL = ${JSON.stringify(optionalFiles)};
+const APP_ENTRY = ${JSON.stringify(appEntry)};
+let precedingCache;
+let warming;
+const requestFor = (file, options = {}) =>
+  new Request(new URL(file, self.registration.scope), options);
+async function cacheCore(cache, file) {
+  const request = requestFor(file, { cache: "reload" });
+  const response = await fetch(request);
+  if (!response.ok) throw new Error("Could not install " + file + ": " + response.status);
+  const type = response.headers.get("content-type") || "";
+  const expected = file.endsWith(".js") ? /javascript|ecmascript/i :
+    file.endsWith(".css") ? /text\\/css/i : /text\\/html/i;
+  if (!expected.test(type)) throw new Error("Invalid file returned for " + file + ".");
+  // A CDN can briefly serve the old HTML beside the new worker. Never cache that mixed build.
+  if (file === "./index.html" && !(await response.clone().text()).includes(APP_ENTRY)) {
+    throw new Error("The new game HTML has not reached this device yet.");
+  }
+  await cache.put(request, response);
+}
+async function installCore(cache) {
+  for (let offset = 0; offset < CORE.length; offset += 4) {
+    const batch = CORE.slice(offset, offset + 4);
+    const results = await Promise.allSettled(batch.map((file) => cacheCore(cache, file)));
+    const retry = batch.filter((_, idx) => results[idx].status === "rejected");
+    if (!retry.length) continue;
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await Promise.all(retry.map((file) => cacheCore(cache, file)));
+  }
+}
+async function warmOffline(cache) {
+  const deadline = new AbortController();
+  const timeout = setTimeout(() => deadline.abort(), 12_000);
+  try {
+    for (let offset = 0; offset < OPTIONAL.length && !deadline.signal.aborted; offset += 4) {
+      const batch = OPTIONAL.slice(offset, offset + 4);
+      await Promise.allSettled(batch.map((file) =>
+        warmAsset(cache, file, deadline.signal)
+      ));
+    }
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+async function warmAsset(cache, file, signal) {
+  const request = requestFor(file, { priority: "low", signal });
+  if (!(await cache.match(request))) await cache.add(request);
+}
+function warmOnce(cache) {
+  return warming ??= warmOffline(cache).catch(() => {});
+}
+self.addEventListener("install", (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      await installCore(cache);
+      // On an update, a slow optional texture or video must not keep the old app running.
+      // The new foreground client warms these after activation, once its own scene has started.
+      if (!self.registration.active) await warmOnce(cache);
+      await self.skipWaiting();
+    } catch (error) {
+      await caches.delete(CACHE);
+      throw error;
+    }
+  })());
+});
+async function keepPreviousBuild() {
+  // Existing pages may still need their own hashed chunks while the new worker takes over.
+  const keys = await caches.keys();
+  const prior = keys.filter((key) => key.startsWith("gopher-") && key !== CACHE);
+  precedingCache = prior.at(-1);
+  await Promise.all(prior.slice(0, -1).map((key) => caches.delete(key)));
+}
+async function previousAsset(request, url) {
+  const assets = new URL("./assets/", self.registration.scope);
+  if (!url.pathname.startsWith(assets.pathname) || !/[-.][A-Za-z0-9_-]{8}\\.(js|css)$/.test(url.pathname)) return;
+  const previous = precedingCache ?? (await caches.keys())
+    .filter((key) => key.startsWith("gopher-") && key !== CACHE).at(-1);
+  if (previous) return (await caches.open(previous)).match(request, { ignoreVary: true });
+}
+self.addEventListener("activate", (event) => {
+  event.waitUntil(keepPreviousBuild().then(() => self.clients.claim()));
+});
+self.addEventListener("message", (event) => {
+  if (event.data === "GOPHER_ACTIVATE_UPDATE") event.waitUntil(self.skipWaiting());
+  if (event.data === "GOPHER_WARM_OFFLINE") event.waitUntil(caches.open(CACHE).then(warmOnce));
+  if (event.data === "GOPHER_BUILD_REVISION" && event.ports[0]) {
+    event.ports[0].postMessage(BUILD_REVISION);
+  }
+});
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  const lab = new URL("./street-view-lab/", self.registration.scope);
+  if (url.pathname.startsWith(lab.pathname)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const viewer = new URL("./viewer.html", self.registration.scope);
+    const lookup = request.mode !== "navigate"
+      ? request
+      : new URL(request.url).pathname === viewer.pathname
+        ? viewer
+        : new URL("./index.html", self.registration.scope);
+    // New README links already bypass the worker. Older guide links need the latest app
+    // shell before a cached build without the guide can interpret them as a room.
+    if (request.mode === "navigate" && url.searchParams.get("guide") === "1") {
+      try {
+        const fresh = await fetch(request, { cache: "no-cache" });
+        if (fresh.ok) return fresh;
+      } catch {
+        // An installed guide remains readable offline.
+      }
+    }
+    // This cache serves this install's static files, including the matching hashed JS and GLBs.
+    const installed = await cache.match(lookup, { ignoreVary: true });
+    if (installed) return installed;
+    if (request.mode !== "navigate") {
+      const previous = await previousAsset(request, url);
+      if (previous) return previous;
+    }
+    const response = await fetch(request);
+    const inFolder = (folder) => url.pathname.startsWith(new URL(folder, self.registration.scope).pathname);
+    const deferredArt = inFolder("./landing-scenes/") || inFolder("./wardrobe-posters/") || inFolder("./wardrobe-starter/") ||
+      (inFolder("./audio/") && url.pathname.endsWith(".mp3")) ||
+      (inFolder("./gopher/") && url.pathname.endsWith(".glb")) ||
+      (inFolder("./mapillary-scenes/") && url.pathname.endsWith(".webp")) ||
+      (inFolder("./launch-scenes/") && url.pathname.endsWith("-360.webp"));
+    if (deferredArt && response.ok) await cache.put(request, response.clone()).catch(() => {});
+    return response;
+  })());
+});
+`;
+}

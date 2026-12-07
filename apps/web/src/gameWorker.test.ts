@@ -25,7 +25,7 @@ function appPage(alreadyInstalled: boolean) {
     update: vi.fn().mockResolvedValue(undefined),
   });
   const worker = Object.assign(new EventTarget(), {
-    controller: alreadyInstalled ? {} : null,
+    controller: alreadyInstalled ? { postMessage: vi.fn() } : null,
     register: vi.fn().mockResolvedValue(registration),
   });
   const reload = vi.fn();
@@ -111,7 +111,7 @@ describe("installed app controller changes", () => {
     expect(page.reload).toHaveBeenCalledTimes(1);
   });
 
-  it("hides while aiming, replaying or viewing final results, then offers restart in the lobby", async () => {
+  it("hides while aiming, replaying or viewing final results, then refreshes automatically in the lobby", async () => {
     const page = appPage(true);
     await boot();
     page.setPhase("aim");
@@ -122,10 +122,7 @@ describe("installed app controller changes", () => {
       expect(page.reload).not.toHaveBeenCalled();
     }
     page.setPhase("lobby");
-    expect(page.notice()?.children[0]?.textContent).toContain("Update ready");
-    const restart = page.action(0);
-    expect(restart?.textContent).toBe("Refresh game");
-    restart?.dispatchEvent(new Event("click"));
+    expect(page.notice()).toBeUndefined();
     expect(page.reload).toHaveBeenCalledTimes(1);
     expect(page.stopped).toHaveBeenCalledTimes(1);
   });
@@ -155,32 +152,22 @@ describe("installed app controller changes", () => {
     expect(page.reload).toHaveBeenCalledTimes(1);
   });
 
-  it("dismisses only that update even when it later activates", async () => {
+  it("dismisses the notice, not the eventual automatic update", async () => {
     const page = appPage(true);
     await boot();
-    const first = waitingWorker("installed");
-    page.registration.installing = first;
+    const incoming = waitingWorker("installed");
+    page.registration.installing = incoming;
     page.registration.dispatchEvent(new Event("updatefound"));
     await vi.advanceTimersByTimeAsync(1_000);
     expect(page.action(1)?.textContent).toBe("Dismiss");
     page.action(1)?.dispatchEvent(new Event("click"));
     expect(page.notice()).toBeUndefined();
-
     page.setPhase("aim");
-    page.replaceController(first);
+    page.replaceController(incoming);
     page.setPhase("reveal");
-    page.setPhase("lobby");
-    expect(page.notice()).toBeUndefined();
     expect(page.reload).not.toHaveBeenCalled();
-
-    const second = waitingWorker("installed");
-    page.registration.installing = second;
-    page.registration.dispatchEvent(new Event("updatefound"));
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(page.notice()?.children[0]?.textContent).toContain("Update ready");
-    page.action(0)?.dispatchEvent(new Event("click"));
-    expect(second.postMessage).toHaveBeenCalledWith("GOPHER_ACTIVATE_UPDATE");
-    expect(first.postMessage).not.toHaveBeenCalled();
+    page.setPhase("lobby");
+    expect(page.reload).toHaveBeenCalledTimes(1);
   });
 
   it("never shows a failed update as ready and still checks while the window stays open", async () => {
@@ -193,6 +180,6 @@ describe("installed app controller changes", () => {
     incoming.dispatchEvent(new Event("statechange"));
     await vi.advanceTimersByTimeAsync(120_000);
     expect(page.notice()).toBeUndefined();
-    expect(page.registration.update).toHaveBeenCalledTimes(2);
+    expect(page.registration.update).toHaveBeenCalledTimes(3);
   });
 });
