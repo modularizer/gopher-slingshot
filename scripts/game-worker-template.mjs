@@ -102,7 +102,7 @@ self.addEventListener("fetch", (event) => {
   const lab = new URL("./street-view-lab/", self.registration.scope);
   if (url.pathname.startsWith(lab.pathname)) return;
   event.respondWith((async () => {
-    const cache = await caches.open(CACHE);
+    let cache;
     const viewer = new URL("./viewer.html", self.registration.scope);
     const lookup = request.mode !== "navigate"
       ? request
@@ -120,11 +120,16 @@ self.addEventListener("fetch", (event) => {
       }
     }
     // This cache serves this install's static files, including the matching hashed JS and GLBs.
-    const installed = await cache.match(lookup, { ignoreVary: true });
-    if (installed) return installed;
-    if (request.mode !== "navigate") {
-      const previous = await previousAsset(request, url);
-      if (previous) return previous;
+    try {
+      cache = await caches.open(CACHE);
+      const installed = await cache.match(lookup, { ignoreVary: true });
+      if (installed) return installed;
+      if (request.mode !== "navigate") {
+        const previous = await previousAsset(request, url);
+        if (previous) return previous;
+      }
+    } catch {
+      // A broken/unavailable cache must not block the installed app while online.
     }
     const response = await fetch(request);
     const inFolder = (folder) => url.pathname.startsWith(new URL(folder, self.registration.scope).pathname);
@@ -133,7 +138,7 @@ self.addEventListener("fetch", (event) => {
       (inFolder("./gopher/") && url.pathname.endsWith(".glb")) ||
       (inFolder("./mapillary-scenes/") && url.pathname.endsWith(".webp")) ||
       (inFolder("./launch-scenes/") && url.pathname.endsWith("-360.webp"));
-    if (deferredArt && response.ok) await cache.put(request, response.clone()).catch(() => {});
+    if (cache && deferredArt && response.ok) await cache.put(request, response.clone()).catch(() => {});
     return response;
   })());
 });

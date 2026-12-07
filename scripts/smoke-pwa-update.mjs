@@ -11,7 +11,7 @@ import { renderGameWorker } from "./game-worker-template.mjs";
 const modulePath = process.env.PLAYWRIGHT_MODULE;
 const engines = await import(modulePath ? pathToFileURL(modulePath).href : "playwright");
 const selected = (process.env.PWA_ENGINES ?? "chromium").split(",");
-const cases = new Set((process.env.PWA_CASES ?? "launch,round,optional").split(","));
+const cases = new Set((process.env.PWA_CASES ?? "launch,round,optional,cache-fault").split(","));
 const web = fileURLToPath(new URL("../apps/web/", import.meta.url));
 
 const scratch = await mkdtemp(join(tmpdir(), "gopher-pwa-update-"));
@@ -70,7 +70,21 @@ for (const [label, revision] of Object.entries(variants)) {
     appEntry: "/" + chunk,
     revision,
   });
-  await writeFile(join(dir, "sw.js"), source);
+  const faultProbe = `
+const openCache = caches.open.bind(caches);
+let cacheFault = false;
+self.addEventListener("message", ({ data, ports }) => {
+  if (data === "QA_FAIL_CACHE_READS") {
+    cacheFault = true;
+    ports[0].postMessage(true);
+  }
+});
+caches.open = (...args) => {
+  if (cacheFault) return Promise.reject(new DOMException("Test storage fault", "InvalidStateError"));
+  return openCache(...args);
+};
+`;
+  await writeFile(join(dir, "sw.js"), faultProbe + source);
 }
 const server = createServer(async (request, response) => {
   const { pathname } = new URL(request.url, "http://localhost");
@@ -131,6 +145,21 @@ try {
             timeout: 20_000,
           });
           assert.equal(await label(page), "A");
+          if (test === "cache-fault") {
+            await page.evaluate(async () => {
+              const { port1, port2 } = new MessageChannel();
+              const acknowledged = new Promise((resolve) => {
+                port1.onmessage = resolve;
+              });
+              navigator.serviceWorker.controller.postMessage("QA_FAIL_CACHE_READS", [port2]);
+              await acknowledged;
+              port1.close();
+            });
+            await page.goto(url, { timeout: 12_000 });
+            assert.equal(await label(page), "A", "the installed app relaunches over the network");
+            console.log(`PASS ${name}: ${test}`);
+            continue;
+          }
           if (test === "round") {
             await page.evaluate(() => {
               window.__controllerChanged = false;
