@@ -6,6 +6,7 @@ import { FinalMatchGlobe } from "./FinalMatchGlobe";
 import type { ArchivedShot } from "./matchHistory";
 import { RecapShare } from "./RecapShare";
 import { ResultsPodium } from "./ResultsPodium";
+import { shotKindSummary } from "./shotKindSummary";
 
 function ShotsPanel({
   shown,
@@ -16,6 +17,7 @@ function ShotsPanel({
 }): React.JSX.Element {
   return (
     <div className="match-results-shots">
+      {shown && <p className="shot-kind-summary muted">{shotKindSummary(shots)}</p>}
       {shots.length > 0 ? (
         <FinalMatchGlobe key={shown?.id} archive={shots} />
       ) : (

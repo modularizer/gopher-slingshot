@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { recapReport, type RecapReport, type RecapRow } from "./recapReport";
 import type { Recap } from "./recapLink";
+import { shotKindSummary } from "./shotKindSummary";
 import "./recap.css";
 
 const points = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
@@ -78,15 +79,16 @@ function Notices({ recap, report }: { recap: Recap; report: RecapReport }): Reac
 /** Where "Play this daily" goes, and the one-line summary to paste: only a verified daily has either. */
 function shareText(recap: Recap, report: RecapReport): { course?: string; summary: string } {
   const total = points.format(report.total);
+  const kinds = shotKindSummary(recap.shots);
   if (!recap.daily || report.daily !== "verified") {
     return {
-      summary: `Gopher Slingshot: ${total} points over ${recap.shots.length.toString()} rounds`,
+      summary: `Gopher Slingshot: ${total} points over ${recap.shots.length.toString()} rounds (${kinds})`,
     };
   }
   const { date, number } = recap.daily;
   return {
     course: `${import.meta.env.BASE_URL}daily-${number.toString()}?date=${date}`,
-    summary: `Gopher Slingshot daily ${number.toString()}, ${dayLabel(date)}: ${total} points`,
+    summary: `Gopher Slingshot daily ${number.toString()}, ${dayLabel(date)}: ${total} points (${kinds})`,
   };
 }
 
@@ -149,6 +151,7 @@ export default function RecapPage({ recap }: { recap: Recap }): React.JSX.Elemen
             </small>
           )}
         </p>
+        <p className="shot-kind-summary muted">{shotKindSummary(recap.shots)}</p>
         <Notices recap={recap} report={report} />
         <div className="recap-scroll">
           <table className="recap-table">
