@@ -21,7 +21,7 @@ import { Slingshot } from "./Slingshot";
 import { ShotFireButton } from "./ShotIntentControls";
 import { launchers, type Place } from "./locations";
 import { displayRange, requestedRange } from "./rangeIntent";
-import { roundScenery } from "./roundAim";
+import { roundScenery } from "./roundAimPlan";
 import { bestLauncherFor } from "./launcherSuggestion";
 import { surfaceDistanceMeters } from "@gopher/engine";
 

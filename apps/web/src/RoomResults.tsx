@@ -2,7 +2,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ReviewAdvance } from "./ReviewAdvance";
 import { scoredPresentation } from "./gopher/scoredPresentation";
-import { roundScenery } from "./roundAim";
+import { roundScenery } from "./roundAimPlan";
 import { ResultsPodium } from "./ResultsPodium";
 import { roomPodium } from "./podiumResults";
 import { ReviewRoundLabel, ShotScoreCard } from "./ShotScoreCard";

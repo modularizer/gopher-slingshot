@@ -6,6 +6,12 @@ on:
     paths:
       - .github/workflows/mobile-onboarding.yml
       - scripts/qa/mobile/**
+      - apps/web/src/devicePermissionRecovery.ts
+      - apps/web/src/useDetectedOrigin.ts
+      - apps/web/src/useLobbyDevices.ts
+      - apps/web/src/onboarding/GuideEntry.tsx
+      - apps/web/src/onboarding/guide.css
+      - apps/web/src/roundAimPlan.ts
 
 permissions:
   contents: read

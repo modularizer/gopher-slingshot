@@ -3,7 +3,7 @@ import { shotOriginId } from "./launchOrigins";
 import { eachDestination } from "./locations";
 import type { RoomState } from "./room";
 import { eachPlan } from "./roomEach";
-import { roundScenery } from "./roundAim";
+import { roundScenery } from "./roundAimPlan";
 import type { LaunchSceneId } from "./gopher/launchScenes";
 
 export interface RoundWarmStep {

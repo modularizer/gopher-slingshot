@@ -1,6 +1,6 @@
 /** Gameplay display choices depend on the selected mode and round, never the hidden target. */
 import { describe, expect, it } from "vitest";
-import { headingDisplay, roundScenery, startingLauncher } from "./roundAim";
+import { headingDisplay, roundScenery, startingLauncher } from "./roundAimPlan";
 
 describe("gesture-first round setup", () => {
   it("cycles the round scenery deterministically", () => {

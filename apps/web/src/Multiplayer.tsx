@@ -9,7 +9,7 @@ import { useControllerReceiver } from "./PhoneControllerSession";
 import { FinalResultsPending, RoomConnectionStatus } from "./RoomConnectionStatus";
 import { roomView, type RoomView } from "./roomView";
 import { launchers } from "./locations";
-import { startingLauncher } from "./roundAim";
+import { startingLauncher } from "./roundAimPlan";
 import { pullAfterLauncherSwitch } from "./launcherSuggestion";
 import { turnHasEnded } from "./turnTiming";
 import { useFlightPlanner } from "./useFlightPlanner";
