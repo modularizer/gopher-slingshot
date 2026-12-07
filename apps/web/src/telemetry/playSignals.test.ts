@@ -42,7 +42,9 @@ describe("room telemetry milestones", () => {
       throw new Error("telemetry unavailable");
     });
     try {
-      expect(() => noteRoundFired(0, true)).not.toThrow();
+      expect(() => {
+        noteRoundFired(0, true);
+      }).not.toThrow();
     } finally {
       release();
     }
