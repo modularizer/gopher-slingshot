@@ -37,7 +37,7 @@
   padding: 0;
   font-size: 1.6rem;
 }
-.room-qr-dialog img {
+.room-qr-dialog > img {
   display: block;
   width: 172px;
   height: 172px;
@@ -67,4 +67,17 @@
   gap: 0.5rem;
   width: auto;
   padding: 0 0.9rem;
+}
+
+.room-qr-dialog .room-qr-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  margin-top: 0.65rem;
+}
+.room-qr-action svg {
+  width: 1.15rem;
+  height: 1.15rem;
 }

@@ -4,6 +4,7 @@ import { join as pathJoin } from "node:path";
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { useOnboardingRelay } from "./onboarding-transport-fixture.mjs";
+import qrCode from "../apps/web/src/vendor/qrcode-generator.min.mjs";
 
 const playwright = process.env.PLAYWRIGHT_MODULE;
 const { chromium, firefox, webkit } = await import(
@@ -1260,6 +1261,88 @@ record("QR scanner: camera denied, room code still available", async (browser) =
     await ctx.close();
   }
 });
+record("Room QR modal: show, scan, back, and join", async (browser) => {
+  const { ctx, page } = await context(browser, {}, viewport(360, 640));
+  const destination = url("cities/world/5/easy/QRCAMERA2");
+  try {
+    await useOnboardingRelay([ctx]);
+    await page.goto(url("cities/world/5/easy/QRCAMERA1"));
+    await skipGuide(page);
+    await shown(start(page), 14_000);
+    const toggle = page.getByRole("button", { name: "Room sharing QR code", exact: true });
+    await toggle.click();
+    const sheet = page.locator(".room-qr-dialog");
+    const code = sheet.getByRole("img", { name: "Room sharing QR code" });
+    const camera = sheet.getByRole("button", { name: "Scan a room QR code", exact: true });
+    const back = sheet.getByRole("button", { name: "Back to my QR code" });
+    await shown(code);
+    if (screenshotDir)
+      await sheet.screenshot({ path: pathJoin(screenshotDir, "room-qr-modal.png") });
+    assert.equal((await read(page)).camera, 0, "Showing a QR must not request the camera");
+    await camera.click();
+    await shown(sheet.getByRole("button", { name: "Retry camera" }));
+    await back.click();
+    await shown(code);
+    assert.equal((await read(page)).camera, 1);
+    await page.keyboard.press("Escape");
+    await sheet.waitFor({ state: "hidden" });
+    assert(await toggle.evaluate((button) => document.activeElement === button));
+
+    const encode = (value) => {
+      const qr = qrCode(0, "M");
+      qr.addData(value);
+      qr.make();
+      return qr.createDataURL(6, 24);
+    };
+    await page.evaluate(
+      async ({ invalid, valid }) => {
+        const frames = await Promise.all(
+          [invalid, valid].map(async (src) => {
+            const image = new Image();
+            image.src = src;
+            await image.decode();
+            return image;
+          }),
+        );
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 360;
+        const paint = canvas.getContext("2d");
+        const stream = canvas.captureStream(10);
+        window.__qrStream = stream;
+        window.__qrValid = false;
+        const draw = () => {
+          paint.drawImage(frames[Number(window.__qrValid)], 0, 0, 360, 360);
+        };
+        draw();
+        const interval = setInterval(draw, 100);
+        stream.getVideoTracks()[0].stop = new Proxy(stream.getVideoTracks()[0].stop, {
+          apply(target, receiver, args) {
+            clearInterval(interval);
+            return Reflect.apply(target, receiver, args);
+          },
+        });
+        navigator.mediaDevices.getUserMedia = async () => stream;
+      },
+      { invalid: encode("https://example.com/"), valid: encode(destination) },
+    );
+    await toggle.click();
+    await camera.click();
+    await shown(sheet.getByText("That isn’t a room invite. Try a different QR code."));
+    await page.evaluate(() => {
+      window.__qrValid = true;
+    });
+    await page.waitForURL((address) => address.pathname.includes("/QRCAMERA2"));
+    await sheet.waitFor({ state: "hidden" });
+    assert.equal(
+      await page.evaluate(() => window.__qrStream.getVideoTracks()[0].readyState),
+      "ended",
+    );
+    return "showing the QR never prompts; denial can go back; invalid QR rejected; real QR frames join the next room and stop the camera";
+  } finally {
+    await ctx.close();
+  }
+});
+
 record(
   "City invite on iOS preserves a saved Drag preference without prompting",
   async (browser) => {

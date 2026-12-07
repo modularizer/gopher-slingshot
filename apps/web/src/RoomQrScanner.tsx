@@ -6,6 +6,8 @@ import { startTelemetryTiming } from "./telemetry/elapsedTelemetry";
 import { notePrivateCameraFailure } from "./telemetry/privateHistory";
 import { cameraPermissionIssue, type PermissionIssue } from "./devicePermissionRecovery";
 
+import "./roomQrScanner.css";
+
 function scanFrame(video: HTMLVideoElement, context: CanvasRenderingContext2D): string | undefined {
   if (video.readyState < video.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) return;
   const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));

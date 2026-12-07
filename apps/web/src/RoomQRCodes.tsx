@@ -1,9 +1,13 @@
 /** Compact controls for a join QR and the display's private phone controller QR. */
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePhoneControllerPairing, type PairStatus } from "./PhoneControllerSession";
 import qrcode from "./vendor/qrcode-generator.min.mjs";
+import { roomInviteDestination } from "./roomInviteDestination";
+import { useRoomNavigation } from "./roomNavigation";
 import "./roomQRCodes.css";
+
+const RoomQrScanner = lazy(() => import("./RoomQrScanner"));
 
 type Panel = "invite" | "controller";
 const label: Record<Panel, string> = {
@@ -47,20 +51,83 @@ function QRIcon({ kind }: { kind: Panel }): React.JSX.Element {
   );
 }
 
+function CameraIcon(): React.JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 8h4l2-3h6l2 3h4v12H3z" />
+      <circle cx="12" cy="14" r="3" />
+    </svg>
+  );
+}
+
 function controllerURL(roomURL: string, token: string): string {
   const url = new URL(roomURL);
   url.hash = new URLSearchParams({ controller: token }).toString();
   return url.href;
 }
 
-function selectedURL(
-  open: Panel | null,
-  roomURL: string,
-  token: string | null | undefined,
-): string {
-  if (open !== "controller") return roomURL;
-  return token ? controllerURL(roomURL, token) : "";
+function InvitePanel({
+  url,
+  scanning,
+  toggle,
+  onCode,
+}: {
+  url: string;
+  scanning: boolean;
+  toggle: () => void;
+  onCode: (value: string) => boolean;
+}): React.JSX.Element {
+  return (
+    <>
+      {scanning ? (
+        <Suspense fallback={<p role="status">Opening scanner…</p>}>
+          <RoomQrScanner onCode={onCode} />
+        </Suspense>
+      ) : (
+        <>
+          <QRImage url={url} title={label.invite} />
+          <p>Scan to join the room.</p>
+        </>
+      )}
+      <button type="button" className="secondary room-qr-action" onClick={toggle}>
+        {!scanning && <CameraIcon />}
+        {scanning ? "Back to my QR code" : "Scan a room QR code"}
+      </button>
+    </>
+  );
 }
+
+function PairPanel({
+  url,
+  pair,
+}: {
+  url: string;
+  pair: ReturnType<typeof usePhoneControllerPairing>;
+}): React.JSX.Element | null {
+  if (!pair) return null;
+  return (
+    <>
+      {pair.token && <QRImage url={controllerURL(url, pair.token)} title={label.controller} />}
+      <p role="status">{pairingLabel[pair.status]}</p>
+      <button className="secondary" type="button" onClick={pair.reset}>
+        Reset pairing
+      </button>
+    </>
+  );
+}
+
+const dialogHeading = {
+  invite: "Share this room",
+  scan: "Scan a room QR code",
+  controller: "Pair a phone controller",
+};
 
 export function RoomQRCodes({
   roomURL,
@@ -73,13 +140,26 @@ export function RoomQRCodes({
   controllerSlot?: HTMLElement | null;
 }): React.JSX.Element {
   const pair = usePhoneControllerPairing();
-  const [open, setOpen] = useState<Panel | null>(null);
+  const navigate = useRoomNavigation();
+  const [open, setOpen] = useState<Panel | "scan" | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const title = useId();
   const modes: Panel[] = pair && phoneMode ? ["invite", "controller"] : ["invite"];
   const controller = open === "controller";
-  const url = selectedURL(open, roomURL, pair?.token);
+  const scanning = open === "scan";
+  function closePanel(): void {
+    dialog.current?.close();
+    setOpen(null);
+    opener.current?.focus();
+  }
+  function joinScannedRoom(value: string): boolean {
+    const destination = roomInviteDestination(value, import.meta.env.BASE_URL, location.origin);
+    if (!destination) return false;
+    closePanel();
+    navigate(destination);
+    return true;
+  }
   useEffect(() => {
     const element = dialog.current;
     if (open && element && !element.open) element.showModal();
@@ -113,35 +193,37 @@ export function RoomQRCodes({
           className="room-qr-dialog"
           ref={dialog}
           aria-labelledby={title}
-          onClose={() => {
-            setOpen(null);
-            opener.current?.focus();
+          onCancel={(event) => {
+            event.preventDefault();
+            closePanel();
           }}
           onClick={(event) => {
-            if (event.target === event.currentTarget) dialog.current?.close();
+            if (event.target === event.currentTarget) closePanel();
           }}
         >
           <header>
-            <h3 id={title}>{controller ? "Pair a phone controller" : "Share this room"}</h3>
+            <h3 id={title}>{dialogHeading[open]}</h3>
             <button
               type="button"
               className="secondary"
-              aria-label="Close QR code"
+              aria-label={scanning ? "Close scanner" : "Close QR code"}
               autoFocus
-              onClick={() => dialog.current?.close()}
+              onClick={closePanel}
             >
               ×
             </button>
           </header>
-          {url && <QRImage url={url} title={label[open]} />}
-          {!controller && <p>Scan to join the room.</p>}
-          {controller && pair && (
-            <>
-              <p role="status">{pairingLabel[pair.status]}</p>
-              <button className="secondary" type="button" onClick={pair.reset}>
-                Reset pairing
-              </button>
-            </>
+          {controller ? (
+            <PairPanel url={roomURL} pair={pair} />
+          ) : (
+            <InvitePanel
+              url={roomURL}
+              scanning={scanning}
+              toggle={() => {
+                setOpen(scanning ? "invite" : "scan");
+              }}
+              onCode={joinScannedRoom}
+            />
           )}
         </dialog>
       )}
