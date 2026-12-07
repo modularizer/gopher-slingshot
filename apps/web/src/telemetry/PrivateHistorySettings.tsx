@@ -30,8 +30,9 @@ function PinnedHistoryStatus({ reporting }: { reporting: boolean }): React.JSX.E
     <section aria-label="Private gameplay statistics">
       <h3>Private gameplay statistics</h3>
       <p>
-        Anonymous gameplay events and diagnostics go only to the game’s collector. No names, room
-        links, or precise location. Turn off Gameplay statistics above to stop sharing.
+        Gameplay events and diagnostics go only to the game’s collector. If you use device location
+        to play, it may share a U.S. county or state, never precise coordinates. No names or room
+        links. Turn off Gameplay statistics above to stop sharing.
       </p>
       <p role="status">
         {!reporting

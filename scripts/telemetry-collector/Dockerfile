@@ -9,7 +9,7 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts
-COPY collect.mjs store.mjs local-dashboard.mjs dashboard.css dashboard.mjs feedback.mjs feedback-wire.mjs feedback-store.mjs history-store.mjs history-dashboard.mjs dashboard-time.mjs dashboard-interaction.mjs dashboard-polish.css favicon.svg owner-envelope.mjs owner-relay.mjs release-tracker.mjs owner-query.mjs ./
+COPY collect.mjs store.mjs local-dashboard.mjs dashboard.css dashboard.mjs feedback.mjs feedback-wire.mjs feedback-store.mjs history-store.mjs history-dashboard.mjs dashboard-time.mjs dashboard-interaction.mjs dashboard-polish.css favicon.svg owner-envelope.mjs owner-relay.mjs release-tracker.mjs owner-query.mjs us-county-names.json ./
 
 COPY --chmod=0755 owner-entry.sh /app/owner-entry.sh
 

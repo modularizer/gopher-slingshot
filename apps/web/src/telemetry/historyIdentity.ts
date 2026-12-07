@@ -1,4 +1,5 @@
 /** Shared, coarse install profile for the game and the independent boot reporter. */
+import { privateInstallArea } from "./installArea";
 import { activityCountry } from "../activityCountry";
 import { privateBrowserProfile } from "./privateBrowserProfile";
 
@@ -15,14 +16,17 @@ export function privateInstallId(): string {
 export function privateHistoryProfile(build?: string): ReturnType<typeof privateBrowserProfile> & {
   build: string;
   country: string;
+  usArea?: string;
   form: "installed" | "tab";
 } {
   const version =
     build ?? document.querySelector<HTMLMetaElement>('meta[name="gopher-build-revision"]')?.content;
+  const usArea = privateInstallArea();
   return {
     ...privateBrowserProfile(navigator.userAgent, navigator.maxTouchPoints),
     build: version && /^[a-f0-9]{7,64}$/.test(version) ? version : "",
-    country: activityCountry(),
+    country: usArea ? "US" : activityCountry(),
+    ...(usArea ? { usArea } : {}),
     form:
       matchMedia("(display-mode: standalone)").matches ||
       Reflect.get(navigator, "standalone") === true

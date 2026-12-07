@@ -1,5 +1,6 @@
 /** Store allowlisted, private playtest history in SQLite; never store headers or free-form logs. */
 import { timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { knownEvents } from "./store.mjs";
 import { historyToken } from "./feedback-wire.mjs";
@@ -7,6 +8,11 @@ export { historyToken } from "./feedback-wire.mjs";
 
 export const historyRetentionDays = 90;
 export const maxHistoryBytes = 12_288;
+
+export const usCountyNames = JSON.parse(
+  readFileSync(new URL("./us-county-names.json", import.meta.url), "utf8"),
+);
+
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const browsers = new Set([
   "Meta in-app",
@@ -96,14 +102,29 @@ export function authorizedHistory(header, secret) {
     timingSafeEqual(Buffer.from(candidate), Buffer.from(secret))
   );
 }
-function profile(value) {
+function profile(value, privateTransport) {
   if (!object(value)) return;
-  const { browser, browserMajor, os, osMajor, build, country, form, deviceType } = value;
+  const { browser, browserMajor, os, osMajor, build, country, form, deviceType, usArea } = value;
   if (!browsers.has(browser) || !systems.has(os) || !major(browserMajor) || !major(osMajor)) return;
   if (!matches(/^(?:[a-f0-9]{7,64})?$/, build) || !matches(/^(?:[A-Z]{2})?$/, country)) return;
   if (form !== "installed" && form !== "tab") return;
   if (!["mobile", "tablet", "desktop"].includes(deviceType)) return;
-  return { browser, browserMajor, os, osMajor, build, country, form, deviceType };
+  const validArea =
+    privateTransport &&
+    country === "US" &&
+    matches(/^(?:[0-9]{2}|[0-9]{5})$/, usArea) &&
+    Object.hasOwn(usCountyNames, usArea);
+  return {
+    browser,
+    browserMajor,
+    os,
+    osMajor,
+    build,
+    country,
+    form,
+    deviceType,
+    ...(validArea ? { usArea } : {}),
+  };
 }
 function cleanTiming(sample) {
   if (!object(sample)) return;
@@ -134,7 +155,7 @@ export function readHistory(value, { privateTransport = false } = {}) {
     !matches(uuid, value.session)
   )
     return;
-  const deviceProfile = profile(value.profile);
+  const deviceProfile = profile(value.profile, privateTransport);
   if (
     !deviceProfile ||
     !Array.isArray(value.events) ||
@@ -325,7 +346,30 @@ export function readHistoryDashboard(dbPath, now, device, game, page = 1) {
       `,
           )
           .all(device, since);
-        return { timeline: timeline.slice(0, 100), games, older: timeline.length > 100 };
+        const latest = db
+          .prepare(
+            `
+          SELECT profile FROM private_history WHERE device = ? AND received >= ?
+          ORDER BY received DESC, rowid DESC LIMIT 1
+        `,
+          )
+          .get(device, since)?.profile;
+        const locationProfile = db
+          .prepare(
+            `
+          SELECT profile FROM private_history WHERE device = ? AND received >= ?
+           AND COALESCE(json_extract(profile, '$.country'), '') != ''
+          ORDER BY received DESC, rowid DESC LIMIT 1
+        `,
+          )
+          .get(device, since)?.profile;
+        return {
+          timeline: timeline.slice(0, 100),
+          games,
+          latest,
+          locationProfile,
+          older: timeline.length > 100,
+        };
       }
       const devices = db
         .prepare(
@@ -338,6 +382,10 @@ export function readHistoryDashboard(dbPath, now, device, game, page = 1) {
         FROM private_history WHERE received >= ? GROUP BY device
       )
       SELECT totals.*, profile,
+        (SELECT profile FROM private_history
+          WHERE device = totals.device AND received >= totals.first
+            AND COALESCE(json_extract(profile, '$.country'), '') != ''
+          ORDER BY received DESC, rowid DESC LIMIT 1) AS location_profile,
         (SELECT code FROM private_history
           WHERE device = totals.device AND (code LIKE 'screen.%' OR code LIKE 'exit.%')
           ORDER BY received DESC, rowid DESC LIMIT 1) AS current

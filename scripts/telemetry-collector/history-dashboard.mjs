@@ -1,4 +1,5 @@
 /** Private views are served only by the existing loopback collector dashboard. */
+import { usCountyNames } from "./history-store.mjs";
 import { releaseStatus } from "./release-tracker.mjs";
 import { localTime } from "./dashboard-time.mjs";
 import { readFeedbackDashboard, readHistoryDashboard } from "./history-store.mjs";
@@ -23,14 +24,20 @@ const eventName = (code) =>
 const short = (id) => id?.slice(0, 8) ?? "";
 function profile(value, release) {
   try {
-    const { os, osMajor, browser, browserMajor, form, country, build, deviceType } =
+    const { os, osMajor, browser, browserMajor, form, country, build, deviceType, usArea } =
       JSON.parse(value);
     return {
       browser: escape([browser, browserMajor || ""].filter(Boolean).join(" ")),
       os: escape([os, osMajor || ""].filter(Boolean).join(" ")),
       form: escape(form),
       deviceType: escape(deviceType),
-      country: escape(country || "Not shared"),
+      country: escape(
+        typeof usArea === "string" && Object.hasOwn(usCountyNames, usArea)
+          ? usArea.length === 5
+            ? [usCountyNames[usArea], usCountyNames[usArea.slice(0, 2)]].filter(Boolean).join(", ")
+            : usCountyNames[usArea]
+          : country || "Not shared",
+      ),
       build: escape(build?.slice(0, 12) || "Unknown"),
       updateLabel: releaseStatus(build, release),
     };
@@ -140,11 +147,13 @@ export function historyView(dbPath, { now, zone, device, game, page = 1, release
         : "<p>No recent participants for this game.</p>"
     }</section>`;
   if (data.timeline) {
-    const details = profile(data.timeline[0]?.profile, release);
+    const details = profile(data.latest ?? data.timeline[0]?.profile, release);
+    const location = profile(data.locationProfile).country;
     const timelineLink = (number, label) =>
       `<a href="/?view=devices&amp;device=${escape(device)}&amp;tz=${escape(zone)}&amp;page=${number}">${label}</a>`;
     return `<section><p><a href="/?view=devices&amp;tz=${escape(zone)}">All installs</a></p><h2>Install ${escape(short(device))}</h2>
-      <p>${details.browser} · ${details.os} · ${details.deviceType} · ${details.form} · ${details.country}</p>
+      <p>${details.browser} · ${details.os} · ${details.deviceType} · ${details.form}</p>
+      <p>Last reported approximate location: ${location}</p>
       <p>Loaded build: <code>${details.build}</code> · Latest verified: <code>${escape(release?.revision?.slice(0, 12) || "Unknown")}</code> · ${details.updateLabel}</p>
       <h3>Games played</h3>
       ${
@@ -189,7 +198,7 @@ export function historyView(dbPath, { now, zone, device, game, page = 1, release
               "Install",
               "Device",
               "Build",
-              "Country",
+              "Last approx. location",
               "Last seen",
               "Last screen or exit",
               "Games",
@@ -201,7 +210,7 @@ export function historyView(dbPath, { now, zone, device, game, page = 1, release
                 `<a href="/?view=devices&amp;device=${escape(item.device)}&amp;tz=${escape(zone)}">${escape(short(item.device))}</a>`,
                 `${info.os} · ${info.browser} · ${info.deviceType} · ${info.form}`,
                 `${info.updateLabel} <small>· ${info.build}</small>`,
-                info.country,
+                profile(item.location_profile).country,
                 stamp(item.last, zone),
                 eventName(item.current),
                 digits(item.games),

@@ -3,6 +3,8 @@ import { featuredOrigin } from "./featuredOrigins";
 import { ChoiceStrip } from "./ChoiceStrip";
 import { lazy, Suspense, useState } from "react";
 import { readDeviceOrigin } from "./deviceOrigin";
+import { resolvePrivateInstallArea } from "./telemetry/installArea";
+import { notePrivateFailure } from "./telemetry/privateHistory";
 import { coordinateOrigin, resolveCoordinateOrigin } from "./launchOrigins";
 import type { Place } from "./locations";
 import { PlaceOptions } from "./PlaceOptions";
@@ -172,6 +174,10 @@ export function LaunchOriginPicker({
     setStatus("Getting a location fix…");
     try {
       const { place, accuracyMeters } = await readDeviceOrigin();
+      const { latitudeDeg, longitudeDeg } = place.point;
+      void resolvePrivateInstallArea(latitudeDeg, longitudeDeg, accuracyMeters).then((changed) => {
+        if (changed && !document.hidden) notePrivateFailure("session.visible");
+      });
       onChange(place.id);
       setEditing(false);
       setStatus(`Device estimates accuracy within ${accuracyMeters.toString()} m.`);

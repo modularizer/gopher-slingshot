@@ -73,6 +73,7 @@ for (const scene of ["forest", "street", "empire", "summit"]) {
 }
 // The install must not bypass the turntable's network budget.
 const deferredArt = (name) =>
+  name.startsWith("telemetry/") ||
   name.startsWith("landing-scenes/") ||
   name.startsWith("audio/") ||
   name.startsWith("wardrobe-posters/") ||

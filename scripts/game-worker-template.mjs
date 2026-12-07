@@ -128,7 +128,7 @@ self.addEventListener("fetch", (event) => {
     }
     const response = await fetch(request);
     const inFolder = (folder) => url.pathname.startsWith(new URL(folder, self.registration.scope).pathname);
-    const deferredArt = inFolder("./landing-scenes/") || inFolder("./wardrobe-posters/") || inFolder("./wardrobe-starter/") ||
+    const deferredArt = inFolder("./telemetry/") || inFolder("./landing-scenes/") || inFolder("./wardrobe-posters/") || inFolder("./wardrobe-starter/") ||
       (inFolder("./audio/") && url.pathname.endsWith(".mp3")) ||
       (inFolder("./gopher/") && url.pathname.endsWith(".glb")) ||
       (inFolder("./mapillary-scenes/") && url.pathname.endsWith(".webp")) ||

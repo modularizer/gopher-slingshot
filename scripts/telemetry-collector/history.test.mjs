@@ -173,6 +173,28 @@ test("enrollment is authenticated and the private dashboard separates installs, 
     assert.equal(favicon.headers.get("content-type"), "image/svg+xml");
     assert.match(await favicon.text(), /<title[^>]+>Gopher Slingshot<\/title>/);
     assert.match(overview, /<strong>3<\/strong><span>Installs ever seen/);
+    const located = batch(device, "Safari", ["session.visible", game]);
+    Object.assign(located.profile, {
+      country: "US",
+      usArea: "41017",
+      coords: [44.058, -121.315],
+      ip: "192.0.2.1",
+    });
+    assert.equal(readHistory(located)?.profile.usArea, undefined, "legacy plaintext drops area");
+    const privateLocated = readHistory(located, { privateTransport: true });
+    assert.equal(privateLocated.profile.usArea, "41017");
+    assert.equal(privateLocated.profile.coords, undefined);
+    assert.equal(privateLocated.profile.ip, undefined);
+    feedback.history.save(privateLocated, now());
+    const bogus = batch(device, "Safari", ["screen.home"]);
+    Object.assign(bogus.profile, { country: "US", usArea: "99999" });
+    assert.equal(readHistory(bogus, { privateTransport: true }).profile.usArea, undefined);
+    const afterReload = batch(device, "Safari", ["session.visible", game]);
+    afterReload.profile.country = "";
+    feedback.history.save(readHistory(afterReload, { privateTransport: true }), now());
+    const details = await (await fetch(web + "/?view=devices&device=" + device)).text();
+    assert.match(details, /Last reported approximate location: Deschutes County, Oregon/);
+    assert.doesNotMatch(details, /44\.058|-121\.315|192\.0\.2\.1/);
     const devices = await (await fetch(web + "/?view=devices&tz=America%2FLos_Angeles")).text();
     assert.match(devices, /Completion by browser/);
     assert.match(devices, /Installed PWA/);

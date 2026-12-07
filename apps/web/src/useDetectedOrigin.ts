@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { startTelemetryTiming } from "./telemetry/elapsedTelemetry";
 import { notePrivateFailure } from "./telemetry/privateHistory";
+import { resolvePrivateInstallArea } from "./telemetry/installArea";
 import { readDeviceOrigin } from "./deviceOrigin";
 
 function locationTelemetry(error: unknown): "denied" | "timeout" | "unsupported" | "unavailable" {
@@ -42,6 +43,12 @@ export function useDetectedOrigin(choose: (originId: string) => void) {
       });
       timing?.finish("granted");
       notePrivateFailure("permission.location.granted");
+      const { latitudeDeg, longitudeDeg } = result.place.point;
+      void resolvePrivateInstallArea(latitudeDeg, longitudeDeg, result.accuracyMeters).then(
+        (changed) => {
+          if (changed && !document.hidden) notePrivateFailure("session.visible");
+        },
+      );
       choose(result.place.id);
       setLocated(true);
       setStatus("");

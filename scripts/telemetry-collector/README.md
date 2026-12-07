@@ -183,3 +183,24 @@ heartbeats within 90 seconds, not lifetime visits or the public online count.
 Private room codes and links are never sent: current lobby grouping uses an
 encrypted, deployment-scoped grouping ID scoped to that lobby generation, and is not shown in reports
 or archived in game histories.
+
+### Approximate install location
+
+When a player uses the device-location feature for gameplay and statistics are
+enabled, the app can report a U.S. county or county-equivalent. It reads the
+same bundled boundary file for everyone and resolves the GPS fix on-device.
+Only an approved Census GEOID is included inside the encrypted owner report.
+It never asks for location solely for telemetry or sends the precise fix, IP
+location, or a location-bearing lookup URL. Ambiguous counties within one state
+report the state; other unresolved and non-U.S. fixes use the player's manually
+selected country, if any. The dashboard labels this as the last reported
+approximate location (not live position). Older collectors ignore the new field.
+Older installs are not backfilled; the county appears after the updated game
+sends a new gameplay-derived location report.
+
+The bundled data comes from the U.S. Census Bureau's
+[2025 1:500,000 County Cartographic Boundary Files](https://www2.census.gov/geo/tiger/GENZ2025/shp/cb_2025_us_county_500k.zip),
+a U.S. federal public-domain dataset. Boundary geometry is simplified for web
+use and is not suitable for official boundary determinations. To regenerate:
+`python scripts/build-county-lookup.py cb_2025_us_county_500k.zip` with GDAL's
+`ogr2ogr` installed.
