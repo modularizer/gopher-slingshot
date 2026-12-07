@@ -1,4 +1,5 @@
 /** Render the closest licensed photograph at the end of a scored replay, independent of physics. */
+import { combinedAbort } from "../combinedAbort";
 import {
   Mesh,
   Material,
@@ -116,7 +117,7 @@ function prepareArrival(
   terrain: WildTerrain | undefined,
 ) {
   const lifetime = new AbortController();
-  const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(8500)]);
+  const signal = combinedAbort(lifetime.signal, AbortSignal.timeout(8500));
   const photoDeadline = new AbortController();
   let exact: Prepared | undefined;
   let fallback: Prepared | undefined;
@@ -147,7 +148,7 @@ function prepareArrival(
     void loadPhoto(
       point,
       nearbyLandingRadius(radius, terrain),
-      AbortSignal.any([signal, photoDeadline.signal]),
+      combinedAbort(signal, photoDeadline.signal),
     )
       .then((value) => {
         keep(value, "exact");

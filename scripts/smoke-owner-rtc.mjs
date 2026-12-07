@@ -96,6 +96,8 @@ try {
   );
   const owner = await browser.newContext();
   const tester = await browser.newContext();
+  // The player's WebKit may predate Safari 17.4. Exercise both reporters without this API.
+  await tester.addInitScript(() => Reflect.deleteProperty(AbortSignal, "any"));
   for (const ctx of [owner, tester]) {
     await ctx.route("**/*", (route) => {
       const url = route.request().url();
@@ -274,6 +276,7 @@ try {
   assert.equal(await player.locator("#root").evaluate((element) => element.hasChildNodes()), false);
   await player.waitForFunction(() => !localStorage.getItem("gopher-pending-boot-failure-v1"));
   assert.equal(readHistoryDashboard(dbPath, Date.now()).live.devices, 1);
+  await player.getByText("Startup report saved.").waitFor();
   assert.ok(telegrams.length > 8, "screenshot arrived as multiple encrypted fragments");
   if (process.env.OWNER_RTC_NATIVE === "1") assert.ok(signaling.length > 0);
   assert.doesNotMatch(

@@ -1,4 +1,5 @@
 /** Optional live Google comparison for the arrival shot only. Never uses the offline cache. */
+import { combinedAbort } from "./combinedAbort";
 import { gamePhoto, panoramaApi, type PhotoPoint, type ScenePhoto } from "./mapillaryPhotos";
 import { googleIsWorthSwitching } from "./photoProviderChoice.mjs";
 
@@ -101,7 +102,7 @@ export async function arrivalAsset(
   signal: AbortSignal,
 ): Promise<ArrivalAsset | null> {
   const access = value;
-  const probeSignal = AbortSignal.any([signal, AbortSignal.timeout(3800)]);
+  const probeSignal = combinedAbort(signal, AbortSignal.timeout(3800));
   const [mapillary, google] = await Promise.all([
     gamePhoto(point, true, radius),
     googleCandidate(point, radius, probeSignal).catch(() => null),

@@ -57,6 +57,7 @@
         <h1>Gopher Slingshot</h1>
         <p id="gopher-opening" role="status">Opening the game…</p>
         <a id="gopher-retry" href="%BASE_URL%street-view-lab/update.html">Game not opening?</a>
+        <p id="gopher-report-status" role="status" hidden></p>
         <small>
           <a
             href="%BASE_URL%street-view-lab/update.html?check=1&amp;return=1&amp;from=__GOPHER_BUILD_REVISION__"
@@ -72,6 +73,7 @@
         const root = document.getElementById("root");
         const opening = document.getElementById("gopher-opening");
         const link = document.getElementById("gopher-retry");
+        const reportStatus = document.getElementById("gopher-report-status");
         const destination = new URL("%BASE_URL%street-view-lab/play-online.html", location.href);
         destination.searchParams.set("resume", location.pathname + location.search + location.hash);
         link.href = destination.href;
@@ -88,6 +90,12 @@
         }
         function openReporter() {
           if (reporter || !diagnosticsAllowed()) return;
+          reportStatus.hidden = false;
+          reportStatus.textContent = "Connecting to the diagnostics collector…";
+          setTimeout(() => {
+            if (!root.hasChildNodes() && !reportStatus.hasAttribute("data-reporter"))
+              reportStatus.textContent = "Diagnostics reporter couldn’t start.";
+          }, 10000);
           reporter = document.createElement("iframe");
           reporter.hidden = true;
           reporter.title = "Startup diagnostics";

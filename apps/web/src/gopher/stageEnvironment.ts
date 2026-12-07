@@ -1,4 +1,5 @@
 /** Low-poly staging grounds and cutaway for the local launch animation. */
+import { combinedAbort } from "../combinedAbort";
 import {
   AmbientLight,
   BoxGeometry,
@@ -84,7 +85,7 @@ function photoOrDiorama(
   eagerFallback: boolean,
 ) {
   const lifetime = new AbortController();
-  const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(6500)]);
+  const signal = combinedAbort(lifetime.signal, AbortSignal.timeout(6500));
   // The panorama replaces this once it loads, or the diorama does if there is none.
   scene.background = new Color(dioramaSkies[scenery]);
   const early = eagerFallback ? dressStage(scene, false, scenery, asset) : undefined;

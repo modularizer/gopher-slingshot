@@ -1,4 +1,5 @@
 /** Warm launch assets and the compact flight rig in reusable caches. */
+import { combinedAbort } from "./combinedAbort";
 import { gameStageAsset } from "./gopher/stageAssets";
 import { resolveOrigin } from "./launchOrigins";
 import { localStagePhoto, photoPoint, stagePhotoBytes } from "./mapillaryPhotos";
@@ -29,7 +30,7 @@ async function warmScene(
   // This matches the default WebGL backdrop URL and the same-origin service-worker cache.
   if (warmedScenes.has(scene)) return;
   const response = await fetch(gameStageAsset("launch-scenes/" + scene + "-360.webp"), {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(6_000)]),
+    signal: combinedAbort(signal, AbortSignal.timeout(6_000)),
     priority: "low",
   });
   if (response.ok) {

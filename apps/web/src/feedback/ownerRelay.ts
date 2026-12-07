@@ -1,4 +1,5 @@
 /** Transport for sealed owner requests over RTChat DMs; broker signaling carries no reports. */
+import { combinedAbort } from "../combinedAbort";
 import { buildSignaling, type SignalingConfig } from "../signalingConfig";
 import { roomTopic } from "../roomTopic";
 import { ownerKey, sealForOwner, type EnvelopeKind } from "./ownerEnvelope";
@@ -231,7 +232,7 @@ export async function askOwner(kind: EnvelopeKind, payload: unknown, outer?: Abo
   const owner = await ownerKey();
   if (!owner || outer?.aborted) return;
   const signal = outer
-    ? AbortSignal.any([outer, AbortSignal.timeout(timeout)])
+    ? combinedAbort(outer, AbortSignal.timeout(timeout))
     : AbortSignal.timeout(timeout);
   const transfer = crypto.randomUUID();
   try {

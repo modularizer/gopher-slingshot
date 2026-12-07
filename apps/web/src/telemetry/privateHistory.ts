@@ -1,4 +1,5 @@
 /** Optional per-install QA history. Personal history and failures never enter public RTCChat. */
+import { combinedAbort } from "../combinedAbort";
 import type { TimingKey, TimingSample } from "./elapsedTelemetry";
 import type { PermissionIssue } from "../devicePermissionRecovery";
 import { subscribeTelemetryConsent, telemetryEnabled } from "../telemetryConsent";
@@ -226,7 +227,7 @@ export function startPrivateHistory(outer: AbortSignal): (() => void) | undefine
   )
     return;
   const optedOut = new AbortController();
-  const signal = AbortSignal.any([outer, optedOut.signal]);
+  const signal = combinedAbort(outer, optedOut.signal);
   let device: string;
   try {
     device = privateInstallId();
