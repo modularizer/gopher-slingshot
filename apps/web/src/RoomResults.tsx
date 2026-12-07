@@ -276,18 +276,15 @@ function PersonalRoomScore({
 >): React.JSX.Element | null {
   const shot = state.results.find(({ playerId }) => playerId === me?.id);
   if (!shot && !isMissingShot(state, me)) return null;
+  const { aimError, landingMissPercent } = revealed?.adjusted ?? {};
   return (
     <ShotScoreCard
       score={shot?.score ?? 0}
       status={shotStatus(revealed, shot)}
       missMeters={shot?.missMeters}
-      aimError={revealed?.adjusted.aimError}
-      {...resultFacts(
-        shot?.launch,
-        origin.point,
-        target.point,
-        revealed?.adjusted.aimError?.reference,
-      )}
+      aimError={aimError}
+      missPercent={landingMissPercent}
+      {...resultFacts(shot?.launch, origin.point, target.point, aimError?.reference)}
       target={target.name}
     />
   );

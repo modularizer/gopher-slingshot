@@ -59,6 +59,7 @@ export function ShotScoreCard({
   status,
   missMeters,
   aimError,
+  missPercent,
   fired,
   correct,
 }: {
@@ -67,6 +68,7 @@ export function ShotScoreCard({
   status: string;
   missMeters?: number | null | undefined;
   aimError?: AimError | undefined;
+  missPercent?: number | undefined;
   /** What the player fired, and what would have been dead on. */
   fired?: ShotFact | undefined;
   correct?: ShotFact | undefined;
@@ -76,11 +78,20 @@ export function ShotScoreCard({
       <div className="shot-score-context">
         <h3>{target}</h3>
         <p>{missLine(status, missMeters)}</p>
+        {missPercent !== undefined && (
+          <p className="shot-aim-error">
+            {missPercent.toLocaleString(undefined, { maximumFractionDigits: 1 })}% of starting
+            distance
+          </p>
+        )}
         {aimError && <AimErrorRow error={aimError} />}
         {fired && correct && (
           <dl className="shot-score-facts">
             <FactRow label="You fired" fact={fired} />
-            <FactRow label="Correct" fact={correct} />
+            <FactRow
+              label={missPercent === undefined ? "Correct" : "Shortest route"}
+              fact={correct}
+            />
           </dl>
         )}
       </div>

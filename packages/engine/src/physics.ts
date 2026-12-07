@@ -16,6 +16,7 @@ import {
   type AimError,
   type ScoringRule,
 } from "./aimScoring";
+import { landingMissPercent, landingScoringRule, scoreLanding } from "./landingScoring";
 import { groundTrackMeters } from "./groundTrack";
 import type { TrajectorySample } from "./trajectory";
 
@@ -75,6 +76,7 @@ export interface PhysicalResult {
   missMeters: number | null;
   score: number;
   aimError?: AimError;
+  landingMissPercent?: number;
   durationSeconds: number;
   model: PhysicsModelInfo;
 }
@@ -196,6 +198,10 @@ export function simulatePhysicalShot(
 ): PhysicalResult {
   const result = physicalShot(origin, target, shot, environment);
   const rule = environment.scoringRule;
+  if (rule === landingScoringRule && result.missMeters !== null) {
+    const missPercent = landingMissPercent(origin, target, result.missMeters);
+    return { ...result, landingMissPercent: missPercent, score: scoreLanding(missPercent) };
+  }
   if ((rule !== aimScoringRule && rule !== routeAimScoringRule) || !result.landing) return result;
   const aimError =
     rule === routeAimScoringRule && result.mode === "flight"

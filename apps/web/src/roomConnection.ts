@@ -222,7 +222,7 @@ export class RoomConnection {
     const me = this.room?.players.find((player) => player.id === this.options.id);
     if (me) {
       this.helloSent = true;
-      if (!me.supportsRouteScoring) this.refreshScoringCapability();
+      if (!me.supportsLandingScoring) this.refreshScoringCapability();
       return;
     }
     if (this.options.mayJoin?.(this.room) === false) return;
@@ -241,6 +241,7 @@ export class RoomConnection {
       spectator: this.options.watchOnly,
       aimScoring: true,
       routeScoring: true,
+      landingScoring: true,
       ...(tutorial && { tutorial: true }),
     });
   }
@@ -291,7 +292,13 @@ export class RoomConnection {
     if (next === room || !this.due("lobby", 3000)) return;
     if (next.handoff && !room.handoff) this.say({ kind: "handoff", code: next.handoff.code });
     else if (next.phase !== room.phase)
-      this.say({ kind: "start", seed, scoringRule: aimScoringRule, routeScoring: true });
+      this.say({
+        kind: "start",
+        seed,
+        scoringRule: aimScoringRule,
+        routeScoring: true,
+        landingScoring: true,
+      });
   }
 
   /** Send an event for this player: ready, costume, shot and so on. */
@@ -315,6 +322,7 @@ export class RoomConnection {
             seed: dailySeed(this.room?.dailyCourse) ?? seed ?? randomSeed(),
             scoringRule: aimScoringRule,
             routeScoring: true,
+            landingScoring: true,
           },
     );
   }

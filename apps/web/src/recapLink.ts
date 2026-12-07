@@ -1,10 +1,15 @@
 /**
- * A shareable recap lives entirely in its address: `/recap?v=3&n=<name>&t=<tolerance>&s=<rounds>`.
+ * A shareable recap lives entirely in its address: `/recap?v=4&n=<name>&t=<tolerance>&s=<rounds>`.
  * Each round is `target_origin_launcher_azimuth_elevation_power` (or `target_origin_-` for a turn
  * that passed with no shot), rounds are joined with `~`. Only raw measurements travel; the recap
  * page recomputes every score, so a link cannot claim a result its shots do not produce.
  */
-import { aimScoringRule, routeAimScoringRule, type ScoringRule } from "@gopher/engine";
+import {
+  aimScoringRule,
+  landingScoringRule,
+  routeAimScoringRule,
+  type ScoringRule,
+} from "@gopher/engine";
 import { formatSeed, parseSeed } from "./courseSeed";
 import { validDailyNumber, validDate } from "./dailyChallenge";
 import { featuredOrigin } from "./featuredOrigins";
@@ -13,7 +18,8 @@ import { launchers, placeById } from "./locations";
 import type { ShotCommand } from "./room";
 import { hashSeed } from "./seededRandom";
 
-export const recapVersion = "3";
+export const recapVersion = "4";
+const routeRecapVersion = "3";
 const aimRecapVersion = "2";
 const legacyRecapVersion = "1";
 const maxRounds = 10;
@@ -134,18 +140,20 @@ function decodeDaily(params: URLSearchParams): Recap["daily"] | null {
 }
 
 function recapVersionFor(rule: ScoringRule | undefined): string {
-  if (rule === routeAimScoringRule) return recapVersion;
+  if (rule === landingScoringRule) return recapVersion;
+  if (rule === routeAimScoringRule) return routeRecapVersion;
   return rule === aimScoringRule ? aimRecapVersion : legacyRecapVersion;
 }
 
 function scoringRuleFor(version: string | null): ScoringRule | undefined {
-  if (version === recapVersion) return routeAimScoringRule;
+  if (version === recapVersion) return landingScoringRule;
+  if (version === routeRecapVersion) return routeAimScoringRule;
   return version === aimRecapVersion ? aimScoringRule : undefined;
 }
 
 function validHeader(params: URLSearchParams, tolerance: number | undefined): boolean {
   return (
-    [recapVersion, aimRecapVersion, legacyRecapVersion].some(
+    [recapVersion, routeRecapVersion, aimRecapVersion, legacyRecapVersion].some(
       (version) => params.get("v") === version,
     ) &&
     tolerance !== undefined &&

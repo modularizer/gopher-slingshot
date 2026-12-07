@@ -17,10 +17,11 @@ function named(player: RoomPlayer, name: string): RoomPlayer {
   delete rest.autoName;
   return isDefaultName(name) ? { ...rest, name, autoName: true } : { ...rest, name };
 }
-function scoringMarker(aim?: boolean, route?: boolean): Partial<RoomPlayer> {
+function scoringMarker(aim?: boolean, route?: boolean, landing?: boolean): Partial<RoomPlayer> {
   return {
     ...(aim && { supportsAimScoring: true }),
     ...(route && { supportsRouteScoring: true }),
+    ...(landing && { supportsLandingScoring: true }),
   };
 }
 
@@ -32,6 +33,7 @@ export function joinRoom(
   tutorial = false,
   supportsAimScoring?: boolean,
   supportsRouteScoring?: boolean,
+  supportsLandingScoring?: boolean,
 ): RoomState {
   if (id.length < 2 || id.length > 80 || name.length < 1 || name.length > 50) return state;
   const existing = state.players.find((p) => p.id === id);
@@ -41,7 +43,10 @@ export function joinRoom(
       {
         players: state.players.map((p) =>
           p.id === id
-            ? { ...named(p, name), ...scoringMarker(supportsAimScoring, supportsRouteScoring) }
+            ? {
+                ...named(p, name),
+                ...scoringMarker(supportsAimScoring, supportsRouteScoring, supportsLandingScoring),
+              }
             : p,
         ),
       },
@@ -56,7 +61,7 @@ export function joinRoom(
       {
         id,
         name,
-        ...scoringMarker(supportsAimScoring, supportsRouteScoring),
+        ...scoringMarker(supportsAimScoring, supportsRouteScoring, supportsLandingScoring),
         ...(isDefaultName(name) ? { autoName: true } : {}),
         ...tutorialMarker(tutorial, watching),
         spectator: watching,

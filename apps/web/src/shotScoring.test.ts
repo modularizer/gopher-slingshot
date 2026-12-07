@@ -1,5 +1,5 @@
 /** Exercise the actual room scorer with a launcher that reaches the far side and keeps going. */
-import { aimScoringRule, routeAimScoringRule } from "@gopher/engine";
+import { aimScoringRule, landingScoringRule, routeAimScoringRule } from "@gopher/engine";
 import { describe, expect, it } from "vitest";
 import { scoreShot } from "./shotScoring";
 
@@ -13,5 +13,6 @@ describe("live shot scoring", () => {
     expect(fixed?.missMeters).toBe(old?.missMeters);
     expect(old?.score).toBeLessThan(150);
     expect(fixed?.score).toBe(5000);
+    expect(scoreShot(origin, target, launch, 0, landingScoringRule)).toEqual(fixed);
   });
 });

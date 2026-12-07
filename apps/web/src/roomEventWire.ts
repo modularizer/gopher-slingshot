@@ -61,13 +61,17 @@ function validConfig(body: RecordValue): boolean {
 const optionalTutorial = (value: unknown): boolean =>
   value === undefined || typeof value === "boolean";
 
+const validLandingMarker = (b: RecordValue): boolean =>
+  b.landingScoring === undefined || (b.landingScoring === true && b.routeScoring === true);
+
 const bodyChecks: Record<string, (body: RecordValue) => boolean> = {
   hello: (b) =>
     isName(b.name) &&
     typeof b.spectator === "boolean" &&
     optionalTutorial(b.tutorial) &&
     (b.aimScoring === undefined || b.aimScoring === true) &&
-    (b.routeScoring === undefined || (b.routeScoring === true && b.aimScoring === true)),
+    (b.routeScoring === undefined || (b.routeScoring === true && b.aimScoring === true)) &&
+    validLandingMarker(b),
   ready: (b) => typeof b.ready === "boolean" && optionalTutorial(b.tutorial),
   costume: (b) => validCostume(b.costumeId),
   location: (b) => validOriginId(b.originId),
@@ -82,7 +86,9 @@ const bodyChecks: Record<string, (body: RecordValue) => boolean> = {
   start: (b) =>
     isNumber(b.seed) &&
     (b.scoringRule === undefined || b.scoringRule === aimScoringRule) &&
-    (b.routeScoring === undefined || (b.routeScoring === true && b.scoringRule === aimScoringRule)),
+    (b.routeScoring === undefined ||
+      (b.routeScoring === true && b.scoringRule === aimScoringRule)) &&
+    validLandingMarker(b),
   shot: (b) => isIndex(b.round) && isRecord(b.scored) && validResult(b.scored),
   expire: (b) => isIndex(b.round),
   early: (b) => isIndex(b.round),

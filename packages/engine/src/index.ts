@@ -38,6 +38,7 @@ export type {
   TolerantResult,
 } from "./physics";
 
+export { landingScoringRule } from "./landingScoring";
 export { groundTrackMeters } from "./groundTrack";
 
 export { surfaceDistanceMeters } from "./geodesy";

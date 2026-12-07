@@ -3,7 +3,7 @@
  * player's browser is the host. Any set of events merges into one agreed order, and the room is
  * rebuilt from that order using the same pure rules as before.
  */
-import { aimScoringRule, routeAimScoringRule } from "@gopher/engine";
+import { aimScoringRule, landingScoringRule, routeAimScoringRule } from "@gopher/engine";
 import { applyDailyMarker, dailySeed, type DailyCourseKey } from "./lobbyCourse";
 import type { CompassRules } from "./compassPolicy";
 import {
@@ -45,6 +45,7 @@ export type RoomEventBody =
       tutorial?: boolean;
       aimScoring?: true;
       routeScoring?: true;
+      landingScoring?: true;
     }
   | { kind: "ready"; ready: boolean; tutorial?: boolean }
   | { kind: "costume"; costumeId: string }
@@ -68,7 +69,13 @@ export type RoomEventBody =
   | { kind: "result-delays"; delays: ResultDelays }
   | { kind: "globe-mode"; mode: RoundGlobeMode }
   | { kind: "place-display"; display: PlaceDisplay }
-  | { kind: "start"; seed: number; scoringRule?: typeof aimScoringRule; routeScoring?: true }
+  | {
+      kind: "start";
+      seed: number;
+      scoringRule?: typeof aimScoringRule;
+      routeScoring?: true;
+      landingScoring?: true;
+    }
   | { kind: "shot"; round: number; scored: RoundScore }
   | { kind: "expire"; round: number }
   | { kind: "early"; round: number }
@@ -144,6 +151,8 @@ function matchScoringRule(state: RoomState, body: Extract<RoomEventBody, { kind:
   const players = state.players.filter((p) => !p.spectator);
   if (body.scoringRule !== aimScoringRule || !players.every((p) => p.supportsAimScoring))
     return undefined;
+  if (body.landingScoring && players.every((p) => p.supportsLandingScoring))
+    return landingScoringRule;
   return body.routeScoring && players.every((p) => p.supportsRouteScoring)
     ? routeAimScoringRule
     : aimScoringRule;
@@ -159,6 +168,7 @@ const handlers: Handlers = {
       body.tutorial,
       body.aimScoring,
       body.routeScoring,
+      body.landingScoring,
     ),
   ready: (state, peer, _at, body) => readyRoom(state, peer, body.ready, body.tutorial),
   costume: (state, peer, _at, body) => claimRoomCostume(state, peer, body.costumeId),
@@ -218,7 +228,7 @@ function apply(
   if (!state) {
     // The first player to join, in the agreed order, starts the room; spectators cannot.
     return body.kind === "hello" && !body.spectator
-      ? createRoom(code, peer, body.name, body.aimScoring, body.routeScoring)
+      ? createRoom(code, peer, body.name, body.aimScoring, body.routeScoring, body.landingScoring)
       : undefined;
   }
   const handler = handlers[body.kind] as Handler<typeof body.kind>;
