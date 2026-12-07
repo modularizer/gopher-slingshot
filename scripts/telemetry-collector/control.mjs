@@ -1,11 +1,11 @@
 /** Two-word entry point for the collector; the container is replaceable, its data volume isn't. */
 import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as pause } from "node:timers/promises";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { feedbackOrigins, historyToken } from "./feedback-wire.mjs";
+import { feedbackOrigins, historyEnrollmentFile, historyToken } from "./feedback-wire.mjs";
 
 const name = "gopher-telemetry";
 const image = `${name}:latest`;
@@ -44,6 +44,7 @@ function latestImage() {
 }
 
 const ownerTarget = "/run/secrets/gopher-collector.pem";
+const enrollmentTarget = "/run/secrets/gopher-enrollment";
 function ownerSettings() {
   const fallback = join(homedir(), ".config", "gopher-slingshot", "collector.pem");
   const value =
@@ -51,22 +52,45 @@ function ownerSettings() {
   const enrollment = process.env.HISTORY_ENROLLMENT_KEY;
   if (!value) return {};
   const keyFile = resolve(value);
-  if (!statSync(keyFile).isFile())
-    throw new Error("Collector private key path must be a regular file.");
+  const keyStat = lstatSync(keyFile);
+  if (!keyStat.isFile() || (keyStat.mode & 0o077) !== 0)
+    throw new Error("Collector private key must be a regular file with mode 0600 or stricter.");
   if (enrollment && !historyToken(enrollment)) throw new Error("Invalid playtest enrollment key.");
-  return { keyFile, enrollment };
+  const path = join(dirname(keyFile), ".env");
+  let enrollmentFile;
+  if (!enrollment) {
+    let stat;
+    try {
+      stat = lstatSync(path);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    if (stat) {
+      if (
+        !stat.isFile() ||
+        (stat.mode & 0o077) !== 0 ||
+        !historyEnrollmentFile(readFileSync(path, "utf8"))
+      )
+        throw new Error("Invalid playtest enrollment file or file permissions.");
+      enrollmentFile = path;
+    }
+  }
+  return { keyFile, enrollment, enrollmentFile };
 }
 
 function alreadyCurrent(container, id, gameUrl, owner) {
   const currentUrl = container.Config.Env?.find((value) => value.startsWith("GAME_URL="));
   const bindings = container.HostConfig?.PortBindings?.["7860/tcp"] ?? [];
   const keyMount = container.Mounts?.find((mount) => mount.Destination === ownerTarget);
+  const enrollmentMount = container.Mounts?.find((mount) => mount.Destination === enrollmentTarget);
   const currentEnrollment = container.Config.Env?.find((value) =>
     value.startsWith("HISTORY_ENROLLMENT_KEY="),
   );
   return (
     keyMount?.Source === owner.keyFile &&
     (!keyMount || keyMount.RW === false) &&
+    enrollmentMount?.Source === owner.enrollmentFile &&
+    (!enrollmentMount || enrollmentMount.RW === false) &&
     currentEnrollment ===
       (owner.enrollment ? "HISTORY_ENROLLMENT_KEY=" + owner.enrollment : undefined) &&
     container.Image === id &&
@@ -129,6 +153,9 @@ function start() {
           "--entrypoint",
           "/app/owner-entry.sh",
         ]
+      : []),
+    ...(owner.enrollmentFile
+      ? ["--mount", `type=bind,src=${owner.enrollmentFile},dst=${enrollmentTarget},readonly`]
       : []),
     ...(owner.enrollment ? ["-e", "HISTORY_ENROLLMENT_KEY"] : []),
     image,

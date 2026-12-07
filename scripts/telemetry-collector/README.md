@@ -94,7 +94,6 @@ GitHub Pages builds the pinned release, share the public fingerprint if you
 want testers to verify the key in Settings.
 
 ```sh
-export HISTORY_ENROLLMENT_KEY="$(openssl rand -hex 24)"
 pnpm telemetry
 ```
 
@@ -104,8 +103,11 @@ Without the private key it starts a read-only local dashboard and receives no
 new encrypted submissions. For a non-default private path set
 `COLLECTOR_PRIVATE_KEY_FILE` before invoking `pnpm telemetry`.
 
-Send the four testers the playtest key privately, or append
-`#playtest=YOUR_ENROLLMENT_KEY` to the game link and send that privately.
+Send testers the invite URL printed by `pnpm telemetry:key` privately. The
+invitation key is generated once in `.env` next to the private
+PEM (0600) and never committed. The launcher mounts it read-only automatically.
+An existing `HISTORY_ENROLLMENT_KEY` environment override takes precedence; if
+you set it deliberately, make sure the invite you send uses that override.
 The app strips the fragment and asks them to confirm. Testers can also enter
 the key under **Online activity → Private playtest history**. Turning off
 gameplay statistics pauses private history; **Stop private history** forgets

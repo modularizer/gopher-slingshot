@@ -1,11 +1,13 @@
 /** Generate the owner key on its host; publish only the derived public PEM to the current main. */
-import { createPrivateKey, createPublicKey, generateKeyPairSync } from "node:crypto";
+import { createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { chmod, lstat, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { keyFingerprint } from "./owner-envelope.mjs";
+
+import { historyEnrollmentFile } from "./feedback-wire.mjs";
 
 const path = resolve(
   process.argv[2] || join(homedir(), ".config", "gopher-slingshot", "collector.pem"),
@@ -38,6 +40,27 @@ async function localKey(privatePath) {
     await writeFile(privatePath, privateKey, { mode: 0o600, flag: "wx" });
     return privateKey;
   }
+}
+
+async function localEnrollment(path) {
+  try {
+    await writeFile(
+      path,
+      "HISTORY_ENROLLMENT_KEY=" + randomBytes(32).toString("base64url") + "\n",
+      {
+        flag: "wx",
+        mode: 0o600,
+      },
+    );
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+  }
+  const attrs = await lstat(path);
+  if (!attrs.isFile() || (attrs.mode & 0o077) !== 0)
+    throw new Error("Existing enrollment file must be a regular file with mode 0600 or stricter.");
+  const enrollment = historyEnrollmentFile(await readFile(path, "utf8"));
+  if (!enrollment) throw new Error("The existing enrollment file is invalid; it was left alone.");
+  return enrollment;
 }
 
 try {
@@ -75,6 +98,7 @@ try {
       "The private key directory must have mode 0700 or stricter; choose a dedicated directory.",
     );
   const privatePath = join(directory, basename(path));
+  if (basename(privatePath) === ".env") throw new Error("The private PEM cannot be named .env.");
   const publishedPath = join(root, publicFile);
   const previous = await readFile(publishedPath, "utf8");
   if (previous.includes("-----BEGIN PUBLIC KEY-----") && !existsSync(privatePath))
@@ -89,6 +113,7 @@ try {
       "The existing published key does not match this private key; automatic rotation is disabled.",
     );
   const fingerprint = keyFingerprint(key.export({ type: "spki", format: "der" }));
+  const enrollment = await localEnrollment(join(directory, ".env"));
   if (previous !== pem) {
     await writeFile(publishedPath, pem);
     await chmod(publishedPath, 0o644);
@@ -105,6 +130,8 @@ try {
   } else console.log("The same public key is already published on main.");
   console.log("Private key file (keep local; never publish): " + privatePath);
   console.log("Public key fingerprint (SHA-256, base64url): " + fingerprint);
+  console.log("Run pnpm telemetry, then share this beta invite privately:");
+  console.log("https://modularizer.github.io/gopher-slingshot/#playtest=" + enrollment);
 } catch (error) {
   console.error("Collector key setup stopped:", error.message);
   process.exitCode = 1;
