@@ -11,6 +11,9 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { RoomNameEditor } from "./RoomNameEditor";
 import { shownName } from "./roomNames";
 import { RoomObserverToggle } from "./RoomObserverToggle";
+import { gameOf } from "./games";
+import { chooseLobbyPlayMode, lobbyPlayMode } from "./lobbyPlayMode";
+import { LobbyPlayModePicker } from "./LobbyPlayModePicker";
 import { RoomCoursePicker } from "./RoomCoursePicker";
 import { RoomRoster } from "./RoomRoster";
 import { canShareCostumes, lobbyWardrobeAllocation } from "./roomCostumes";
@@ -117,6 +120,7 @@ function LobbyWardrobe(props: Props): React.JSX.Element {
       preferred={preferred}
       assigned={reconciled}
       stageEnabled={!connecting}
+      phoneMotion={lobbyPlayMode(gameOf(state)) === "from-here"}
       stageControl={!connecting && <RoomObserverToggle player={me} onChange={onObserve} />}
       onChoose={onCostume}
       onPreview={(id) => {
@@ -159,8 +163,16 @@ export function RoomLobby(props: Props): React.JSX.Element {
         <RoomRoster state={state} localId={me?.id} />
         {sharing && <p className="muted room-lobby-wait">Costumes can be shared in this room.</p>}
         {!props.compactDeviceSetup && props.deviceSetup}
-        {me && !props.connecting && (
-          <RoomCoursePicker state={state} onSettings={props.onSettings} />
+        {me && !props.connecting && !parsePublicRoom(state.code) && (
+          <>
+            <LobbyPlayModePicker
+              mode={lobbyPlayMode(gameOf(state))}
+              onChange={(mode) => {
+                props.onSettings(chooseLobbyPlayMode(state, mode));
+              }}
+            />
+            <RoomCoursePicker state={state} onSettings={props.onSettings} />
+          </>
         )}
         <LobbyActions {...props} />
         <div className="lobby-help-actions">

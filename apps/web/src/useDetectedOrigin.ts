@@ -14,8 +14,10 @@ function locationTelemetry(error: unknown): "denied" | "timeout" | "unsupported"
   return "unavailable";
 }
 
-export function useDetectedOrigin(choose: (originId: string) => void) {
+export function useDetectedOrigin(choose: (originId: string) => void, enabled = true) {
   const pending = useRef<AbortController | undefined>(undefined);
+  const allowed = useRef(enabled);
+  allowed.current = enabled;
   useEffect(() => {
     return () => {
       pending.current?.abort();
@@ -25,8 +27,25 @@ export function useDetectedOrigin(choose: (originId: string) => void) {
   const [status, setStatus] = useState("");
   const [failed, setFailed] = useState(false);
   const [located, setLocated] = useState(false);
+  useEffect(() => {
+    if (enabled || !pending.current) return;
+    pending.current.abort();
+    pending.current = undefined;
+    setLocating(false);
+  }, [enabled]);
+  function mayRequest(): boolean {
+    return allowed.current && !pending.current;
+  }
+  function requestLive(attempt: AbortController): boolean {
+    return allowed.current && pending.current === attempt && !attempt.signal.aborted;
+  }
+  function finishAttempt(attempt: AbortController): void {
+    if (pending.current !== attempt) return;
+    pending.current = undefined;
+    if (!attempt.signal.aborted) setLocating(false);
+  }
   async function locate(): Promise<void> {
-    if (pending.current) return;
+    if (!mayRequest()) return;
     const attempt = new AbortController();
     pending.current = attempt;
     notePrivateFailure("permission.location.requested");
@@ -41,6 +60,10 @@ export function useDetectedOrigin(choose: (originId: string) => void) {
         // If the high-accuracy fix stalled, let the browser use a quicker estimate on retry.
         standardAccuracy: failed,
       });
+      if (!requestLive(attempt)) {
+        timing?.finish("cancelled");
+        return;
+      }
       timing?.finish("granted");
       notePrivateFailure("permission.location.granted");
       const { latitudeDeg, longitudeDeg } = result.place.point;
@@ -53,7 +76,7 @@ export function useDetectedOrigin(choose: (originId: string) => void) {
       setLocated(true);
       setStatus("");
     } catch (error) {
-      if (attempt.signal.aborted) {
+      if (!requestLive(attempt)) {
         timing?.finish("cancelled");
         return;
       }
@@ -63,8 +86,7 @@ export function useDetectedOrigin(choose: (originId: string) => void) {
       setFailed(true);
       setStatus(error instanceof Error ? error.message : "Location unavailable.");
     } finally {
-      pending.current = undefined;
-      if (!attempt.signal.aborted) setLocating(false);
+      finishAttempt(attempt);
     }
   }
   return { locate, located, locating, failed, status };

@@ -30,10 +30,10 @@ export function useLobbyDevices(options: Options) {
   const ua = navigator.userAgent;
   const mobile = mobileCameraDevice(ua, navigator.maxTouchPoints);
   const access = motionAccess();
-  const phone = mobile && access === "ready";
+  const phone = options.usesLocation && mobile && access === "ready";
   const active = lobby && !guideOpen;
   const location = useLocationSetup(options, active, mobile);
-  const motion = useMotionChecklist(aim, active, phone, access, !options.usesLocation);
+  const motion = useMotionChecklist(aim, active && options.usesLocation, phone, access, false);
   const cameraEligible = options.cameraAllowed && options.usesLocation && phone;
   const camera = useLobbyCamera(
     cameraEligible,
@@ -131,7 +131,7 @@ function needsLocation(
 
 function useLocationSetup(options: Options, active: boolean, mobile: boolean) {
   const { usesLocation, personalOrigin, chooseOrigin } = options;
-  const location = useDetectedOrigin(chooseOrigin);
+  const location = useDetectedOrigin(chooseOrigin, usesLocation);
   const needed = needsLocation(usesLocation, location.located, mobile, personalOrigin);
   const permission = usePermissionStatus("geolocation", active && needed);
   useEffect(() => {

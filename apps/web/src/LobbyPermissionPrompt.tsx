@@ -249,7 +249,13 @@ function shouldOfferSetup(
   return elapsed && Boolean(devices.rows.location.action || devices.rows.motion.action);
 }
 
-export function MobileSetupScreen({ devices }: { devices: LobbyDevices }) {
+export function MobileSetupScreen({
+  devices,
+  options,
+}: {
+  devices: LobbyDevices;
+  options?: React.ReactNode;
+}) {
   const guideOpen = useGuideIsOpen();
   const [waiting, setWaiting] = useState(false);
   const [musicPlaying, setMusicPlaying] = useState(false);
@@ -289,6 +295,7 @@ export function MobileSetupScreen({ devices }: { devices: LobbyDevices }) {
             <SceneAudioToggle />
             {musicPlaying && <span className="room-setup-music-credit">Music by Suno</span>}
           </div>
+          {options}
           {offerSetup ? (
             <DeviceSetupCard
               devices={devices}

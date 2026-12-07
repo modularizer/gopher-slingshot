@@ -1,6 +1,6 @@
 /** Start app permissions after onboarding, while room discovery runs but before full mobile setup. */
 import { useEffect, useRef, useState } from "react";
-import { defaultGame, gameOf, type Game } from "./games";
+import { gameOf, type Game } from "./games";
 import { usesDeviceOrigin } from "./lobbyDevicePolicy";
 import { useGuideIsOpen } from "./onboarding/GuideEntry";
 import type { RoomState } from "./room";
@@ -12,14 +12,14 @@ type DeviceInputs = Parameters<typeof useLobbyDevices>[0];
 interface Setup extends Pick<DeviceInputs, "personalOrigin" | "chooseOrigin" | "aim"> {
   state: RoomState | null;
   view: RoomView | null;
-  game: Game | undefined;
+  game: Game;
+  explicit: boolean;
   watchOnly: boolean;
-  fresh: boolean;
 }
 
-export function useRoomDeviceSetup({ state, view, game, watchOnly, fresh, ...inputs }: Setup) {
+export function useRoomDeviceSetup({ state, view, game, watchOnly, explicit, ...inputs }: Setup) {
   const guideOpen = useGuideIsOpen();
-  const awaitingGame = useGameDiscovery(!state && !game && !fresh, guideOpen);
+  const awaitingGame = useGameDiscovery(!state && !explicit, guideOpen);
   const player = isPlayer(watchOnly, view);
   const lobby = player && (!state || state.phase === "lobby");
   const usesLocation = !awaitingGame && usesDeviceOrigin(originSet(state, view, game));
@@ -35,8 +35,9 @@ export function useRoomDeviceSetup({ state, view, game, watchOnly, fresh, ...inp
   mayJoin.current = (known) => {
     if (guideOpen && !watchOnly) return known !== undefined;
     if (isUnrestrictedJoin(watchOnly, devices.mobile, known)) return true;
+    if (known && !usesDeviceOrigin(gameOf(known).origins)) return true;
     if (!devices.motionReady) return false;
-    if (known) return !usesDeviceOrigin(gameOf(known).origins) || devices.locationReady;
+    if (known) return devices.locationReady;
     return !awaitingGame && (!usesLocation || devices.locationReady);
   };
   const tutorial = useRef(guideOpen);
@@ -71,11 +72,11 @@ function isPlayer(watchOnly: boolean, view: RoomView | null): boolean {
   return !watchOnly && view?.me?.spectator !== true;
 }
 
-function originSet(state: RoomState | null, view: RoomView | null, game: Game | undefined): string {
+function originSet(state: RoomState | null, view: RoomView | null, game: Game): string {
   // A just-created room initially has defaults; its address's game is applied next.
-  if (state && !(state.revision === 0 && state.hostId === view?.me?.id && game))
+  if (state && !(state.revision === 0 && state.hostId === view?.me?.id))
     return gameOf(state).origins;
-  return (game ?? defaultGame).origins;
+  return game.origins;
 }
 
 function useGameDiscovery(unknown: boolean, guideOpen: boolean): boolean {

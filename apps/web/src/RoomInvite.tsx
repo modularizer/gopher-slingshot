@@ -3,6 +3,7 @@ import { useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { parsePublicRoom } from "./publicLobby";
 import type { Game } from "./games";
+import { usesDeviceOrigin } from "./lobbyDevicePolicy";
 import { roomInviteUrl } from "./shareLinks";
 import { SoloContext } from "./soloContext";
 import { RoomCodeEditor } from "./RoomCodeEditor";
@@ -172,7 +173,11 @@ function SharedInvite(props: InviteProps): React.JSX.Element {
         copied={copied("link")}
         onCopy={() => copy("link")}
       />
-      <RoomQRCodes roomURL={roomInviteUrl(code, game)} controllerSlot={extras} />
+      <RoomQRCodes
+        roomURL={roomInviteUrl(code, game)}
+        controllerSlot={extras}
+        phoneMode={Boolean(game && usesDeviceOrigin(game.origins))}
+      />
       <ClipboardFeedback feedback={feedback} />
       <SettingsExtras.Provider value={setExtras}>{props.actions}</SettingsExtras.Provider>
     </header>

@@ -58,7 +58,7 @@ interface Props {
   onPersonalOrigin: (id: string) => void;
   /** Where this player is (detected or chosen), if known. */
   personalOrigin?: string | undefined;
-  onMotion: () => void;
+  onMotion?: (() => void) | undefined;
   onMotionOff: () => void;
   lobbyDevices: ReturnType<typeof useLobbyDevices>;
   onReveal: () => void;
@@ -81,7 +81,7 @@ function PersonalOrigin(props: Props): React.JSX.Element | null {
   );
 }
 function LobbyAimSettings(props: Props): React.JSX.Element {
-  const phoneAiming = motionAccess() !== "none";
+  const phoneAiming = Boolean(props.onMotion) && motionAccess() !== "none";
   return (
     <>
       <h4>{phoneAiming ? "Phone and launch origin" : "Launch origin"}</h4>
@@ -170,7 +170,9 @@ export function RoomPanel(props: Props): React.JSX.Element {
               motionMessage={props.motionMessage}
               calibrator={props.calibrator}
               personalOrigin={props.personalOrigin}
-              ownLocation={ownsLocation(view.origin.id, props.personalOrigin)}
+              ownLocation={
+                Boolean(props.onMotion) && ownsLocation(view.origin.id, props.personalOrigin)
+              }
               showResults={view.showResults}
               onLauncher={props.onLauncher}
               onHeading={props.onHeading}

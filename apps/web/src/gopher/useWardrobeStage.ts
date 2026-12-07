@@ -5,6 +5,7 @@ import { takeWardrobe } from "./wardrobeDock";
 
 export function useWardrobeStage({
   enabled,
+  phoneMotion,
   host,
   index,
   claims,
@@ -15,6 +16,7 @@ export function useWardrobeStage({
   onLever,
 }: {
   enabled: boolean;
+  phoneMotion: boolean | undefined;
   host: RefObject<HTMLDivElement | null>;
   index: number;
   claims: ReadonlyMap<string, string> | undefined;
@@ -24,8 +26,8 @@ export function useWardrobeStage({
   status: (next: "loading" | "ready" | "unavailable") => void;
   onLever: RefObject<() => void>;
 }) {
-  const latest = useRef({ index, claims, onSettled, status });
-  latest.current = { index, claims, onSettled, status };
+  const latest = useRef({ index, claims, onSettled, status, phoneMotion });
+  latest.current = { index, claims, onSettled, status, phoneMotion };
   const view = useRef<TurntableView | undefined>(undefined);
   useEffect(() => {
     const element = host.current;
@@ -45,6 +47,7 @@ export function useWardrobeStage({
         canvas.setAttribute("aria-label", "Rotating character turntable");
         canvas.setAttribute("aria-keyshortcuts", "R");
         canvas.setAttribute("aria-describedby", description);
+        dock.stage.setPhoneMotion(latest.current.phoneMotion ?? true);
         dock.attach(element, openingIndex, {
           select,
           status(next) {
@@ -76,5 +79,8 @@ export function useWardrobeStage({
       view.current = undefined;
     };
   }, [description, enabled, host, onLever, select]);
+  useEffect(() => {
+    view.current?.setPhoneMotion(phoneMotion ?? true);
+  }, [phoneMotion]);
   return view;
 }

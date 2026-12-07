@@ -27,16 +27,17 @@ are stubbed, so no prompts or device sharing are needed to reproduce these trans
 Native prompts, installed PWA behavior, camera/gyro hardware, sleep/resume, real-device GPU
 pressure, and multi-device transport still need a device pass.
 
-## Known gaps reproduced
+## Launch modes
 
-- A phone exposes its orientation API but never delivers valid readings: a preset lobby stays
-  blocked and the manual aim path is not offered.
-- Denying motion permission in the iOS-shaped path also leaves a preset lobby gated.
-- Keep real location required for `/me/` and `/each/`. Recovering from missing motion in a preset
-  room should not silently substitute a location or bypass that policy.
+New games default to **From here** on phones and **City to city** on desktops, even when a
+desktop window is narrow. The mode above Course is a room rule, not a viewport setting. Existing
+invites retain the room’s launch-origin path. A phone can choose **City to city** before granting
+permissions for a new game; a city invite on a phone starts with manual aiming and never requests
+GPS, motion, or camera. **From here** still requires location for `/me/` and `/each/` as before.
 
-These are recorded as `BUG` results so the audit can still surface unrelated regressions. App
-assertion failures are reported as `FAIL`. Engines that cannot run on the host are reported separately.
+The two new onboarding scenarios passed in Chromium with mocked iOS permission and sensor inputs.
+They verified the desktop and phone defaults, switching before setup, and starting a city-to-city
+round on a phone without requesting any of those permissions. This is not a physical sensor test.
 
 ## Fault-injection follow-up
 

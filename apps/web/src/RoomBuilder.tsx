@@ -10,6 +10,7 @@ import { PlaceOptions } from "./PlaceOptions";
 import { DifficultyField } from "./DifficultyField";
 import { difficultyOf } from "./roomDifficulty";
 import { maxRounds, minRounds, originSets, targetSets, withDefaults, type Game } from "./games";
+import { newLobbyGame } from "./lobbyPlayMode";
 import { targetsFor } from "./GameStrips";
 import { newCode } from "./peer";
 import { publicRoomCode, type PublicRules } from "./publicLobby";
@@ -165,7 +166,7 @@ function PlayerLimits({
 /** The builder's starting choices: the defaults, with whatever a broken link already named. */
 function builderStart(guess: RoomGuess | undefined) {
   return {
-    game: withDefaults(guess?.game ?? { origins: "me", targets: "world" }),
+    game: withDefaults(guess?.game ?? newLobbyGame()),
     visibility: guess?.visibility ?? "private",
     players: guess?.players ?? defaultPlayers,
     seed: guess?.seed ?? "",

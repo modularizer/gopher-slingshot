@@ -1235,30 +1235,10 @@ record("QR scanner: camera denied, room code still available", async (browser) =
     await ctx.close();
   }
 });
-record("Preset on phone: motion exists but emits no data", async (browser) => {
-  const { ctx, page } = await context(browser, { motion: "ready", pulse: false });
-  try {
-    await page.goto(url(preset));
-    await skipGuide(page);
-    await shown(page.getByText(/No motion reading yet/), 9500);
-    const help = page.locator(".permission-recovery");
-    assert.equal(await help.getAttribute("aria-label"), "motion recovery");
-    assert.match(await help.innerText(), /tilt it slightly/);
-    assert.doesNotMatch(await help.innerText(), /Location|Camera|Android Settings/);
-    assert.equal(await start(page).count(), 0);
-    await page.getByRole("button", { name: "Aim manually", exact: true }).click();
-    await shown(start(page));
-    await start(page).click();
-    await shown(page.locator(".aim-scene"));
-    assert.equal((await read(page)).geo, 0);
-    return "stalled sensors allow explicit manual aim in a preset room";
-  } finally {
-    await ctx.close();
-  }
-});
-record("Preset on iOS: motion permission denied", async (browser) => {
+record("City invite on iOS: GPS, motion and camera are never requested", async (browser) => {
   const { ctx, page } = await context(browser, {
     apple: true,
+    location: "denied",
     motion: "ready",
     motionAllowed: false,
     pulse: false,
@@ -1266,23 +1246,44 @@ record("Preset on iOS: motion permission denied", async (browser) => {
   try {
     await page.goto(url(preset));
     await skipGuide(page);
-    await page.getByRole("button", { name: "Set up phone aiming" }).click();
-    await shown(page.getByText("Allow motion to aim with your phone."));
-    const help = page.locator(".permission-recovery");
-    await shown(help);
-    assert.equal(await help.getAttribute("aria-label"), "motion recovery");
-    assert.doesNotMatch(await help.innerText(), /Location Services|Website Settings|Camera/);
-    assert.equal((await read(page)).geo, 0);
-    await page.getByRole("button", { name: "Aim manually", exact: true }).click();
-    await shown(start(page));
+    await shown(start(page), 14_000);
+    assert(await page.getByRole("radio", { name: "City to city" }).isChecked());
+    assert.equal(await page.getByRole("button", { name: "Set up phone aiming" }).count(), 0);
     await start(page).click();
     await shown(page.locator(".aim-scene"));
-    assert.equal((await read(page)).geo, 0);
-    return "denying motion still allows explicit manual aim in a preset room";
+    const { geo, motion, camera } = await read(page);
+    assert.deepEqual({ geo, motion, camera }, { geo: 0, motion: 0, camera: 0 });
+    return "explicit invite kept its mode and played manually with zero sensor requests";
   } finally {
     await ctx.close();
   }
 });
+record(
+  "New games default by device, and a phone can switch before device setup",
+  async (browser) => {
+    const mobile = await context(browser, { apple: true, location: "denied", motion: "ready" });
+    const desktop = await context(browser, {}, viewport(390, 844), false);
+    try {
+      for (const profile of [mobile, desktop]) {
+        await profile.page.goto(url());
+        await skipGuide(profile.page);
+      }
+      const quick = (page) => page.getByRole("link", { name: /Swipe to play/ });
+      assert.match(await quick(mobile.page).getAttribute("href"), /\/me\/world$/);
+      assert.match(await quick(desktop.page).getAttribute("href"), /\/cities\/world$/);
+      await quick(mobile.page).click();
+      await shown(mobile.page.getByRole("button", { name: "Allow location", exact: true }));
+      assert(await mobile.page.getByRole("radio", { name: "From here" }).isChecked());
+      await mobile.page.getByRole("radio", { name: "City to city" }).check();
+      await mobile.page.waitForURL(/\/cities\/world\//);
+      const { geo, motion, camera } = await read(mobile.page);
+      assert.deepEqual({ geo, motion, camera }, { geo: 0, motion: 0, camera: 0 });
+      return "wide or narrow does not pick the mode; optional switch never prompts";
+    } finally {
+      await Promise.all([mobile.ctx.close(), desktop.ctx.close()]);
+    }
+  },
+);
 record("Direct invite with session storage refused", async (browser) => {
   const { ctx, page } = await context(browser);
   try {

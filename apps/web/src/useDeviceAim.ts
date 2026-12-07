@@ -64,6 +64,7 @@ export function useDeviceAim(
   onReading: (reading: OrientationReading) => void,
   autoAsk = true,
   recover = false,
+  allowed = true,
 ) {
   const [enabled, setEnabled] = useState(false);
   const [tracking, setTracking] = useState(false);
@@ -90,14 +91,27 @@ export function useDeviceAim(
   const permissionAttempt = useRef(0);
   const [manual, setManual] = useState(optedOut.current);
   const enableNow = useRef<() => Promise<boolean>>(() => Promise.resolve(false));
-  const listening = !manual && (enabled || recover) && motionAccess() === "ready";
+  const policy = useRef(allowed);
+  policy.current = allowed;
+  const listening = allowed && !manual && (enabled || recover) && motionAccess() === "ready";
   const rebind = useRef<(() => void) | undefined>(undefined);
+
+  useEffect(() => {
+    if (allowed) return;
+    permissionAttempt.current++;
+    liveReading.current = false;
+    last.current = undefined;
+    setEnabled(false);
+    setTracking(false);
+    setStatus(noMotionYet);
+  }, [allowed]);
 
   useEffect(() => {
     if (!listening) return;
     let stop: (() => void) | undefined;
+    const canRead = (): boolean => policy.current && !document.hidden && !optedOut.current;
     const read: Parameters<typeof listenPhoneMotion>[0] = (event, value) => {
-      if (document.hidden || optedOut.current) return;
+      if (!canRead()) return;
       const now = performance.now();
       if (liveReading.current && last.current && now - last.current.at < 70) return;
       if (!liveReading.current) {
@@ -170,7 +184,7 @@ export function useDeviceAim(
 
   // On Apple browsers a new permission grant must be requested from a tap.
   useEffect(() => {
-    if (!autoAsk || motionAccess() !== "ready") return;
+    if (!allowed || !autoAsk || motionAccess() !== "ready") return;
     const start = (): void => {
       if (!optedOut.current) void enableNow.current();
     };
@@ -183,7 +197,7 @@ export function useDeviceAim(
     return () => {
       window.removeEventListener("pointerdown", start, { capture: true });
     };
-  }, [autoAsk]);
+  }, [allowed, autoAsk]);
 
   function finishEnabling(): void {
     rebind.current?.();
@@ -191,7 +205,11 @@ export function useDeviceAim(
     if (!liveReading.current && !recover) setStatus("Waiting for a motion reading…");
   }
 
+  function isModeAllowed(): boolean {
+    return policy.current;
+  }
   async function enable(alreadyReading = false): Promise<boolean> {
+    if (!isModeAllowed()) return false;
     const attempt = ++permissionAttempt.current;
     optedOut.current = false;
     setManual(false);
@@ -206,7 +224,7 @@ export function useDeviceAim(
     if (access === "none") return false;
     const timing = startTelemetryTiming("permission.motion");
     const outcome = await motionPermissionOutcome(alreadyReading);
-    if (attempt !== permissionAttempt.current) {
+    if (!isModeAllowed() || attempt !== permissionAttempt.current) {
       timing?.finish("cancelled");
       return false;
     }

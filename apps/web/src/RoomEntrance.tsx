@@ -4,7 +4,8 @@ import { OnlineCount } from "./GameOnlineCount";
 import { BuildVersion } from "./BuildVersion";
 import { AppleInstallHint } from "./AppleInstallHint";
 import { lazy, Suspense, useId, useState } from "react";
-import { defaultGame, gamePath } from "./games";
+import { gamePath } from "./games";
+import { newLobbyGame } from "./lobbyPlayMode";
 import { GameShare } from "./GameShare";
 import { RoomBuilder } from "./RoomBuilder";
 import { GuideEntry, useGuideIsOpen } from "./onboarding/GuideEntry";
@@ -127,7 +128,7 @@ export function RoomEntrance({ base }: { base: string }): React.JSX.Element {
           </div>
         )}
         <div className="room-create-actions">
-          <SwipeToPlay href={base + gamePath(defaultGame)} />
+          <SwipeToPlay href={base + gamePath(newLobbyGame())} />
           <RoomBuilder
             base={base}
             onOpen={() => {

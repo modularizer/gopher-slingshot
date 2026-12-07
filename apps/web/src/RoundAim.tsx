@@ -55,7 +55,7 @@ export interface RoundAimProps {
   onElevation: (elevation: number) => void;
   onPower: (power: number) => void;
   onFire: (power: number) => void;
-  onMotion: () => void;
+  onMotion?: (() => void) | undefined;
   onMotionOff: () => void;
   /** The round starts from this player's own position. Anywhere else the scene is a panorama. */
   ownLocation: boolean;
@@ -178,7 +178,7 @@ function NudgeBar({
 
 /** The compass menu's phone-sensor switch; only phones with motion sensors have one. */
 function phoneSwitch(raw: RoundAimProps): { on: boolean; toggle: () => void } | undefined {
-  if (motionAccess() === "none") return undefined;
+  if (!raw.onMotion || motionAccess() === "none") return undefined;
   return { on: raw.motionTracking, toggle: raw.motionTracking ? raw.onMotionOff : raw.onMotion };
 }
 
@@ -219,7 +219,8 @@ function useHeadingTrim(raw: RoundAimProps, compassMode: CompassMode) {
 }
 
 function MotionRecovery({ props }: { props: RoundAimProps }): React.JSX.Element | null {
-  if (props.preparing || props.motionTracking || motionAccess() !== "ready") return null;
+  if (!props.onMotion || props.preparing || props.motionTracking || motionAccess() !== "ready")
+    return null;
   const interrupted = props.motionMessage === motionInterrupted;
   if (!interrupted && !motionError(props.motionMessage)) return null;
   return (

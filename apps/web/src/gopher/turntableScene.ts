@@ -2,7 +2,7 @@
 import { releaseRenderer } from "./releaseRenderer";
 import { ACESFilmicToneMapping, Vector3, WebGLRenderer, type Group } from "three";
 import { backgroundAssetPolicy } from "../backgroundAssetPolicy";
-import { mountHandheldMotion, turntableShake } from "../onboarding/handheldMotion";
+import { turntableHandheld } from "./turntableHandheld";
 import { createRenderPressure } from "./renderBudget";
 import { createWardrobeBuffer } from "./turntableRenderBudget";
 import { visibleFrames } from "./visibleFrames";
@@ -31,6 +31,7 @@ type Preview = "loading" | "ready" | "unavailable";
 export interface TurntableView {
   aim(index: number): void;
   reveal(index: number): void;
+  setPhoneMotion(on: boolean): void;
   spinTo(index: number): void;
   operate(): void;
   setClaims(names: ReadonlyMap<string, string> | undefined): void;
@@ -117,10 +118,9 @@ export function mountTurntable(
   const start = performance.now();
   let detailDeferred = false;
   const roster = costumes.map((_, index) => index);
-  const frames = visibleFrames(canvas, draw, resetFrameClock);
-  function resetFrameClock(): void {
+  const frames = visibleFrames(canvas, draw, () => {
     previous = 0;
-  }
+  });
   function repaint(): void {
     dirty = true;
     frames.wake();
@@ -134,11 +134,8 @@ export function mountTurntable(
     actions.status(value);
   }
   const cast = castTurntable(art.slots, repaint, () => frames.visible, canvas);
-  let handheld: ReturnType<typeof mountHandheldMotion> | undefined;
-  function enableHandheld(): void {
-    handheld ??= mountHandheldMotion(canvas, frames.wake, false, turntableShake);
-  }
-  if (!parked) enableHandheld();
+  const handheld = turntableHandheld(canvas, frames.wake, !parked);
+  let phoneMotion = true;
   function radius(): number {
     return layout.isCompact() ? compactSeatRadius : 3;
   }
@@ -329,7 +326,7 @@ export function mountTurntable(
     return active || spin?.started !== undefined ? 0 : cast.blinkWakeMs(now, reduced.matches);
   }
   function animateCast(now: number, movement: number, seconds: number, settled: boolean) {
-    const shake = handheld?.frame(now);
+    const shake = handheld.frame(now);
     const shakePending = !reduced.matches && shake?.moving === true;
     const working = operator.animate(now);
     const posing = cast.animate(
@@ -345,8 +342,7 @@ export function mountTurntable(
   }
   const lost = (): void => {
     contextLost = true;
-    handheld?.dispose();
-    handheld = undefined;
+    handheld.sync(false);
     report("unavailable");
     if (!settledReport) actions.settled?.(false);
   };
@@ -357,12 +353,16 @@ export function mountTurntable(
     aim,
     reveal(index: number): void {
       parked = false;
-      if (!contextLost) enableHandheld();
+      handheld.sync(!contextLost && phoneMotion);
       settledReport = false;
       reported = undefined;
       aim(index);
       snap = true;
       resizeTurntable();
+    },
+    setPhoneMotion(on: boolean) {
+      phoneMotion = on;
+      handheld.sync(!parked && !contextLost && on);
     },
     operate,
     spinTo(index: number): void {
@@ -388,7 +388,7 @@ export function mountTurntable(
       resize.disconnect();
       unwatchLayout();
       reduced.removeEventListener("change", repaint);
-      handheld?.dispose();
+      handheld.sync(false);
       frames.dispose();
       canvas.removeEventListener("webglcontextlost", lost);
       cast.dispose();

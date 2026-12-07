@@ -14,6 +14,7 @@ import { pullAfterLauncherSwitch } from "./launcherSuggestion";
 import { turnHasEnded } from "./turnTiming";
 import { useFlightPlanner } from "./useFlightPlanner";
 import type { Game } from "./games";
+import { phoneModeAction, useLobbyPlayMode } from "./useLobbyPlayMode";
 import type { RoomRuleDraft } from "./roomRuleQuery";
 import { useRoomGame } from "./useRoomGame";
 import { useShareLocation } from "./useShareLocation";
@@ -126,7 +127,8 @@ export function Multiplayer({
   const [connection, setConnection] = useState("Connecting to room…");
   const [canRetry, setCanRetry] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const direction = useRoomAimDirection(resume, state);
+  const mode = useLobbyPlayMode({ game, state, id, fresh, publish });
+  const direction = useRoomAimDirection(resume, state, mode.phone);
   const { aim, heading, elevation, automaticLoft, onHeading, onElevation, receive } = direction;
   const [submittedRound, setSubmittedRound] = useState<number | null>(null);
   const view = useMemo(
@@ -142,8 +144,8 @@ export function Multiplayer({
   } = useRoomDeviceSetup({
     state,
     view,
-    game,
-    fresh,
+    game: mode.created,
+    explicit: mode.explicit,
     watchOnly,
     personalOrigin,
     chooseOrigin: setPersonalOrigin,
@@ -197,7 +199,7 @@ export function Multiplayer({
   function publish(next: RoomState): void {
     connectionRef.current?.settings(next);
   }
-  useRoomGame(state, id, game, publish, rules);
+  useRoomGame(state, id, mode.created, publish, rules);
   const takeSeed = useCourseSeed(seed);
   useShareLocation(state, id, personalOrigin, (body) => connectionRef.current?.send(body));
   const [chosenLauncher, setLauncherId] = useState<string | undefined>(resume.launcherId);
@@ -232,7 +234,7 @@ export function Multiplayer({
       ),
       loadScoring(setConnection),
     ]);
-    if (!canSendPlannedShot(launchInput, state)) return;
+    if (!launchInput || turnHasEnded(state.turnEndsAt, Date.now())) return;
     const sent = sendScoredShot(connectionRef.current, state, id, {
       launcherId,
       azimuthDeg: direction.heading,
@@ -245,7 +247,7 @@ export function Multiplayer({
     setSubmittedRound(state.round);
   }
   useControllerReceiver((input) => {
-    if (view?.me?.spectator !== false) return;
+    if (!mode.phone || view?.me?.spectator !== false) return;
     if (input.kind === "origin") {
       setPersonalOrigin(input.originId);
       return;
@@ -284,7 +286,8 @@ export function Multiplayer({
         />
       </Suspense>
     );
-  if (lobbyDevices.blocked) return <MobileSetupScreen devices={lobbyDevices} />;
+  if (lobbyDevices.blocked)
+    return <MobileSetupScreen devices={lobbyDevices} options={mode.setupPicker(view?.me)} />;
   return (
     <main
       data-public-waiting={publicLobbyMarker(state, localPlaying(view))}
@@ -376,7 +379,7 @@ export function Multiplayer({
           onFire={(value) => {
             void fire(value, { heading, elevation }, !automaticLoft);
           }}
-          onMotion={() => void aim.enable()}
+          onMotion={phoneModeAction(mode.phone, () => void aim.enable())}
           onMotionOff={direction.turnOff}
           onReveal={() => {
             if (canContinueEarly(state, Date.now())) {
@@ -393,7 +396,4 @@ export function Multiplayer({
       )}
     </main>
   );
-}
-function canSendPlannedShot<T>(launch: T | undefined, state: RoomState): launch is T {
-  return launch !== undefined && !turnHasEnded(state.turnEndsAt, Date.now());
 }

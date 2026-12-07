@@ -14,6 +14,7 @@ interface Props {
   value: string | undefined;
   stageControl?: ReactNode;
   stageEnabled?: boolean | undefined;
+  phoneMotion?: boolean | undefined;
   preferred?: readonly string[] | undefined;
   onPreview?: ((id: string) => void) | undefined;
   claims?: ReadonlyMap<string, string>;
@@ -182,6 +183,7 @@ export default function CharacterTurntable({
   value,
   stageControl,
   stageEnabled,
+  phoneMotion,
   preferred,
   onPreview,
   claims,
@@ -222,6 +224,7 @@ export default function CharacterTurntable({
 
   const view = useWardrobeStage({
     enabled: stageEnabled !== false,
+    phoneMotion,
     host,
     index,
     description: help,

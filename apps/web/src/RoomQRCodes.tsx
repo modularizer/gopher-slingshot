@@ -65,8 +65,10 @@ function selectedURL(
 export function RoomQRCodes({
   roomURL,
   controllerSlot,
+  phoneMode,
 }: {
   roomURL: string;
+  phoneMode: boolean;
   /** Where the phone-controller button goes; the bar keeps only the invite code. */
   controllerSlot?: HTMLElement | null;
 }): React.JSX.Element {
@@ -75,7 +77,7 @@ export function RoomQRCodes({
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const title = useId();
-  const modes: Panel[] = pair ? ["invite", "controller"] : ["invite"];
+  const modes: Panel[] = pair && phoneMode ? ["invite", "controller"] : ["invite"];
   const controller = open === "controller";
   const url = selectedURL(open, roomURL, pair?.token);
   useEffect(() => {
