@@ -17,19 +17,28 @@ function named(player: RoomPlayer, name: string): RoomPlayer {
   delete rest.autoName;
   return isDefaultName(name) ? { ...rest, name, autoName: true } : { ...rest, name };
 }
+function scoringMarker(supported: boolean | undefined): { supportsAimScoring?: true } {
+  return supported ? { supportsAimScoring: true } : {};
+}
+
 export function joinRoom(
   state: RoomState,
   id: string,
   name: string,
   spectator: boolean,
   tutorial = false,
+  supportsAimScoring?: boolean,
 ): RoomState {
   if (id.length < 2 || id.length > 80 || name.length < 1 || name.length > 50) return state;
   const existing = state.players.find((p) => p.id === id);
   if (existing)
     return change(
       state,
-      { players: state.players.map((p) => (p.id === id ? named(p, name) : p)) },
+      {
+        players: state.players.map((p) =>
+          p.id === id ? { ...named(p, name), ...scoringMarker(supportsAimScoring) } : p,
+        ),
+      },
       id,
     );
   if (!admitsGuest(state, spectator)) return state;
@@ -41,6 +50,7 @@ export function joinRoom(
       {
         id,
         name,
+        ...scoringMarker(supportsAimScoring),
         ...(isDefaultName(name) ? { autoName: true } : {}),
         ...tutorialMarker(tutorial, watching),
         spectator: watching,

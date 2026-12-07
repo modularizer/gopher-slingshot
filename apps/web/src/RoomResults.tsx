@@ -50,8 +50,11 @@ export default function RoomResults(props: RoomRoundProps): React.JSX.Element {
   const { state, me, origin, target } = props;
   const launch = state.results.find(({ playerId }) => playerId === me?.id)?.launch;
   const revealed = useMemo(
-    () => (launch ? reconstructRoomShot(launch, origin, target, state.toleranceDegrees) : null),
-    [launch, origin, target, state.toleranceDegrees],
+    () =>
+      launch
+        ? reconstructRoomShot(launch, origin, target, state.toleranceDegrees, state.scoringRule)
+        : null,
+    [launch, origin, target, state.toleranceDegrees, state.scoringRule],
   );
   return <RoomReview {...props} revealed={revealed} />;
 }
@@ -278,6 +281,7 @@ function PersonalRoomScore({
       score={shot?.score ?? 0}
       status={shotStatus(revealed, shot)}
       missMeters={shot?.missMeters}
+      aimError={revealed?.adjusted.aimError}
       {...resultFacts(shot?.launch, origin.point, target.point)}
       target={target.name}
     />

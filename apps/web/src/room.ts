@@ -33,11 +33,13 @@ export { previewRoomCostume } from "./roomCostumePreview";
 import { isDefaultName, uniqueNames } from "./roomNames";
 import { change } from "./roomMembership";
 export { joinRoom, leaveLobby, readyRoom, renameRoomPlayer } from "./roomMembership";
+import type { ScoringRule } from "@gopher/engine";
 export interface RoomPlayer {
   id: string;
   name: string;
   /** True while the name follows the player's character instead of a typed choice. */
   autoName?: boolean;
+  supportsAimScoring?: boolean;
   costumeId?: string;
   tentativeCostume?: boolean;
   costumePreferences?: string[];
@@ -67,6 +69,7 @@ export interface RoundScore {
 }
 export interface RoomState extends RoomResultSettings {
   protocol: 1;
+  scoringRule?: ScoringRule | undefined;
   code: string;
   hostId: string;
   revision: number;
@@ -109,7 +112,12 @@ const required = <T>(value: T | undefined, message: string): T => {
 function modePlaces(modeId: string): string[] {
   return required(findMode(modeId), "Invalid location collection").ids;
 }
-export function createRoom(code: string, hostId: string, hostName: string): RoomState {
+export function createRoom(
+  code: string,
+  hostId: string,
+  hostName: string,
+  supportsAimScoring?: boolean,
+): RoomState {
   return {
     protocol: 1,
     code,
@@ -130,6 +138,7 @@ export function createRoom(code: string, hostId: string, hostName: string): Room
       {
         id: hostId,
         name: hostName,
+        ...(supportsAimScoring && { supportsAimScoring: true }),
         ...(isDefaultName(hostName) ? { autoName: true } : {}),
         ready: true,
         spectator: false,
@@ -215,12 +224,18 @@ function matchPlan(
     originIds: roundOriginIds(state.originId, targetIds, seed, modePlaces(state.modeId)),
   };
 }
-export function startRoom(state: RoomState, seed: number, now = Date.now()): RoomState {
+export function startRoom(
+  state: RoomState,
+  seed: number,
+  now = Date.now(),
+  scoringRule?: ScoringRule,
+): RoomState {
   if (state.phase !== "lobby" || parsePublicRoom(state.code)) return state;
   if (!state.players.some((p) => !p.spectator)) return state;
   const plan = matchPlan(state, seed);
   if (!plan) return state;
-  return change(state, {
+  const next = change(state, {
+    scoringRule,
     matchSerial: state.revision + 1,
     matchSeed: seed >>> 0,
     rounds: plan.targetIds.length,
@@ -238,7 +253,10 @@ export function startRoom(state: RoomState, seed: number, now = Date.now()): Roo
       total: 0,
     })),
   });
+  if (!scoringRule) delete next.scoringRule;
+  return next;
 }
+
 /** Validate a shot against the active round before recording it or running physics. */
 export function validSubmission(
   state: RoomState,

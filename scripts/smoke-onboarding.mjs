@@ -974,6 +974,9 @@ record("telemetry: guide, rounds, restart, recovery and opt-out", async (browser
     await page.getByRole("button", { name: /^Launch/ }).click();
     await counted("round.1.fired");
     await counted("round.1.completed");
+    const aimScore = page.locator(".shot-aim-error");
+    await shown(aimScore);
+    assert.match(await aimScore.innerText(), /(?:% (?:short|long)|On distance).*° off heading/);
     const skip = page.getByRole("button", { name: "Skip to results", exact: true });
     if (await skip.isVisible()) await skip.click();
     const finish = page.getByRole("button", { name: "Finish game", exact: true });

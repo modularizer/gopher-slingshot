@@ -1,4 +1,5 @@
 /** Strict validation of room events and sync messages received from untrusted peers. */
+import { aimScoringRule } from "@gopher/engine";
 import { isDailyCourseKey } from "./lobbyCourse";
 import { isDifficulty } from "./roomDifficulty";
 import { isCompassRules } from "./compassPolicy";
@@ -61,7 +62,11 @@ const optionalTutorial = (value: unknown): boolean =>
   value === undefined || typeof value === "boolean";
 
 const bodyChecks: Record<string, (body: RecordValue) => boolean> = {
-  hello: (b) => isName(b.name) && typeof b.spectator === "boolean" && optionalTutorial(b.tutorial),
+  hello: (b) =>
+    isName(b.name) &&
+    typeof b.spectator === "boolean" &&
+    optionalTutorial(b.tutorial) &&
+    (b.aimScoring === undefined || b.aimScoring === true),
   ready: (b) => typeof b.ready === "boolean" && optionalTutorial(b.tutorial),
   costume: (b) => validCostume(b.costumeId),
   location: (b) => validOriginId(b.originId),
@@ -73,7 +78,8 @@ const bodyChecks: Record<string, (body: RecordValue) => boolean> = {
   "result-delays": (b) => validResultDelays(b.delays),
   "globe-mode": (b) => isRoundGlobeMode(b.mode),
   "place-display": (b) => isPlaceDisplay(b.display),
-  start: (b) => isNumber(b.seed),
+  start: (b) =>
+    isNumber(b.seed) && (b.scoringRule === undefined || b.scoringRule === aimScoringRule),
   shot: (b) => isIndex(b.round) && isRecord(b.scored) && validResult(b.scored),
   expire: (b) => isIndex(b.round),
   early: (b) => isIndex(b.round),

@@ -1,9 +1,10 @@
 /**
- * A shareable recap lives entirely in its address: `/recap?v=1&n=<name>&t=<tolerance>&s=<rounds>`.
+ * A shareable recap lives entirely in its address: `/recap?v=2&n=<name>&t=<tolerance>&s=<rounds>`.
  * Each round is `target_origin_launcher_azimuth_elevation_power` (or `target_origin_-` for a turn
  * that passed with no shot), rounds are joined with `~`. Only raw measurements travel; the recap
  * page recomputes every score, so a link cannot claim a result its shots do not produce.
  */
+import { aimScoringRule, type ScoringRule } from "@gopher/engine";
 import { formatSeed, parseSeed } from "./courseSeed";
 import { validDailyNumber, validDate } from "./dailyChallenge";
 import { featuredOrigin } from "./featuredOrigins";
@@ -12,7 +13,8 @@ import { launchers, placeById } from "./locations";
 import type { ShotCommand } from "./room";
 import { hashSeed } from "./seededRandom";
 
-export const recapVersion = "1";
+export const recapVersion = "2";
+const legacyRecapVersion = "1";
 const maxRounds = 10;
 const maxNameLength = 24;
 const maxTolerance = 5;
@@ -28,6 +30,7 @@ export interface Recap {
   name: string;
   /** Aim tolerance in degrees the game was played with. */
   tolerance: number;
+  scoringRule?: ScoringRule | undefined;
   shots: RecapShot[];
   /** The daily challenge this claims to be; the page checks the claim against the shots. */
   daily?: { date: string; number: number };
@@ -70,7 +73,10 @@ function encodeShot({ targetId, originId, launch }: RecapShot): string {
 
 /** The query string (no `?`) for a recap. */
 export function encodeRecap(recap: Recap): string {
-  const params = new URLSearchParams({ v: recapVersion, n: recap.name });
+  const params = new URLSearchParams({
+    v: recap.scoringRule ? recapVersion : legacyRecapVersion,
+    n: recap.name,
+  });
   params.set("t", recap.tolerance.toString());
   if (recap.daily) {
     params.set("d", recap.daily.date);
@@ -128,7 +134,7 @@ function decodeDaily(params: URLSearchParams): Recap["daily"] | null {
 
 function validHeader(params: URLSearchParams, tolerance: number | undefined): boolean {
   return (
-    params.get("v") === recapVersion &&
+    [recapVersion, legacyRecapVersion].some((version) => params.get("v") === version) &&
     tolerance !== undefined &&
     tolerance >= 0 &&
     tolerance <= maxTolerance &&
@@ -153,6 +159,7 @@ export function decodeRecap(params: URLSearchParams): Recap | undefined {
   return {
     name: cleanName(params.get("n") ?? ""),
     tolerance,
+    ...(params.get("v") === recapVersion && { scoringRule: aimScoringRule }),
     shots,
     ...(daily && { daily }),
     checksum,
@@ -168,6 +175,7 @@ export function recapFromShots(input: {
   tolerance: number;
   rounds: number;
   shots: readonly ArchivedShot[];
+  scoringRule?: ScoringRule | undefined;
   daily?: Recap["daily"];
 }): Recap | undefined {
   const byRound = [...input.shots].sort((a, b) => a.round - b.round);
@@ -184,6 +192,7 @@ export function recapFromShots(input: {
   return {
     name: cleanName(input.name),
     tolerance: input.tolerance,
+    ...(input.scoringRule && { scoringRule: input.scoringRule }),
     shots,
     ...(input.daily && { daily: input.daily }),
     checksum: placesChecksum(shots),

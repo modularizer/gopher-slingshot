@@ -2,6 +2,7 @@
  * Compact, local-only match history. Every player's launch command is already shared with the
  * room when a round is revealed, so each browser keeps them all to browse at the final standings.
  */
+import { aimScoringRule, type ScoringRule } from "@gopher/engine";
 import type { RoomState, ShotCommand } from "./room";
 import { validOriginId } from "./launchOrigins";
 import { validLaunch } from "./peerValidation";
@@ -14,6 +15,7 @@ export interface ArchivedShot {
   originId: string;
   targetId: string;
   tolerance: number;
+  scoringRule?: ScoringRule | undefined;
   score: number;
   launch?: ShotCommand | undefined;
 }
@@ -31,6 +33,7 @@ function validArchiveFields(value: Record<string, unknown>): boolean {
     Number.isInteger(value.round) &&
     Number(value.round) >= 1 &&
     Number(value.round) <= 10 &&
+    (value.scoringRule === undefined || value.scoringRule === aimScoringRule) &&
     finite(value.tolerance) &&
     finite(value.score)
   );
@@ -81,6 +84,7 @@ function archiveRound(
     originId: roomShotOrigin(state, result?.launch, draftOrigin),
     targetId,
     tolerance: state.toleranceDegrees,
+    scoringRule: state.scoringRule,
     score: result?.score ?? 0,
     launch: result?.launch,
   };

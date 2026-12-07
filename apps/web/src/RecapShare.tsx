@@ -1,4 +1,5 @@
 /** Share the finished match as a recap link, when its shots are all from bundled places. */
+import type { ScoringRule } from "@gopher/engine";
 import { useContext, useState } from "react";
 import type { DailyCourseKey } from "./lobbyCourse";
 import { DailyContext } from "./dailyContext";
@@ -12,17 +13,19 @@ export function RecapShare({
   rounds,
   shots,
   selectedDaily,
+  scoringRule,
 }: {
   name: string;
   tolerance: number;
   rounds: number;
   shots: readonly ArchivedShot[];
   selectedDaily?: DailyCourseKey | undefined;
+  scoringRule?: ScoringRule | undefined;
 }): React.JSX.Element | null {
   const fromAddress = useContext(DailyContext);
   const claimed = selectedDaily ?? fromAddress;
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
-  const plain = recapFromShots({ name, tolerance, rounds, shots });
+  const plain = recapFromShots({ name, tolerance, rounds, shots, scoringRule });
   if (!plain) return null;
   const daily = claimed && playsDaily(claimed, plain.shots) ? claimed : undefined;
   const link = new URL(

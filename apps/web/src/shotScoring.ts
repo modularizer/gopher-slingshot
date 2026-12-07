@@ -1,5 +1,5 @@
 /** Score one launch from an origin to a target: the single scorer rooms and recaps both use. */
-import { simulateWithTolerance } from "@gopher/engine";
+import { simulateWithTolerance, type ScoringRule } from "@gopher/engine";
 import { resolveOrigin } from "./launchOrigins";
 import { launchers } from "./locations";
 import type { ShotCommand } from "./room";
@@ -21,6 +21,7 @@ export function scoreShot(
   targetId: string,
   launch: ShotCommand,
   toleranceDegrees: number,
+  scoringRule?: ScoringRule,
 ): ShotOutcome | null {
   const launcher = launchers.find((item) => item.id === launch.launcherId);
   const origin = resolveOrigin(originId);
@@ -39,7 +40,7 @@ export function scoreShot(
       aerodynamics: { ballisticCoefficientKgPerM2: launcher.ballisticCoefficient },
     },
     toleranceDegrees,
-    shotEnvironment,
+    { ...shotEnvironment, scoringRule },
   );
   return {
     score: answer.adjusted.score,

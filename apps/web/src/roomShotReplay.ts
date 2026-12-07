@@ -1,5 +1,5 @@
 /** Recreate a submitted trajectory with the same terrain and physics used when scoring. */
-import { simulateWithTolerance, type TolerantResult } from "@gopher/engine";
+import { simulateWithTolerance, type TolerantResult, type ScoringRule } from "@gopher/engine";
 import { launchers, type Place } from "./locations";
 import { shotEnvironment } from "./terrain";
 import type { ShotCommand } from "./room";
@@ -10,6 +10,7 @@ export function reconstructRoomShot(
   origin: Place,
   target: Place,
   tolerance: number,
+  scoringRule?: ScoringRule,
 ): TolerantResult | null {
   const launcher = launchers.find((candidate) => candidate.id === launch.launcherId);
   if (!launcher) return null;
@@ -28,6 +29,6 @@ export function reconstructRoomShot(
       },
     },
     tolerance,
-    shotEnvironment,
+    { ...shotEnvironment, scoringRule },
   );
 }

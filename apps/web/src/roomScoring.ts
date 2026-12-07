@@ -23,6 +23,7 @@ export function scoreSubmission(
     state.targetIds[state.round] ?? "",
     launch,
     state.toleranceDegrees,
+    state.scoringRule,
   );
   return outcome && { playerId: id, ...outcome, launch: normalizeRoomLaunch(state, launch) };
 }

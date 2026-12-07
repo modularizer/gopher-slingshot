@@ -3,6 +3,7 @@
  * player's browser is the host. Any set of events merges into one agreed order, and the room is
  * rebuilt from that order using the same pure rules as before.
  */
+import { aimScoringRule, type ScoringRule } from "@gopher/engine";
 import { applyDailyMarker, dailySeed, type DailyCourseKey } from "./lobbyCourse";
 import type { CompassRules } from "./compassPolicy";
 import {
@@ -37,7 +38,7 @@ import type { TurnLimit } from "./turnTiming";
 
 /** What one player did. The sender is the event's `peer`, never a field inside the body. */
 export type RoomEventBody =
-  | { kind: "hello"; name: string; spectator: boolean; tutorial?: boolean }
+  | { kind: "hello"; name: string; spectator: boolean; tutorial?: boolean; aimScoring?: true }
   | { kind: "ready"; ready: boolean; tutorial?: boolean }
   | { kind: "costume"; costumeId: string }
   | { kind: "location"; originId: string }
@@ -60,7 +61,7 @@ export type RoomEventBody =
   | { kind: "result-delays"; delays: ResultDelays }
   | { kind: "globe-mode"; mode: RoundGlobeMode }
   | { kind: "place-display"; display: PlaceDisplay }
-  | { kind: "start"; seed: number }
+  | { kind: "start"; seed: number; scoringRule?: ScoringRule }
   | { kind: "shot"; round: number; scored: RoundScore }
   | { kind: "expire"; round: number }
   | { kind: "early"; round: number }
@@ -133,7 +134,7 @@ type Handlers = { [K in RoomEventBody["kind"]]: Handler<K> };
 
 const handlers: Handlers = {
   hello: (state, peer, _at, body) =>
-    joinRoom(state, peer, body.name, body.spectator, body.tutorial),
+    joinRoom(state, peer, body.name, body.spectator, body.tutorial, body.aimScoring),
   ready: (state, peer, _at, body) => readyRoom(state, peer, body.ready, body.tutorial),
   costume: (state, peer, _at, body) => claimRoomCostume(state, peer, body.costumeId),
   location: (state, peer, _at, body) => shareRoomLocation(state, peer, body.originId),
@@ -162,7 +163,15 @@ const handlers: Handlers = {
   "globe-mode": (state, _peer, _at, body) => configureRoundGlobe(state, body.mode),
   "place-display": (state, _peer, _at, body) => configurePlaceDisplay(state, body.display),
   start: (state, _peer, at, body) =>
-    startRoom(state, dailySeed(state.dailyCourse) ?? body.seed, at),
+    startRoom(
+      state,
+      dailySeed(state.dailyCourse) ?? body.seed,
+      at,
+      state.players.every((p) => p.spectator || p.supportsAimScoring === true) &&
+        body.scoringRule === aimScoringRule
+        ? aimScoringRule
+        : undefined,
+    ),
   // A shot only counts for its own sender, so one player cannot score for another.
   shot: (state, peer, at, body) =>
     body.scored.playerId === peer ? submitScored(state, body.scored, body.round, at) : state,
@@ -191,7 +200,9 @@ function apply(
   const { body, peer, at } = event;
   if (!state) {
     // The first player to join, in the agreed order, starts the room; spectators cannot.
-    return body.kind === "hello" && !body.spectator ? createRoom(code, peer, body.name) : undefined;
+    return body.kind === "hello" && !body.spectator
+      ? createRoom(code, peer, body.name, body.aimScoring)
+      : undefined;
   }
   const handler = handlers[body.kind] as Handler<typeof body.kind>;
   const next = handler(state, peer, at, body);

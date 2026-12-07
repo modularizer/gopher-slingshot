@@ -102,6 +102,7 @@ function MatchResults({
             <RecapShare
               name={state.players.find(({ id }) => id === localId)?.name ?? ""}
               tolerance={state.toleranceDegrees}
+              scoringRule={state.scoringRule}
               rounds={state.rounds}
               selectedDaily={state.dailyCourse}
               shots={allShots.filter(({ playerId }) => (playerId ?? localId) === localId)}

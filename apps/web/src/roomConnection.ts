@@ -2,6 +2,7 @@
  * Room sync with no host. Every browser keeps the same ordered log of events, shares it with the
  * others, and rebuilds the room from it, so any player can start, configure or leave at any time.
  */
+import { aimScoringRule } from "@gopher/engine";
 import { lobbyAutomation } from "./roomLobbyAutomation";
 import { newCode, PeerRoom, senderMatches, type RoomMessage } from "./peer";
 import { maxEventsPerMessage } from "./roomEventWire";
@@ -212,9 +213,16 @@ export class RoomConnection {
     }
   }
 
+  /** A resumed older lobby can adopt the new rule between matches. */
+  private refreshScoringCapability(): void {
+    if (this.room?.phase === "lobby" && this.due("hello", 5000)) this.sayHello();
+  }
+
   private ensureJoined(): void {
-    if (this.room?.players.some((player) => player.id === this.options.id)) {
+    const me = this.room?.players.find((player) => player.id === this.options.id);
+    if (me) {
       this.helloSent = true;
+      if (!me.supportsAimScoring) this.refreshScoringCapability();
       return;
     }
     if (this.options.mayJoin?.(this.room) === false) return;
@@ -231,6 +239,7 @@ export class RoomConnection {
       kind: "hello",
       name: this.name,
       spectator: this.options.watchOnly,
+      aimScoring: true,
       ...(tutorial && { tutorial: true }),
     });
   }
@@ -280,7 +289,8 @@ export class RoomConnection {
     );
     if (next === room || !this.due("lobby", 3000)) return;
     if (next.handoff && !room.handoff) this.say({ kind: "handoff", code: next.handoff.code });
-    else if (next.phase !== room.phase) this.say({ kind: "start", seed });
+    else if (next.phase !== room.phase)
+      this.say({ kind: "start", seed, scoringRule: aimScoringRule });
   }
 
   /** Send an event for this player: ready, costume, shot and so on. */
@@ -299,7 +309,11 @@ export class RoomConnection {
     this.say(
       publicLobby
         ? { kind: "handoff", code: newCode() }
-        : { kind: "start", seed: dailySeed(this.room?.dailyCourse) ?? seed ?? randomSeed() },
+        : {
+            kind: "start",
+            seed: dailySeed(this.room?.dailyCourse) ?? seed ?? randomSeed(),
+            scoringRule: aimScoringRule,
+          },
     );
   }
 

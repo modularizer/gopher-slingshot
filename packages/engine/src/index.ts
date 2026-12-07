@@ -39,3 +39,12 @@ export type {
 } from "./physics";
 
 export { surfaceDistanceMeters } from "./geodesy";
+
+export {
+  aimScoringRule,
+  bearingDegrees,
+  maximumShotScore,
+  measureAim,
+  scoreAim,
+} from "./aimScoring";
+export type { AimError, ScoringRule } from "./aimScoring";

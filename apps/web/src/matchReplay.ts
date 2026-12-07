@@ -31,7 +31,7 @@ export function rebuildArchivedShot(entry: ArchivedShot): MatchGlobeShot | undef
   const target = resolveOrigin(entry.targetId);
   if (!origin || !target) return;
   const simulated = entry.launch
-    ? reconstructRoomShot(entry.launch, origin, target, entry.tolerance)
+    ? reconstructRoomShot(entry.launch, origin, target, entry.tolerance, entry.scoringRule)
     : null;
   return globeShot(entry.round, origin, target, entry.score, simulated?.adjusted);
 }

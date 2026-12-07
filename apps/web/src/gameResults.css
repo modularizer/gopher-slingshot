@@ -429,3 +429,9 @@
     height: clamp(300px, min(108vw, 54dvh), 475px);
   }
 }
+
+.shot-score-context .shot-aim-error {
+  color: #bfe7cd;
+  font-size: 0.83rem;
+  font-variant-numeric: tabular-nums;
+}

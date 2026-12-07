@@ -37,7 +37,7 @@ function dailyStatus(recap: Recap): RecapReport["daily"] {
 export function recapReport(recap: Recap): RecapReport {
   const rows = recap.shots.map(({ targetId, originId, launch }, index): RecapRow => {
     const outcome = launch
-      ? scoreShot(originId, targetId, { ...launch }, recap.tolerance)
+      ? scoreShot(originId, targetId, { ...launch }, recap.tolerance, recap.scoringRule)
       : undefined;
     return {
       round: index + 1,

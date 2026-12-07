@@ -52,7 +52,16 @@ Aiming screens may show a target-independent predicted distance. It must come fr
 
 Keep raw resolved azimuth/elevation/pull, raw trajectory, adjusted parameters, adjusted trajectory, correction vector and score separately. Configurable angular tolerance in degrees defines a bounded feasible cone or documented per-axis bounds; choose the best valid landing within that set using a deterministic bounded search with tie-breaking and reproducible error bounds. Never silently change power, launcher or origin to improve an angular correction. Zero tolerance is identity; adjusted miss cannot be worse than raw; adjustment never exceeds configured tolerance. Store model version and optimizer version.
 
-Primary score is landing distance, with configurable distance normalization, nonlinear curve, angular weights and optional bonuses. Suggested 0–5000 bounded score; exact curve undecided. Near targets need a minimum normalization scale to avoid division by zero and unrealistic sensor demands. Report raw/adjusted miss, heading and elevation errors, overshoot/undershoot where meaningful, and score breakdown. Ballistic shots may have multiple valid ideal angles; compare to the feasible ideal solution set, not an arbitrary single angle. No landing gets a defined score policy. Preserve original results for replay; rescore creates a new derived result, never rewrites history.
+New matches score out of 5,000 using two errors: how far the landing range was
+short or long as a percentage of the target range, and how many degrees the
+initial heading missed the target’s great-circle bearing. Each factor awards
+partial credit; 35% off on range or 30° off in heading is half credit if the
+other is exact. The two factors multiply. This lets the same proportional
+mistake earn comparable points on short and long courses. The scorecard shows
+both errors as well as the actual landing miss. Existing room aim tolerance
+still applies; it chooses the best valid score without adjusting pull power.
+A shot with no landing scores zero. Old recap links and saved matches retain
+their original landing-distance rule.
 
 ## Verification
 

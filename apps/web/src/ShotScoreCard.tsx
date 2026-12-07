@@ -1,4 +1,5 @@
 /** A shot's score and miss distance, separate from its flight and technical details. */
+import { maximumShotScore, type AimError } from "@gopher/engine";
 import type { ShotFact } from "./shotFacts";
 import "./gameResults.css";
 
@@ -38,11 +39,26 @@ function FactRow({ label, fact }: { label: string; fact: ShotFact }): React.JSX.
   );
 }
 
+function AimErrorRow({ error }: { error: AimError }): React.JSX.Element {
+  const percent = error.distancePercent.toLocaleString(undefined, { maximumFractionDigits: 1 });
+  const degrees = error.headingDegrees.toLocaleString(undefined, { maximumFractionDigits: 1 });
+  const range = error.distancePercent < 0.05 ? "On distance" : `${percent}% ${error.range}`;
+  return (
+    <p
+      className="shot-aim-error"
+      aria-label={`Distance: ${range}; heading: ${degrees} degrees off`}
+    >
+      {range} · {degrees}° off heading
+    </p>
+  );
+}
+
 export function ShotScoreCard({
   score,
   target,
   status,
   missMeters,
+  aimError,
   fired,
   correct,
 }: {
@@ -50,6 +66,7 @@ export function ShotScoreCard({
   target: string;
   status: string;
   missMeters?: number | null | undefined;
+  aimError?: AimError | undefined;
   /** What the player fired, and what would have been dead on. */
   fired?: ShotFact | undefined;
   correct?: ShotFact | undefined;
@@ -59,6 +76,7 @@ export function ShotScoreCard({
       <div className="shot-score-context">
         <h3>{target}</h3>
         <p>{missLine(status, missMeters)}</p>
+        {aimError && <AimErrorRow error={aimError} />}
         {fired && correct && (
           <dl className="shot-score-facts">
             <FactRow label="You fired" fact={fired} />
@@ -68,10 +86,10 @@ export function ShotScoreCard({
       </div>
       <div
         className="shot-score-total"
-        aria-label={`${score.toLocaleString()} out of 5,000 points`}
+        aria-label={`${score.toLocaleString()} out of ${maximumShotScore.toLocaleString()} points`}
       >
         <strong>{score.toLocaleString()}</strong>
-        <span> / 5,000</span>
+        <span> / {maximumShotScore.toLocaleString()}</span>
       </div>
     </section>
   );

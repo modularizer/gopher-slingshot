@@ -7,6 +7,13 @@ import { groundElevationMeters } from "./terrain";
 import type { TerrainProvider } from "./terrain";
 import type { FlightConditions } from "./integrator";
 import { simulateFlight, simulateNoShot, simulateTunnel } from "./flight";
+import {
+  aimScoringRule,
+  measureAim,
+  scoreAim,
+  type AimError,
+  type ScoringRule,
+} from "./aimScoring";
 import type { TrajectorySample } from "./trajectory";
 
 /** Launcher-resolved launch intent plus optional projectile aerodynamics. */
@@ -29,6 +36,7 @@ export interface ShotEnvironment {
   terrain?: TerrainProvider;
   atmosphere?: Atmosphere;
   wind?: WindField;
+  scoringRule?: ScoringRule | undefined;
 }
 
 /** A surface intersection with state, speed and incidence diagnostics. */
@@ -63,6 +71,7 @@ export interface PhysicalResult {
   impact: ImpactEvent | null;
   missMeters: number | null;
   score: number;
+  aimError?: AimError;
   durationSeconds: number;
   model: PhysicsModelInfo;
 }
@@ -122,8 +131,7 @@ function modelInfo(conditions: FlightConditions, used: boolean): PhysicsModelInf
   };
 }
 
-/** Simulate a launcher-resolved shot against frozen terrain, atmosphere and wind inputs. */
-export function simulatePhysicalShot(
+function physicalShot(
   origin: GeoPoint,
   target: GeoPoint,
   shot: PhysicalLaunch,
@@ -174,6 +182,19 @@ export function simulatePhysicalShot(
     modelInfo(conditions, true),
     startGeo,
   );
+}
+
+/** Simulate a shot, preserving legacy landing-only scores for unversioned results. */
+export function simulatePhysicalShot(
+  origin: GeoPoint,
+  target: GeoPoint,
+  shot: PhysicalLaunch,
+  environment: ShotEnvironment = {},
+): PhysicalResult {
+  const result = physicalShot(origin, target, shot, environment);
+  if (environment.scoringRule !== aimScoringRule || !result.landing) return result;
+  const aimError = measureAim(origin, target, result.landing, shot.azimuthDeg);
+  return { ...result, aimError, score: scoreAim(aimError) };
 }
 
 /** Raw, tolerance-adjusted and correction-annotated results for one shot. */

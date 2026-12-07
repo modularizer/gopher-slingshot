@@ -1,4 +1,5 @@
 /** A recap's scores are recomputed, equal the live scorer's, and its daily claim is verified. */
+import { aimScoringRule } from "@gopher/engine";
 import { describe, expect, it } from "vitest";
 import { dailyCourse } from "./dailyCourse";
 import { recapFromShots } from "./recapLink";
@@ -42,13 +43,19 @@ describe("recap report", () => {
   it("matches what a live room scored for the same shot, even for a downward tunnel shot", () => {
     let room = createRoom("RECAPROOM", "host11111111", "Host");
     room = configureRoom(room, "world", "photo-times-square", 3, true);
-    room = startRoom(joinRoom(room, "guest2222222", "Guest", false), 11);
+    room = startRoom(joinRoom(room, "guest2222222", "Guest", false), 11, 1000, aimScoringRule);
     const launch = { launcherId: "planet", azimuthDeg: 123, elevationDeg: -40, power: 0.3 };
     const live = scoreSubmission(room, "host11111111", launch);
     expect(live).not.toBeNull();
     const origin = room.roundOriginIds?.[0] ?? room.originId;
     const normalized = { ...launch, power: 1 };
-    const again = scoreShot(origin, room.targetIds[0] ?? "", normalized, room.toleranceDegrees);
+    const again = scoreShot(
+      origin,
+      room.targetIds[0] ?? "",
+      normalized,
+      room.toleranceDegrees,
+      room.scoringRule,
+    );
     expect(again?.score).toBe(live?.score);
     expect(again?.rawScore).toBe(live?.rawScore);
     expect(again?.missMeters).toBe(live?.missMeters);

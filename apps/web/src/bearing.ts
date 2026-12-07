@@ -3,15 +3,7 @@ import type { GeoPoint } from "@gopher/engine";
 
 const radians = (degrees: number): number => (degrees * Math.PI) / 180;
 
-/** Degrees clockwise from north, in [0, 360). */
-export function bearingDegrees(from: GeoPoint, to: GeoPoint): number {
-  const lat1 = radians(from.latitudeDeg);
-  const lat2 = radians(to.latitudeDeg);
-  const dLon = radians(to.longitudeDeg - from.longitudeDeg);
-  const y = Math.sin(dLon) * Math.cos(lat2);
-  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
-  return ((((Math.atan2(y, x) * 180) / Math.PI) % 360) + 360) % 360;
-}
+export { bearingDegrees } from "@gopher/engine";
 
 /**
  * Direction of the straight line between two points on a flat (Mercator) map, degrees clockwise

@@ -32,6 +32,7 @@ export function roundGlobeInputs(state: RoomState, target: Place) {
       launch: shot?.launch,
       score: shot?.score ?? 0,
       tolerance: state.toleranceDegrees,
+      scoringRule: state.scoringRule,
     };
   });
 }
@@ -40,7 +41,13 @@ export function buildRoundGlobeShot(
   input: ReturnType<typeof roundGlobeInputs>[number],
 ): RoundGlobeShot {
   const result = input.launch
-    ? reconstructRoomShot(input.launch, input.origin, input.target, input.tolerance)?.adjusted
+    ? reconstructRoomShot(
+        input.launch,
+        input.origin,
+        input.target,
+        input.tolerance,
+        input.scoringRule,
+      )?.adjusted
     : undefined;
   return {
     round: input.round,
