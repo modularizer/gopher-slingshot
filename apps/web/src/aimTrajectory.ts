@@ -8,6 +8,8 @@ export interface AimTrajectory {
 
 /** Draw only the first metres; long shots must not look like they land next to the launcher. */
 export const previewMeters = 18;
+/** A tunnel ignores the pull distance; a short guide keeps the underground direction in view. */
+const tunnelPreviewMeters = 3;
 /** The fire solver starts its automatic pitch search here. */
 const automaticPitch = 38;
 const radians = Math.PI / 180;
@@ -18,7 +20,8 @@ export function aimDirection(
   elevation: number,
   automatic: boolean,
 ): AimTrajectory | undefined {
-  if (distance <= 0 || elevation < 0) return undefined;
+  if (elevation < 0) return { elevation, lengthMeters: tunnelPreviewMeters };
+  if (distance <= 0) return undefined;
   const pitch = automatic ? automaticPitch : elevation;
   const lengthMeters = Math.min(
     previewMeters,

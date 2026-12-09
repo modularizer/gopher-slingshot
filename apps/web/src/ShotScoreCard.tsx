@@ -34,8 +34,32 @@ function FactRow({ label, fact }: { label: string; fact: ShotFact }): React.JSX.
   return (
     <div>
       <dt>{label}</dt>
-      <dd>{fact.miles ? `${fact.miles} at ${fact.heading}` : `Dig toward ${fact.heading}`}</dd>
+      <dd>
+        {fact.down
+          ? [fact.heading, fact.down, fact.miles].filter(Boolean).join(" · ")
+          : fact.miles
+            ? `${fact.miles} at ${fact.heading}`
+            : fact.heading}
+      </dd>
     </div>
+  );
+}
+
+export function ShotFactsRows({
+  fired,
+  correct,
+  shortest = false,
+}: {
+  fired: ShotFact;
+  correct: ShotFact;
+  shortest?: boolean;
+}): React.JSX.Element {
+  const dig = fired.down !== undefined;
+  return (
+    <dl className="shot-score-facts" aria-label={dig ? "Dig comparison" : undefined}>
+      <FactRow label={dig ? "Actual dig" : "You fired"} fact={fired} />
+      <FactRow label={dig ? "Ideal dig" : shortest ? "Shortest route" : "Correct"} fact={correct} />
+    </dl>
   );
 }
 
@@ -89,13 +113,7 @@ export function ShotScoreCard({
         {aimError && <AimErrorRow error={aimError} />}
         {!!longRouteBonus && <p>+{longRouteBonus.toLocaleString()} long-way bonus</p>}
         {fired && correct && (
-          <dl className="shot-score-facts">
-            <FactRow label="You fired" fact={fired} />
-            <FactRow
-              label={missPercent === undefined ? "Correct" : "Shortest route"}
-              fact={correct}
-            />
-          </dl>
+          <ShotFactsRows fired={fired} correct={correct} shortest={missPercent !== undefined} />
         )}
       </div>
       <div

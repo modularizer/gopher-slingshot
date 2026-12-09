@@ -1,9 +1,11 @@
 /** Fired and true distance/heading for a shot, in the units the aim screen shows. */
 import {
+  aimAt,
   groundTrackMeters,
   surfaceDistanceMeters,
   type AimError,
   type GeoPoint,
+  type PhysicalResult,
 } from "@gopher/engine";
 import { simulateAim } from "./aimPreview";
 import { bearingDegrees } from "./bearing";
@@ -20,17 +22,19 @@ export function headingLabel(degrees: number, decimals = 0): string {
 }
 
 export interface ShotFact {
-  /** Absent for a dig, whose pull is not a distance. */
+  /** Ground-track distance for launches; chord distance for digs. */
   miles: string | undefined;
   /** The direction to face to launch there: the heading at launch. */
   heading: string;
+  down?: string;
 }
 
 /** Where the shot really landed, from the same raw simulation the game scores. */
 export function firedFact(launch: ShotCommand, origin: GeoPoint): ShotFact {
   const launcher = launchers.find(({ id }) => id === launch.launcherId);
   const aimed = { miles: undefined, heading: headingLabel(launch.azimuthDeg, 1) };
-  if (!launcher || launch.elevationDeg < 0) return aimed;
+  if (launch.elevationDeg < 0) return actualDigFact(launch, rawDig(launch, origin));
+  if (!launcher) return aimed;
   const flight = simulateAim(
     origin,
     launcher,
@@ -42,6 +46,57 @@ export function firedFact(launch: ShotCommand, origin: GeoPoint): ShotFact {
   return {
     miles: displayRange(groundTrackMeters(flight.trajectory)),
     heading: headingLabel(launch.azimuthDeg, 1),
+  };
+}
+
+function downLabel(elevation: number): string {
+  const degrees = Math.abs(elevation);
+  return degrees < 0.05 ? "<0.1° down" : `${degrees.toFixed(1)}° down`;
+}
+
+function rawDig(launch: ShotCommand, origin: GeoPoint): PhysicalResult | undefined {
+  const launcher = launchers.find(({ id }) => id === launch.launcherId);
+  if (!launcher) return undefined;
+  return simulateAim(
+    origin,
+    launcher,
+    launch.azimuthDeg,
+    launch.elevationDeg,
+    launch.power * 100,
+    undefined,
+    true,
+  );
+}
+
+function actualDigFact(launch: ShotCommand, raw: PhysicalResult | undefined): ShotFact {
+  const end = raw?.trajectory.at(-1)?.position;
+  return {
+    miles:
+      raw && end && raw.status !== "no-shot"
+        ? displayRange(aimAt(raw.start, end).distanceMeters)
+        : undefined,
+    heading: headingLabel(launch.azimuthDeg, 1),
+    down: downLabel(launch.elevationDeg),
+  };
+}
+
+export function digFacts(
+  launch: ShotCommand,
+  origin: GeoPoint,
+  target: GeoPoint,
+  raw?: PhysicalResult,
+): { fired: ShotFact; correct: ShotFact } {
+  const shot = raw ?? rawDig(launch, origin);
+  // A dig exits on the WGS84 surface, even at a destination located up a mountain.
+  const surface = { ...target, heightMeters: 0 };
+  const ideal = aimAt(shot?.start ?? origin, surface);
+  return {
+    fired: actualDigFact(launch, shot),
+    correct: {
+      miles: displayRange(ideal.distanceMeters),
+      heading: ideal.elevationDeg <= -89.95 ? "Any heading" : headingLabel(ideal.azimuthDeg, 1),
+      down: downLabel(ideal.elevationDeg),
+    },
   };
 }
 
@@ -58,7 +113,9 @@ export function resultFacts(
   origin: GeoPoint,
   target: GeoPoint,
   reference?: AimError["reference"],
+  raw?: PhysicalResult,
 ) {
+  if (launch && launch.elevationDeg < 0) return digFacts(launch, origin, target, raw);
   return {
     fired: launch ? firedFact(launch, origin) : undefined,
     correct: reference

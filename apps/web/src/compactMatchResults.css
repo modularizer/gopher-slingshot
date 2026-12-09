@@ -202,6 +202,12 @@
   color: #ccecae;
 }
 
+.final-shot-rounds .shot-score-facts {
+  grid-column: 1 / -1;
+  font-size: inherit;
+  margin: 0 0 0.25rem;
+}
+
 @media (max-width: 720px) {
   .compact-match-results .match-results-layout:has(.shared-final-globe) {
     gap: 0.42rem;

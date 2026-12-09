@@ -3,8 +3,18 @@ import { useId, useRef, useState } from "react";
 import { resolveOrigin } from "./launchOrigins";
 import type { ArchivedShot } from "./matchHistory";
 import type { RoomPlayer } from "./room";
+import { ShotFactsRows } from "./ShotScoreCard";
+import { digFacts } from "./shotFacts";
 import { shotKindSummary } from "./shotKindSummary";
 import { archivePlayerId } from "./sharedMatchPaths";
+
+function ArchivedDigFacts({ shot }: { shot: ArchivedShot }): React.JSX.Element | null {
+  if (!shot.launch || shot.launch.elevationDeg >= 0) return null;
+  const origin = resolveOrigin(shot.originId);
+  const target = resolveOrigin(shot.targetId);
+  if (!origin || !target) return null;
+  return <ShotFactsRows {...digFacts(shot.launch, origin.point, target.point)} />;
+}
 
 function DetailsRows({
   shots,
@@ -42,6 +52,7 @@ function DetailsRows({
                         : "No shot"}
                     </span>
                     <span>{shot.score.toLocaleString()} pts</span>
+                    <ArchivedDigFacts shot={shot} />
                   </li>
                 );
               })}

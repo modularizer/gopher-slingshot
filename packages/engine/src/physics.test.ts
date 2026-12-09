@@ -109,6 +109,17 @@ describe("temporal trajectories and impacts", () => {
     expect(Number.isFinite(middle.velocityEcefMps[0])).toBe(true);
   });
 
+  it("moves the tunnel exit farther along the same bearing when the dig is steeper", () => {
+    const run = (elevationDeg: number) =>
+      simulatePhysicalShot(equator, opposite, { ...shot, elevationDeg, completeTunnel: true });
+    const shallow = run(-20).landing;
+    const steep = run(-65).landing;
+    expect(shallow?.longitudeDeg).toBeCloseTo(40, 0);
+    expect(steep?.longitudeDeg).toBeCloseTo(130, 0);
+    expect(shallow?.latitudeDeg).toBeCloseTo(0);
+    expect(steep?.latitudeDeg).toBeCloseTo(0);
+  });
+
   it("does not invent a landing when the tunnel stops underground", () => {
     const result = simulatePhysicalShot(equator, opposite, {
       ...shot,

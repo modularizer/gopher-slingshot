@@ -357,8 +357,8 @@ select:focus-visible {
   display: none;
 }
 
-canvas[data-launch-primary] + .launch-angle-controls,
-canvas[data-manual-aim][data-launch-inset] + .launch-angle-controls {
+canvas[data-launch-primary] ~ .launch-angle-controls,
+canvas[data-manual-aim][data-launch-inset] ~ .launch-angle-controls {
   display: block;
 }
 
@@ -396,7 +396,7 @@ canvas[data-manual-aim][data-launch-inset] + .launch-angle-controls {
   background: linear-gradient(transparent 50%, #112322dd);
 }
 
-canvas[data-aim-arc] + .launch-angle-controls .launch-angle-inset {
+canvas[data-aim-arc] ~ .launch-angle-controls .launch-angle-inset {
   width: var(--inset-w, min(32%, 232px));
 }
 

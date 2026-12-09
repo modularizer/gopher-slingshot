@@ -52,9 +52,21 @@ function cameras(
   cam.updateProjectionMatrix();
 }
 
-function setLabel(canvas: HTMLCanvasElement, angle: number, swap: boolean): void {
+interface TunnelView {
+  pitch: number;
+  yaw: number;
+}
+
+function setLabel(
+  canvas: HTMLCanvasElement,
+  angle: number,
+  swap: boolean,
+  tunnel?: TunnelView,
+): void {
   const a = launchViewLabel(angle);
-  const b = launchViewLabel(Math.PI / 2 - angle);
+  const b = tunnel
+    ? `${Math.round(-tunnel.pitch).toString()}° down`
+    : launchViewLabel(Math.PI / 2 - angle);
   const primary = swap ? b : a;
   const inset = swap ? a : b;
   if (canvas.dataset.launchPrimary !== primary) canvas.dataset.launchPrimary = primary;
@@ -271,6 +283,7 @@ export function createLaunchDualView(
       reduced: boolean,
       showingGuide = false,
       yaw = 0,
+      tunnel?: TunnelView,
     ): PerspectiveCamera | undefined {
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
@@ -284,7 +297,7 @@ export function createLaunchDualView(
       if (Math.abs(target - elevation) < 0.001) elevation = target;
       swapped = view.swapped;
       active = true;
-      setLabel(canvas, elevation, swapped);
+      setLabel(canvas, elevation, swapped, tunnel);
 
       const corner = cornerViewport(w, h, showingGuide);
       const distance = Math.max(4.1, source.position.distanceTo(focus));
@@ -301,6 +314,15 @@ export function createLaunchDualView(
         yaw,
       );
 
+      if (tunnel) {
+        // One view always looks across the actual dig direction, not along the end of the beam.
+        const profile = swapped ? main : inset;
+        side.set(1, 0, 0).applyAxisAngle(worldUp, tunnel.yaw);
+        profile.position.copy(focus).addScaledVector(side, distance);
+        profile.position.y += 0.5;
+        profile.up.copy(worldUp);
+        profile.lookAt(focus);
+      }
       renderPair(scene, main, focus, w, h, corner);
       return main;
     },

@@ -226,7 +226,7 @@ export function mountStage(
     rider: Vector3,
     manualFocus: Vector3 | undefined,
   ): PerspectiveCamera {
-    const guide = opts.presentation || opts.elevation < 0 ? undefined : opts.aimArc;
+    const guide = opts.presentation ? undefined : opts.aimArc;
     const showingGuide = aimArc(guide, rider);
     if (!manualFocus)
       return (
@@ -235,6 +235,7 @@ export function mountStage(
           opts.presentation ? undefined : opts.launchViewing,
           opts.reducedMotion,
           showingGuide,
+          guide?.elevation,
         ) ?? camera
       );
     dual.drawManual(scene, camera, manualFocus);
@@ -245,6 +246,7 @@ export function mountStage(
     viewing: LaunchViewing | undefined,
     reduced: boolean,
     showingGuide = false,
+    guideElevation?: number,
   ): PerspectiveCamera | undefined {
     if (viewing)
       return dual.draw(
@@ -256,6 +258,9 @@ export function mountStage(
         reduced,
         showingGuide,
         world.turn(),
+        guideElevation !== undefined && guideElevation < 0
+          ? { pitch: guideElevation, yaw: props.rotation.y }
+          : undefined,
       );
     dual.hide();
     renderer.render(scene, camera);

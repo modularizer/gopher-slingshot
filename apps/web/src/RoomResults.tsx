@@ -234,6 +234,7 @@ function ReviewActions({
 function RoundScores({
   state,
   revealed,
+  origin,
   target,
   me,
   onNextRound,
@@ -247,6 +248,15 @@ function RoundScores({
   return (
     <>
       {header}
+      {revealed?.raw.mode === "tunnel" && (
+        <PersonalRoomScore
+          state={state}
+          me={me}
+          origin={origin}
+          target={target}
+          revealed={revealed}
+        />
+      )}
       <div className="round-scores-layout">
         <div className="round-scores-podium">
           <ResultsPodium
@@ -309,7 +319,13 @@ function PersonalRoomScore({
   return (
     <ShotScoreCard
       {...score}
-      {...resultFacts(shot?.launch, origin.point, target.point, score.aimError?.reference)}
+      {...resultFacts(
+        shot?.launch,
+        origin.point,
+        target.point,
+        score.aimError?.reference,
+        revealed?.raw,
+      )}
       target={target.name}
     />
   );
