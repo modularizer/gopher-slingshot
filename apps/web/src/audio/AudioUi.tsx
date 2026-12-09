@@ -1,6 +1,7 @@
 /** Playback preferences and gopher-only subtitles, independent of room rules. */
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { audioPrefs, installAudio, lobbyMusic, setAudioPref, subscribeCaption } from "./gameAudio";
+import { subscribeMusicCredit, sunoCreditPlaying } from "./musicCredit";
 import type { MusicZone } from "./soundtrack";
 import "./audio.css";
 
@@ -10,12 +11,16 @@ export function useLobbyMusic(zone: MusicZone, enabled = true): void {
 
 export function AudioUi(): React.JSX.Element {
   const [caption, setCaption] = useState("");
+  const credit = useSyncExternalStore(subscribeMusicCredit, sunoCreditPlaying);
   useEffect(installAudio, []);
   useEffect(() => subscribeCaption(setCaption), []);
   return (
-    <div className="gopher-caption" aria-live="polite">
-      {caption}
-    </div>
+    <>
+      <div className="gopher-caption" aria-live="polite">
+        {caption}
+      </div>
+      {credit && <span className="navigation-music-credit">Music by Suno</span>}
+    </>
   );
 }
 

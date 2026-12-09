@@ -116,6 +116,14 @@ describe("verified geographic origin paths", () => {
 });
 
 describe("device-axis aim", () => {
+  it("keeps pointing north when the phone's top edge crosses below the horizon", () => {
+    for (const beta of [40, 7, 0, -7, -25, -65]) {
+      const reading = projectOrientation({ alpha: 0, beta, gamma: 0 }, 0);
+      expect(reading?.heading).toBeCloseTo(0);
+      expect(reading?.elevation).toBeCloseTo(beta);
+    }
+  });
+
   it("handles portrait pitch, landscape rotation and compass fallback", () => {
     expect(projectOrientation({ alpha: 270, beta: 30, gamma: 0 }, 0)?.heading).toBeCloseTo(90);
     expect(projectOrientation({ alpha: 270, beta: 30, gamma: 0 }, 0)?.elevation).toBeCloseTo(30);

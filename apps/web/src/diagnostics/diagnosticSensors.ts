@@ -1,6 +1,7 @@
 /** Passive sensor test: count usable samples; the last rounded game reading is for display only. */
 import { loadCorrection } from "../aimCalibrator";
 import { correctHeading } from "../compassSwing";
+import { correctedPhoneElevation } from "../rangeIntent";
 import type { OrientationReading } from "../controls";
 import { listenPhoneMotion, motionSilenceMs } from "../phoneMotionStream";
 
@@ -12,7 +13,7 @@ function correctedAim(value: OrientationReading): OrientationReading {
   const correction = loadCorrection();
   return roundedAim({
     heading: correctHeading(correction.heading, correction.swing, value.heading),
-    elevation: Math.max(-90, Math.min(90, value.elevation + correction.elevation)),
+    elevation: correctedPhoneElevation(value.elevation, correction.elevation),
   });
 }
 

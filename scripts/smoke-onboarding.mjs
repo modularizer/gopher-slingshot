@@ -883,24 +883,71 @@ record("iOS: deny GPS, retry, then separately grant motion", async (browser) => 
     await ctx.close();
   }
 });
-record("Mobile setup music shows its credit only while playing", async (browser) => {
+record("Landing Suno intro plays once and regular music resumes after mute", async (browser) => {
+  const { ctx, page } = await context(browser, { apple: true, motion: "ready" });
+  try {
+    const tracks = [];
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (/\/audio\/v1\/music_/.test(path)) tracks.push(path.split("/").at(-1));
+    });
+    await page.goto(url());
+    await skipGuide(page);
+    const credit = page.getByText("Music by Suno", { exact: true });
+    const mute = page.locator(".home-gopher-stage .scene-audio-toggle");
+    await shown(mute);
+    if ((await mute.getAttribute("aria-label")) === "Enable game audio") await mute.click();
+    await shown(credit);
+    assert.equal(tracks[0], "music_loading_suno.mp3");
+    await mute.click();
+    await credit.waitFor({ state: "detached" });
+    await Promise.all([
+      page.waitForResponse((response) => /music_(poppa|turntable)\.mp3$/.test(response.url())),
+      mute.click(),
+    ]);
+    assert.equal(await credit.count(), 0);
+    assert.match(tracks[1] ?? "", /^music_(poppa|turntable)\.mp3$/);
+    return "single Suno opener; muting clears the credit; unmuting resumes original music";
+  } finally {
+    await ctx.close();
+  }
+});
+
+record("Suno music is absent in setup and lobby, then starts in round one", async (browser) => {
   const { ctx, page } = await context(
     browser,
-    { apple: true, location: "never" },
+    { apple: true, location: "never", motion: "ready" },
     viewport(320, 700),
   );
   try {
+    const requested = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith("/music_loading_suno.mp3")) requested.push(request.url());
+    });
     await page.goto(url(personal));
     const credit = page.getByText("Music by Suno", { exact: true });
     await shown(guide(page));
-    assert.equal(await credit.count(), 0);
     await skipGuide(page);
     const setup = page.getByRole("region", { name: "Getting ready to play" });
     await shown(setup);
+    assert.equal(await credit.count(), 0);
+    assert.equal(requested.length, 0);
+    await page.evaluate(() => localStorage.setItem("gopher-aim-controls", "drag"));
+    await page.goto(url(preset));
+    if (await guide(page).isVisible()) await skipGuide(page);
+    await shown(start(page), 14_000);
+    assert.equal(await credit.count(), 0);
+    assert.equal(requested.length, 0);
+    await start(page).click();
+    await shown(page.getByRole("region", { name: "Aim the shot" }));
     await shown(credit);
-    await setup.getByRole("button", { name: "Mute game audio" }).click();
-    await credit.waitFor({ state: "detached" });
-    return "credits the audio after the tutorial and clears the credit on mute";
+    assert.equal(requested.length, 1);
+    await credit.waitFor({ state: "detached", timeout: 8500 });
+    await page.reload();
+    await shown(page.getByRole("region", { name: "Aim the shot" }));
+    assert.equal(await credit.count(), 0);
+    assert.equal(requested.length, 1);
+    return "round-one cue plays once, expires, and never plays on setup, lobby or reload";
   } finally {
     await ctx.close();
   }
@@ -1407,6 +1454,75 @@ record(
     }
   },
 );
+/** Chromium CDP supplies actual touch pointers; other engines exercise the same pointer path. */
+async function swipeLandingControl(browser, ctx, page, slider) {
+  await slider.scrollIntoViewIfNeeded();
+  const box = await slider.boundingBox();
+  if (!box) throw new Error("Cannot swipe a hidden slider");
+  const x = Math.round(box.x + 14);
+  const y = Math.round(box.y + box.height / 2);
+  const end = Math.round(box.x + box.width - 14);
+  if (browser.browserType().name() !== "chromium") {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(end, y, { steps: 8 });
+    await page.mouse.up();
+    return;
+  }
+  const session = await ctx.newCDPSession(page);
+  try {
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 8; i++) {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: Math.round(x + ((end - x) * i) / 8), y }],
+      });
+    }
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } finally {
+    await session.detach();
+  }
+}
+
+record("Landing Play tap and swipe honor the entered room code", async (browser) => {
+  for (const action of ["tap", "swipe"]) {
+    const { ctx, page } = await context(browser);
+    try {
+      await useOnboardingRelay([ctx]);
+      await page.goto(url());
+      await skipGuide(page);
+      const input = page.getByRole("textbox", { name: "Room code" });
+      const slider = page.getByRole("link", { name: /Swipe to play/ });
+      const activate = () =>
+        action === "tap" ? slider.tap() : swipeLandingControl(browser, ctx, page, slider);
+      await input.fill("not a room!");
+      await activate();
+      await shown(page.getByRole("alert").filter({ hasText: "Enter a room code" }), 3000);
+      assert.equal(page.url(), url());
+
+      await input.fill(action === "tap" ? "  friday-tap  " : "  friday-swipe  ");
+      await activate();
+      await page.waitForURL(new RegExp(`/FRIDAY-${action.toUpperCase()}(?:\\?|$)`));
+    } finally {
+      await ctx.close();
+    }
+  }
+  const { ctx, page } = await context(browser);
+  try {
+    await useOnboardingRelay([ctx]);
+    await page.goto(url());
+    await skipGuide(page);
+    await page.getByRole("textbox", { name: "Room code" }).fill("  ");
+    const slider = page.getByRole("link", { name: /Swipe to play/ });
+    assert.match(await slider.getAttribute("href"), /\/(?:me|cities)\/world$/);
+    await slider.tap();
+    await page.waitForURL(/\/(?:me|cities)\/world\//);
+  } finally {
+    await ctx.close();
+  }
+  return "touch tap and swipe use normal validation and join; blank starts a new game";
+});
+
 record("From here with Drag uses GPS only", async (browser) => {
   const { ctx, page } = await context(browser, {
     apple: true,

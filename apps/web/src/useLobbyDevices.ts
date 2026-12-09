@@ -1,6 +1,7 @@
 /** Prepare the inputs a room uses before the player joins or starts a match. */
 import { useEffect, useRef, useState } from "react";
-import { insecureMotionMessage, motionAccess, readOrientation } from "./controls";
+import { insecureMotionMessage, motionAccess } from "./controls";
+import { listenPhoneMotion } from "./phoneMotionStream";
 import { cameraSetupWindow, mobileCameraDevice, needsLobbySetup } from "./lobbyDevicePolicy";
 import { useMotionReadTiming, useSetupTiming } from "./telemetry/useSetupTiming";
 import { notePrivateFailure } from "./telemetry/privateHistory";
@@ -325,15 +326,11 @@ function useMotionSetup(
       return;
     }
     // Safari cannot prompt on page load. If readings are already flowing, no prompt is needed.
-    function existingPermission(event: DeviceOrientationEvent): void {
-      if (!readOrientation(event)) return;
-      window.removeEventListener("deviceorientation", existingPermission);
+    const stop = listenPhoneMotion(() => {
+      stop();
       void actions.current.aim.enable(true);
-    }
-    window.addEventListener("deviceorientation", existingPermission);
-    return () => {
-      window.removeEventListener("deviceorientation", existingPermission);
-    };
+    });
+    return stop;
   }, [active, gesture, enabled, actions]);
   return active && waitingLongEnough;
 }

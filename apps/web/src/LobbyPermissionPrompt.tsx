@@ -1,6 +1,5 @@
 /** Show only the device permissions relevant to this room and its current setup step. */
 import { useEffect, useId, useState } from "react";
-import { entranceMusic } from "./audio/gameAudio";
 import { SceneAudioToggle } from "./audio/SceneAudioToggle";
 import type { DeviceKey, DeviceStatus } from "./deviceChecklistRows";
 import { DiagnosticsAccess } from "./diagnostics/DiagnosticsAccess";
@@ -258,7 +257,6 @@ export function MobileSetupScreen({
 }) {
   const guideOpen = useGuideIsOpen();
   const [waiting, setWaiting] = useState(false);
-  const [musicPlaying, setMusicPlaying] = useState(false);
   const [started, setStarted] = useState(false);
   const awaitingReadings = isWaitingForDevice(devices);
   useEffect(() => {
@@ -271,11 +269,6 @@ export function MobileSetupScreen({
       window.clearTimeout(timer);
     };
   }, [guideOpen, awaitingReadings]);
-  useEffect(() => {
-    if (guideOpen) return;
-    return entranceMusic("music_loading_suno", setMusicPlaying);
-  }, [guideOpen]);
-
   // Reusing an existing grant should just look like the usual short lobby handoff.
   const elapsed = useSetupReveal(guideOpen);
   const offerSetup = shouldOfferSetup(devices, elapsed, waiting, started);
@@ -293,7 +286,6 @@ export function MobileSetupScreen({
               <img src={setupArt + "jerry-cartwheel-still.webp"} width={320} height={150} alt="" />
             </picture>
             <SceneAudioToggle />
-            {musicPlaying && <span className="room-setup-music-credit">Music by Suno</span>}
           </div>
           {options}
           {offerSetup ? (

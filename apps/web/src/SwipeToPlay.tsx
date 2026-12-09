@@ -1,4 +1,4 @@
-/** Landing-page launch slider with drag, click, and keyboard access to the same new-game route. */
+/** Landing-page launch slider with drag, click, and keyboard access to the same destination. */
 import { useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { useRoomNavigation } from "./roomNavigation";
 import "./swipeToPlay.css";
@@ -30,7 +30,15 @@ interface Drag {
   direction: SwipeDirection;
 }
 
-export function SwipeToPlay({ href }: { href: string }): React.JSX.Element {
+export function SwipeToPlay({
+  href,
+  label = "Swipe to play. Start a new game",
+  onActivate,
+}: {
+  href: string;
+  label?: string | undefined;
+  onActivate?: (() => void) | undefined;
+}): React.JSX.Element {
   const navigate = useRoomNavigation();
   const drag = useRef<Drag | undefined>(undefined);
   const thumb = useRef<HTMLSpanElement>(null);
@@ -38,6 +46,11 @@ export function SwipeToPlay({ href }: { href: string }): React.JSX.Element {
   const skipClick = useRef(false);
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
+
+  function activate(): void {
+    if (onActivate) onActivate();
+    else navigate(href);
+  }
 
   function start(event: PointerEvent<HTMLAnchorElement>): void {
     if (!event.isPrimary || event.button !== 0) return;
@@ -82,14 +95,14 @@ export function SwipeToPlay({ href }: { href: string }): React.JSX.Element {
     skipClick.current = !released || active.direction !== "waiting";
     setDragging(false);
     setOffset(0);
-    if (released && isCompleteSwipe(offset, active.distance)) navigate(href);
+    if (released && isCompleteSwipe(offset, active.distance)) activate();
   }
 
   return (
     <a
       className="swipe-to-play"
       href={href}
-      aria-label="Swipe to play. Start a new game"
+      aria-label={label}
       style={{ "--swipe-x": `${offset.toString()}px` } as CSSProperties}
       data-dragging={dragging || undefined}
       draggable={false}
@@ -112,12 +125,12 @@ export function SwipeToPlay({ href }: { href: string }): React.JSX.Element {
         if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
           return;
         event.preventDefault();
-        navigate(href);
+        activate();
       }}
       onKeyDown={(event) => {
         if (event.key !== " " || event.repeat) return;
         event.preventDefault();
-        navigate(href);
+        activate();
       }}
     >
       <span aria-hidden="true" className="swipe-to-play-rail" ref={rail}>

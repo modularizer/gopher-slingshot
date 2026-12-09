@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { startTelemetryTiming } from "./telemetry/elapsedTelemetry";
 import { notePrivateFailure } from "./telemetry/privateHistory";
 import { correctHeading, noHarmonics } from "./compassSwing";
+import { correctedPhoneElevation } from "./rangeIntent";
 import {
   captureWindow,
   loadCorrection,
@@ -127,7 +128,7 @@ export function useDeviceAim(
       handler.current({
         ...value,
         heading: correctHeading(offset.current, swing.current, value.heading),
-        elevation: Math.max(-90, Math.min(90, value.elevation + elevationOffset.current)),
+        elevation: correctedPhoneElevation(value.elevation, elevationOffset.current),
       });
     };
     const bind = (): void => {

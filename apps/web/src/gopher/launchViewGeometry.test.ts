@@ -27,6 +27,15 @@ describe("launch camera tilt", () => {
     expect(launchViewRoll(0, 0, 0)).toBeCloseTo(0);
   });
 
+  it("does not rotate the launcher by half a turn when the phone tilts past flat", () => {
+    for (const beta of [45, 15, 0, -15, -45, -85]) {
+      expect(launchViewRoll(beta, 0, 0)).toBeCloseTo(0);
+      expect(launchViewRoll(beta, 0, 180)).toBeCloseTo(0);
+    }
+    // A sideways lean is still visible, with the same left/right sense below flat.
+    expect(launchViewRoll(-45, 20, 0)).toBeCloseTo(launchViewRoll(45, 20, 0));
+  });
+
   it("handles absent or invalid sensor readings", () => {
     expect(launchViewElevation(null, 0)).toBeUndefined();
     expect(launchViewElevation(0, NaN)).toBeUndefined();

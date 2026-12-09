@@ -138,6 +138,13 @@ export function displayAngle(): number {
   return typeof legacy === "number" ? legacy : 0;
 }
 
+/** The physical top edge rises by sin(beta), independent of compass heading or viewport. */
+export function phoneTopElevation(beta: number | null): number | null {
+  return beta === null || !Number.isFinite(beta)
+    ? null
+    : degrees(Math.asin(Math.sin(radians(beta))));
+}
+
 export function readOrientation(event: DeviceOrientationEvent): OrientationReading | null {
   // Motion aiming follows the physical top end, not the browser viewport.
   return projectOrientation(event, 0);

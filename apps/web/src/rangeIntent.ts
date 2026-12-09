@@ -18,7 +18,18 @@ export function displayRange(meters: number): string {
   return format.format(miles) + " mi";
 }
 
+const levelDeadband = 6;
+const clearTilt = 18;
+
+/** Calibration can refine pitch but cannot turn a deliberate downward tilt into an air shot. */
+export function correctedPhoneElevation(physical: number, offset: number): number {
+  const corrected = Math.max(-90, Math.min(90, physical + offset));
+  return Math.abs(physical) >= clearTilt && Math.sign(physical) * corrected < levelDeadband
+    ? physical
+    : corrected;
+}
+
 /** Ignore tilt chatter around level so holding a horizontal phone doesn't switch to digging. */
 export function launchElevationFromTilt(previous: number, reading: number): number {
-  return Math.abs(reading) >= 6 ? reading : previous;
+  return Math.abs(reading) >= levelDeadband ? reading : previous;
 }

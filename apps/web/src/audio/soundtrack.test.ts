@@ -2,7 +2,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { playCue } from "./gameAudio";
 import { impactCue, rescueCue, soundTimeline } from "./replaySound";
-import { lobbyTracks, nextTrack, quietGapMs } from "./soundtrack";
+import {
+  createNavigationPlaylist,
+  lobbyTracks,
+  nextTrack,
+  quietGapMs,
+  sunoCameo,
+} from "./soundtrack";
 
 vi.mock("./gameAudio", () => ({ playCue: vi.fn() }));
 afterEach(() => {
@@ -17,6 +23,24 @@ describe("lobby soundtrack", () => {
     expect(nextTrack(1, 0.99)).toBe(0);
     expect(nextTrack(0, 0)).toBe(1);
   });
+  it("opens with the landing cameo once, then returns to the regular rotation", () => {
+    const mix = createNavigationPlaylist();
+    expect(mix.next("home", 0)).toBe(sunoCameo);
+    mix.start(sunoCameo);
+    const regular = mix.next("home", 0);
+    expect(regular).toBe("music_poppa");
+    mix.start(regular);
+    expect(mix.next("home", 0)).toBe("music_turntable");
+  });
+
+  it("never adds Suno to the lobby and recovers from a missing cameo", () => {
+    const mix = createNavigationPlaylist();
+    expect(mix.next("lobby", 0)).toBe("music_poppa");
+    expect(mix.next("home", 0)).toBe(sunoCameo);
+    mix.skip(sunoCameo);
+    expect(mix.next("home", 0)).toBe("music_poppa");
+  });
+
   it("leaves 8–16 seconds of silence after a song ends", () => {
     expect(quietGapMs(0)).toBe(8_000);
     expect(quietGapMs(0.999)).toBeLessThan(16_000);

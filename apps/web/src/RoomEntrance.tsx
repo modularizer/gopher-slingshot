@@ -16,6 +16,7 @@ import { roomInviteDestination } from "./roomInviteDestination";
 import "./roomEntrance.css";
 
 const RoomQrScanner = lazy(() => import("./RoomQrScanner"));
+const invalidInvite = "Enter a room code or paste a room invite link.";
 
 function QrButton({
   scanning,
@@ -62,6 +63,15 @@ export function RoomEntrance({ base }: { base: string }): React.JSX.Element {
   const [code, setCode] = useState("");
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState("");
+  const hasCode = code.trim() !== "";
+  const enteredRoom = hasCode ? roomInviteDestination(code, base, location.origin) : undefined;
+  const playHref = hasCode
+    ? (enteredRoom ?? "#entrance-room-code")
+    : base + gamePath(newLobbyGame());
+
+  function showInvalidInvite(): void {
+    setError(invalidInvite);
+  }
   function join(value: string): boolean {
     const destination = roomInviteDestination(value, base, location.origin);
     if (!destination) return false;
@@ -84,7 +94,7 @@ export function RoomEntrance({ base }: { base: string }): React.JSX.Element {
           className="room-code-entry"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!join(code)) setError("Enter a room code or paste a room invite link.");
+            if (!join(code)) showInvalidInvite();
           }}
         >
           <label htmlFor="entrance-room-code">Room code</label>
@@ -128,7 +138,11 @@ export function RoomEntrance({ base }: { base: string }): React.JSX.Element {
           </div>
         )}
         <div className="room-create-actions">
-          <SwipeToPlay href={base + gamePath(newLobbyGame())} />
+          <SwipeToPlay
+            href={playHref}
+            label={hasCode ? "Swipe to play. Join the entered room" : undefined}
+            onActivate={hasCode && !enteredRoom ? showInvalidInvite : undefined}
+          />
           <RoomBuilder
             base={base}
             onOpen={() => {

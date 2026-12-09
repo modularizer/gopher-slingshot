@@ -1,5 +1,10 @@
 /** Prefer true-north events, and accept Apple's compass when the absolute event is silent. */
-import { readOrientation, type OrientationReading } from "./controls";
+import {
+  phoneTopElevation,
+  readOrientation,
+  wrapHeading,
+  type OrientationReading,
+} from "./controls";
 
 const events = ["deviceorientationabsolute", "deviceorientation"] as const;
 export const motionSilenceMs = 6500;
@@ -16,12 +21,46 @@ export function trustedOrientation(
   return readOrientation(event);
 }
 
+const relativePitchFreshMs = 350;
+const compassFreshMs = 1200;
+
+type TimedValue = { value: number; at: number };
+
+function recent(sample: TimedValue | undefined, now: number, maxAge: number): number | undefined {
+  return sample && now - sample.at <= maxAge ? sample.value : undefined;
+}
+
+/** Treat north and up/down independently: a missing compass must not suppress changing pitch. */
+export function phoneMotionReader(hasAbsolute: boolean) {
+  let compass: TimedValue | undefined;
+  let pitch: TimedValue | undefined;
+  let relativeOffset = 0;
+  function headingFor(event: DeviceOrientationEvent, now: number): number | undefined {
+    const trusted = trustedOrientation(event, hasAbsolute);
+    if (trusted) compass = { value: trusted.heading, at: now };
+    const north = recent(compass, now, compassFreshMs);
+    const raw = trusted ?? readOrientation(event);
+    if (!trusted && raw && north !== undefined) relativeOffset = north - raw.heading;
+    return north ?? (raw ? wrapHeading(raw.heading + relativeOffset) : compass?.value);
+  }
+
+  return (event: DeviceOrientationEvent, now: number): OrientationReading | null => {
+    const elevation = phoneTopElevation(event.beta);
+    if (elevation === null) return null;
+    if (event.type === events[1]) pitch = { value: elevation, at: now };
+    const heading = headingFor(event, now);
+    return heading === undefined
+      ? null
+      : { heading, elevation: recent(pitch, now, relativePitchFreshMs) ?? elevation };
+  };
+}
+
 export function listenPhoneMotion(
   read: (event: DeviceOrientationEvent, value: OrientationReading) => void,
 ): () => void {
-  const hasAbsolute = "ondeviceorientationabsolute" in window;
+  const sample = phoneMotionReader("ondeviceorientationabsolute" in window);
   const handle = (event: DeviceOrientationEvent): void => {
-    const value = trustedOrientation(event, hasAbsolute);
+    const value = sample(event, performance.now());
     if (value) read(event, value);
   };
   for (const type of events) window.addEventListener(type, handle);

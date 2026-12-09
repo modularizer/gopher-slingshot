@@ -1,6 +1,12 @@
 /** Orientation loss should hand control back, not leave a stale gyro locked on screen. */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { motionSilenceMs, trustedOrientation, watchPhoneMotion } from "./phoneMotionStream";
+import {
+  motionSilenceMs,
+  phoneMotionReader,
+  trustedOrientation,
+  watchPhoneMotion,
+} from "./phoneMotionStream";
+import { correctedPhoneElevation, launchElevationFromTilt } from "./rangeIntent";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -23,6 +29,53 @@ describe("phone motion", () => {
     expect(
       trustedOrientation({ ...regular, absolute: true } as DeviceOrientationEvent, true),
     ).not.toBeNull();
+  });
+
+  it("uses the latest phone tilt even when north and pitch arrive on different events", () => {
+    const read = phoneMotionReader(true);
+    const compass = {
+      ...regular,
+      type: "deviceorientationabsolute",
+      absolute: true,
+    } as DeviceOrientationEvent;
+    const down = { ...regular, alpha: null, beta: -60 } as DeviceOrientationEvent;
+    expect(read(compass, 0)?.elevation).toBeCloseTo(35);
+    const reading = read(down, 115);
+    expect(reading?.heading).toBeCloseTo(335);
+    expect(reading?.elevation).toBeCloseTo(-60);
+    expect(read(compass, 130)?.elevation).toBeCloseTo(-60);
+    expect(read(compass, 500)?.elevation).toBeCloseTo(35);
+  });
+
+  it("accepts relative orientation when the browser advertises absolute events but never fires them", () => {
+    const read = phoneMotionReader(true);
+    const down = { ...regular, beta: -120 } as DeviceOrientationEvent;
+    const sample = read(down, 0);
+    expect(sample?.elevation).toBeCloseTo(-60);
+    expect(sample?.heading).toBeCloseTo(155);
+  });
+
+  it("keeps heading continuous when the absolute compass stops but relative readings continue", () => {
+    const read = phoneMotionReader(true);
+    const compass = {
+      ...regular,
+      type: "deviceorientationabsolute",
+      absolute: true,
+    } as DeviceOrientationEvent;
+    expect(read(compass, 0)?.heading).toBeCloseTo(335);
+    expect(read({ ...regular, alpha: 75 } as DeviceOrientationEvent, 100)?.heading).toBeCloseTo(
+      335,
+    );
+    expect(read({ ...regular, alpha: 85 } as DeviceOrientationEvent, 1300)?.heading).toBeCloseTo(
+      325,
+    );
+  });
+
+  it("doesn't let calibration reinterpret a deliberate downward or upward tilt", () => {
+    expect(launchElevationFromTilt(20, correctedPhoneElevation(-23, 29))).toBe(-23);
+    expect(launchElevationFromTilt(-20, correctedPhoneElevation(23, -19))).toBe(23);
+    expect(correctedPhoneElevation(-30, 6)).toBe(-24);
+    expect(launchElevationFromTilt(20, correctedPhoneElevation(-4, 0))).toBe(20);
   });
 
   it("makes no decision while hidden and waits for fresh readings after returning", () => {

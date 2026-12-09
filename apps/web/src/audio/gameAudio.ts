@@ -15,7 +15,8 @@ import {
   stopVoice as stop,
   type MusicVoice,
 } from "./soundtrackMix";
-import { lobbyTracks, nextTrack, quietGapMs, type MusicZone } from "./soundtrack";
+import { createNavigationPlaylist, quietGapMs, sunoCameo, type MusicZone } from "./soundtrack";
+import { setSunoCredit } from "./musicCredit";
 type Channel = keyof AudioPrefs;
 export type AudioPrefs = { music: boolean; effects: boolean; subtitles: boolean };
 const key = "gopher.audio.v1";
@@ -31,8 +32,7 @@ try {
 let context: AudioContext | undefined;
 let resuming: Promise<void> | undefined;
 const audioReady = new Set<() => void>();
-const entranceMusicReady = new Set<() => void>();
-let stopEntranceMusic: (() => void) | undefined;
+let roundIntro: { begin: () => void; stop: () => void } | undefined;
 export const audioStatus = () =>
   currentAudioStatus(prefs.music || prefs.effects, context?.state === "running");
 const playing = new Set<AudioBufferSourceNode>();
@@ -43,12 +43,12 @@ let musicStarting = false;
 let musicTicket = 0;
 const musicLeases = new Map<symbol, MusicZone>();
 let zone: MusicZone | undefined;
-let lastTrack: number | undefined;
+const navigationPlaylist = createNavigationPlaylist();
 
 /** Hint only when this scene actually has music or an entrance cue waiting to play. */
 export function sceneAudioNeedsUnlock(): boolean {
   const needsOutput =
-    (prefs.music && (zone !== undefined || entranceMusicReady.size > 0)) ||
+    (prefs.music && (zone !== undefined || roundIntro !== undefined)) ||
     (prefs.effects && audioReady.size > 0);
   return typeof AudioContext !== "undefined" && needsOutput && audioStatus() === "Tap to enable";
 }
@@ -123,15 +123,7 @@ async function beginCue(
 }
 
 function maybeMusic(delay = 0): void {
-  if (
-    !active() ||
-    !prefs.music ||
-    !zone ||
-    musicVoice ||
-    musicStarting ||
-    musicTimer ||
-    stopEntranceMusic
-  )
+  if (!active() || !prefs.music || !zone || musicVoice || musicStarting || musicTimer || roundIntro)
     return;
   musicTimer = window.setTimeout(() => {
     musicTimer = 0;
@@ -141,16 +133,15 @@ function maybeMusic(delay = 0): void {
 
 function startMusic(): void {
   const ctx = active();
-  if (!ctx) return;
+  const currentZone = zone;
+  if (!ctx || !currentZone) return;
   const ticket = ++musicTicket;
-  const i = nextTrack(lastTrack, Math.random());
-  const track = lobbyTracks[i];
-  if (!track) return;
+  const track = navigationPlaylist.next(currentZone, Math.random());
   musicStarting = true;
   let failed = false;
   void load(ctx, track)
     .then((buffer) => {
-      if (ticket !== musicTicket || !active() || !prefs.music || !zone) return;
+      if (ticket !== musicTicket || !active() || !prefs.music) return;
       const source = ctx.createBufferSource();
       const gain = ctx.createGain();
       musicVoice = { source, gain };
@@ -162,10 +153,12 @@ function startMusic(): void {
         gain.disconnect();
         if (musicVoice?.source !== source) return;
         musicVoice = undefined;
+        setSunoCredit(false);
         maybeMusic(quietGapMs(Math.random()));
       };
       source.start();
-      lastTrack = i;
+      navigationPlaylist.start(track);
+      setSunoCredit(track === sunoCameo);
     })
     .catch(() => {
       failed = true;
@@ -173,7 +166,10 @@ function startMusic(): void {
     .finally(() => {
       if (ticket !== musicTicket) return;
       musicStarting = false;
-      if (failed) maybeMusic(quietGapMs(Math.random()));
+      if (failed) {
+        navigationPlaylist.skip(track);
+        maybeMusic(quietGapMs(Math.random()));
+      }
     });
 }
 
@@ -184,6 +180,7 @@ function stopMusic(): void {
   const voice = musicVoice;
   musicVoice = undefined;
   musicStarting = false;
+  setSunoCredit(false);
   if (voice) fadeMusic(active(), voice);
 }
 
@@ -237,65 +234,65 @@ export function entranceCue(id: CueId, gain: number): () => void {
   };
 }
 
-/** One music cue, scoped to its screen and never allowed to delay navigation. */
-export function entranceMusic(id: CueId, onPlaying: (playing: boolean) => void): () => void {
-  let disposed = false;
+/** Play only in the first 7.5 seconds of the actual Round 1 aiming screen. */
+export function playRoundIntro(): () => void {
+  roundIntro?.stop();
+  if (!prefs.music || masterMuted() || document.hidden) return () => {};
+  stopMusic();
+  const deadline = performance.now() + 7500;
+  let started = false;
   let voice: MusicVoice | undefined;
-  function release(): void {
-    const current = voice;
-    if (!current) return;
-    voice = undefined;
-    current.source.onended = null;
-    stop(current.source);
-    current.source.disconnect();
-    current.gain.disconnect();
-    if (stopEntranceMusic === release) stopEntranceMusic = undefined;
-    onPlaying(false);
+  const expire = window.setTimeout(stopIntro, 7500);
+
+  function stopIntro(): void {
+    window.clearTimeout(expire);
+    if (roundIntro !== lease) return;
+    roundIntro = undefined;
+    if (voice) fadeMusic(active(), voice);
+    setSunoCredit(false);
+    reportAudioStatus();
     maybeMusic();
   }
+
   function begin(): void {
-    if (!prefs.music || !active()) return;
-    entranceMusicReady.delete(begin);
-    reportAudioStatus();
     const ctx = active();
-    if (!ctx) return;
-    const started = performance.now();
-    void load(ctx, id)
+    if (!ctx || started) return;
+    started = true;
+    void load(ctx, sunoCameo)
       .then((buffer) => {
-        if (disposed || !active() || !prefs.music || performance.now() - started > 1200) return;
-        stopEntranceMusic?.();
-        stopMusic();
+        const duration = Math.min(buffer.duration, (deadline - performance.now()) / 1000);
+        if (roundIntro !== lease || !active() || duration <= 0) return;
         const source = ctx.createBufferSource();
         const gain = ctx.createGain();
         voice = { source, gain };
-        stopEntranceMusic = release;
         source.buffer = buffer;
-        gain.gain.value = 0.38;
+        musicEnvelope(ctx, gain, duration, sunoCameo);
         source.connect(gain).connect(audioOutput(ctx));
-        source.onended = release;
-        source.start();
-        onPlaying(true);
+        source.onended = () => {
+          voice = undefined;
+          source.disconnect();
+          gain.disconnect();
+          stopIntro();
+        };
+        source.start(0, 0, duration);
+        setSunoCredit(true);
       })
-      .catch(release);
+      .catch(stopIntro);
   }
-  if (active()) begin();
-  else if (!masterMuted() && prefs.music) {
-    entranceMusicReady.add(begin);
-    reportAudioStatus();
-  }
-  return () => {
-    disposed = true;
-    if (entranceMusicReady.delete(begin)) reportAudioStatus();
-    release();
-  };
+
+  const lease = { begin, stop: stopIntro };
+  roundIntro = lease;
+  reportAudioStatus();
+  begin();
+  return stopIntro;
 }
 
 function notifyAudioReady(): void {
   reportAudioStatus();
   if (!active()) return;
   maybeMusic();
+  roundIntro?.begin();
   for (const ready of audioReady) ready();
-  for (const ready of entranceMusicReady) ready();
 }
 
 function resumeAudio(ctx: AudioContext): void {
@@ -331,7 +328,7 @@ export function toggleMasterMute(): void {
   setMasterMutePreference(muted);
   setOutputMuted(muted);
   if (muted) {
-    stopEntranceMusic?.();
+    roundIntro?.stop();
     stopMusic();
     stopEffects();
   } else unlockAudio();
@@ -348,7 +345,7 @@ export function installAudio(): () => void {
   }
   function visibility(): void {
     if (document.hidden) {
-      stopEntranceMusic?.();
+      roundIntro?.stop();
       stopMusic();
       stopEffects();
       setCaption("");
@@ -363,7 +360,7 @@ export function installAudio(): () => void {
     window.removeEventListener("pointerup", unlock, true);
     window.removeEventListener("keydown", unlock, true);
     document.removeEventListener("visibilitychange", visibility);
-    stopEntranceMusic?.();
+    roundIntro?.stop();
     stopMusic();
     stopEffects();
   };
@@ -379,7 +376,7 @@ export function setAudioPref(keyName: Channel, enabled: boolean): void {
   if (keyName === "music") {
     if (enabled) maybeMusic();
     else {
-      stopEntranceMusic?.();
+      roundIntro?.stop();
       stopMusic();
     }
   }

@@ -12,7 +12,7 @@ export function launchViewElevation(beta: number | null, gamma: number | null): 
   return Math.asin(Math.min(1, vertical));
 }
 
-/** Screen-space direction of gravity-up, including phones with rotation lock. */
+/** Keep the viewport upright while still showing sideways phone lean. */
 export function launchViewRoll(beta: number, gamma: number, screenAngle: number): number {
   const x = -Math.cos(beta * radians) * Math.sin(gamma * radians);
   const y = Math.sin(beta * radians);
@@ -20,13 +20,12 @@ export function launchViewRoll(beta: number, gamma: number, screenAngle: number)
   const inclination = Math.hypot(x, y);
   // Gravity's projection vanishes at the flat endpoint: return to the stable overhead composition.
   const weight = Math.min(1, Math.max(0, (inclination - 0.06) / 0.32));
-  return (
-    weight *
-    Math.atan2(
-      x * Math.cos(screen) - y * Math.sin(screen),
-      x * Math.sin(screen) + y * Math.cos(screen),
-    )
-  );
+  const sideways = x * Math.cos(screen) - y * Math.sin(screen);
+  const vertical = x * Math.sin(screen) + y * Math.cos(screen);
+  // Crossing flat reverses gravity's screen-Y sign. That is pitch, not a real roll
+  // of the viewport. Using the other gravity pole here used to turn north into
+  // south on screen when the player pointed the top edge down to dig.
+  return weight * Math.atan2(sideways, Math.abs(vertical));
 }
 
 export function launchViewBasis(elevation: number, other = false) {

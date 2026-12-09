@@ -1,6 +1,8 @@
 /** Casual multiplayer shot controls, early reveal and visual result summary. */
 import { placeDisplayOf, shownLocale } from "./placeDisplay";
-import { playCue } from "./audio/gameAudio";
+import { audioPrefs, playCue, playRoundIntro } from "./audio/gameAudio";
+import { claimRoundIntro, roundIntroMatch } from "./audio/roundIntro";
+import { tabStorage } from "./tabStorage";
 import { stageCues } from "./audio/replaySound";
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { AimCalibrator } from "./aimCalibrator";
@@ -105,16 +107,21 @@ function showRoundSummary(
 }
 
 function useRoundSounds(
-  { state: { round }, myShotSent, me }: RoomRoundProps,
+  { state, myShotSent, me }: RoomRoundProps,
   aiming: boolean,
   expired: boolean,
 ): void {
+  const { round } = state;
   const timedOut = expired && !myShotSent && me?.spectator === false;
+  const introMatch = roundIntroMatch(state, !expired && !myShotSent && me?.spectator === false);
   useEffect(() => {
     if (!aiming) return;
     stageCues();
-    playCue("jingle_ready", { gain: 0.37 });
+    if (round !== 0 || !audioPrefs().music) playCue("jingle_ready", { gain: 0.37 });
   }, [aiming, round]);
+  useEffect(() => {
+    return introMatch && claimRoundIntro(introMatch, tabStorage) ? playRoundIntro() : undefined;
+  }, [introMatch]);
   useEffect(() => {
     if (timedOut) playCue("time_expired");
   }, [timedOut]);
