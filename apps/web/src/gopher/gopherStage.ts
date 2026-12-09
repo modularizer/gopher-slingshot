@@ -69,6 +69,7 @@ export function mountStage(
   const props = new Group();
   const world = createWorldAlignment(props, camera, focus);
   const aimArc = createLaunchAimArc(props, canvas);
+  const idealArc = initial.idealDig && createLaunchAimArc(props, canvas, true);
   const manualCamera = createManualAimCamera(camera, props, canvas);
   const groundCompass = createGroundCompass();
   const scenes = stageScenes(initial, props, view);
@@ -227,7 +228,8 @@ export function mountStage(
     manualFocus: Vector3 | undefined,
   ): PerspectiveCamera {
     const guide = opts.presentation ? undefined : opts.aimArc;
-    const showingGuide = aimArc(guide, rider);
+    const showingGuide = aimArc(guide, rider, opts.cameraHeading !== undefined);
+    idealArc?.(opts.idealDig, rider, true, opts.idealDig?.headingOffset);
     if (!manualFocus)
       return (
         renderScene(
@@ -236,6 +238,8 @@ export function mountStage(
           opts.reducedMotion,
           showingGuide,
           guide?.elevation,
+          opts.cameraFeed === true && opts.cameraHeading !== undefined,
+          opts.inlineDigPreview === true,
         ) ?? camera
       );
     dual.drawManual(scene, camera, manualFocus);
@@ -247,6 +251,8 @@ export function mountStage(
     reduced: boolean,
     showingGuide = false,
     guideElevation?: number,
+    ar = false,
+    inline = false,
   ): PerspectiveCamera | undefined {
     if (viewing)
       return dual.draw(
@@ -259,7 +265,7 @@ export function mountStage(
         showingGuide,
         world.turn(),
         guideElevation !== undefined && guideElevation < 0
-          ? { pitch: guideElevation, yaw: props.rotation.y }
+          ? { pitch: guideElevation, yaw: props.rotation.y, ar, inline }
           : undefined,
       );
     dual.hide();
@@ -351,6 +357,7 @@ export function mountStage(
     if (!opts.preparing && viewIsMoving(opts.launchViewing)) loop.wake();
   };
   window.addEventListener("deviceorientation", orient);
+  window.addEventListener("deviceorientationabsolute", orient);
   void scenes.ready.then(loop.wake);
   let grace: ReturnType<typeof setTimeout> | undefined;
   const waitForScenery = new Promise<void>((resolve) => {
@@ -377,6 +384,7 @@ export function mountStage(
     resize.disconnect();
     canvas.removeEventListener(stageInvalidateEvent, loop.wake);
     window.removeEventListener("deviceorientation", orient);
+    window.removeEventListener("deviceorientationabsolute", orient);
     dual.dispose();
     context.dispose();
     arrival.dispose();

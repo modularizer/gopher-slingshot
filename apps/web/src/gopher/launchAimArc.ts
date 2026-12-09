@@ -21,6 +21,7 @@ const glint = new Color(0xd8fff9);
 const ember = new Color(0xffa04f);
 const tunnelPalette = [ember, new Color(0xffc35f), new Color(0xff784b), new Color(0xffbd72)];
 const tunnelGlint = new Color(0xffe7b6);
+const idealPalette = [mint, new Color(0x83dffa), new Color(0xb9faff)];
 const maxEntryDistance = 18;
 
 function beamColors(stops: Color[], highlight: Color) {
@@ -46,7 +47,7 @@ function beamColors(stops: Color[], highlight: Color) {
 }
 
 /** The camera feed has no depth map. Mark the intersection with the stage's level ground. */
-function createDigEntry(group: Group) {
+function createDigEntry(group: Group, ideal: boolean) {
   const ring = new Group();
   ring.name = "Dig ground entry";
   ring.rotation.x = -Math.PI / 2;
@@ -67,34 +68,53 @@ function createDigEntry(group: Group) {
     ring.add(mesh);
   };
   stroke(0.1, 0.26, 0x402114, 2);
-  stroke(0.145, 0.225, 0xffbb68, 3);
+  stroke(0.145, 0.225, ideal ? 0xa7e7ee : 0xffbb68, 3);
   group.add(ring);
   return ring;
 }
 
-function placeDigEntry(entry: Group, canvas: HTMLCanvasElement, origin: Vector3, pitch: number) {
+function placeDigEntry(
+  entry: Group,
+  data: DOMStringMap,
+  key: string,
+  origin: Vector3,
+  pitch: number,
+  yaw: number,
+) {
   // Intersect the same ray, before advancing the visible beam past the rider.
   const distance = pitch < 0 ? origin.y / -Math.sin(pitch) : Infinity;
   entry.visible = distance <= maxEntryDistance;
   if (entry.visible) {
-    entry.position.set(origin.x, 0.018, origin.z - distance * Math.cos(pitch));
-    if (!canvas.dataset.digEntry) canvas.dataset.digEntry = "visible";
+    const horizontal = distance * Math.cos(pitch);
+    entry.position.set(
+      origin.x - horizontal * Math.sin(yaw),
+      0.018,
+      origin.z - horizontal * Math.cos(yaw),
+    );
+    if (!data[key]) data[key] = "visible";
   } else {
-    delete canvas.dataset.digEntry;
+    Reflect.deleteProperty(data, key);
   }
   return distance;
 }
 
-export function createLaunchAimArc(group: Group, canvas: HTMLCanvasElement) {
+function tunnelOutline(tunneling: boolean, ideal: boolean): number {
+  return tunneling && !ideal ? 0x61331a : 0x32315c;
+}
+
+export function createLaunchAimArc(group: Group, canvas: HTMLCanvasElement, ideal = false) {
+  const data = canvas.dataset;
+  const entryKey = ideal ? "idealDigEntry" : "digEntry";
+  const angleKey = ideal ? "idealAimArc" : "aimArc";
   const beam = new Group();
-  beam.name = "Shot aiming guide";
+  beam.name = ideal ? "Ideal dig aiming guide" : "Shot aiming guide";
   beam.visible = false;
 
   // Build the colorful unit beam once; scale and rotate it instead of reallocating buffers.
   const path = new LineCurve3(new Vector3(), new Vector3(0, 0, -1));
-  const geometry = new TubeGeometry(path, segments, 0.09, sides);
-  const air = beamColors(palette, glint);
-  const soil = beamColors(tunnelPalette, tunnelGlint);
+  const geometry = new TubeGeometry(path, segments, ideal ? 0.048 : 0.09, sides);
+  const air = beamColors(ideal ? idealPalette : palette, glint);
+  const soil = ideal ? air : beamColors(tunnelPalette, tunnelGlint);
   const activeColor = air.clone();
   geometry.setAttribute("color", activeColor);
   let showingTunnel = false;
@@ -110,7 +130,7 @@ export function createLaunchAimArc(group: Group, canvas: HTMLCanvasElement) {
     }),
   );
   const outline = new Mesh(
-    new TubeGeometry(path, segments, 0.12, sides),
+    new TubeGeometry(path, segments, ideal ? 0.065 : 0.12, sides),
     new MeshBasicMaterial({
       color: 0x32315c,
       transparent: true,
@@ -121,44 +141,69 @@ export function createLaunchAimArc(group: Group, canvas: HTMLCanvasElement) {
       toneMapped: false,
     }),
   );
-  core.renderOrder = 1;
+  core.renderOrder = ideal ? 2 : 1;
   beam.add(outline, core);
   group.add(beam);
-  const entry = createDigEntry(group);
+  const entry = createDigEntry(group, ideal);
 
-  return (guide: AimTrajectory | undefined, rider: Vector3): boolean => {
+  const lockedOrigin = new Vector3();
+  let locked = false;
+  function beamOrigin(rider: Vector3, freeze: boolean): Vector3 {
+    if (freeze && !locked) lockedOrigin.copy(rider);
+    locked = freeze;
+    return locked ? lockedOrigin : rider;
+  }
+  function positionBeam(
+    rider: Vector3,
+    guide: AimTrajectory,
+    tunneling: boolean,
+    offset: number,
+    shotLocked: boolean,
+  ): void {
+    const origin = beamOrigin(rider, tunneling && shotLocked);
+    beam.position.set(origin.x, Math.max(0.7, origin.y + 0.67), origin.z - 0.18);
+    const pitch = (guide.elevation * Math.PI) / 180;
+    const yaw = (-offset * Math.PI) / 180;
+    const groundDistance = placeDigEntry(entry, data, entryKey, beam.position, pitch, yaw);
+    const clearance = tunneling ? 0.5 : 0;
+    beam.position.y += clearance * Math.sin(pitch);
+    beam.position.x -= clearance * Math.cos(pitch) * Math.sin(yaw);
+    beam.position.z -= clearance * Math.cos(pitch) * Math.cos(yaw);
+    beam.rotation.set(pitch, yaw, 0, "YXZ");
+    const length = entry.visible
+      ? Math.max(guide.lengthMeters, groundDistance + 0.45)
+      : guide.lengthMeters;
+    beam.scale.z = length - clearance;
+  }
+  return (
+    guide: AimTrajectory | undefined,
+    rider: Vector3,
+    shotLocked = false,
+    offset = 0,
+  ): boolean => {
     if (!guide) {
+      locked = false;
       entry.visible = false;
-      delete canvas.dataset.digEntry;
+      Reflect.deleteProperty(data, entryKey);
       beam.visible = false;
-      delete canvas.dataset.aimArc;
+      Reflect.deleteProperty(data, angleKey);
       return false;
     }
 
     const angle = guide.elevation.toString();
-    if (canvas.dataset.aimArc !== angle) canvas.dataset.aimArc = angle;
+    if (data[angleKey] !== angle) data[angleKey] = angle;
     const tunneling = guide.elevation < 0;
     if (showingTunnel !== tunneling) {
       showingTunnel = tunneling;
       activeColor.array.set((tunneling ? soil : air).array);
       activeColor.needsUpdate = true;
-      outline.material.color.setHex(tunneling ? 0x61331a : 0x32315c);
+      outline.material.color.setHex(tunnelOutline(tunneling, ideal));
     }
     // The dirt would hide the downward beam. Treat it as a translucent X-ray guide,
     // without changing the regular flight beam’s occlusion.
     core.material.depthTest = outline.material.depthTest = !tunneling;
     core.material.opacity = tunneling ? 0.64 : 0.85;
-    beam.position.set(rider.x, Math.max(0.7, rider.y + 0.67), rider.z - 0.18);
-    const pitch = (guide.elevation * Math.PI) / 180;
-    const groundDistance = placeDigEntry(entry, canvas, beam.position, pitch);
-    const clearance = tunneling ? 0.5 : 0;
-    beam.position.y += clearance * Math.sin(pitch);
-    beam.position.z -= clearance * Math.cos(pitch);
-    beam.rotation.x = pitch;
-    const length = entry.visible
-      ? Math.max(guide.lengthMeters, groundDistance + 0.45)
-      : guide.lengthMeters;
-    beam.scale.z = length - clearance;
+    positionBeam(rider, guide, tunneling, offset, shotLocked);
     beam.visible = true;
     return true;
   };

@@ -28,5 +28,7 @@ export interface StageInput {
   bare?: boolean | undefined;
   compass?: CompassReading | undefined;
   aimArc?: AimTrajectory | undefined;
+  idealDig?: (AimTrajectory & { headingOffset: number }) | undefined;
+  inlineDigPreview?: boolean | undefined;
   onPlaybackEnd?: (() => void) | undefined;
 }

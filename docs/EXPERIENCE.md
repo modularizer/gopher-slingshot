@@ -12,6 +12,12 @@ On phone, standalone play shows the slingshot, gopher, launcher selection, pull 
 
 Make gopher characters expressive and launch feel tactile: elastic stretch, release, comedic flight or tunneling, camera transition to globe/cutaway, then landing and reveal. Four or five launcher sizes should feel distinct. Animate along engine-produced trajectory samples on simulated elapsed time, using Hermite state queries; compress duration for presentation but preserve relative motion and never change outcome. Show raw and tolerance-adjusted paths when configured, clearly labeled. Reveal geographic context, target, landing markers, arcs/chords, miss distance, angular error, score breakdown and standings. Offer replay, skip and reduced-motion mode; animation timing must not drive game state. For underground shots use cutaway or transparent Earth rather than fake surface arcs. Handle no-landing outcomes visibly.
 
+## Round reveal
+
+After the replay, the globe draws the shots. Miss distance, the shot comparison (for digs), the round points, and the 3D podium then take focus in order. Each shrinks into place as the next arrives. The final collage fits the phone screen: the compact podium sits right above cumulative standings, and the globe and dig view keep square viewing areas. Touch or click the expand controls to inspect either full screen. Dig comparison uses the measured shot and ideal path in the original camera or panorama scene.
+
+Show results skips the animated sequence without skipping the recap. Reduced motion keeps the same order without zooming the tiles. Full standings remain available in larger rooms. Final match results use their separate match-level layout.
+
 ## Quality
 
 Test small screens, landscape, desktop, touch drag cancellation, keyboard controls, screen reader labels, focus, contrast and reduced motion. Target smooth 60 fps where possible, degrade gracefully on older phones; profile rather than claim. Lazy-load heavy rendering and imagery; keep controller responsive. Use bundled low-resolution globe and licensed assets offline. Document asset provenance and licenses. No mandatory camera, GPS or motion permission for spectator/desktop/virtual modes. No misleading calibration confidence or fake results.

@@ -393,24 +393,6 @@
     background: transparent;
   }
 
-  /* Keep both review actions in the same bottom-right thumb zone, clear of Home. */
-  .room-shot-review:has(.round-review-controls:not(:empty)) {
-    padding-block-end: calc(60px + env(safe-area-inset-bottom));
-  }
-
-  .round-review-controls:not(:empty) {
-    position: fixed;
-    z-index: 4;
-    inset: auto 0 0;
-    padding: 8px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
-      max(12px, env(safe-area-inset-left));
-    background: linear-gradient(transparent, #0b1815 75%);
-    pointer-events: none;
-  }
-  .round-review-controls > button {
-    pointer-events: auto;
-  }
-
   .round-scores-layout .podium-visual,
   .match-results-layout .podium-visual {
     height: clamp(205px, min(69vw, 40dvh), 320px);
@@ -439,4 +421,252 @@
 .shot-kind-summary {
   margin: 0 0 0.45rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* Standings stay compact; the animated comparison has its own screen. */
+main:has(.round-scores-layout) {
+  --round-results-top: max(8px, env(safe-area-inset-top));
+  --round-results-bottom: max(8px, env(safe-area-inset-bottom));
+  padding-block: var(--round-results-top) var(--round-results-bottom);
+}
+
+main:has(.round-scores-layout) > [role="status"] {
+  position: absolute;
+}
+
+.room-shot-review[data-review-phase="scores"] {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: clamp(4px, 1dvh, 10px);
+  height: calc(100dvh - var(--round-results-top) - var(--round-results-bottom));
+  padding: 0;
+  margin: 0;
+}
+
+.room-shot-review[data-review-phase="scores"] > [role="status"] {
+  grid-row: 2;
+  margin: 0;
+  font-size: 0.75rem;
+}
+
+.room-shot-review[data-review-phase="scores"] > .replay-actions {
+  grid-row: 1;
+  margin: 0;
+}
+
+.room-shot-review[data-review-phase="scores"] > .round-review-controls {
+  grid-row: 4;
+  position: static;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
+.round-scores-layout {
+  grid-row: 3;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  grid-template-rows: minmax(88px, 0.52fr) auto minmax(0, 1fr);
+  grid-template-areas:
+    "podium podium"
+    "points points"
+    "globe globe";
+  gap: clamp(5px, 1dvh, 12px);
+  align-items: stretch;
+}
+
+.round-scores-layout[data-with-roster="true"] {
+  grid-template-areas:
+    "podium podium"
+    "points points"
+    "globe roster";
+}
+
+.round-scores-layout > div {
+  min-width: 0;
+  min-height: 0;
+}
+
+.round-scores-podium {
+  grid-area: podium;
+}
+
+.round-scores-roster {
+  grid-area: roster;
+  align-self: center;
+}
+
+.round-scores-podium .results-podium,
+.round-scores-podium .podium-visual {
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+}
+
+.round-scores-points {
+  grid-area: points;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 4px;
+}
+
+.round-scores-points .shot-score-card {
+  display: block;
+  margin: 0;
+  padding: clamp(5px, 1.5vw, 14px);
+}
+
+.round-scores-points .shot-score-context h3 {
+  margin: 0;
+  font-size: clamp(0.85rem, 3.2vw, 1.4rem);
+  line-height: 1.15;
+}
+
+.round-scores-points .shot-score-context p {
+  margin: 0;
+  font-size: clamp(0.7rem, 2.6vw, 0.9rem);
+  line-height: 1.15;
+}
+
+.round-scores-points .shot-score-total {
+  margin-block: 0.18rem 0;
+}
+
+.round-scores-points .shot-score-total strong {
+  font-size: clamp(1.25rem, 6.2vw, 2.8rem);
+}
+
+.round-scores-points .shot-score-total span {
+  font-size: clamp(0.62rem, 2.4vw, 0.82rem);
+}
+
+.round-standings-list {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: clamp(0.66rem, 2.6vw, 0.85rem);
+}
+
+.round-standings-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.25rem;
+  padding: 0.22rem 0.3rem;
+  border-inline-start: 2px solid currentColor;
+  border-radius: 0.25rem;
+  background: #192f27;
+}
+
+.round-standings-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.round-standings-open {
+  min-height: 0;
+  padding: 0.18rem 0.3rem;
+  font-size: 0.68rem;
+}
+
+.round-standings-dialog {
+  max-height: min(75dvh, 650px);
+  min-width: min(310px, 88vw);
+  overflow: auto;
+  color: #fff7e5;
+  background: #102421;
+  border: 1px solid #547a68;
+  border-radius: 0.75rem;
+}
+
+.round-standings-dialog form {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.55rem;
+}
+
+.round-scores-globe {
+  grid-area: globe;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.round-scores-globe .results-globe {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0.25rem;
+}
+
+.round-scores-globe .results-globe-viewport {
+  height: auto;
+  min-height: 0;
+  flex: 1;
+}
+
+.round-scores-globe .results-globe-key {
+  max-height: 2rem;
+  margin: 0;
+}
+
+.round-scores-globe .results-globe-key li {
+  max-width: 100%;
+  font-size: clamp(0.62rem, 2.5vw, 0.84rem);
+}
+
+.round-scores-globe .photo-settings {
+  margin: 0.25rem 0 0;
+  font-size: 0.72rem;
+}
+
+.round-scores-globe .photo-settings[open] img {
+  max-height: 20vh;
+  object-fit: contain;
+}
+
+@media (max-width: 720px) {
+  .room-shot-review[data-review-phase="scores"] {
+    padding-block-end: 0;
+  }
+
+  .round-scores-points .shot-aim-error {
+    display: none;
+  }
+}
+
+/* Full-width score strip directly beneath the shorter podium. */
+.round-scores-points .shot-score-card {
+  display: flex;
+  flex-wrap: nowrap;
+}
+
+.round-scores-points .shot-score-context {
+  min-width: 0;
+}
+
+.round-scores-points .shot-score-total {
+  flex: none;
+}
+
+.round-scores-roster .round-standings-list {
+  margin-bottom: 0.25rem;
+}
+
+.round-expandable[data-expanded="true"] {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: flex;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: #0b1c19;
+}
+
+body:has(.round-expandable[data-expanded="true"]) {
+  overflow: hidden;
 }

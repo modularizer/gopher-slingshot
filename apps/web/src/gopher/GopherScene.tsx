@@ -119,21 +119,36 @@ export default function GopherScene(props: GopherSceneProps): React.JSX.Element 
       <CameraFeed stream={props.cameraStream} />
       <canvas key={canvasVersion} ref={canvas} aria-hidden="true" />
       <ReplayCredit arrival={arrival} launch={credit} />
-      {aiming && props.manualAim && (
-        <div className="launch-angle-controls">
-          <span
-            className="launch-angle-inset launch-angle-fixed"
-            role="img"
-            aria-label="Live side view, perpendicular to your aim"
-          >
-            Side
-          </span>
-        </div>
-      )}
-      {aiming && !props.manualAim && (
-        <LaunchAngleControls viewing={viewing} invalidate={invalidate} />
-      )}
+      {aiming && <AimViews props={props} viewing={viewing} invalidate={invalidate} />}
       <SceneStatus status={status} />
+    </div>
+  );
+}
+
+function AimViews({
+  props,
+  viewing,
+  invalidate,
+}: {
+  props: GopherSceneProps;
+  viewing: ReturnType<typeof useLaunchView>;
+  invalidate: () => void;
+}): React.JSX.Element {
+  const lockedDig =
+    props.cameraBacked === true && props.cameraHeading !== undefined && props.elevation < 0;
+  if (!props.manualAim && !lockedDig)
+    return <LaunchAngleControls viewing={viewing} invalidate={invalidate} />;
+  return (
+    <div className="launch-angle-controls">
+      <span
+        className="launch-angle-inset launch-angle-fixed"
+        role="img"
+        aria-label={
+          lockedDig ? "Locked dig side view" : "Live side view, perpendicular to your aim"
+        }
+      >
+        {lockedDig ? `${Math.round(-props.elevation).toString()}° down` : "Side"}
+      </span>
     </div>
   );
 }
@@ -164,6 +179,7 @@ function useStageInvalidation(
     manualAim,
     compass,
     aimArc,
+    inlineDigPreview,
     cameraStream,
     preparing,
   } = props;
@@ -186,6 +202,7 @@ function useStageInvalidation(
     compass?.mapBearing,
     compass?.trim,
     aimArc,
+    inlineDigPreview,
     cameraStream,
   ]);
   return invalidate;

@@ -125,3 +125,26 @@ export function roundGlobeBeat(
     done: count === 0 || (index === last && local >= draw + finalHold),
   };
 }
+
+/** Every beat gets enough time to be read even when the host selects a short globe hold. */
+export function roundRevealBeat(
+  elapsed: number,
+  count: number,
+  reduced: boolean,
+  mode: RoundGlobeMode,
+  holdSeconds: ResultDelays["globeSeconds"],
+  hasTrajectory: boolean,
+): { step: number; done: boolean } {
+  const interval = reduced ? 850 : 1250;
+  const beats = hasTrajectory ? [1, 2, 3, 4] : [1, 3, 4];
+  const total = roundGlobeTotalMs(count, reduced, mode, holdSeconds);
+  const trace = total - holdSeconds * 1000;
+  const first = Math.max(trace, total - (beats.length - 1) * interval);
+  if (elapsed < first) return { step: 0, done: false };
+  const index = Math.min(beats.length - 1, Math.floor((elapsed - first) / interval));
+  const podiumHold = reduced ? 1350 : 2850;
+  return {
+    step: beats[index] ?? 4,
+    done: elapsed >= first + index * interval + podiumHold && index === beats.length - 1,
+  };
+}

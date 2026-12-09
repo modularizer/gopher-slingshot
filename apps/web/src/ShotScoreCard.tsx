@@ -30,6 +30,39 @@ function missLine(status: string, distance: number | null | undefined): string {
   }
 }
 
+export function RoundDistance({
+  status,
+  missMeters,
+  target,
+}: {
+  status: string;
+  missMeters?: number | null | undefined;
+  target: string;
+}): React.JSX.Element {
+  return (
+    <div className="round-distance">
+      <strong>{target}</strong>
+      <span>{missLine(status, missMeters)}</span>
+    </div>
+  );
+}
+
+export function RoundPoints({
+  score,
+  longRouteBonus,
+}: {
+  score: number;
+  longRouteBonus?: number | undefined;
+}): React.JSX.Element {
+  return (
+    <div className="round-point-total" aria-label="Round points">
+      <strong>{score.toLocaleString()}</strong>
+      <span>{longRouteBonus ? " pts" : ` / ${maximumShotScore.toLocaleString()}`}</span>
+      {!!longRouteBonus && <small>+{longRouteBonus.toLocaleString()} long-way bonus</small>}
+    </div>
+  );
+}
+
 function FactRow({ label, fact }: { label: string; fact: ShotFact }): React.JSX.Element {
   return (
     <div>

@@ -1,17 +1,42 @@
 /** Local-only tilt control. It does not read heading, change the shot or send sensor data. */
 import { useEffect, useRef, useState } from "react";
-import { displayAngle, requestOrientation } from "../controls";
+import {
+  displayAngle,
+  projectCameraAxis,
+  projectOrientation,
+  requestOrientation,
+  type OrientationReading,
+} from "../controls";
 import { launchViewElevation, launchViewRoll } from "./launchViewGeometry";
+
+export interface RearView {
+  /** Headings relative to the top-edge aim on the same sensor sample. */
+  forward: OrientationReading;
+  up: OrientationReading;
+}
+
+export function rearView(event: DeviceOrientationEvent, screenAngle: number): RearView | undefined {
+  const aim = projectOrientation(event, 0);
+  const forward = projectCameraAxis(event);
+  const up = projectOrientation(event, screenAngle);
+  if (!aim || !forward || !up) return undefined;
+  return {
+    forward: { heading: forward.heading - aim.heading, elevation: forward.elevation },
+    up: { heading: up.heading - aim.heading, elevation: up.elevation },
+  };
+}
 
 export interface LaunchViewing {
   elevation: number;
   swapped: boolean;
   roll: number;
+  rear?: RearView | undefined;
 }
 
 interface Tilt {
   elevation: number;
   roll: number;
+  rear?: RearView | undefined;
 }
 
 // Carry the last local sample from aiming to replay, even if the phone stays still.
@@ -41,16 +66,21 @@ export function useLaunchView() {
         setHasTilt(true);
         setStatus("");
       }
+      const screen = displayAngle();
       lastTilt.current = {
         elevation,
-        roll: launchViewRoll(event.beta ?? 0, event.gamma ?? 0, displayAngle()),
+        roll: launchViewRoll(event.beta ?? 0, event.gamma ?? 0, screen),
+        rear: rearView(event, screen),
       };
       latestTilt = lastTilt.current;
       if (automatic.current) Object.assign(input.current, lastTilt.current);
+      else input.current.rear = lastTilt.current.rear;
     }
     window.addEventListener("deviceorientation", read);
+    window.addEventListener("deviceorientationabsolute", read);
     return () => {
       window.removeEventListener("deviceorientation", read);
+      window.removeEventListener("deviceorientationabsolute", read);
     };
   }, []);
 

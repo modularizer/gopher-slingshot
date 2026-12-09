@@ -80,6 +80,11 @@ function actualDigFact(launch: ShotCommand, raw: PhysicalResult | undefined): Sh
   };
 }
 
+/** The straight line to the target's position on the engine's tunnel-exit surface. */
+export function idealDigDirection(start: GeoPoint, target: GeoPoint) {
+  return aimAt(start, { ...target, heightMeters: 0 });
+}
+
 export function digFacts(
   launch: ShotCommand,
   origin: GeoPoint,
@@ -87,9 +92,7 @@ export function digFacts(
   raw?: PhysicalResult,
 ): { fired: ShotFact; correct: ShotFact } {
   const shot = raw ?? rawDig(launch, origin);
-  // A dig exits on the WGS84 surface, even at a destination located up a mountain.
-  const surface = { ...target, heightMeters: 0 };
-  const ideal = aimAt(shot?.start ?? origin, surface);
+  const ideal = idealDigDirection(shot?.start ?? origin, target);
   return {
     fired: actualDigFact(launch, shot),
     correct: {

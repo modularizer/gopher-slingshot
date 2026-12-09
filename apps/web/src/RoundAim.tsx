@@ -24,6 +24,7 @@ import { displayRange, requestedRange } from "./rangeIntent";
 import { roundScenery } from "./roundAimPlan";
 import { bestLauncherFor } from "./launcherSuggestion";
 import { surfaceDistanceMeters } from "@gopher/engine";
+import type { DigSceneSnapshot } from "./RoomRound";
 
 export interface RoundAimProps {
   origin: Place;
@@ -55,6 +56,7 @@ export interface RoundAimProps {
   onElevation: (elevation: number) => void;
   onPower: (power: number) => void;
   onFire: (power: number) => void;
+  onCaptureDigScene?: ((scene: DigSceneSnapshot) => void) | undefined;
   onMotion?: (() => void) | undefined;
   onMotionOff: () => void;
   /** The round starts from this player's own position. Anywhere else the scene is a panorama. */
@@ -259,6 +261,16 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
     [meters, props.elevation, automatic],
   );
   const distance = displayRange(meters);
+  const fire = (power: number): void => {
+    if (digging)
+      props.onCaptureDigScene?.({
+        round: props.round,
+        power: power / 100,
+        camera: cameraBacked,
+        phone: props.motionTracking || props.phoneCameraHeading !== undefined,
+      });
+    props.onFire(power);
+  };
   const screen = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!props.preparing) screen.current?.scrollIntoView({ block: "start" });
@@ -302,7 +314,7 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
         action={
           !nudge.adjusting && (
             <RoundAimActions
-              props={props}
+              props={{ ...props, onFire: fire }}
               distance={distance}
               digging={digging}
               onAim={aim}
@@ -370,7 +382,7 @@ function launchOrientation({
   elevation,
   phoneCameraHeading,
 }: RoundAimProps) {
-  return motionTracking
+  return motionTracking || phoneCameraHeading !== undefined
     ? { worldHeading: heading, cameraHeading: phoneCameraHeading }
     : { manualDirection: { heading, elevation } };
 }

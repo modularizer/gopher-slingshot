@@ -1,4 +1,4 @@
-/** A loaded phone aim stays fixed within a mode; crossing the horizon switches mode. */
+/** Loaded digs stay fixed while the player looks around or changes their pull. */
 import { describe, expect, it } from "vitest";
 import { aimAfterPull, aimAfterTilt, aimForRound } from "./loadedAim";
 import { readOrientation } from "./controls";
@@ -33,11 +33,14 @@ describe("loaded phone aim", () => {
     expect(aimAfterTilt(loaded, 0, tilt ?? NaN)).toBeUndefined();
   });
 
-  it("ignores level jitter and only unlocks the current round when deliberately switching modes", () => {
+  it("holds a loaded dig across the horizon until the player unloads", () => {
     const dig = aimAfterPull(undefined, 1, { heading: 33, elevation: -42 }, 18);
     expect(aimAfterTilt(dig, 1, -70)).toBe(dig);
     expect(aimAfterTilt(dig, 1, 3)).toBe(dig);
     expect(aimAfterTilt(dig, 2, 25)).toBe(dig);
-    expect(aimAfterTilt(dig, 1, 25)).toBeUndefined();
+    expect(aimAfterTilt(dig, 1, 25)).toBe(dig);
+    expect(aimAfterTilt(dig, 1, 89)).toBe(dig);
+    expect(aimAfterPull(dig, 1, { heading: 280, elevation: 25 }, 18)).toBe(dig);
+    expect(aimAfterPull(dig, 1, { heading: 280, elevation: 25 }, 0)).toBeUndefined();
   });
 });

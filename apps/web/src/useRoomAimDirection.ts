@@ -50,6 +50,16 @@ function automaticLoftFor(
   return paired || (phoneMode && (locked || tracking));
 }
 
+function phoneCameraHeading(
+  phase: RoomState["phase"] | undefined,
+  anchor: LoadedAim | undefined,
+  aim: ReturnType<typeof useDeviceAim>,
+  heading: number,
+): number | undefined {
+  if (!aim.enabled || aim.manual) return undefined;
+  return anchor || phase === "reveal" || phase === "complete" ? heading : undefined;
+}
+
 /** Sensor and paired controls preserve automatic loft; manual aiming supplies a preferred pitch. */
 export function useRoomAimDirection(initial: RoomAimResume, state: Round, phoneMode: boolean) {
   const [heading, setHeading] = useState(initial.heading);
@@ -84,7 +94,7 @@ export function useRoomAimDirection(initial: RoomAimResume, state: Round, phoneM
     heading: anchor?.heading ?? heading,
     elevation: anchor?.elevation ?? elevation,
     automaticLoft: automaticLoftFor(phoneMode, Boolean(anchor), aim.tracking, paired),
-    phoneCameraHeading: anchor && aim.tracking ? heading : undefined,
+    phoneCameraHeading: phoneCameraHeading(state?.phase, anchor, aim, heading),
     locked: Boolean(anchor),
     commitPull: (power: number): void => {
       if (aim.enabled && !aim.manual) commit({ heading, elevation }, power);

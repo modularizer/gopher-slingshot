@@ -1,8 +1,10 @@
 /** A shared globe reveal between personal replay and the standings. */
 import { playCue } from "./audio/gameAudio";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { globeShotColor, mountMatchGlobe } from "./matchGlobeScene";
-import { roundGlobeBeat, roundGlobeTotalMs, type RoundGlobeShot } from "./roundGlobe";
+import { roundGlobeBeat, roundRevealBeat, type RoundGlobeShot } from "./roundGlobe";
+import { useRoundViewFullscreen } from "./roundViewFullscreen";
+import { RoundGlobeSurface } from "./RoundGlobeSurface";
 import { RoundGlobePlayerLabel } from "./RoundGlobePlayerLabel";
 import { useRoundShotPaths } from "./useRoundShotPaths";
 import { defaultRoundGlobeMode, type RoundGlobeMode } from "./roundGlobeMode";
@@ -12,18 +14,25 @@ import type { Place } from "./locations";
 import "./matchGlobe.css";
 import "./roundGlobe.css";
 
-type Cue = { index: number; awarded: boolean; left: number };
+type Cue = { index: number; awarded: boolean; step: number };
 
 function useGlobeSequence(
   shots: readonly RoundGlobeShot[] | undefined,
   mode: RoundGlobeMode,
   holdSeconds: ResultDelays["globeSeconds"],
   done: () => void,
+  paused: boolean,
+  forced: boolean,
+  hasTrajectory: boolean,
 ) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const finish = useRef(done);
   finish.current = done;
-  const [cue, setCue] = useState<Cue>({ index: 0, awarded: false, left: 0 });
+  const hold = useRef(paused);
+  hold.current = paused;
+  const skip = useRef(forced);
+  skip.current = forced;
+  const [cue, setCue] = useState<Cue>({ index: 0, awarded: false, step: 0 });
   const [fallback, setFallback] = useState(false);
   useEffect(() => {
     if (!shots?.length || !canvas.current) return;
@@ -59,28 +68,32 @@ function useGlobeSequence(
       }
     }
     function tick(now: number): void {
-      if (!document.hidden) elapsed += Math.min(180, now - last);
+      if (!document.hidden && !hold.current) elapsed += Math.min(180, now - last);
       last = now;
-      const beat = roundGlobeBeat(elapsed, count, reduce.matches || !globe, mode, holdSeconds);
-      if (beat.done) {
+      const reduced = reduce.matches || !globe;
+      const beat = roundGlobeBeat(elapsed, count, reduced, mode, holdSeconds);
+      const { step, done } = roundRevealBeat(
+        elapsed,
+        count,
+        reduced,
+        mode,
+        holdSeconds,
+        hasTrajectory,
+      );
+      if (done || skip.current) {
+        globe?.revealTogether(1, false);
         finish.current();
         return;
       }
       draw(beat.index, beat.progress);
-      if (beat.awarded && beat.index !== awardFor) {
+      if (step >= 3 && beat.awarded && beat.index !== awardFor) {
         awardFor = beat.index;
         playCue("jingle_score", { gain: 0.32 });
       }
-      const left = Math.max(
-        1,
-        Math.ceil(
-          (roundGlobeTotalMs(count, reduce.matches || !globe, mode, holdSeconds) - elapsed) / 1000,
-        ),
-      );
       setCue((old) =>
-        old.index === beat.index && old.awarded === beat.awarded && old.left === left
+        old.index === beat.index && old.step === step && old.awarded === beat.awarded
           ? old
-          : { index: beat.index, awarded: beat.awarded, left },
+          : { index: beat.index, awarded: beat.awarded, step },
       );
       frame = window.requestAnimationFrame(tick);
     }
@@ -92,7 +105,7 @@ function useGlobeSequence(
       element.removeEventListener("webglcontextlost", unavailable);
       globe?.dispose();
     };
-  }, [shots, mode, holdSeconds]);
+  }, [shots, mode, holdSeconds, hasTrajectory]);
   return { canvas, cue, fallback };
 }
 
@@ -122,88 +135,201 @@ function ShotCard({
   );
 }
 
-function RoundGlobeViewport({
-  canvas,
-  fallback,
-  loading,
-  active,
-  awarded,
-}: {
-  canvas: React.RefObject<HTMLCanvasElement | null>;
-  fallback: boolean;
-  loading: boolean;
-  active: RoundGlobeShot | undefined;
-  awarded: boolean;
-}): React.JSX.Element {
-  return (
-    <div
-      className="match-globe-viewport round-globe-viewport"
-      data-stage={fallback ? "fallback" : "globe"}
-    >
-      <canvas ref={canvas} aria-hidden="true" />
-      {loading && (
-        <span className="round-globe-loading" role="status">
-          Plotting the shots…
-        </span>
-      )}
-      {active && (
-        <div className="round-globe-active" role="status">
-          <ShotCard shot={active} awarded={awarded} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-export default function RoundGlobeReveal({
-  state,
-  target,
-  localId,
-  onDone,
-}: {
+interface RevealProps {
   state: RoomState;
   target: Place;
   localId: string | undefined;
   onDone: () => void;
-}): React.JSX.Element {
+  finished: boolean;
+  trajectoryExpanded?: boolean;
+  header: ReactNode;
+  distance: ReactNode;
+  trajectory?: ReactNode;
+  points: ReactNode;
+  standings: ReactNode;
+  advance: ReactNode;
+}
+
+export default function RoundGlobeReveal(props: RevealProps): React.JSX.Element {
+  const { state, target, localId, onDone, finished, trajectoryExpanded = false } = props;
   const shots = useRoundShotPaths(state, target, localId);
   const mode = state.roundGlobeMode ?? defaultRoundGlobeMode;
-  const together = mode === "simultaneous";
   const hold = resultDelaysFor(state).globeSeconds;
-  const { canvas, cue, fallback } = useGlobeSequence(shots, mode, hold, onDone);
-  const active = together ? undefined : shots?.[cue.index];
-  const numbered = together ? undefined : shots?.length;
-  return (
-    <div className="round-globe" aria-label="Round shot review">
-      <RoundGlobeViewport
+  const { frame, full, toggle } = useRoundViewFullscreen();
+  const { canvas, cue, fallback } = useGlobeSequence(
+    shots,
+    mode,
+    hold,
+    onDone,
+    full || trajectoryExpanded,
+    finished,
+    Boolean(props.trajectory),
+  );
+  const step = finished ? 5 : cue.step;
+  const active = mode === "sequential" ? shots?.[cue.index] : undefined;
+  const globe = (
+    <div ref={frame} className="round-expandable globe-expand-frame" data-expanded={full}>
+      <RoundGlobeSurface
         canvas={canvas}
         fallback={fallback}
-        loading={!shots}
-        active={active}
-        awarded={cue.awarded}
-      />
-      {together && shots && (
-        <div className="round-globe-scores" role="status">
-          {shots.map((shot) => (
-            <ShotCard key={shot.playerId} shot={shot} awarded={cue.awarded} compact />
-          ))}
+        full={full}
+        viewportClass="round-globe-viewport"
+        toggle={toggle}
+      >
+        <RevealCue
+          shots={shots}
+          active={active}
+          awarded={step >= 3 && cue.awarded}
+          finished={step > 0}
+        />
+      </RoundGlobeSurface>
+      {full && <RevealScores shots={shots} awarded={step >= 3} />}
+    </div>
+  );
+  return <RevealLayout {...props} step={step} globe={globe} />;
+}
+
+function RevealLayout({
+  step,
+  globe,
+  header,
+  distance,
+  trajectory,
+  points,
+  standings,
+  advance,
+  onDone,
+}: RevealProps & { step: number; globe: ReactNode }): React.JSX.Element {
+  const panels = useRevealMotion(step);
+  return (
+    <div className="round-globe round-merged-review" aria-label="Round shot review">
+      {header}
+      <div
+        ref={panels}
+        className="round-reveal-panels"
+        data-step={step}
+        data-trajectory={Boolean(trajectory)}
+      >
+        <div className="round-merged-globe" data-moment="globe">
+          {globe}
         </div>
-      )}
-      <div className="round-review-controls">
-        {numbered !== undefined && (
-          <small aria-hidden="true">
-            {cue.index + 1} / {numbered}
-          </small>
+        {step >= 1 && (
+          <div className="round-merged-distance" data-moment="distance">
+            {distance}
+          </div>
         )}
-        <button type="button" className="review-next" onClick={onDone}>
-          Skip to standings
-          {shots && (
-            <span className="review-countdown" aria-label={`${cue.left.toString()} seconds`}>
-              {cue.left}s
-            </span>
-          )}
-        </button>
+        {step >= 2 && trajectory && (
+          <div className="round-merged-trajectory" data-moment="trajectory">
+            {trajectory}
+          </div>
+        )}
+        {step >= 3 && (
+          <div className="round-merged-points" data-moment="points">
+            {points}
+          </div>
+        )}
+        {step >= 4 && (
+          <div className="round-merged-podium" data-moment="standings">
+            {standings}
+          </div>
+        )}
       </div>
+      <div className="round-review-controls">
+        {step >= 5 ? (
+          advance
+        ) : (
+          <button type="button" className="review-next" onClick={onDone}>
+            Show results
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Reflow once, then animate a uniform scale and translate. WebGL canvases are not resized every frame. */
+function useRevealMotion(step: number) {
+  const panels = useRef<HTMLDivElement>(null);
+  const previous = useRef(new Map<Element, DOMRect>());
+  const motions = useRef(new Map<Element, Animation>());
+  useLayoutEffect(() => {
+    if (!panels.current) return;
+    const next = new Map<Element, DOMRect>();
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const expanded = panels.current.querySelector('[data-expanded="true"]');
+    const animate = !reduced && !expanded;
+    for (const tile of panels.current.children) {
+      motions.current.get(tile)?.cancel();
+      const rect = tile.getBoundingClientRect();
+      const prior = previous.current.get(tile);
+      next.set(tile, rect);
+      const motion = animate ? animateRevealTile(tile, rect, prior) : undefined;
+      if (motion) motions.current.set(tile, motion);
+    }
+    previous.current = next;
+  }, [step]);
+  return panels;
+}
+
+function animateRevealTile(tile: Element, rect: DOMRect, prior: DOMRect | undefined) {
+  if (!rect.width || !rect.height) return;
+  const dx = prior ? prior.x + prior.width / 2 - (rect.x + rect.width / 2) : 0;
+  const dy = prior ? prior.y + prior.height / 2 - (rect.y + rect.height / 2) : 8;
+  const scale = prior ? Math.min(prior.width / rect.width, prior.height / rect.height) : 0.94;
+  if (prior && Math.abs(dx) + Math.abs(dy) < 1 && Math.abs(scale - 1) < 0.01) return;
+  return tile.animate(
+    [
+      { translate: `${dx.toFixed(1)}px ${dy.toFixed(1)}px`, scale, opacity: prior ? 1 : 0 },
+      { translate: "0px 0px", scale: 1, opacity: 1 },
+    ],
+    { duration: 360, easing: "cubic-bezier(.2,.8,.25,1)" },
+  );
+}
+
+function RevealCue({
+  shots,
+  active,
+  awarded,
+  finished,
+}: {
+  shots: readonly RoundGlobeShot[] | undefined;
+  active: RoundGlobeShot | undefined;
+  awarded: boolean;
+  finished: boolean;
+}) {
+  if (!shots)
+    return (
+      <span className="round-globe-loading" role="status">
+        Plotting the shots…
+      </span>
+    );
+  if (shots.length === 0)
+    return (
+      <span className="round-globe-loading" role="status">
+        No shots this round.
+      </span>
+    );
+  if (!active || finished) return null;
+  return (
+    <div className="round-globe-active" role="status">
+      <ShotCard shot={active} awarded={awarded} />
+    </div>
+  );
+}
+
+function RevealScores({
+  shots,
+  awarded,
+}: {
+  shots: readonly RoundGlobeShot[] | undefined;
+  awarded: boolean;
+}) {
+  if (!shots) return null;
+  return (
+    <div className="round-globe-scores" aria-label="Players on the globe">
+      {shots.map((shot) => (
+        <ShotCard key={shot.playerId} shot={shot} awarded={awarded} compact />
+      ))}
     </div>
   );
 }

@@ -492,12 +492,12 @@ try {
     await click("Skip to results");
     await waitFor('!document.querySelector(".launch-preview canvas")');
     // The globe reveal can be skipped on to the standings.
-    await waitFor(hasButton("Skip to standings") + " || " + reviewPhase("scores"));
+    await waitFor(hasButton("Show results") + " || " + reviewPhase("scores"));
     const checkPhone = round === 1 || round === 5;
     if (checkPhone) await setReviewViewport(true);
-    if (await evaluate(hasButton("Skip to standings"))) {
-      if (checkPhone) await checkThumbAction("Skip to standings");
-      await click("Skip to standings");
+    if (await evaluate(hasButton("Show results"))) {
+      if (checkPhone) await checkThumbAction("Show results");
+      await click("Show results");
     }
     await waitFor(reviewPhase("scores"));
     if (cameoMode && cameosSeen[0]?.round === round) {

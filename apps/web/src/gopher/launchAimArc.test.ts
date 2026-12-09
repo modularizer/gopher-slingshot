@@ -81,4 +81,43 @@ describe("instant aim preview", () => {
     expect(draw(undefined, rider)).toBe(false);
     expect(beam.visible).toBe(false);
   });
+
+  it("pins the dig origin and ground entry while the loaded model moves", () => {
+    const stage = new Group();
+    const draw = createLaunchAimArc(stage, { dataset: {} } as HTMLCanvasElement);
+    const guide = aimDirection(0, -60, true);
+    draw(guide, new Vector3(1, 0.5, 1), true);
+    const beam = stage.getObjectByName("Shot aiming guide");
+    const entry = stage.getObjectByName("Dig ground entry");
+    const launchPoint = beam?.position.clone();
+    const entryPoint = entry?.position.clone();
+    const moved = new Vector3(9, 1, 3);
+    draw(guide, moved, true);
+    expect(beam?.position).toEqual(launchPoint);
+    expect(entry?.position).toEqual(entryPoint);
+    draw(guide, moved, false);
+    expect(beam?.position.x).toBe(9);
+    expect(entry?.position.x).toBe(9);
+  });
+
+  it("rotates the second dig around the same origin without overwriting the actual beam", () => {
+    const stage = new Group();
+    const canvas = { dataset: {} } as HTMLCanvasElement;
+    const drawActual = createLaunchAimArc(stage, canvas);
+    const drawIdeal = createLaunchAimArc(stage, canvas, true);
+    const rider = new Vector3(2, 0.5, 3);
+    drawActual(aimDirection(0, -45, false), rider, true);
+    drawIdeal(aimDirection(0, -30, false), rider, true, 90);
+    const ideal = stage.getObjectByName("Ideal dig aiming guide");
+    const tip = ideal?.localToWorld(new Vector3(0, 0, -1));
+    const idealEntry = stage.children.at(-1);
+    expect(tip?.x).toBeGreaterThan(rider.x);
+    expect(tip?.z).toBeCloseTo(rider.z - 0.18);
+    expect(idealEntry?.position.x).toBeGreaterThan(rider.x);
+    expect(idealEntry?.position.z).toBeCloseTo(rider.z - 0.18);
+    expect(canvas.dataset.aimArc).toBe("-45");
+    expect(canvas.dataset.idealAimArc).toBe("-30");
+    expect(canvas.dataset.digEntry).toBe("visible");
+    expect(canvas.dataset.idealDigEntry).toBe("visible");
+  });
 });

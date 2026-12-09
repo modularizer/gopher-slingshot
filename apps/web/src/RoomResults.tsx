@@ -1,17 +1,18 @@
 /** Round result reveal, score breakdown and physical trajectory. */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { DigAimReplay } from "./DigAimReplay";
 import { ReviewAdvance } from "./ReviewAdvance";
 import { scoredPresentation } from "./gopher/scoredPresentation";
 import { roundScenery } from "./roundAimPlan";
+import { RoundStandings } from "./RoundStandings";
 import { ResultsPodium } from "./ResultsPodium";
 import { roomPodium } from "./podiumResults";
-import { ReviewRoundLabel, ShotScoreCard } from "./ShotScoreCard";
-import { LandingPhoto } from "./MapillarySettings";
+import { ReviewRoundLabel, RoundDistance, RoundPoints, ShotScoreCard } from "./ShotScoreCard";
 import { nearbyLandingRadius } from "./gopher/wildLandingBackdrop";
 import { gamePhoto, photoPoint } from "./mapillaryPhotos";
 import { resultFacts } from "./shotFacts";
 import { LaunchPreview } from "./gopher/LaunchPreview";
-import type { RoomRoundProps } from "./RoomRound";
+import type { DigSceneSnapshot, RoomRoundProps } from "./RoomRound";
 import type { TolerantResult } from "@gopher/engine";
 import { podiumPillowAllowed } from "./sponsors/podium/podiumPillowPolicy";
 import { availableReplayCameos } from "./sponsors/cameoSchedule";
@@ -23,10 +24,10 @@ import { reconstructRoomShot } from "./roomShotReplay";
 
 interface RoomReviewProps extends RoomRoundProps {
   revealed: TolerantResult | null;
+  digScene?: DigSceneSnapshot | undefined;
 }
 
 const RoundGlobeReveal = lazy(() => import("./RoundGlobeReveal"));
-const RoundResultsGlobe = lazy(() => import("./RoundResultsGlobe"));
 
 function useRoomReplay({ state, me, revealed }: RoomReviewProps) {
   const launch = state.results.find(({ playerId }) => playerId === me?.id)?.launch;
@@ -62,7 +63,7 @@ function useRoomReplay({ state, me, revealed }: RoomReviewProps) {
 }
 
 /** Render the revealed round and reconstruct the local shot only for that review. */
-export default function RoomResults(props: RoomRoundProps): React.JSX.Element {
+export default function RoomResults(props: Omit<RoomReviewProps, "revealed">): React.JSX.Element {
   const { state, me, origin, target } = props;
   const launch = state.results.find(({ playerId }) => playerId === me?.id)?.launch;
   const revealed = useMemo(
@@ -179,23 +180,12 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
             onResult={flow.completeReplay}
           />
         </div>
-      ) : (
-        <div className="replay-actions">{roundLabel}</div>
-      )}
-      {!showScores && <PersonalRoomScore {...props} />}
-      {showGlobe && (
-        <Suspense fallback={<p role="status">Opening the globe…</p>}>
-          <RoundGlobeReveal
-            state={state}
-            target={props.target}
-            localId={props.me?.id}
-            onDone={flow.completeGlobe}
-          />
-        </Suspense>
-      )}
-      {showScores && (
-        <RoundScores
+      ) : null}
+      {phase === "replay" && <PersonalRoomScore {...props} />}
+      {phase !== "replay" && (
+        <RoundReveal
           {...props}
+          finished={showScores}
           header={
             <ReviewActions
               label={roundLabel}
@@ -203,10 +193,51 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
               onReplay={flow.replayAgain}
             />
           }
+          onDone={flow.completeGlobe}
           onSettled={flow.completePodium}
         />
       )}
     </section>
+  );
+}
+
+function RoundReveal({
+  header,
+  onDone,
+  onSettled,
+  finished,
+  ...props
+}: RoomReviewProps & {
+  header: React.ReactNode;
+  onDone: () => void;
+  onSettled: () => void;
+  finished: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const { state, me, target, revealed, onNextRound } = props;
+  const shot = state.results.find(({ playerId }) => playerId === me?.id);
+  const score = personalScore(revealed, shot);
+  const trajectory =
+    revealed?.raw.mode === "tunnel" && shot ? (
+      <RoundDigComparison {...props} onExpanded={setExpanded} />
+    ) : undefined;
+  return (
+    <Suspense fallback={<p role="status">Opening the globe…</p>}>
+      <RoundGlobeReveal
+        state={state}
+        target={target}
+        localId={me?.id}
+        header={header}
+        onDone={onDone}
+        finished={finished}
+        trajectoryExpanded={expanded}
+        trajectory={trajectory}
+        distance={<RoundDistance target={target.name} {...score} />}
+        points={<RoundPoints score={score.score} longRouteBonus={score.longRouteBonus} />}
+        standings={<RoundStandingPanel state={state} me={me} onSettled={onSettled} />}
+        advance={<ReviewAdvance state={state} me={me} onNextRound={onNextRound} />}
+      />
+    </Suspense>
   );
 }
 
@@ -231,56 +262,59 @@ function ReviewActions({
   );
 }
 
-function RoundScores({
+function RoundStandingPanel({
   state,
-  revealed,
-  origin,
-  target,
   me,
-  onNextRound,
-  header,
   onSettled,
-}: RoomReviewProps & {
-  header: React.ReactNode;
+}: Pick<RoomReviewProps, "state" | "me"> & {
   onSettled: () => void;
 }): React.JSX.Element {
   const podium = roomPodium(state);
   return (
-    <>
-      {header}
-      {revealed?.raw.mode === "tunnel" && (
-        <PersonalRoomScore
-          state={state}
-          me={me}
-          origin={origin}
-          target={target}
-          revealed={revealed}
+    <div className="round-merged-standings">
+      <div className="round-scores-podium">
+        <ResultsPodium
+          {...podium}
+          hideRows
+          localId={me?.id}
+          onSettled={onSettled}
+          pillowFight={podiumPillowAllowed(
+            [state.code, state.matchSeed ?? 0, state.matchSerial ?? 0].join(":"),
+            state.round,
+            state.rounds,
+          )}
         />
-      )}
-      <div className="round-scores-layout">
-        <div className="round-scores-podium">
-          <ResultsPodium
-            {...podium}
-            localId={me?.id}
-            onSettled={onSettled}
-            pillowFight={podiumPillowAllowed(
-              [state.code, state.matchSeed ?? 0, state.matchSerial ?? 0].join(":"),
-              state.round,
-              state.rounds,
-            )}
-          />
-        </div>
-        <div className="round-scores-globe">
-          {revealed?.adjusted.landing && <LandingPhoto point={revealed.adjusted.landing} />}
-          <Suspense fallback={<p role="status">Opening the globe…</p>}>
-            <RoundResultsGlobe state={state} target={target} localId={me?.id} />
-          </Suspense>
-        </div>
       </div>
-      <div className="round-review-controls">
-        <ReviewAdvance state={state} me={me} onNextRound={onNextRound} />
-      </div>
-    </>
+      <RoundStandings entries={podium.after} localId={me?.id} />
+    </div>
+  );
+}
+
+function RoundDigComparison({
+  state,
+  me,
+  origin,
+  target,
+  revealed,
+  digScene,
+  phoneCameraHeading,
+  onExpanded,
+}: RoomReviewProps & { onExpanded: (expanded: boolean) => void }): React.JSX.Element | null {
+  if (revealed?.raw.mode !== "tunnel") return null;
+  const launch = state.results.find(({ playerId }) => playerId === me?.id)?.launch;
+  if (!launch) return null;
+  return (
+    <DigAimReplay
+      launch={launch}
+      origin={origin.point}
+      target={target.point}
+      raw={revealed.raw}
+      snapshot={digScene}
+      heading={phoneCameraHeading}
+      onExpanded={onExpanded}
+      costume={me?.costumeId}
+      round={state.round}
+    />
   );
 }
 
@@ -309,10 +343,9 @@ function PersonalRoomScore({
   target,
   me,
   revealed,
-}: Pick<
-  RoomReviewProps,
-  "state" | "origin" | "target" | "me" | "revealed"
->): React.JSX.Element | null {
+}: Pick<RoomReviewProps, "state" | "origin" | "target" | "me" | "revealed"> & {
+  showFacts?: boolean;
+}): React.JSX.Element | null {
   const shot = state.results.find(({ playerId }) => playerId === me?.id);
   if (!shot && !isMissingShot(state, me)) return null;
   const score = personalScore(revealed, shot);

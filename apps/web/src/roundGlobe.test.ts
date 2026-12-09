@@ -6,7 +6,13 @@ import { decodePeerMessage } from "./peerValidation";
 import { configureRoundGlobe } from "./roundGlobeMode";
 import { defaultResultDelays } from "./resultDelays";
 import { places } from "./locations";
-import { buildRoundGlobeShot, roundGlobeBeat, roundGlobeInputs } from "./roundGlobe";
+import {
+  buildRoundGlobeShot,
+  roundGlobeBeat,
+  roundGlobeInputs,
+  roundGlobeTotalMs,
+  roundRevealBeat,
+} from "./roundGlobe";
 
 describe("round globe", () => {
   it("plots the submitter first, then shows a skipped player's zero without a trace", () => {
@@ -109,5 +115,22 @@ describe("round globe", () => {
     const active = startRoom(configured, 0);
     expect(active.roundGlobeMode).toBe("simultaneous");
     expect(configureRoundGlobe(active, "sequential")).toBe(active);
+  });
+});
+
+describe("incremental round results", () => {
+  it("gives each detail a hero beat before docking into recap even with the shortest hold", () => {
+    const stage = (elapsed: number) => roundRevealBeat(elapsed, 8, false, "simultaneous", 1, true);
+    expect([2099, 2100, 3350, 4600, 5850].map((time) => stage(time).step)).toEqual([0, 1, 2, 3, 4]);
+    expect(stage(8699).done).toBe(false);
+    expect(stage(8700).done).toBe(true);
+  });
+
+  it("skips the trajectory beat for shots without a comparison and keeps the configured globe hold", () => {
+    const total = roundGlobeTotalMs(8, true, "sequential", 10);
+    const stage = (elapsed: number) => roundRevealBeat(elapsed, 8, true, "sequential", 10, false);
+    expect(stage(total - 1701).step).toBe(0);
+    expect([total - 1700, total - 850, total].map((time) => stage(time).step)).toEqual([1, 3, 4]);
+    expect(stage(total + 1350).done).toBe(true);
   });
 });

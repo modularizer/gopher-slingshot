@@ -18,8 +18,8 @@ import {
 } from "three";
 import { createAimSightline } from "./aimSightline";
 import { launchViewBasis, launchViewLabel } from "./launchViewGeometry";
-import { orthogonalSideDirection } from "./manualAimCamera";
-import type { LaunchViewing } from "./useLaunchView";
+import { manualLookDirection, orthogonalSideDirection } from "./manualAimCamera";
+import type { LaunchViewing, RearView } from "./useLaunchView";
 import { insetQuality, isCompactCanvas } from "./renderBudget";
 
 const worldUp = new Vector3(0, 1, 0);
@@ -55,6 +55,38 @@ function cameras(
 interface TunnelView {
   pitch: number;
   yaw: number;
+  ar: boolean;
+  inline: boolean;
+}
+
+const degreesPerRadian = 180 / Math.PI;
+
+/** Fixed virtual eye position; the rear camera's direction and roll drive only the view. */
+export function frameLockedDigCamera(
+  camera: PerspectiveCamera,
+  rear: RearView,
+  cameraYaw: number,
+  shotYaw: number,
+  look: Vector3,
+): void {
+  const heading = -cameraYaw * degreesPerRadian;
+  camera.position.set(0, 1.62, 2.4).applyAxisAngle(worldUp, shotYaw);
+  manualLookDirection(camera.up, heading + rear.up.heading, rear.up.elevation);
+  manualLookDirection(look, heading + rear.forward.heading, rear.forward.elevation);
+  camera.lookAt(look.add(camera.position));
+  camera.fov = camera.aspect < 1 ? 67 : 48;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+}
+
+function rearChanged(previous: RearView | undefined, next: RearView | undefined): boolean {
+  if (!previous || !next) return previous !== next;
+  return (
+    Math.abs(previous.forward.heading - next.forward.heading) > 0.1 ||
+    Math.abs(previous.forward.elevation - next.forward.elevation) > 0.1 ||
+    Math.abs(previous.up.heading - next.up.heading) > 0.1 ||
+    Math.abs(previous.up.elevation - next.up.elevation) > 0.1
+  );
 }
 
 function setLabel(
@@ -92,11 +124,8 @@ function cornerViewport(w: number, h: number, showingGuide: boolean) {
 /** The corner pedestal view is one fixed shot: how far back, and how wide, in scene units. */
 const sideDistance = 5.4;
 const sideFov = 36;
-
-/** Corner radius and border width of the second view, in CSS pixels. */
 const insetRadius = 12;
 const insetBorder = 2;
-
 /** Composites the corner render with a rounded-rectangle mask and a border. */
 function createInsetFrame(floatColor: boolean) {
   const uniforms = {
@@ -177,11 +206,13 @@ export function createLaunchDualView(
   const clearSightline = createAimSightline();
   const look = new Vector3();
   const side = new Vector3();
+  const comparisonFocus = new Vector3();
   let elevation = 0;
   let roll = 0;
   let swapped = false;
   let active = false;
   let last: number | undefined;
+  let sensorView: RearView | undefined;
 
   function renderPair(
     scene: Scene,
@@ -231,6 +262,55 @@ export function createLaunchDualView(
     holder.style.setProperty("--inset-right", (w - corner.x - corner.width).toFixed(1) + "px");
   }
 
+  function updateView(
+    view: LaunchViewing,
+    now: number,
+    reduced: boolean,
+    yaw: number,
+    tunnel: TunnelView | undefined,
+  ): void {
+    const target = view.elevation;
+    const dt = last === undefined ? Infinity : Math.min(80, now - last);
+    last = now;
+    const damping = reduced ? 1 : 1 - Math.exp(-dt / 85);
+    elevation += (target - elevation) * damping;
+    roll += angularDelta(roll, view.roll) * damping;
+    if (Math.abs(target - elevation) < 0.001) elevation = target;
+    sensorView = tunnel?.ar ? view.rear : undefined;
+    if (sensorView) {
+      const key = `${Math.round(-yaw * degreesPerRadian).toString()}/${sensorView.forward.elevation.toFixed(1)}`;
+      if (canvas.dataset.arView !== key) canvas.dataset.arView = key;
+    } else {
+      delete canvas.dataset.arView;
+    }
+    swapped = sensorView ? false : view.swapped;
+    active = true;
+  }
+
+  function frameTunnel(focus: Vector3, distance: number, yaw: number, tunnel: TunnelView): void {
+    if (sensorView) frameLockedDigCamera(main, sensorView, yaw, tunnel.yaw, look);
+    // One view always looks across the actual dig direction, not along the end of the beam.
+    const profile = swapped || (tunnel.inline && !sensorView) ? main : inset;
+    side.set(1, 0, 0).applyAxisAngle(worldUp, tunnel.yaw);
+    const inlineProfile = tunnel.inline && !sensorView;
+    comparisonFocus.copy(focus);
+    if (inlineProfile) {
+      // Give the gopher, sling and both groundward rays room in the recap thumbnail.
+      look.set(0, 0, -1).applyAxisAngle(worldUp, tunnel.yaw);
+      comparisonFocus.addScaledVector(look, 0.8);
+      comparisonFocus.y -= 0.28;
+    }
+    profile.position
+      .copy(comparisonFocus)
+      .addScaledVector(side, inlineProfile ? distance * 1.28 : distance);
+    profile.position.y += inlineProfile ? 1.5 : 0.5;
+    profile.up.copy(worldUp);
+    profile.lookAt(comparisonFocus);
+    if (inlineProfile) {
+      profile.fov *= 1.72;
+      profile.updateProjectionMatrix();
+    }
+  }
   return {
     dispose(): void {
       frame.dispose();
@@ -240,12 +320,15 @@ export function createLaunchDualView(
         active &&
         (Math.abs(view.elevation - elevation) > 0.001 ||
           Math.abs(angularDelta(roll, view.roll)) > 0.001 ||
-          view.swapped !== swapped)
+          (sensorView === undefined && view.swapped !== swapped) ||
+          (sensorView !== undefined && rearChanged(sensorView, view.rear)))
       );
     },
     hide(): void {
       active = false;
       last = undefined;
+      delete canvas.dataset.arView;
+      sensorView = undefined;
       delete canvas.dataset.launchPrimary;
       delete canvas.dataset.launchInset;
       delete canvas.dataset.insetBox;
@@ -254,12 +337,9 @@ export function createLaunchDualView(
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       if (w < 1 || h < 1) return;
-      // A fixed size: the view must not resize under a finger that is dragging inside it.
       const corner = cornerViewport(w, h, true);
       primary.getWorldDirection(look);
       orthogonalSideDirection(side, look);
-      // The pedestal never moves or resizes: same focus, same distance, whatever the pull, the
-      // aim arc or the main camera's zoom do.
       inset.position.copy(focus).addScaledVector(side, sideDistance);
       inset.up.set(0, 1, 0);
       inset.lookAt(focus);
@@ -267,7 +347,6 @@ export function createLaunchDualView(
       inset.fov = sideFov;
       inset.far = primary.far;
       inset.updateProjectionMatrix();
-      // This inset is a readout, not a swap: the primary camera always drives the aim.
       active = false;
       last = undefined;
       delete canvas.dataset.launchPrimary;
@@ -288,15 +367,7 @@ export function createLaunchDualView(
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       if (w < 1 || h < 1) return;
-      const target = view.elevation;
-      const dt = last === undefined ? Infinity : Math.min(80, now - last);
-      last = now;
-      const damping = reduced ? 1 : 1 - Math.exp(-dt / 85);
-      elevation += (target - elevation) * damping;
-      roll += angularDelta(roll, view.roll) * damping;
-      if (Math.abs(target - elevation) < 0.001) elevation = target;
-      swapped = view.swapped;
-      active = true;
+      updateView(view, now, reduced, yaw, tunnel);
       setLabel(canvas, elevation, swapped, tunnel);
 
       const corner = cornerViewport(w, h, showingGuide);
@@ -314,16 +385,15 @@ export function createLaunchDualView(
         yaw,
       );
 
-      if (tunnel) {
-        // One view always looks across the actual dig direction, not along the end of the beam.
-        const profile = swapped ? main : inset;
-        side.set(1, 0, 0).applyAxisAngle(worldUp, tunnel.yaw);
-        profile.position.copy(focus).addScaledVector(side, distance);
-        profile.position.y += 0.5;
-        profile.up.copy(worldUp);
-        profile.lookAt(focus);
+      if (tunnel) frameTunnel(focus, distance, yaw, tunnel);
+      if (tunnel?.inline) {
+        renderer.setViewport(0, 0, w, h);
+        clearSightline(scene, main.position, focus, () => {
+          renderer.render(scene, main);
+        });
+      } else {
+        renderPair(scene, main, focus, w, h, corner);
       }
-      renderPair(scene, main, focus, w, h, corner);
       return main;
     },
   };
