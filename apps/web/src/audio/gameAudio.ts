@@ -12,6 +12,7 @@ import {
   fadeMusic,
   musicEnvelope,
   setOutputMuted,
+  softenLoopEdges,
   stopVoice as stop,
   type MusicVoice,
 } from "./soundtrackMix";
@@ -144,9 +145,11 @@ function startMusic(): void {
       if (ticket !== musicTicket || !active() || !prefs.music) return;
       const source = ctx.createBufferSource();
       const gain = ctx.createGain();
+      const looping = currentZone === "home" && track === sunoCameo;
+      source.buffer = looping ? softenLoopEdges(ctx, buffer) : buffer;
+      source.loop = looping;
+      musicEnvelope(ctx, gain, buffer.duration, track, looping);
       musicVoice = { source, gain };
-      source.buffer = buffer;
-      musicEnvelope(ctx, gain, buffer.duration, track);
       source.connect(gain).connect(audioOutput(ctx));
       source.onended = () => {
         source.disconnect();

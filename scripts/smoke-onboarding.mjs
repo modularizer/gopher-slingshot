@@ -883,13 +883,22 @@ record("iOS: deny GPS, retry, then separately grant motion", async (browser) => 
     await ctx.close();
   }
 });
-record("Landing Suno intro plays once and regular music resumes after mute", async (browser) => {
+record("Landing Suno loop continues and restarts after mute", async (browser) => {
   const { ctx, page } = await context(browser, { apple: true, motion: "ready" });
   try {
     const tracks = [];
     page.on("request", (request) => {
       const path = new URL(request.url()).pathname;
       if (/\/audio\/v1\/music_/.test(path)) tracks.push(path.split("/").at(-1));
+    });
+    await page.addInitScript(() => {
+      const start = AudioBufferSourceNode.prototype.start;
+      window.__landingLoopStarts = 0;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        if (this.loop && this.buffer?.duration > 7 && this.buffer.duration < 8)
+          window.__landingLoopStarts++;
+        return start.apply(this, args);
+      };
     });
     await page.goto(url());
     await skipGuide(page);
@@ -899,15 +908,16 @@ record("Landing Suno intro plays once and regular music resumes after mute", asy
     if ((await mute.getAttribute("aria-label")) === "Enable game audio") await mute.click();
     await shown(credit);
     assert.equal(tracks[0], "music_loading_suno.mp3");
+    await page.waitForTimeout(8200);
+    assert.equal(await credit.count(), 1);
+    assert.equal(await page.evaluate(() => window.__landingLoopStarts), 1);
+    assert.deepEqual(tracks, ["music_loading_suno.mp3"]);
     await mute.click();
     await credit.waitFor({ state: "detached" });
-    await Promise.all([
-      page.waitForResponse((response) => /music_(poppa|turntable)\.mp3$/.test(response.url())),
-      mute.click(),
-    ]);
-    assert.equal(await credit.count(), 0);
-    assert.match(tracks[1] ?? "", /^music_(poppa|turntable)\.mp3$/);
-    return "single Suno opener; muting clears the credit; unmuting resumes original music";
+    await mute.click();
+    await shown(credit);
+    assert.equal(await page.evaluate(() => window.__landingLoopStarts), 2);
+    return "Suno loops past its first pass and resumes on unmute without layering";
   } finally {
     await ctx.close();
   }

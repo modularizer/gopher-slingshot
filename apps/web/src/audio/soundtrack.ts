@@ -1,4 +1,4 @@
-/** Sparse landing and lobby music with one landing cameo per app session. */
+/** The looping landing cue and the lobby’s original alternating soundtrack. */
 export type MusicZone = "home" | "lobby";
 export const lobbyTracks = ["music_poppa", "music_turntable"] as const;
 export function nextTrack(previous: number | undefined, random: number): number {
@@ -13,19 +13,18 @@ export const sunoCameo = "music_loading_suno";
 export type NavigationTrack = (typeof lobbyTracks)[number] | typeof sunoCameo;
 
 export function createNavigationPlaylist() {
-  let cameoHeard = false;
+  let landingUnavailable = false;
   let lastRegular: number | undefined;
   return {
     next(zone: MusicZone, random: number): NavigationTrack {
-      if (zone === "home" && !cameoHeard) return sunoCameo;
+      if (zone === "home" && !landingUnavailable) return sunoCameo;
       return lobbyTracks[nextTrack(lastRegular, random)] ?? lobbyTracks[0];
     },
     start(track: NavigationTrack): void {
-      if (track === sunoCameo) cameoHeard = true;
-      else lastRegular = lobbyTracks.indexOf(track);
+      if (track !== sunoCameo) lastRegular = lobbyTracks.indexOf(track);
     },
     skip(track: NavigationTrack): void {
-      if (track === sunoCameo) cameoHeard = true;
+      if (track === sunoCameo) landingUnavailable = true;
     },
   };
 }

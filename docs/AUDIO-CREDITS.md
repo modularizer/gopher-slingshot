@@ -2,7 +2,7 @@
 
 **Music by Suno:** the landing page and the first seven seconds or so of round one use the first 7.5 seconds of
 [Pull, Lock, Launch (Gopher Slingshot Pilot), take 2](https://suno.com/song/ff0f68fa-e343-42d5-ae30-86c57c362e90).
-On the landing page it is a one-shot opener before the original music, not a loop or a layer. The lobby plays its original soundtrack only.
+The cue loops on the landing page while music is enabled, and plays once at the start of round one. The lobby plays its original soundtrack only.
 
 This is an existing third-party asset from a free-plan download, subject to
 [Suno's terms](https://suno.com/terms) and its

@@ -23,14 +23,14 @@ describe("lobby soundtrack", () => {
     expect(nextTrack(1, 0.99)).toBe(0);
     expect(nextTrack(0, 0)).toBe(1);
   });
-  it("opens with the landing cameo once, then returns to the regular rotation", () => {
+  it("keeps selecting the landing loop after mute or navigation", () => {
     const mix = createNavigationPlaylist();
     expect(mix.next("home", 0)).toBe(sunoCameo);
     mix.start(sunoCameo);
-    const regular = mix.next("home", 0);
-    expect(regular).toBe("music_poppa");
-    mix.start(regular);
-    expect(mix.next("home", 0)).toBe("music_turntable");
+    expect(mix.next("home", 0)).toBe(sunoCameo);
+    mix.start("music_poppa");
+    expect(mix.next("lobby", 0)).toBe("music_turntable");
+    expect(mix.next("home", 0)).toBe(sunoCameo);
   });
 
   it("never adds Suno to the lobby and recovers from a missing cameo", () => {

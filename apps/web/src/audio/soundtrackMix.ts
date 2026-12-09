@@ -37,6 +37,7 @@ export function musicEnvelope(
   gain: GainNode,
   duration: number,
   track: CueId,
+  looping = false,
 ): void {
   const now = ctx.currentTime;
   const fadeIn = Math.min(0.28, duration * 0.3);
@@ -45,8 +46,33 @@ export function musicEnvelope(
   const target = track === "music_turntable" ? 0.5 : 0.41;
   gain.gain.setValueAtTime(0, now);
   gain.gain.linearRampToValueAtTime(target, now + fadeIn);
-  gain.gain.setValueAtTime(target, now + duration - fadeOut);
-  gain.gain.linearRampToValueAtTime(0, now + duration);
+  if (!looping) {
+    gain.gain.setValueAtTime(target, now + duration - fadeOut);
+    gain.gain.linearRampToValueAtTime(0, now + duration);
+  }
+}
+
+const softenedLoops = new WeakMap<AudioBuffer, AudioBuffer>();
+
+/** Smooth only the landing loop's cut, leaving the original Round 1 buffer untouched. */
+export function softenLoopEdges(ctx: AudioContext, input: AudioBuffer): AudioBuffer {
+  const cached = softenedLoops.get(input);
+  if (cached) return cached;
+  const edge = Math.min(Math.floor(input.sampleRate * 0.025), Math.floor(input.length / 2));
+  if (edge < 2) return input;
+  const buffer = ctx.createBuffer(input.numberOfChannels, input.length, input.sampleRate);
+  for (let channel = 0; channel < input.numberOfChannels; channel++) {
+    const samples = buffer.getChannelData(channel);
+    samples.set(input.getChannelData(channel));
+    for (let index = 0; index < edge; index++) {
+      const fade = index / (edge - 1);
+      const tail = samples.length - index - 1;
+      samples[index] = (samples[index] ?? 0) * fade;
+      samples[tail] = (samples[tail] ?? 0) * fade;
+    }
+  }
+  softenedLoops.set(input, buffer);
+  return buffer;
 }
 
 export function stopVoice(source: AudioBufferSourceNode, at?: number): void {

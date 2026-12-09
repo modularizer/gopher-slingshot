@@ -1,4 +1,4 @@
-/** Exercise navigation's one-shot cue through the playback and mute lifecycle. */
+/** Exercise navigation's loop through the playback and mute lifecycle. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -12,12 +12,14 @@ vi.mock("./soundtrackMix", () => ({
   effectsBoost: 1,
   fadeMusic: mocks.stop,
   musicEnvelope: vi.fn(),
+  softenLoopEdges: (_ctx: unknown, buffer: unknown) => buffer,
   setOutputMuted: vi.fn(),
   stopVoice: mocks.stop,
 }));
 
 class Source {
   onended: (() => void) | null = null;
+  loop = false;
   connect(): this {
     return this;
   }
@@ -54,10 +56,10 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("navigation Suno interlude", () => {
-  it("credits the landing cameo only while it plays, and resumes regular music on unmute", async () => {
+describe("navigation Suno loop", () => {
+  it("loops only on landing, resumes on unmute, then stops on navigation", async () => {
     vi.useFakeTimers();
-    prepare();
+    const { sources } = prepare();
     const { installAudio, lobbyMusic, toggleMasterMute, unlockAudio } = await import("./gameAudio");
     const { sunoCreditPlaying } = await import("./musicCredit");
     const dispose = installAudio();
@@ -66,16 +68,26 @@ describe("navigation Suno interlude", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(mocks.load).toHaveBeenCalledExactlyOnceWith(expect.anything(), "music_loading_suno");
     expect(sunoCreditPlaying()).toBe(true);
+    expect(sources[0]?.loop).toBe(true);
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(mocks.load).toHaveBeenCalledOnce();
     toggleMasterMute();
     expect(sunoCreditPlaying()).toBe(false);
     toggleMasterMute();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.load).toHaveBeenLastCalledWith(expect.anything(), "music_loading_suno");
+    expect(sources[1]?.loop).toBe(true);
+    expect(sunoCreditPlaying()).toBe(true);
+    release();
+    const releaseLobby = lobbyMusic("lobby");
     await vi.advanceTimersByTimeAsync(0);
     expect(mocks.load).toHaveBeenLastCalledWith(
       expect.anything(),
       expect.stringMatching(/^music_(poppa|turntable)$/),
     );
     expect(sunoCreditPlaying()).toBe(false);
-    release();
+    expect(sources[2]?.loop).toBe(false);
+    releaseLobby();
     dispose();
   });
 
@@ -110,6 +122,7 @@ describe("navigation Suno interlude", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(mocks.load).toHaveBeenCalledExactlyOnceWith(expect.anything(), "music_loading_suno");
     expect(sources[0]?.start).toHaveBeenCalledWith(0, 0, 7.5);
+    expect(sources[0]?.loop).toBe(false);
     expect(sunoCreditPlaying()).toBe(true);
     await vi.advanceTimersByTimeAsync(7500);
     expect(sunoCreditPlaying()).toBe(false);
