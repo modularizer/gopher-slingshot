@@ -39,6 +39,7 @@ export type {
 } from "./physics";
 
 export { landingScoringRule } from "./landingScoring";
+export { longRouteScoringRule, maximumLongRouteBonus } from "./longRouteScoring";
 export { groundTrackMeters } from "./groundTrack";
 
 export { surfaceDistanceMeters } from "./geodesy";

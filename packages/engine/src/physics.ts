@@ -17,6 +17,7 @@ import {
   type ScoringRule,
 } from "./aimScoring";
 import { landingMissPercent, landingScoringRule, scoreLanding } from "./landingScoring";
+import { longRouteScoringRule, scoreLongRoute } from "./longRouteScoring";
 import { groundTrackMeters } from "./groundTrack";
 import type { TrajectorySample } from "./trajectory";
 
@@ -77,6 +78,7 @@ export interface PhysicalResult {
   score: number;
   aimError?: AimError;
   landingMissPercent?: number;
+  longRouteBonus?: number;
   durationSeconds: number;
   model: PhysicsModelInfo;
 }
@@ -189,7 +191,27 @@ function physicalShot(
   );
 }
 
-/** Simulate a shot, preserving legacy landing-only scores for unversioned results. */
+function landingResult(
+  result: PhysicalResult,
+  origin: GeoPoint,
+  target: GeoPoint,
+  allowBonus: boolean,
+): PhysicalResult {
+  if (result.missMeters === null) return result;
+  const missPercent = landingMissPercent(origin, target, result.missMeters);
+  const longRouteBonus =
+    allowBonus && result.mode === "flight" && result.status === "landed"
+      ? scoreLongRoute(origin, target, groundTrackMeters(result.trajectory), result.missMeters)
+      : 0;
+  return {
+    ...result,
+    landingMissPercent: missPercent,
+    score: scoreLanding(missPercent) + longRouteBonus,
+    ...(longRouteBonus > 0 && { longRouteBonus }),
+  };
+}
+
+/** Simulate a shot, preserving legacy scores for unversioned results. */
 export function simulatePhysicalShot(
   origin: GeoPoint,
   target: GeoPoint,
@@ -198,10 +220,8 @@ export function simulatePhysicalShot(
 ): PhysicalResult {
   const result = physicalShot(origin, target, shot, environment);
   const rule = environment.scoringRule;
-  if (rule === landingScoringRule && result.missMeters !== null) {
-    const missPercent = landingMissPercent(origin, target, result.missMeters);
-    return { ...result, landingMissPercent: missPercent, score: scoreLanding(missPercent) };
-  }
+  if (rule === landingScoringRule || rule === longRouteScoringRule)
+    return landingResult(result, origin, target, rule === longRouteScoringRule);
   if ((rule !== aimScoringRule && rule !== routeAimScoringRule) || !result.landing) return result;
   const aimError =
     rule === routeAimScoringRule && result.mode === "flight"
@@ -254,6 +274,23 @@ function improveCandidate(
   };
 }
 
+function withoutLongRouteBonus(result: PhysicalResult): PhysicalResult {
+  if (!result.longRouteBonus) return result;
+  const base = { ...result, score: result.score - result.longRouteBonus };
+  delete base.longRouteBonus;
+  return base;
+}
+
+function withLongRouteBonus(result: PhysicalResult, bonus: number | undefined): PhysicalResult {
+  return bonus ? { ...result, score: result.score + bonus, longRouteBonus: bonus } : result;
+}
+
+function toleranceEnvironment(environment: ShotEnvironment): ShotEnvironment {
+  return environment.scoringRule === longRouteScoringRule
+    ? { ...environment, scoringRule: landingScoringRule }
+    : environment;
+}
+
 /** Configurable best-of-directional tolerance; never adjusts power, origin or launcher. */
 export function simulateWithTolerance(
   origin: GeoPoint,
@@ -266,8 +303,10 @@ export function simulateWithTolerance(
     throw new RangeError("Tolerance must be 0..5 degrees");
   }
   const raw = simulatePhysicalShot(origin, target, launch, environment);
+  // Aim tolerance can improve the base score, never manufacture a long-route bonus.
+  const candidateEnvironment = toleranceEnvironment(environment);
   let best: CandidateState = {
-    adjusted: raw,
+    adjusted: withoutLongRouteBonus(raw),
     adjustedLaunch: launch,
     correction: { azimuthDeg: 0, elevationDeg: 0 },
   };
@@ -283,8 +322,9 @@ export function simulateWithTolerance(
         azimuth * toleranceDegrees,
         elevation * toleranceDegrees,
         best,
-        environment,
+        candidateEnvironment,
       );
     }
-  return { raw, ...best, algorithm: "grid-v1" };
+  const adjusted = withLongRouteBonus(best.adjusted, raw.longRouteBonus);
+  return { raw, ...best, adjusted, algorithm: "grid-v1" };
 }

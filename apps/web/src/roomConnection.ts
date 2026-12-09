@@ -223,7 +223,7 @@ export class RoomConnection {
     const me = this.room?.players.find((player) => player.id === this.options.id);
     if (me) {
       this.helloSent = true;
-      if (!me.supportsLandingScoring) this.refreshScoringCapability();
+      if (!me.supportsLongRouteScoring) this.refreshScoringCapability();
       return;
     }
     if (this.options.mayJoin?.(this.room) === false) return;
@@ -243,6 +243,7 @@ export class RoomConnection {
       aimScoring: true,
       routeScoring: true,
       landingScoring: true,
+      longRouteScoring: true,
       ...(tutorial && { tutorial: true }),
     });
   }
@@ -300,6 +301,7 @@ export class RoomConnection {
         scoringRule: aimScoringRule,
         routeScoring: true,
         landingScoring: true,
+        longRouteScoring: true,
       });
   }
 
@@ -333,6 +335,7 @@ export class RoomConnection {
             scoringRule: aimScoringRule,
             routeScoring: true,
             landingScoring: true,
+            longRouteScoring: true,
           },
     );
   }

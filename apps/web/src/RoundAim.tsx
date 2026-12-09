@@ -79,7 +79,7 @@ function RoundAimActions({
   props: RoundAimProps;
   distance: string;
   digging: boolean;
-  load: { power: number; needsLoad: boolean };
+  load: { power: number };
   onAim: (heading: number, elevation: number) => void;
 }): React.JSX.Element | null {
   if (props.preparing) return null;
@@ -90,8 +90,8 @@ function RoundAimActions({
         digging={digging}
         planning={props.planning}
         power={load.power}
-        needsLoad={load.needsLoad}
-        distance={distance}
+        needsLoad
+        distance={digging ? undefined : distance}
         onFire={props.onFire}
       />
     </div>
@@ -101,12 +101,11 @@ function RoundAimActions({
 function useRoundLoading(props: RoundAimProps) {
   const digging = props.elevation < 0;
   const [digLoad, setDigLoad] = useState(0);
-  const manualDig = digging && !props.motionTracking;
+  // Motion chooses the direction; both aiming styles still pull up to load a dig.
   return {
     digging,
-    power: digging ? (manualDig ? digLoad : 30) : props.power,
-    needsLoad: manualDig || !digging,
-    onPower: manualDig ? setDigLoad : props.onPower,
+    power: digging ? digLoad : props.power,
+    onPower: digging ? setDigLoad : props.onPower,
   };
 }
 

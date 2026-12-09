@@ -10,6 +10,7 @@ export interface ShotOutcome {
   score: number;
   /** Score of the shot exactly as aimed, before any tolerance. */
   rawScore: number;
+  longRouteBonus?: number;
   status: string;
   /** Distance the tolerance-adjusted flight misses the target by, in metres. */
   missMeters: number | null;
@@ -45,6 +46,7 @@ export function scoreShot(
   return {
     score: answer.adjusted.score,
     rawScore: answer.raw.score,
+    ...(answer.adjusted.longRouteBonus && { longRouteBonus: answer.adjusted.longRouteBonus }),
     status: answer.adjusted.status,
     missMeters: answer.adjusted.missMeters,
   };

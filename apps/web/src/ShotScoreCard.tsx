@@ -60,6 +60,7 @@ export function ShotScoreCard({
   missMeters,
   aimError,
   missPercent,
+  longRouteBonus,
   fired,
   correct,
 }: {
@@ -69,6 +70,7 @@ export function ShotScoreCard({
   missMeters?: number | null | undefined;
   aimError?: AimError | undefined;
   missPercent?: number | undefined;
+  longRouteBonus?: number | undefined;
   /** What the player fired, and what would have been dead on. */
   fired?: ShotFact | undefined;
   correct?: ShotFact | undefined;
@@ -85,6 +87,7 @@ export function ShotScoreCard({
           </p>
         )}
         {aimError && <AimErrorRow error={aimError} />}
+        {!!longRouteBonus && <p>+{longRouteBonus.toLocaleString()} long-way bonus</p>}
         {fired && correct && (
           <dl className="shot-score-facts">
             <FactRow label="You fired" fact={fired} />
@@ -97,10 +100,14 @@ export function ShotScoreCard({
       </div>
       <div
         className="shot-score-total"
-        aria-label={`${score.toLocaleString()} out of ${maximumShotScore.toLocaleString()} points`}
+        aria-label={
+          longRouteBonus
+            ? `${score.toLocaleString()} points total`
+            : `${score.toLocaleString()} out of ${maximumShotScore.toLocaleString()} points`
+        }
       >
         <strong>{score.toLocaleString()}</strong>
-        <span> / {maximumShotScore.toLocaleString()}</span>
+        <span>{longRouteBonus ? " pts" : ` / ${maximumShotScore.toLocaleString()}`}</span>
       </div>
     </section>
   );

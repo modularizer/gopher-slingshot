@@ -28,3 +28,9 @@ Fit (`compassSwing.ts`, unit tested on synthetic distortions): a compass swing. 
 Separately, with motion aiming on, dragging round the compass pedestal turns the whole podium (up to ±15°) while a fixed pink marker and dial line stay at the sensor's old north. Confirm shifts the heading correction by the turn (clockwise turn means smaller heading); Cancel puts the podium back. Firing waits for the decision.
 
 Evidence status: unit tests and typecheck/lint only. Not yet measured on a real iPhone or Android; drag direction and the satellite tile service terms still need device and legal review.
+
+## Phone motion: switching between Launch and Dig
+
+The shot follows the physical top edge of the phone, regardless of whether the browser rotates the screen. Point the top down to select Dig, pull the gopher up, then tap **Dig**. Point up and pull down to load a Launch. A loaded shot keeps its heading and pitch while the phone stays in that mode; tilting across the horizon far enough to leave the existing level deadband releases that lock. An in-progress motion pull cannot be committed in the opposite mode. The small normal-motion deadband still prevents mode changes from jitter at level.
+
+Regression: on the first round, repeat the downward tilt both from a fresh aim and after loading an air shot. Change the emulated viewport orientation to 180° while tilting down. Check that the old Launch action disappears, the pull-up hint appears, an emulated touch swipe exposes Dig and activating it advances to round results. Unit coverage also checks that shallow or same-mode readings preserve a loaded aim. A browser with injected movement is not a physical Android or iPhone test.

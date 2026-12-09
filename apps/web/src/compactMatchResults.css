@@ -1,10 +1,17 @@
 /* Final multiplayer results keep the celebration and everyone’s map above optional shot details. */
 .compact-match-heading {
+  --final-page-right-gutter: 18px;
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.6rem;
+  gap: 0.35rem 0.6rem;
   margin-block-end: 0.55rem;
+  /* The fixed Home button floats above the header, so leave its hit area clear. */
+  padding-right: calc(
+    var(--floating-home-size, 44px) + 0.5rem +
+      max(0px, var(--floating-home-right, 0.6rem) - var(--final-page-right-gutter))
+  );
 }
 
 .compact-match-heading h2,
@@ -97,6 +104,7 @@
   justify-content: end;
   align-items: center;
   gap: 0.35rem 0.55rem;
+  margin-inline-start: auto;
 }
 
 .final-shot-details-trigger {
@@ -261,11 +269,18 @@
 
 @media (max-width: 720px) {
   .compact-match-heading {
-    align-items: center;
+    --final-page-right-gutter: max(12px, env(safe-area-inset-right));
   }
 
   .compact-match-heading h2 {
     white-space: nowrap;
     font-size: clamp(1rem, 5vw, 1.45rem);
+  }
+}
+
+/* The desktop corner rail replaces the floating Home control at this width. */
+@media (min-width: 70rem) and (min-height: 30rem) and (hover: hover) and (pointer: fine) {
+  #root:has(.desktop-corners) .compact-match-heading {
+    padding-right: 0;
   }
 }

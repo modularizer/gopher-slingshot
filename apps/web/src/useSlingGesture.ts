@@ -49,11 +49,10 @@ export function loadFromDrag(power: number, dy: number, digging: boolean): numbe
 function gestureMode(
   event: PointerEvent<HTMLDivElement>,
   manual: Direction | undefined,
-  digging: boolean,
 ): Mode | undefined {
   if (event.button === 2 && manual) return "orbit";
   if (event.button !== 0) return;
-  if (!manual) return digging ? undefined : "pull";
+  if (!manual) return "pull";
   if (grabsSlingGrip(event.target)) return "pull";
   const { currentTarget, clientX, clientY } = event;
   const grabbed =
@@ -107,6 +106,29 @@ function applyDragSound(state: Gesture): void {
   state.moved = true;
 }
 
+/** Only manual aiming can switch from dig to launch by pulling downward. */
+function switchManualDigToLaunch(state: Gesture, dy: number, y: number, opts: Options): boolean {
+  if (!pullLeavesDig(state, dy) || !opts.onLaunchMode) return false;
+  opts.onLaunchMode();
+  state.digging = false;
+  state.power = 0;
+  state.y = y;
+  state.moved = true;
+  opts.onPower(0);
+  return true;
+}
+
+function commitDrag(gesture: Gesture, onCommit: Options["onCommitPull"]): void {
+  const power = gesture.nextPower ?? gesture.power;
+  if (power > 0) playCue("shot_lock", { gain: 0.32 });
+  else if (gesture.power > 0) playCue("unload");
+  onCommit?.(power);
+}
+
+function matchingAimMode(gesture: Gesture, digging: boolean): boolean {
+  return gesture.manual !== undefined || gesture.digging === digging;
+}
+
 export function useSlingGesture(opts: Options) {
   const drag = useRef<Gesture | null>(null);
   const [holding, setHolding] = useState(false);
@@ -114,7 +136,7 @@ export function useSlingGesture(opts: Options) {
 
   function start(event: PointerEvent<HTMLDivElement>): void {
     if (opts.disabled || drag.current || !event.isPrimary || isControl(event.target)) return;
-    const mode = gestureMode(event, opts.manual, opts.digging);
+    const mode = gestureMode(event, opts.manual);
     if (!mode) return;
     event.preventDefault();
     drag.current = {
@@ -135,6 +157,11 @@ export function useSlingGesture(opts: Options) {
   function move(event: PointerEvent<HTMLDivElement>): void {
     const state = drag.current;
     if (!state || state.pointer !== event.pointerId || opts.disabled) return;
+    if (!matchingAimMode(state, opts.digging)) {
+      // A tilt changed modes mid-gesture; a fresh pull must use the new direction.
+      finish(event.pointerId, false);
+      return;
+    }
     const dx = event.clientX - state.x;
     const dy = event.clientY - state.y;
     if (stillDeciding(state, Math.hypot(dx, dy))) return;
@@ -142,16 +169,7 @@ export function useSlingGesture(opts: Options) {
       state.mode = "orbit";
       setHolding(false);
     }
-    if (pullLeavesDig(state, dy) && opts.onLaunchMode) {
-      // Pulling the gopher down always means "launch", whatever the camera was aimed at.
-      opts.onLaunchMode();
-      state.digging = false;
-      state.power = 0;
-      state.y = event.clientY;
-      state.moved = true;
-      opts.onPower(0);
-      return;
-    }
+    if (switchManualDigToLaunch(state, dy, event.clientY, opts)) return;
     applyDragSound(state);
     if (state.mode === "orbit" && state.manual) {
       const aim = orbitAim(state.manual.heading, state.manual.elevation, dx, dy);
@@ -167,13 +185,10 @@ export function useSlingGesture(opts: Options) {
     if (!current || current.pointer !== pointer) return;
     drag.current = null;
     setHolding(false);
-    if (!current.moved || current.mode !== "pull") return;
-    if (commit) {
-      const power = current.nextPower ?? current.power;
-      if (power > 0) playCue("shot_lock", { gain: 0.32 });
-      else if (current.power > 0) playCue("unload");
-      opts.onCommitPull?.(power);
-    } else opts.onPower(current.power);
+    if (!current.moved || current.mode !== "pull" || !matchingAimMode(current, opts.digging))
+      return;
+    if (commit) commitDrag(current, opts.onCommitPull);
+    else opts.onPower(current.power);
   }
 
   function changeZoom(delta: number): void {

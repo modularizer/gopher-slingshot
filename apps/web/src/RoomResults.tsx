@@ -278,11 +278,19 @@ function isMissingShot(state: RoomRoundProps["state"], me: RoomRoundProps["me"])
   return state.phase === "reveal" && me?.spectator === false;
 }
 
-function shotStatus(
+function personalScore(
   revealed: RoomReviewProps["revealed"],
   shot: RoomRoundProps["state"]["results"][number] | undefined,
-): string {
-  return revealed?.adjusted.status ?? shot?.status ?? "no-shot";
+) {
+  const { status, aimError, landingMissPercent } = revealed?.adjusted ?? {};
+  return {
+    score: shot?.score ?? 0,
+    status: status ?? shot?.status ?? "no-shot",
+    missMeters: shot?.missMeters,
+    aimError,
+    missPercent: landingMissPercent,
+    longRouteBonus: shot?.longRouteBonus,
+  };
 }
 
 function PersonalRoomScore({
@@ -297,15 +305,11 @@ function PersonalRoomScore({
 >): React.JSX.Element | null {
   const shot = state.results.find(({ playerId }) => playerId === me?.id);
   if (!shot && !isMissingShot(state, me)) return null;
-  const { aimError, landingMissPercent } = revealed?.adjusted ?? {};
+  const score = personalScore(revealed, shot);
   return (
     <ShotScoreCard
-      score={shot?.score ?? 0}
-      status={shotStatus(revealed, shot)}
-      missMeters={shot?.missMeters}
-      aimError={aimError}
-      missPercent={landingMissPercent}
-      {...resultFacts(shot?.launch, origin.point, target.point, aimError?.reference)}
+      {...score}
+      {...resultFacts(shot?.launch, origin.point, target.point, score.aimError?.reference)}
       target={target.name}
     />
   );

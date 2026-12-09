@@ -1,6 +1,7 @@
 /** Forgiving per-shot scoring based on proportional range and initial heading. */
 import { normalizeHeadingDegrees, type GeoPoint } from "./geometry";
 import type { landingScoringRule } from "./landingScoring";
+import type { longRouteScoringRule } from "./longRouteScoring";
 import { surfaceDistanceMeters } from "./geodesy";
 import { earthCircumferenceMeters, shortGroundTrackMeters } from "./groundTrack";
 
@@ -8,7 +9,10 @@ export const aimScoringRule = "aim-v2" as const;
 export const routeAimScoringRule = "aim-v3" as const;
 export const maximumShotScore = 5000;
 export type ScoringRule =
-  typeof aimScoringRule | typeof routeAimScoringRule | typeof landingScoringRule;
+  | typeof aimScoringRule
+  | typeof routeAimScoringRule
+  | typeof landingScoringRule
+  | typeof longRouteScoringRule;
 
 export interface AimError {
   distancePercent: number;

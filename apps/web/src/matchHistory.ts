@@ -5,6 +5,7 @@
 import {
   aimScoringRule,
   landingScoringRule,
+  longRouteScoringRule,
   routeAimScoringRule,
   type ScoringRule,
 } from "@gopher/engine";
@@ -39,10 +40,9 @@ function validArchiveFields(value: Record<string, unknown>): boolean {
     Number.isInteger(value.round) &&
     Number(value.round) >= 1 &&
     Number(value.round) <= 10 &&
-    (value.scoringRule === undefined ||
-      value.scoringRule === aimScoringRule ||
-      value.scoringRule === routeAimScoringRule ||
-      value.scoringRule === landingScoringRule) &&
+    [undefined, aimScoringRule, routeAimScoringRule, landingScoringRule, longRouteScoringRule].some(
+      (rule) => rule === value.scoringRule,
+    ) &&
     finite(value.tolerance) &&
     finite(value.score)
   );

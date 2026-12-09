@@ -35,7 +35,12 @@ function Row({ row }: { row: RecapRow }): React.JSX.Element {
       <td>{row.launcherName ?? "No shot"}</td>
       <td>{outcome ? outcome.status : "Turn passed"}</td>
       <td>{outcome ? distance(outcome.missMeters) : "—"}</td>
-      <td className="recap-score">{points.format(outcome?.score ?? 0)}</td>
+      <td className="recap-score">
+        {points.format(outcome?.score ?? 0)}
+        {!!outcome?.longRouteBonus && (
+          <small className="muted"> +{points.format(outcome.longRouteBonus)} long-way bonus</small>
+        )}
+      </td>
     </tr>
   );
 }

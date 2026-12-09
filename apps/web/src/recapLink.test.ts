@@ -1,5 +1,10 @@
 /** A recap link carries raw shots only, validates strictly, and refuses private positions. */
-import { aimScoringRule, landingScoringRule, routeAimScoringRule } from "@gopher/engine";
+import {
+  aimScoringRule,
+  landingScoringRule,
+  longRouteScoringRule,
+  routeAimScoringRule,
+} from "@gopher/engine";
 import { describe, expect, it } from "vitest";
 import type { ArchivedShot } from "./matchHistory";
 import {
@@ -64,7 +69,7 @@ describe("recap links", () => {
     };
     const first = good.get("s")?.split("~")[0] ?? "";
     const bad = [
-      alter("v", "5"),
+      alter("v", "6"),
       alter("t", "6"),
       alter("t", "x"),
       alter("k", "zz"),
@@ -101,6 +106,14 @@ describe("recap links", () => {
     const landingParams = new URLSearchParams(encodeRecap(landing));
     expect(landingParams.get("v")).toBe("4");
     expect(decodeRecap(landingParams)?.scoringRule).toBe(landingScoringRule);
+  });
+
+  it("supports the long-route scoring version in shared links", () => {
+    const bonus = recapFromShots({ ...input, scoringRule: longRouteScoringRule });
+    if (!bonus) throw new Error("Could not construct long-route recap");
+    const bonusParams = new URLSearchParams(encodeRecap(bonus));
+    expect(bonusParams.get("v")).toBe("5");
+    expect(decodeRecap(bonusParams)?.scoringRule).toBe(longRouteScoringRule);
   });
 
   it("cleans names to one short printable line", () => {

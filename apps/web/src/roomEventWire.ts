@@ -62,7 +62,8 @@ const optionalTutorial = (value: unknown): boolean =>
   value === undefined || typeof value === "boolean";
 
 const validLandingMarker = (b: RecordValue): boolean =>
-  b.landingScoring === undefined || (b.landingScoring === true && b.routeScoring === true);
+  (b.landingScoring === undefined || (b.landingScoring === true && b.routeScoring === true)) &&
+  (b.longRouteScoring === undefined || (b.longRouteScoring === true && b.landingScoring === true));
 
 const bodyChecks: Record<string, (body: RecordValue) => boolean> = {
   hello: (b) =>

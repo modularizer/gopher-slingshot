@@ -1,4 +1,5 @@
 /** Strict runtime validation of messages from untrusted peer-to-peer connections. */
+import { maximumLongRouteBonus } from "@gopher/engine";
 import { validTurnLimit, validTurnDeadline } from "./turnTiming";
 import { validResultDelays } from "./resultDelays";
 import { isPlaceDisplay } from "./placeDisplay";
@@ -182,12 +183,19 @@ function validParticipant(value: unknown): boolean {
     validParticipantExtras(value)
   );
 }
+function validLongRouteBonus(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (isNumber(value) && Number.isInteger(value) && value > 0 && value <= maximumLongRouteBonus)
+  );
+}
 export function validResult(value: unknown): boolean {
   if (!isRecord(value)) return false;
   return (
     isId(value.playerId) &&
     isNumber(value.score) &&
     isNumber(value.rawScore) &&
+    validLongRouteBonus(value.longRouteBonus) &&
     validLaunch(value.launch) &&
     typeof value.status === "string"
   );

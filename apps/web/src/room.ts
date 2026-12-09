@@ -43,6 +43,7 @@ export interface RoomPlayer {
   supportsAimScoring?: boolean;
   supportsRouteScoring?: boolean;
   supportsLandingScoring?: boolean;
+  supportsLongRouteScoring?: boolean;
   costumeId?: string;
   tentativeCostume?: boolean;
   costumePreferences?: string[];
@@ -66,6 +67,7 @@ export interface RoundScore {
   playerId: string;
   score: number;
   rawScore: number;
+  longRouteBonus?: number;
   missMeters: number | null;
   status: string;
   launch: ShotCommand;
@@ -124,6 +126,7 @@ export function createRoom(
   supportsAimScoring?: boolean,
   supportsRouteScoring?: boolean,
   supportsLandingScoring?: boolean,
+  supportsLongRouteScoring?: boolean,
 ): RoomState {
   return {
     protocol: 1,
@@ -148,6 +151,7 @@ export function createRoom(
         ...(supportsAimScoring && { supportsAimScoring: true }),
         ...(supportsRouteScoring && { supportsRouteScoring: true }),
         ...(supportsLandingScoring && { supportsLandingScoring: true }),
+        ...(supportsLongRouteScoring && { supportsLongRouteScoring: true }),
         ...(isDefaultName(hostName) ? { autoName: true } : {}),
         ready: true,
         spectator: false,

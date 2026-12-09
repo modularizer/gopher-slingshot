@@ -47,10 +47,9 @@ function pullHud(
   holding: boolean,
   amount: string,
   loaded: boolean,
-  manualDig: boolean,
 ): string | null {
   if (digging) {
-    if (!manualDig || (loaded && !holding)) return null;
+    if (loaded && !holding) return null;
     return holding ? "Release to lock" : "Pull up to load";
   }
   return holding || loaded ? amount : null;
@@ -92,7 +91,9 @@ function stageInteraction(
   return {
     label: direction
       ? `Drag scenery to aim. ${pull} Scroll to zoom.`
-      : "Slingshot preview. Drag to set the landing distance.",
+      : digging
+        ? pull
+        : "Slingshot preview. Drag to set the landing distance.",
     tabIndex: canDrag ? 0 : undefined,
     style: {
       userSelect: "none",
@@ -103,11 +104,10 @@ function stageInteraction(
   };
 }
 
-function slingInput(disabled: boolean, elevation: number, manual: boolean, adjusting: boolean) {
+function slingInput(disabled: boolean, elevation: number, adjusting: boolean) {
   const digging = elevation < 0;
-  const manualDig = digging && manual;
   const pullDisabled = disabled || adjusting;
-  return { digging, manualDig, pullDisabled, canDrag: !pullDisabled && (!digging || manualDig) };
+  return { digging, pullDisabled, canDrag: !pullDisabled };
 }
 
 export function Slingshot({
@@ -137,10 +137,9 @@ export function Slingshot({
 }: Props): React.JSX.Element {
   const preferredCostume = useCostume();
   const costume = costumeId ?? preferredCostume;
-  const { digging, manualDig, pullDisabled, canDrag } = slingInput(
+  const { digging, pullDisabled, canDrag } = slingInput(
     disabled,
     elevation,
-    Boolean(manualDirection),
     Boolean(nudge?.adjusting),
   );
   const gesture = useSlingGesture({
@@ -160,7 +159,7 @@ export function Slingshot({
   const { holding, zoom } = gesture;
   const interaction = stageInteraction(manualDirection, canDrag, zoom, digging);
   const amount = pullLabel ?? `${Math.round(power).toString()}%`;
-  const hud = pullHud(digging, holding, amount, power > 0, manualDig);
+  const hud = pullHud(digging, holding, amount, power > 0);
   const fallbackPull = String(power * (digging ? -0.19 : 0.19)) + "px";
 
   return (

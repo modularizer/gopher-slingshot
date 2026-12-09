@@ -2,7 +2,13 @@
 import { useEffect, useRef, useState } from "react";
 import { aimMotionHandoff } from "./aimMotionHandoff";
 import { launchElevationFromTilt } from "./rangeIntent";
-import { aimAfterPull, aimForRound, type AimDirection, type LoadedAim } from "./loadedAim";
+import {
+  aimAfterPull,
+  aimAfterTilt,
+  aimForRound,
+  type AimDirection,
+  type LoadedAim,
+} from "./loadedAim";
 import type { RoomState } from "./room";
 import type { RoomAimResume } from "./roomAimResume";
 import { useDeviceAim } from "./useDeviceAim";
@@ -22,6 +28,9 @@ function useLoadedAim(initial: RoomAimResume, state: Round) {
   }, [phase]);
   return {
     anchor: aimForRound(loaded, round),
+    followTilt: (reading: number): void => {
+      setLoaded((previous) => aimAfterTilt(previous, round, reading));
+    },
     clear: (): void => {
       setLoaded(undefined);
     },
@@ -46,7 +55,7 @@ export function useRoomAimDirection(initial: RoomAimResume, state: Round, phoneM
   const [heading, setHeading] = useState(initial.heading);
   const [elevation, setElevation] = useState(initial.elevation);
   const [paired, setPaired] = useState(false);
-  const { anchor, clear, commit } = useLoadedAim(initial, state);
+  const { anchor, clear, commit, followTilt } = useLoadedAim(initial, state);
   const handingOver = useRef<ReturnType<typeof aimMotionHandoff> | undefined>(undefined);
   const active = useRef(state);
   active.current = state;
@@ -54,6 +63,7 @@ export function useRoomAimDirection(initial: RoomAimResume, state: Round, phoneM
     (reading) => {
       if (handingOver.current && !handingOver.current(reading)) return;
       handingOver.current = undefined;
+      followTilt(reading.elevation);
       setHeading(reading.heading);
       setElevation((previous) => launchElevationFromTilt(previous, reading.elevation));
     },

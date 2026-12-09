@@ -1,6 +1,7 @@
-/** A loaded phone aim stays fixed across movement, pull adjustments and launcher changes. */
+/** A loaded phone aim stays fixed within a mode; crossing the horizon switches mode. */
 import { describe, expect, it } from "vitest";
-import { aimAfterPull, aimForRound } from "./loadedAim";
+import { aimAfterPull, aimAfterTilt, aimForRound } from "./loadedAim";
+import { readOrientation } from "./controls";
 
 describe("loaded phone aim", () => {
   it("keeps the launch heading and elevation while the phone moves or the user adjusts range", () => {
@@ -15,6 +16,28 @@ describe("loaded phone aim", () => {
     const unloaded = aimAfterPull(loaded, 2, moved, 0);
     expect(unloaded).toBeUndefined();
     expect(aimForRound(loaded, 3)).toBeUndefined();
-    expect(aimAfterPull(unloaded, 2, moved, 60)).toEqual({ ...moved, round: 2 });
+    expect(aimAfterPull(unloaded, 2, moved, 60)).toEqual({
+      ...moved,
+      round: 2,
+    });
+  });
+  it("switches from a loaded launch to dig when the physical top points down", () => {
+    const loaded = aimAfterPull(undefined, 0, { heading: 33, elevation: 28 }, 40);
+    const sensor = {
+      alpha: 270,
+      beta: -65,
+      gamma: 0,
+    } as DeviceOrientationEvent;
+    const tilt = readOrientation(sensor)?.elevation;
+    expect(tilt).toBeCloseTo(-65);
+    expect(aimAfterTilt(loaded, 0, tilt ?? NaN)).toBeUndefined();
+  });
+
+  it("ignores level jitter and only unlocks the current round when deliberately switching modes", () => {
+    const dig = aimAfterPull(undefined, 1, { heading: 33, elevation: -42 }, 18);
+    expect(aimAfterTilt(dig, 1, -70)).toBe(dig);
+    expect(aimAfterTilt(dig, 1, 3)).toBe(dig);
+    expect(aimAfterTilt(dig, 2, 25)).toBe(dig);
+    expect(aimAfterTilt(dig, 1, 25)).toBeUndefined();
   });
 });

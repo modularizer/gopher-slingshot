@@ -1,12 +1,17 @@
+:root {
+  --floating-home-size: 44px;
+  --floating-home-right: max(0.6rem, env(safe-area-inset-right));
+}
+
 .home-button {
   position: fixed;
   top: max(0.6rem, env(safe-area-inset-top));
-  right: max(0.6rem, env(safe-area-inset-right));
+  right: var(--floating-home-right);
   z-index: 20;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: var(--floating-home-size);
+  height: var(--floating-home-size);
   padding: 0;
   color: #f4f9ea;
   background: #102a2bcc;
