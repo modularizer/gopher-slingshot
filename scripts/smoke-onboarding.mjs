@@ -1438,8 +1438,8 @@ record(
         await skipGuide(profile.page);
       }
       const quick = (page) => page.getByRole("link", { name: /Swipe to play/ });
-      assert.match(await quick(mobile.page).getAttribute("href"), /\/me\/world$/);
-      assert.match(await quick(desktop.page).getAttribute("href"), /\/cities\/world$/);
+      assert.match(await quick(mobile.page).getAttribute("href"), /\/me\/world-mix$/);
+      assert.match(await quick(desktop.page).getAttribute("href"), /\/cities\/world-mix$/);
       await quick(desktop.page).click();
       await shown(start(desktop.page));
       assert(await desktop.page.getByRole("radio", { name: "City to city" }).isChecked());
@@ -1455,7 +1455,7 @@ record(
       assert(await mobile.page.getByRole("radio", { name: "Point my phone" }).isChecked());
       await mobile.page.getByRole("radio", { name: "Drag the screen" }).locator("..").click();
       await mobile.page.getByRole("radio", { name: "City to city" }).locator("..").click();
-      await mobile.page.waitForURL(/\/cities\/world\//);
+      await mobile.page.waitForURL(/\/cities\/world-mix\//);
       const { geo, motion, camera } = await read(mobile.page);
       assert.deepEqual({ geo, motion, camera }, { geo: 0, motion: 0, camera: 0 });
       return "wide or narrow does not pick the mode; optional switch never prompts";
@@ -1524,9 +1524,9 @@ record("Landing Play tap and swipe honor the entered room code", async (browser)
     await skipGuide(page);
     await page.getByRole("textbox", { name: "Room code" }).fill("  ");
     const slider = page.getByRole("link", { name: /Swipe to play/ });
-    assert.match(await slider.getAttribute("href"), /\/(?:me|cities)\/world$/);
+    assert.match(await slider.getAttribute("href"), /\/(?:me|cities)\/world-mix$/);
     await slider.tap();
-    await page.waitForURL(/\/(?:me|cities)\/world\//);
+    await page.waitForURL(/\/(?:me|cities)\/world-mix\//);
   } finally {
     await ctx.close();
   }
