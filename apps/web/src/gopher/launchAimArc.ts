@@ -102,7 +102,11 @@ function tunnelOutline(tunneling: boolean, ideal: boolean): number {
   return tunneling && !ideal ? 0x61331a : 0x32315c;
 }
 
-export function createLaunchAimArc(group: Group, canvas: HTMLCanvasElement, ideal = false) {
+export function createLaunchAimArc(
+  group: Group,
+  canvas: Pick<HTMLCanvasElement, "dataset">,
+  ideal = false,
+) {
   const data = canvas.dataset;
   const entryKey = ideal ? "idealDigEntry" : "digEntry";
   const angleKey = ideal ? "idealAimArc" : "aimArc";
@@ -159,9 +163,13 @@ export function createLaunchAimArc(group: Group, canvas: HTMLCanvasElement, idea
     tunneling: boolean,
     offset: number,
     shotLocked: boolean,
+    cameraBacked: boolean,
   ): void {
     const origin = beamOrigin(rider, tunneling && shotLocked);
-    beam.position.set(origin.x, Math.max(0.7, origin.y + 0.67), origin.z - 0.18);
+    // The AR dig is fired down the sling's centerline, not from the animated
+    // rider's sideways sway. Use that same line before and after committing it.
+    const x = cameraBacked && tunneling ? 0 : origin.x;
+    beam.position.set(x, Math.max(0.7, origin.y + 0.67), origin.z - 0.18);
     const pitch = (guide.elevation * Math.PI) / 180;
     const yaw = (-offset * Math.PI) / 180;
     const groundDistance = placeDigEntry(entry, data, entryKey, beam.position, pitch, yaw);
@@ -180,6 +188,7 @@ export function createLaunchAimArc(group: Group, canvas: HTMLCanvasElement, idea
     rider: Vector3,
     shotLocked = false,
     offset = 0,
+    cameraBacked = false,
   ): boolean => {
     if (!guide) {
       locked = false;
@@ -199,11 +208,10 @@ export function createLaunchAimArc(group: Group, canvas: HTMLCanvasElement, idea
       activeColor.needsUpdate = true;
       outline.material.color.setHex(tunnelOutline(tunneling, ideal));
     }
-    // The dirt would hide the downward beam. Treat it as a translucent X-ray guide,
-    // without changing the regular flight beam’s occlusion.
+    // Keep the groundward guide readable through the floor and launcher.
     core.material.depthTest = outline.material.depthTest = !tunneling;
     core.material.opacity = tunneling ? 0.64 : 0.85;
-    positionBeam(rider, guide, tunneling, offset, shotLocked);
+    positionBeam(rider, guide, tunneling, offset, shotLocked, cameraBacked);
     beam.visible = true;
     return true;
   };

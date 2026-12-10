@@ -32,3 +32,8 @@ export interface StageInput {
   inlineDigPreview?: boolean | undefined;
   onPlaybackEnd?: (() => void) | undefined;
 }
+
+/** Stabilize only the live, pre-lock dig. Keep normal camera behavior after release. */
+export function centerUncommittedDig(opts: StageInput): boolean {
+  return opts.cameraFeed === true && opts.cameraHeading === undefined && opts.elevation < 0;
+}

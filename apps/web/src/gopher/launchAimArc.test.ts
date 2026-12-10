@@ -41,7 +41,7 @@ describe("instant aim preview", () => {
 
   it("reuses the beam meshes as the player changes pull and tilt", () => {
     const stage = new Group();
-    const canvas = { dataset: {} } as HTMLCanvasElement;
+    const canvas: Pick<HTMLCanvasElement, "dataset"> = { dataset: {} };
     const draw = createLaunchAimArc(stage, canvas);
     const rider = new Vector3(1, 2, 3);
     expect(draw(aimDirection(5, 60, false), rider)).toBe(true);
@@ -84,7 +84,7 @@ describe("instant aim preview", () => {
 
   it("pins the dig origin and ground entry while the loaded model moves", () => {
     const stage = new Group();
-    const draw = createLaunchAimArc(stage, { dataset: {} } as HTMLCanvasElement);
+    const draw = createLaunchAimArc(stage, { dataset: {} });
     const guide = aimDirection(0, -60, true);
     draw(guide, new Vector3(1, 0.5, 1), true);
     const beam = stage.getObjectByName("Shot aiming guide");
@@ -100,9 +100,23 @@ describe("instant aim preview", () => {
     expect(entry?.position.x).toBe(9);
   });
 
+  it("keeps a live-camera dig on the sling centerline despite rider sway", () => {
+    const stage = new Group();
+    const draw = createLaunchAimArc(stage, { dataset: {} });
+    const guide = aimDirection(0, -45, true);
+    draw(guide, new Vector3(0.35, 0.5, 1), false, 0, true);
+    const beam = stage.getObjectByName("Shot aiming guide");
+    const entry = stage.getObjectByName("Dig ground entry");
+    expect(beam?.position.x).toBe(0);
+    expect(entry?.position.x).toBe(0);
+    draw(guide, new Vector3(-0.35, 0.5, 1), true, 0, true);
+    expect(beam?.position.x).toBe(0);
+    expect(entry?.position.x).toBe(0);
+  });
+
   it("rotates the second dig around the same origin without overwriting the actual beam", () => {
     const stage = new Group();
-    const canvas = { dataset: {} } as HTMLCanvasElement;
+    const canvas: Pick<HTMLCanvasElement, "dataset"> = { dataset: {} };
     const drawActual = createLaunchAimArc(stage, canvas);
     const drawIdeal = createLaunchAimArc(stage, canvas, true);
     const rider = new Vector3(2, 0.5, 3);

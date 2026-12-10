@@ -1,6 +1,6 @@
 /** Real-time aiming and release scenes; never mutates shot physics. */
 import { releaseRenderer } from "./releaseRenderer";
-import type { StageInput } from "./stageInput";
+import { centerUncommittedDig, type StageInput } from "./stageInput";
 export type { StageInput } from "./stageInput";
 import { chooseReplayInput, stageReplayGag } from "./stageReplayGag";
 import {
@@ -228,8 +228,10 @@ export function mountStage(
     manualFocus: Vector3 | undefined,
   ): PerspectiveCamera {
     const guide = opts.presentation ? undefined : opts.aimArc;
-    const showingGuide = aimArc(guide, rider, opts.cameraHeading !== undefined);
-    idealArc?.(opts.idealDig, rider, true, opts.idealDig?.headingOffset);
+    const locked = opts.cameraHeading !== undefined;
+    const cameraBacked = opts.cameraFeed === true;
+    const showingGuide = aimArc(guide, rider, locked, 0, cameraBacked);
+    idealArc?.(opts.idealDig, rider, true, opts.idealDig?.headingOffset, cameraBacked);
     if (!manualFocus)
       return (
         renderScene(
@@ -237,9 +239,8 @@ export function mountStage(
           opts.presentation ? undefined : opts.launchViewing,
           opts.reducedMotion,
           showingGuide,
-          guide?.elevation,
-          opts.cameraFeed === true && opts.cameraHeading !== undefined,
-          opts.inlineDigPreview === true,
+          opts.inlineDigPreview ? props.rotation.y : undefined,
+          centerUncommittedDig(opts),
         ) ?? camera
       );
     dual.drawManual(scene, camera, manualFocus);
@@ -250,9 +251,8 @@ export function mountStage(
     viewing: LaunchViewing | undefined,
     reduced: boolean,
     showingGuide = false,
-    guideElevation?: number,
-    ar = false,
-    inline = false,
+    comparisonHeading?: number,
+    centerBeam = false,
   ): PerspectiveCamera | undefined {
     if (viewing)
       return dual.draw(
@@ -264,9 +264,8 @@ export function mountStage(
         reduced,
         showingGuide,
         world.turn(),
-        guideElevation !== undefined && guideElevation < 0
-          ? { pitch: guideElevation, yaw: props.rotation.y, ar, inline }
-          : undefined,
+        comparisonHeading,
+        centerBeam,
       );
     dual.hide();
     renderer.render(scene, camera);

@@ -18,8 +18,8 @@ import {
 } from "three";
 import { createAimSightline } from "./aimSightline";
 import { launchViewBasis, launchViewLabel } from "./launchViewGeometry";
-import { manualLookDirection, orthogonalSideDirection } from "./manualAimCamera";
-import type { LaunchViewing, RearView } from "./useLaunchView";
+import { orthogonalSideDirection } from "./manualAimCamera";
+import type { LaunchViewing } from "./useLaunchView";
 import { insetQuality, isCompactCanvas } from "./renderBudget";
 
 const worldUp = new Vector3(0, 1, 0);
@@ -52,53 +52,9 @@ function cameras(
   cam.updateProjectionMatrix();
 }
 
-interface TunnelView {
-  pitch: number;
-  yaw: number;
-  ar: boolean;
-  inline: boolean;
-}
-
-const degreesPerRadian = 180 / Math.PI;
-
-/** Fixed virtual eye position; the rear camera's direction and roll drive only the view. */
-export function frameLockedDigCamera(
-  camera: PerspectiveCamera,
-  rear: RearView,
-  cameraYaw: number,
-  shotYaw: number,
-  look: Vector3,
-): void {
-  const heading = -cameraYaw * degreesPerRadian;
-  camera.position.set(0, 1.62, 2.4).applyAxisAngle(worldUp, shotYaw);
-  manualLookDirection(camera.up, heading + rear.up.heading, rear.up.elevation);
-  manualLookDirection(look, heading + rear.forward.heading, rear.forward.elevation);
-  camera.lookAt(look.add(camera.position));
-  camera.fov = camera.aspect < 1 ? 67 : 48;
-  camera.updateProjectionMatrix();
-  camera.updateMatrixWorld();
-}
-
-function rearChanged(previous: RearView | undefined, next: RearView | undefined): boolean {
-  if (!previous || !next) return previous !== next;
-  return (
-    Math.abs(previous.forward.heading - next.forward.heading) > 0.1 ||
-    Math.abs(previous.forward.elevation - next.forward.elevation) > 0.1 ||
-    Math.abs(previous.up.heading - next.up.heading) > 0.1 ||
-    Math.abs(previous.up.elevation - next.up.elevation) > 0.1
-  );
-}
-
-function setLabel(
-  canvas: HTMLCanvasElement,
-  angle: number,
-  swap: boolean,
-  tunnel?: TunnelView,
-): void {
+function setLabel(canvas: HTMLCanvasElement, angle: number, swap: boolean): void {
   const a = launchViewLabel(angle);
-  const b = tunnel
-    ? `${Math.round(-tunnel.pitch).toString()}° down`
-    : launchViewLabel(Math.PI / 2 - angle);
+  const b = launchViewLabel(Math.PI / 2 - angle);
   const primary = swap ? b : a;
   const inset = swap ? a : b;
   if (canvas.dataset.launchPrimary !== primary) canvas.dataset.launchPrimary = primary;
@@ -212,7 +168,6 @@ export function createLaunchDualView(
   let swapped = false;
   let active = false;
   let last: number | undefined;
-  let sensorView: RearView | undefined;
 
   function renderPair(
     scene: Scene,
@@ -262,13 +217,7 @@ export function createLaunchDualView(
     holder.style.setProperty("--inset-right", (w - corner.x - corner.width).toFixed(1) + "px");
   }
 
-  function updateView(
-    view: LaunchViewing,
-    now: number,
-    reduced: boolean,
-    yaw: number,
-    tunnel: TunnelView | undefined,
-  ): void {
+  function updateView(view: LaunchViewing, now: number, reduced: boolean): void {
     const target = view.elevation;
     const dt = last === undefined ? Infinity : Math.min(80, now - last);
     last = now;
@@ -276,40 +225,23 @@ export function createLaunchDualView(
     elevation += (target - elevation) * damping;
     roll += angularDelta(roll, view.roll) * damping;
     if (Math.abs(target - elevation) < 0.001) elevation = target;
-    sensorView = tunnel?.ar ? view.rear : undefined;
-    if (sensorView) {
-      const key = `${Math.round(-yaw * degreesPerRadian).toString()}/${sensorView.forward.elevation.toFixed(1)}`;
-      if (canvas.dataset.arView !== key) canvas.dataset.arView = key;
-    } else {
-      delete canvas.dataset.arView;
-    }
-    swapped = sensorView ? false : view.swapped;
+    swapped = view.swapped;
     active = true;
   }
 
-  function frameTunnel(focus: Vector3, distance: number, yaw: number, tunnel: TunnelView): void {
-    if (sensorView) frameLockedDigCamera(main, sensorView, yaw, tunnel.yaw, look);
-    // One view always looks across the actual dig direction, not along the end of the beam.
-    const profile = swapped || (tunnel.inline && !sensorView) ? main : inset;
-    side.set(1, 0, 0).applyAxisAngle(worldUp, tunnel.yaw);
-    const inlineProfile = tunnel.inline && !sensorView;
-    comparisonFocus.copy(focus);
-    if (inlineProfile) {
-      // Give the gopher, sling and both groundward rays room in the recap thumbnail.
-      look.set(0, 0, -1).applyAxisAngle(worldUp, tunnel.yaw);
-      comparisonFocus.addScaledVector(look, 0.8);
-      comparisonFocus.y -= 0.28;
-    }
-    profile.position
-      .copy(comparisonFocus)
-      .addScaledVector(side, inlineProfile ? distance * 1.28 : distance);
-    profile.position.y += inlineProfile ? 1.5 : 0.5;
-    profile.up.copy(worldUp);
-    profile.lookAt(comparisonFocus);
-    if (inlineProfile) {
-      profile.fov *= 1.72;
-      profile.updateProjectionMatrix();
-    }
+  // Only the results thumbnail uses a composed profile. Playing and full-screen
+  // inspection use the same phone cameras for either shot regardless of beam angle.
+  function frameComparison(focus: Vector3, distance: number, heading: number): void {
+    side.set(1, 0, 0).applyAxisAngle(worldUp, heading);
+    look.set(0, 0, -1).applyAxisAngle(worldUp, heading);
+    comparisonFocus.copy(focus).addScaledVector(look, 0.8);
+    comparisonFocus.y -= 0.28;
+    main.position.copy(comparisonFocus).addScaledVector(side, distance * 1.28);
+    main.position.y += 1.5;
+    main.up.copy(worldUp);
+    main.lookAt(comparisonFocus);
+    main.fov *= 1.72;
+    main.updateProjectionMatrix();
   }
   return {
     dispose(): void {
@@ -320,15 +252,12 @@ export function createLaunchDualView(
         active &&
         (Math.abs(view.elevation - elevation) > 0.001 ||
           Math.abs(angularDelta(roll, view.roll)) > 0.001 ||
-          (sensorView === undefined && view.swapped !== swapped) ||
-          (sensorView !== undefined && rearChanged(sensorView, view.rear)))
+          view.swapped !== swapped)
       );
     },
     hide(): void {
       active = false;
       last = undefined;
-      delete canvas.dataset.arView;
-      sensorView = undefined;
       delete canvas.dataset.launchPrimary;
       delete canvas.dataset.launchInset;
       delete canvas.dataset.insetBox;
@@ -362,17 +291,30 @@ export function createLaunchDualView(
       reduced: boolean,
       showingGuide = false,
       yaw = 0,
-      tunnel?: TunnelView,
+      comparisonHeading?: number,
+      centerBeam = false,
     ): PerspectiveCamera | undefined {
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       if (w < 1 || h < 1) return;
-      updateView(view, now, reduced, yaw, tunnel);
-      setLabel(canvas, elevation, swapped, tunnel);
+      updateView(view, now, reduced);
+      setLabel(canvas, elevation, swapped);
 
       const corner = cornerViewport(w, h, showingGuide);
       const distance = Math.max(4.1, source.position.distanceTo(focus));
-      cameras(main, focus, source, distance * 1.13, elevation, swapped, roll, w / h, yaw);
+      // An uncommitted AR dig is a screen-centered guide. The locked scene
+      // and the inset still use the same phone-controlled framing as Flight.
+      cameras(
+        main,
+        focus,
+        source,
+        distance * 1.13,
+        elevation,
+        swapped,
+        centerBeam ? 0 : roll,
+        w / h,
+        yaw,
+      );
       cameras(
         inset,
         focus,
@@ -385,8 +327,8 @@ export function createLaunchDualView(
         yaw,
       );
 
-      if (tunnel) frameTunnel(focus, distance, yaw, tunnel);
-      if (tunnel?.inline) {
+      if (comparisonHeading !== undefined) {
+        frameComparison(focus, distance, comparisonHeading);
         renderer.setViewport(0, 0, w, h);
         clearSightline(scene, main.position, focus, () => {
           renderer.render(scene, main);

@@ -4,8 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { StageInput } from "./gopherStage";
 import { manualLookDirection } from "./manualAimCamera";
 import { createWorldAlignment } from "./worldAlignment";
-import { frameLockedDigCamera } from "./launchDualView";
-import { rearView } from "./useLaunchView";
+import { centerUncommittedDig } from "./stageInput";
 
 const opts: StageInput = {
   launcher: "sapling",
@@ -63,25 +62,12 @@ describe("live launch world alignment", () => {
   });
 });
 
-describe("locked Dig camera projection", () => {
-  it("looks through the rear lens without moving its world-space eye or the shot", () => {
-    const camera = new PerspectiveCamera(48, 0.5);
-    const direction = new Vector3();
-    const scratch = new Vector3();
-    const start = rearView({ alpha: 0, beta: 60, gamma: 0 } as DeviceOrientationEvent, 0);
-    const turn = rearView({ alpha: 270, beta: 120, gamma: 0 } as DeviceOrientationEvent, 0);
-    expect(start).toBeDefined();
-    expect(turn).toBeDefined();
-    if (!start || !turn) return;
-    frameLockedDigCamera(camera, start, 0, 0, scratch);
-    const eye = camera.position.clone();
-    camera.getWorldDirection(direction);
-    expect(direction.y).toBeCloseTo(-0.5);
-    expect(direction.z).toBeLessThan(0);
-    frameLockedDigCamera(camera, turn, (-3 * Math.PI) / 2, 0, scratch);
-    camera.getWorldDirection(direction);
-    expect(direction.y).toBeCloseTo(0.5);
-    expect(direction.x).toBeGreaterThan(0);
-    expect(camera.position.distanceTo(eye)).toBe(0);
+describe("live dig centerline", () => {
+  it("stabilizes only the pre-lock camera-backed dig", () => {
+    const dig = { ...opts, cameraFeed: true, elevation: -35 };
+    expect(centerUncommittedDig(dig)).toBe(true);
+    expect(centerUncommittedDig({ ...dig, cameraHeading: 0 })).toBe(false);
+    expect(centerUncommittedDig({ ...dig, elevation: 35 })).toBe(false);
+    expect(centerUncommittedDig({ ...dig, cameraFeed: false })).toBe(false);
   });
 });

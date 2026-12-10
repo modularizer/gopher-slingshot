@@ -132,7 +132,12 @@ button to take the shot. At full stretch the next stronger launcher is offered;
 under 20%, the next smaller launcher offers finer adjustment. Adjustments
 preserve distance across tiers up to the new launcher's limit. Digging follows a straight chord to the far surface with no strength control.
 With motion aiming enabled, point the physical top end of the phone into the
-ground to dig along that line. The camera responds to tilt independently.
+ground to dig along that line. Let go after pulling up to lock both heading and
+downward angle. Dig keeps the same camera framing, tilt response and swappable
+inset as Flight; turning the phone changes the view, not the locked beam. The
+amber beam marks where the dig enters the stage’s assumed ground plane. Before
+locking, the live-camera Dig beam stays lined up with the center of the main
+view even as the rider sways or the phone leans sideways.
 
 For a landed airborne shot, **Scored flight replay** uses the engine trajectory
 used by the scored globe. Its timing and distances are scaled for presentation.

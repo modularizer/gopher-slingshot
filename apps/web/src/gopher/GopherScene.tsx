@@ -133,21 +133,17 @@ function AimViews({
   props: GopherSceneProps;
   viewing: ReturnType<typeof useLaunchView>;
   invalidate: () => void;
-}): React.JSX.Element {
-  const lockedDig =
-    props.cameraBacked === true && props.cameraHeading !== undefined && props.elevation < 0;
-  if (!props.manualAim && !lockedDig)
-    return <LaunchAngleControls viewing={viewing} invalidate={invalidate} />;
+}): React.JSX.Element | null {
+  if (props.inlineDigPreview) return null;
+  if (!props.manualAim) return <LaunchAngleControls viewing={viewing} invalidate={invalidate} />;
   return (
     <div className="launch-angle-controls">
       <span
         className="launch-angle-inset launch-angle-fixed"
         role="img"
-        aria-label={
-          lockedDig ? "Locked dig side view" : "Live side view, perpendicular to your aim"
-        }
+        aria-label="Live side view, perpendicular to your aim"
       >
-        {lockedDig ? `${Math.round(-props.elevation).toString()}° down` : "Side"}
+        Side
       </span>
     </div>
   );
