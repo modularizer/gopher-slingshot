@@ -1,4 +1,4 @@
-/** Never wait for a gag. Lock the normal or embellished scene at the cinematic handoff. */
+/** Lock the normal or embellished scene at handoff, without waiting on an optional download. */
 import { allowOptionalGag, isLightReplayGag } from "../sponsors/gagBudget";
 import { replayGagReady } from "../sponsors/optionalReplayGags";
 import type { ReplayCameo } from "../sponsors/cameoSchedule";
@@ -11,6 +11,10 @@ function omitGag(shot: LaunchPresentation | undefined): LaunchPresentation | und
   return shot?.cameo ? { ...shot, cameo: undefined } : shot;
 }
 
+function hasGag(shot: LaunchPresentation | undefined): shot is LaunchPresentation {
+  return Boolean(shot?.cameo || shot?.builtInCameo);
+}
+
 export function stageReplayGag(ready: (id: ReplayCameo) => boolean = replayGagReady) {
   let source: LaunchPresentation | undefined;
   let standard: LaunchPresentation | undefined;
@@ -20,14 +24,18 @@ export function stageReplayGag(ready: (id: ReplayCameo) => boolean = replayGagRe
     handoff: boolean,
     permitted: boolean,
     pressure = false,
+    downloads = permitted,
   ): LaunchPresentation | undefined => {
     if (source !== shot) {
       source = shot;
       standard = omitGag(shot);
       choice = undefined;
     }
-    if (!shot?.cameo) return shot;
-    if (handoff && !choice) choice = (permitted && selectCameo(shot, pressure, ready)) || standard;
+    if (!hasGag(shot)) return shot;
+    if (handoff && !choice) {
+      const selected = permitted ? selectCameo(shot, pressure, downloads, ready) : undefined;
+      choice = selected ?? standard;
+    }
     return choice ?? standard;
   };
 }
@@ -35,13 +43,24 @@ export function stageReplayGag(ready: (id: ReplayCameo) => boolean = replayGagRe
 function selectCameo(
   shot: LaunchPresentation,
   pressure: boolean,
+  downloads: boolean,
   ready: (id: ReplayCameo) => boolean,
 ): LaunchPresentation | undefined {
-  if (shot.cameo && (!pressure || isLightReplayGag(shot.cameo)) && ready(shot.cameo)) return shot;
+  const optional = downloads && playableOptional(shot, pressure, ready);
+  const cameo = optional || shot.builtInCameo;
+  if (!cameo) return;
+  return cameo === shot.cameo ? shot : { ...shot, cameo };
+}
+
+function playableOptional(
+  shot: LaunchPresentation,
+  pressure: boolean,
+  ready: (id: ReplayCameo) => boolean,
+): ReplayCameo | undefined {
+  if (shot.cameo && (!pressure || isLightReplayGag(shot.cameo)) && ready(shot.cameo))
+    return shot.cameo;
   const fallback = shot.fallbackCameo;
-  if (fallback && isLightReplayGag(fallback) && ready(fallback))
-    return { ...shot, cameo: fallback };
-  return undefined;
+  return fallback && isLightReplayGag(fallback) && ready(fallback) ? fallback : undefined;
 }
 
 export function chooseReplayInput(
@@ -52,12 +71,13 @@ export function chooseReplayInput(
   renderPressure: boolean,
 ): StageInput {
   const shot = input.presentation;
-  if (!shot?.cameo) {
+  if (!hasGag(shot)) {
     choose(shot, false, false);
     return input;
   }
   const handoff = Boolean(shot.cinematic) && elapsed >= spliceSeconds(cue, shot);
-  const permitted = allowOptionalGag(input.reducedMotion);
-  const presentation = choose(shot, handoff, permitted, renderPressure);
+  const permitted = !input.reducedMotion && !document.hidden;
+  const downloads = allowOptionalGag(input.reducedMotion);
+  const presentation = choose(shot, handoff, permitted, renderPressure, downloads);
   return presentation === shot ? input : { ...input, presentation };
 }

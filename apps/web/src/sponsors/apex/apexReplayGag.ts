@@ -3,7 +3,14 @@ import type { Scene } from "three";
 import { Bone, Mesh, PerspectiveCamera, Points, Quaternion, ShaderMaterial, Vector3 } from "three";
 import { fade, type CinematicRoute } from "../../gopher/cinematicFlight";
 import type { GopherModel } from "../../gopher/gopherModel";
-import { airGagAnchor, airGagPlaySeconds, daylightCameo, type ApexCameoId } from "./apexGagTiming";
+import { createPocketMap } from "./pocketMap";
+import {
+  airGagAnchor,
+  airGagPlaySeconds,
+  daylightCameo,
+  pocketMapCameo,
+  type ApexCameoId,
+} from "./apexGagTiming";
 import { optionalReplayGags } from "../optionalReplayGags";
 import { mountOptionalGag } from "../mountOptionalGag";
 
@@ -56,7 +63,7 @@ export function mountReplayGag(
   scene: Scene,
   route: CinematicRoute,
 ) {
-  const create = optionalReplayGags[id].peek();
+  const create = id === pocketMapCameo ? createPocketMap : optionalReplayGags[id].peek();
   if (!create) return;
   const at = new Vector3();
   const anchor = airGagAnchor(route, id);

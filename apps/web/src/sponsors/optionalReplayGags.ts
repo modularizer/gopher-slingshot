@@ -1,4 +1,5 @@
 /** Prepare only the selected gag's code. Factories never hold rigs, textures, or scene meshes. */
+import { pocketMapCameo } from "./apex/apexGagTiming";
 import type { ReplayCameo } from "./cameoSchedule";
 
 interface LazyFactory<T> {
@@ -96,9 +97,9 @@ export const optionalReplayGags = {
 };
 
 export async function prepareReplayGag(id: ReplayCameo): Promise<boolean> {
-  return (await optionalReplayGags[id].prepare()) !== undefined;
+  return id === pocketMapCameo || (await optionalReplayGags[id].prepare()) !== undefined;
 }
 
 export function replayGagReady(id: ReplayCameo): boolean {
-  return optionalReplayGags[id].peek() !== undefined;
+  return id === pocketMapCameo || optionalReplayGags[id].peek() !== undefined;
 }

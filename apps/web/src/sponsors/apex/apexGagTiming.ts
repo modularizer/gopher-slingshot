@@ -9,7 +9,8 @@ export const AIR_CAMEOS = [
   "cloud-cup",
 ] as const;
 export type AirCameoId = (typeof AIR_CAMEOS)[number];
-export type ApexCameoId = "burrow" | "fizz" | AirCameoId;
+export const pocketMapCameo = "flight-pocket-map" as const;
+export type ApexCameoId = "burrow" | "fizz" | AirCameoId | typeof pocketMapCameo;
 export const APEX_GAG_EXTRA_SECONDS = 2.5;
 export const APEX_GAG_PLAY_SECONDS = 2.86;
 

@@ -158,7 +158,9 @@ wait longer between acts. The opening round stays clean in a normal match.
 On later scheduled rounds the replay can switch to a ready, smaller gag if
 the preferred one has not loaded or is too expensive to render. If neither
 is ready the replay continues without waiting. That skipped act does not
-count as used. Reduced motion and data saver still suppress optional gags.
+count as used. When downloads are disabled, late or blocked, eligible flights have
+a built-in pocket-map act available once per match with no added asset downloads.
+Reduced motion still suppresses gag animation.
 
 Digs use their own underground acts (the tunnel work crew and wrong-turn
 sign) and can also draw from the same terrain-matched endings as flights.

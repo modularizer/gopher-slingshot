@@ -66,6 +66,18 @@ describe("optional replay gag gate", () => {
     expect(stageReplayGag(ready)(heavy, true, false)?.cameo).toBeUndefined();
   });
 
+  it("plays the built-in scene when the browser disables optional downloads", () => {
+    const mapShot: LaunchPresentation = { ...shot, builtInCameo: "flight-pocket-map" };
+    const ready = vi.fn(() => false);
+    const select = stageReplayGag(ready);
+    expect(select(mapShot, true, true, true, false)?.cameo).toBe("flight-pocket-map");
+    expect(ready).not.toHaveBeenCalled();
+    expect(stageReplayGag(ready)(mapShot, true, false)?.cameo).toBeUndefined();
+    const fallbackOnly = { ...mapShot, cameo: undefined };
+    expect(stageReplayGag(ready)(fallbackOnly, false, true)?.cameo).toBeUndefined();
+    expect(stageReplayGag(ready)(fallbackOnly, true, true)?.cameo).toBe("flight-pocket-map");
+  });
+
   it("cleans up a broken prop without removing the standing scene", () => {
     const root = new Group();
     const chair = new Group();

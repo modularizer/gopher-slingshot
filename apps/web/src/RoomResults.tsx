@@ -16,6 +16,7 @@ import { LaunchPreview } from "./gopher/LaunchPreview";
 import type { AimSceneSnapshot, RoomRoundProps } from "./RoomRound";
 import type { TolerantResult } from "@gopher/engine";
 import { podiumPillowAllowed } from "./sponsors/podium/podiumPillowPolicy";
+import { pocketMapCameo } from "./sponsors/apex/apexGagTiming";
 import { isLightReplayGag } from "./sponsors/gagBudget";
 import { availableReplayCameos, type ReplayCameo } from "./sponsors/cameoSchedule";
 import { rememberReplayCameo, replayCameoInMatch } from "./sponsors/replayCameoHistory";
@@ -48,22 +49,33 @@ function useRoomReplay({ state, me, revealed }: RoomReviewProps) {
       revealed.adjusted,
     );
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return shot;
-    const normal = filterAirCameos(
-      availableReplayCameos(shot.mode, shot.arrivalTerrain),
-      shot.cinematic?.track,
-    );
-    const rare = volcanoCameo(shot, match, round);
-    const options = rare ? [...normal, rare] : normal;
-    const cameo = replayCameoInMatch(match, round, rounds, matchSeed ?? 0, options, rare);
-    if (!cameo) return shot;
-    const lighter = options.filter((id) => id !== cameo && isLightReplayGag(id));
-    const fallbackCameo = replayCameoInMatch(match, round, rounds, matchSeed ?? 0, lighter);
-    return { ...shot, cameo, fallbackCameo };
+    return replayWithGags(shot, match, round, rounds, matchSeed ?? 0);
   }, [launch, revealed, round, rounds, matchSeed, match]);
   function rememberCameo(id: ReplayCameo): void {
     rememberReplayCameo(match, round, id);
   }
   return { replay, rememberCameo };
+}
+
+function replayWithGags(
+  shot: ReturnType<typeof scoredPresentation>,
+  match: number,
+  round: number,
+  rounds: number,
+  seed: number,
+) {
+  const normal = filterAirCameos(
+    availableReplayCameos(shot.mode, shot.arrivalTerrain),
+    shot.cinematic?.track,
+  );
+  const rare = volcanoCameo(shot, match, round);
+  const options = rare ? [...normal, rare] : normal;
+  const cameo = replayCameoInMatch(match, round, rounds, seed, options, rare);
+  const fallback = options.filter((id) => id !== cameo && isLightReplayGag(id));
+  const fallbackCameo = cameo && replayCameoInMatch(match, round, rounds, seed, fallback);
+  const builtInCameo =
+    shot.mode === "flight" && replayCameoInMatch(match, round, rounds, seed, [pocketMapCameo]);
+  return { ...shot, cameo, fallbackCameo, builtInCameo: builtInCameo || undefined };
 }
 
 /** Render the revealed round and reconstruct the local shot only for that review. */
@@ -157,7 +169,10 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
   useArrivalSearch(replay);
   const flow = useReviewFlow(props, Boolean(replay));
   const film = useMemo(
-    () => (flow.manualReplay > 0 && replay?.cameo ? { ...replay, cameo: undefined } : replay),
+    () =>
+      flow.manualReplay > 0 && replay
+        ? { ...replay, cameo: undefined, builtInCameo: undefined }
+        : replay,
     [flow.manualReplay, replay],
   );
   const { phase, panel } = flow;

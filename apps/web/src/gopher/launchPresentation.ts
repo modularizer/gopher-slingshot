@@ -22,6 +22,7 @@ export interface LaunchPresentation {
   cameo?: ReplayCameo | undefined;
   /** An eligible low-cost alternative if the first choice cannot play. */
   fallbackCameo?: ReplayCameo | undefined;
+  builtInCameo?: "flight-pocket-map" | undefined;
 }
 export interface ExitPose {
   lift: number;

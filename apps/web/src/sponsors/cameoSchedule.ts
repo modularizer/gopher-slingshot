@@ -1,6 +1,6 @@
 /** Deterministic replay pacing. A gag only changes what is shown, never how a shot scores. */
 import { seededShuffle } from "../seededRandom";
-import { AIR_CAMEOS, isAirCameo, type ApexCameoId } from "./apex/apexGagTiming";
+import { AIR_CAMEOS, isAirCameo, pocketMapCameo, type ApexCameoId } from "./apex/apexGagTiming";
 import type { OceanCameo } from "../gopher/oceanRescue";
 import type { WildTerrain } from "../gopher/wildLandingTerrain";
 import { allowedLandingGags, type LandingCutId, type RescueGagId } from "./landingGagPolicy";
@@ -55,7 +55,10 @@ export function cameoForReplay<T extends string>(
 }
 
 export function apexCameoOf(cameo: ReplayCameo | undefined): ApexCameoId | undefined {
-  return cameo && (cameo === "burrow" || cameo === "fizz" || isAirCameo(cameo)) ? cameo : undefined;
+  return cameo &&
+    (cameo === "burrow" || cameo === "fizz" || cameo === pocketMapCameo || isAirCameo(cameo))
+    ? cameo
+    : undefined;
 }
 
 export function oceanCameoOf(cameo: ReplayCameo | undefined): OceanCameo | undefined {
