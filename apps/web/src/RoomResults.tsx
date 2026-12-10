@@ -16,7 +16,8 @@ import { LaunchPreview } from "./gopher/LaunchPreview";
 import type { AimSceneSnapshot, RoomRoundProps } from "./RoomRound";
 import type { TolerantResult } from "@gopher/engine";
 import { podiumPillowAllowed } from "./sponsors/podium/podiumPillowPolicy";
-import { availableReplayCameos } from "./sponsors/cameoSchedule";
+import { isLightReplayGag } from "./sponsors/gagBudget";
+import { availableReplayCameos, type ReplayCameo } from "./sponsors/cameoSchedule";
 import { rememberReplayCameo, replayCameoInMatch } from "./sponsors/replayCameoHistory";
 import { hashSeed } from "./seededRandom";
 import { volcanoCameo } from "./sponsors/volcanoCameo";
@@ -54,13 +55,15 @@ function useRoomReplay({ state, me, revealed }: RoomReviewProps) {
     const rare = volcanoCameo(shot, match, round);
     const options = rare ? [...normal, rare] : normal;
     const cameo = replayCameoInMatch(match, round, rounds, matchSeed ?? 0, options, rare);
-    return cameo ? { ...shot, cameo } : shot;
+    if (!cameo) return shot;
+    const lighter = options.filter((id) => id !== cameo && isLightReplayGag(id));
+    const fallbackCameo = replayCameoInMatch(match, round, rounds, matchSeed ?? 0, lighter);
+    return { ...shot, cameo, fallbackCameo };
   }, [launch, revealed, round, rounds, matchSeed, match]);
-  const cameo = replay?.cameo;
-  useEffect(() => {
-    if (cameo) rememberReplayCameo(match, round, cameo);
-  }, [match, round, cameo]);
-  return replay;
+  function rememberCameo(id: ReplayCameo): void {
+    rememberReplayCameo(match, round, id);
+  }
+  return { replay, rememberCameo };
 }
 
 /** Render the revealed round and reconstruct the local shot only for that review. */
@@ -126,7 +129,7 @@ function useReviewFlow({ state, onReviewReady }: RoomRoundProps, hasReplay: bool
   };
 }
 
-function useArrivalSearch(replay: ReturnType<typeof useRoomReplay>): void {
+function useArrivalSearch(replay: ReturnType<typeof useRoomReplay>["replay"]): void {
   useEffect(() => {
     if (
       !replay?.arrival ||
@@ -150,7 +153,7 @@ function roomReplayOrigin(props: RoomReviewProps) {
 
 function RoomReview(props: RoomReviewProps): React.JSX.Element {
   const { state } = props;
-  const replay = useRoomReplay(props);
+  const { replay, rememberCameo } = useRoomReplay(props);
   useArrivalSearch(replay);
   const flow = useReviewFlow(props, Boolean(replay));
   const film = useMemo(
@@ -178,6 +181,7 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
             origin={roomReplayOrigin(props)}
             roundLabel={roundLabel}
             onReplay={flow.replayAgain}
+            onCameo={rememberCameo}
             onResult={flow.completeReplay}
           />
         </div>

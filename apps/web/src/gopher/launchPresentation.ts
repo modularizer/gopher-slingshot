@@ -20,6 +20,8 @@ export interface LaunchPresentation {
   rescuePreview?: boolean;
   /** Review-branch prop gag, selected once per scheduled round. Never affects the shot. */
   cameo?: ReplayCameo | undefined;
+  /** An eligible low-cost alternative if the first choice cannot play. */
+  fallbackCameo?: ReplayCameo | undefined;
 }
 export interface ExitPose {
   lift: number;

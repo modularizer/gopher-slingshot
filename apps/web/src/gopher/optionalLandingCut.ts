@@ -2,12 +2,7 @@
 import type { PerspectiveCamera } from "three";
 import { optionalReplayGags } from "../sponsors/optionalReplayGags";
 import { mountOptionalGag } from "../sponsors/mountOptionalGag";
-import {
-  isScoredOceanCut,
-  landingCutLeadSeconds,
-  type LandingCutId,
-} from "../sponsors/landingGagPolicy";
-import { cinematicContactSeconds, type CinematicRoute } from "./cinematicFlight";
+import { type LandingCutId } from "../sponsors/landingGagPolicy";
 import type { GopherModel } from "./gopherModel";
 
 const titles = {
@@ -20,16 +15,15 @@ const titles = {
 
 export function optionalLandingCut(
   id: LandingCutId,
-  route: CinematicRoute,
+  timing: { at: number; from: number },
   gopher: GopherModel,
   camera: PerspectiveCamera,
-  releaseFlight: () => void,
+  releaseScene: () => void,
 ) {
-  if (isScoredOceanCut(id) && !route.scored) return;
   const create = optionalReplayGags[id].peek();
   if (!create) return;
   const make = () => create(gopher);
-  const activateAt = route.playbackTime(cinematicContactSeconds) - landingCutLeadSeconds(id);
+  const activateAt = timing.at;
   type Cut = Awaited<ReturnType<typeof create>>;
   let prepared: Cut | undefined;
   let active: Cut | undefined;
@@ -63,7 +57,7 @@ export function optionalLandingCut(
       }
       active = prepared;
       prepared = undefined;
-      releaseFlight();
+      releaseScene();
     }
     return active;
   }
@@ -75,7 +69,7 @@ export function optionalLandingCut(
     update(seconds: number) {
       const cut = take(seconds);
       if (!cut) return;
-      cut.update(seconds - activateAt, camera);
+      cut.update(timing.from + seconds - activateAt, camera);
       return {
         scene: cut.scene,
         title: titles[id],

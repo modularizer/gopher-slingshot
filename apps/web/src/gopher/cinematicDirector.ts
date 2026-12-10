@@ -1,13 +1,15 @@
 /** Handoff from the live launcher into an authored film, with a practical cloud or dust wipe. */
-import { apexCameoOf, oceanCameoOf } from "../sponsors/cameoSchedule";
+import { apexCameoOf, oceanCameoOf, tunnelCameoOf } from "../sponsors/cameoSchedule";
 import { optionalLandingCut } from "./optionalLandingCut";
 import {
+  allowedLandingGags,
   isScoredOceanCut,
   landingCutId,
   landingCutLeadSeconds,
   landingGagSeconds,
   rescueGagId,
   rescueGagSeconds,
+  type LandingCutId,
 } from "../sponsors/landingGagPolicy";
 import { airGagExtra, daylightCameo, airGagAnchor } from "../sponsors/apex/apexGagTiming";
 import { DIG_CAMEO_EXTRA_SECONDS } from "../sponsors/dig/mintTiming";
@@ -69,33 +71,61 @@ function rescueEnabled(shot: LaunchPresentation): boolean {
 
 function landingCutForShot(shot: LaunchPresentation) {
   const cut = landingCutId(shot.cameo);
+  if (shot.mode === "tunnel") {
+    if (!shot.arrival || !cut) return;
+    return allowedLandingGags(shot.arrivalTerrain).includes(cut) ? cut : undefined;
+  }
   if (isScoredOceanCut(cut) && (shot.arrivalTerrain !== "ocean" || !shot.cinematic?.track))
     return undefined;
   return cut;
 }
 
+/** Begin under water after the seabed breach, or at ground contact after the pop-out. */
+export function digLandingCutTiming(cut: LandingCutId): { at: number; from: number } {
+  return isScoredOceanCut(cut)
+    ? { at: oceanDigBreachSeconds + 0.36, from: 0 }
+    : { at: tunnelLandSeconds + 0.12, from: 0.8 };
+}
+
 export function presentationSeconds(cue: LaunchCue, shot: LaunchPresentation): number {
-  if (!shot.cinematic) return spliceSeconds(cue, shot);
+  const film = shot.cinematic;
+  if (!film) return spliceSeconds(cue, shot);
   const cut = landingCutForShot(shot);
-  if (cut && shot.mode === "flight") {
-    const total = filmSeconds(shot.mode, { ...shot, ...shot.cinematic });
-    return (
-      spliceSeconds(cue, shot) +
-      total -
-      (cinematicFlightSeconds - cinematicContactSeconds) -
-      landingCutLeadSeconds(cut) +
-      landingGagSeconds[cut]
-    );
+  if (cut) return landingCutTotal(cue, shot, film, cut);
+  return regularPresentationSeconds(cue, shot, film);
+}
+
+type Film = NonNullable<LaunchPresentation["cinematic"]>;
+function landingCutTotal(
+  cue: LaunchCue,
+  shot: LaunchPresentation,
+  film: Film,
+  cut: LandingCutId,
+): number {
+  if (shot.mode === "tunnel") {
+    const { at, from } = digLandingCutTiming(cut);
+    return spliceSeconds(cue, shot) + at + landingGagSeconds[cut] - from;
   }
+  const total = filmSeconds(shot.mode, { ...shot, ...film });
+  return (
+    spliceSeconds(cue, shot) +
+    total -
+    (cinematicFlightSeconds - cinematicContactSeconds) -
+    landingCutLeadSeconds(cut) +
+    landingGagSeconds[cut]
+  );
+}
+
+function regularPresentationSeconds(cue: LaunchCue, shot: LaunchPresentation, film: Film): number {
   const rescue = rescueEpilogue(rescueEnabled(shot), shot.arrivalTerrain, oceanCameoOf(shot.cameo));
   const tunnel = shot.mode === "tunnel";
-  const film =
+  const playback =
     tunnel && rescue
       ? digRescueContact(shot.arrivalTerrain) + cinematicFlightSeconds - cinematicContactSeconds
-      : filmSeconds(shot.mode, { ...shot, ...shot.cinematic });
+      : filmSeconds(shot.mode, { ...shot, ...film });
   const replacement = rescueGagId(shot.cameo);
   const rescueDuration = replacement ? rescueGagSeconds[replacement] : (rescue?.extraSeconds ?? 0);
-  return spliceSeconds(cue, shot) + film + rescueDuration + cameoSeconds(shot);
+  return spliceSeconds(cue, shot) + playback + rescueDuration + cameoSeconds(shot);
 }
 
 function cameoSeconds(shot: LaunchPresentation): number {
@@ -199,12 +229,14 @@ export function mountJourney(
         originalFov,
         originalFar,
         shot.cameo === "mint" ? "mint" : oceanCameoOf(shot.cameo),
+        rescueGagId(shot.cameo),
+        tunnelCameoOf(shot.cameo),
       )
     : undefined;
   const replay = flight ?? dug;
   if (!replay) throw new Error("Missing replay scene");
   const arrivalFrame = journeyArrivalFrame(flight?.route, shot, dug);
-  const cut = specialLanding(shot, flight, gopher, camera);
+  const cut = specialLanding(shot, flight, dug, gopher, camera);
   return {
     route: flight?.route,
     get missedOptionalLanding(): boolean {
@@ -258,12 +290,19 @@ function replayFlightChapter(
 function specialLanding(
   shot: LaunchPresentation,
   flight: ReturnType<typeof createCinematicReplay> | undefined,
+  dug: ReturnType<typeof createCinematicTunnel> | undefined,
   gopher: GopherModel,
   camera: PerspectiveCamera,
 ) {
   const id = landingCutForShot(shot);
-  if (!id || !flight) return;
-  return optionalLandingCut(id, flight.route, gopher, camera, () => {
+  if (!id) return;
+  if (dug)
+    return optionalLandingCut(id, digLandingCutTiming(id), gopher, camera, () => {
+      dug.dispose();
+    });
+  if (!flight) return;
+  const at = flight.route.playbackTime(cinematicContactSeconds) - landingCutLeadSeconds(id);
+  return optionalLandingCut(id, { at, from: 0 }, gopher, camera, () => {
     flight.dispose();
   });
 }

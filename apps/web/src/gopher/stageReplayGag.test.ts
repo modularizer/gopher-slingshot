@@ -37,7 +37,7 @@ describe("optional replay gag gate", () => {
     expect(select(next, true, true)).toBe(next);
   });
 
-  it("skips even cached gags under memory or render pressure", () => {
+  it("skips cached gags if the device or user settings disallow them", () => {
     const select = stageReplayGag(() => true);
     expect(select(shot, true, false)?.cameo).toBeUndefined();
     expect(select(shot, true, true)?.cameo).toBeUndefined();
@@ -46,6 +46,24 @@ describe("optional replay gag gate", () => {
     expect(canPrepareGag({}, true, false)).toBe(false);
     expect(canPrepareGag({}, false, true)).toBe(false);
     expect(canPrepareGag({}, false, false)).toBe(true);
+  });
+
+  it("uses a ready lightweight act rather than dropping all gags under render pressure", () => {
+    const heavy: LaunchPresentation = { ...shot, cameo: "window-seat", fallbackCameo: "fizz" };
+    const ready = vi.fn(() => true);
+    const select = stageReplayGag(ready);
+    const chosen = select(heavy, true, true, true);
+    expect(chosen?.cameo).toBe("fizz");
+    expect(ready).toHaveBeenCalledExactlyOnceWith("fizz");
+    expect(select(heavy, true, true, false)).toBe(chosen);
+    expect(stageReplayGag(ready)(shot, true, true, true)).toBe(shot);
+  });
+
+  it("uses a prepared fallback when a primary download misses the handoff", () => {
+    const heavy: LaunchPresentation = { ...shot, cameo: "window-seat", fallbackCameo: "fizz" };
+    const ready = vi.fn((id) => id === "fizz");
+    expect(stageReplayGag(ready)(heavy, true, true)?.cameo).toBe("fizz");
+    expect(stageReplayGag(ready)(heavy, true, false)?.cameo).toBeUndefined();
   });
 
   it("cleans up a broken prop without removing the standing scene", () => {

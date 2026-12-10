@@ -167,7 +167,7 @@ test("optional cache stays bounded and ignores errors, variant requests and over
   assert.equal(stored.has(base + "gags/possibly-quota.glb"), false);
 });
 
-test("warms two lobby and two flight chunks once the base install is complete", async () => {
+test("warms two lobby, two flight and two tunnel chunks once the base install is complete", async () => {
   const available = [
     "assets/gag-optional-lobby-stampede-aabbccdd.js",
     "assets/gag-optional-lobby-aabbccdd.js",
@@ -175,12 +175,15 @@ test("warms two lobby and two flight chunks once the base install is complete", 
     "assets/gag-optional-flight-bird-aabbccdd.js",
     "assets/gag-optional-flight-sandwich-aabbccdd.js",
     "assets/gag-optional-landing-ufo-aabbccdd.js",
+    "assets/gag-optional-dig-work-crew-aabbccdd.js",
+    "assets/gag-optional-dig-wrong-turn-aabbccdd.js",
     "gags/never-prewarm-a-big-model.glb",
   ];
   const warmGags = gagWarmPlan(available);
-  assert.equal(warmGags.starter.length, 4);
+  assert.equal(warmGags.starter.length, 6);
+  assert.equal(warmGags.starter.filter((name) => name.includes("-dig-")).length, 2);
   assert.equal(warmGags.starter.filter((name) => name.includes("lobby")).length, 2);
-  assert.equal(warmGags.extras.length, 1);
+  assert.equal(warmGags.extras.length, 0);
   const sw = setup({ warmGags });
   await sw.lifecycle("install");
   const baseDownloads = ["index.html", baseJs, "launch-scenes/street-360.webp"];

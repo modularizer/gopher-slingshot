@@ -1,5 +1,5 @@
 /** Never wait for a gag. Lock the normal or embellished scene at the cinematic handoff. */
-import { allowOptionalGag } from "../sponsors/gagBudget";
+import { allowOptionalGag, isLightReplayGag } from "../sponsors/gagBudget";
 import { replayGagReady } from "../sponsors/optionalReplayGags";
 import type { ReplayCameo } from "../sponsors/cameoSchedule";
 import type { LaunchPresentation } from "./launchPresentation";
@@ -19,6 +19,7 @@ export function stageReplayGag(ready: (id: ReplayCameo) => boolean = replayGagRe
     shot: LaunchPresentation | undefined,
     handoff: boolean,
     permitted: boolean,
+    pressure = false,
   ): LaunchPresentation | undefined => {
     if (source !== shot) {
       source = shot;
@@ -26,9 +27,21 @@ export function stageReplayGag(ready: (id: ReplayCameo) => boolean = replayGagRe
       choice = undefined;
     }
     if (!shot?.cameo) return shot;
-    if (handoff && !choice) choice = permitted && ready(shot.cameo) ? shot : standard;
+    if (handoff && !choice) choice = (permitted && selectCameo(shot, pressure, ready)) || standard;
     return choice ?? standard;
   };
+}
+
+function selectCameo(
+  shot: LaunchPresentation,
+  pressure: boolean,
+  ready: (id: ReplayCameo) => boolean,
+): LaunchPresentation | undefined {
+  if (shot.cameo && (!pressure || isLightReplayGag(shot.cameo)) && ready(shot.cameo)) return shot;
+  const fallback = shot.fallbackCameo;
+  if (fallback && isLightReplayGag(fallback) && ready(fallback))
+    return { ...shot, cameo: fallback };
+  return undefined;
 }
 
 export function chooseReplayInput(
@@ -44,7 +57,7 @@ export function chooseReplayInput(
     return input;
   }
   const handoff = Boolean(shot.cinematic) && elapsed >= spliceSeconds(cue, shot);
-  const permitted = !renderPressure && allowOptionalGag(input.reducedMotion);
-  const presentation = choose(shot, handoff, permitted);
+  const permitted = allowOptionalGag(input.reducedMotion);
+  const presentation = choose(shot, handoff, permitted, renderPressure);
   return presentation === shot ? input : { ...input, presentation };
 }

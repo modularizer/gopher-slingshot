@@ -12,7 +12,7 @@ export const lobbyGagSeconds = {
 } satisfies Record<LobbyGag, number>;
 
 export function lobbyQuietMs(seen: boolean, random: number): number {
-  return seen ? 68_000 + random * 38_000 : 32_000 + random * 14_000;
+  return seen ? 45_000 + random * 25_000 : 12_000 + random * 8_000;
 }
 
 export function nextLobbyGag(

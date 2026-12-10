@@ -168,6 +168,7 @@ export function mountStage(
     );
     canvas.dataset.replayReady = "true";
     if (shot.cameo) canvas.dataset.cameo = shot.cameo;
+    if (shot.cameo) opts.onReplayCameo?.(shot.cameo);
     if (film.route) {
       canvas.dataset.replay = film.route.scored ? "scored-flight" : "authored-flight";
       view?.flightRoute?.(film.route);

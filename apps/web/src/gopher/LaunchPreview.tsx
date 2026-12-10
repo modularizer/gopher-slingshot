@@ -6,6 +6,7 @@ import { useLaunchScene } from "./LaunchScenePicker";
 import { useCostume } from "./CostumePicker";
 import { gameStageAsset } from "./stageAssets";
 import { prepareReplayGag } from "../sponsors/optionalReplayGags";
+import type { ReplayCameo } from "../sponsors/cameoSchedule";
 import { allowOptionalGag } from "../sponsors/gagBudget";
 
 export const GopherScene = lazy(() => import("./GopherScene"));
@@ -17,6 +18,7 @@ export function LaunchPreview({
   onResult,
   onReplay,
   roundLabel,
+  onCameo,
   actions,
 }: {
   shot: LaunchPresentation;
@@ -25,6 +27,7 @@ export function LaunchPreview({
   onResult: () => void;
   onReplay?: (() => void) | undefined;
   roundLabel?: React.ReactNode;
+  onCameo?: ((id: ReplayCameo) => void) | undefined;
   actions?: React.ReactNode;
 }): React.JSX.Element {
   const preferredCostume = useCostume();
@@ -35,7 +38,7 @@ export function LaunchPreview({
   const [finished, setFinished] = useState(false);
   const standardReplay = useMemo(() => (shot.cameo ? { ...shot, cameo: undefined } : shot), [shot]);
   const figure = useRef<HTMLElement>(null);
-  const cameo = shot.cameo;
+  const { cameo, fallbackCameo } = shot;
   useEffect(() => {
     if (
       cameo &&
@@ -44,8 +47,9 @@ export function LaunchPreview({
       allowOptionalGag(matchMedia("(prefers-reduced-motion: reduce)").matches)
     ) {
       void prepareReplayGag(cameo);
+      if (fallbackCameo) void prepareReplayGag(fallbackCameo);
     }
-  }, [cameo, finished, replay]);
+  }, [cameo, fallbackCameo, finished, replay]);
   useEffect(() => {
     if (replay > 0) figure.current?.scrollIntoView({ block: "nearest" });
   }, [replay]);
@@ -74,6 +78,7 @@ export function LaunchPreview({
               power={shot.power}
               holding={false}
               presentation={replay === 0 ? shot : standardReplay}
+              onReplayCameo={onCameo}
               onPlaybackEnd={() => {
                 setFinished(true);
                 onResult();

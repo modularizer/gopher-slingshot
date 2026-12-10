@@ -1,9 +1,14 @@
 /** The rescue runs after impact through the actual scored replay entry point. */
 import { Group, PerspectiveCamera, Scene } from "three";
 import { describe, expect, it, vi } from "vitest";
-import { mountJourney, presentationSeconds, spliceSeconds } from "./cinematicDirector";
+import {
+  digLandingCutTiming,
+  mountJourney,
+  presentationSeconds,
+  spliceSeconds,
+} from "./cinematicDirector";
 import { digRescueContact } from "./cinematicTunnel";
-import { tunnelPopSeconds } from "./cinematicTunnelPath";
+import { tunnelLandSeconds, tunnelPopSeconds } from "./cinematicTunnelPath";
 import type * as DioramaFloor from "./dioramaFloor";
 import { cinematicFlightSeconds } from "./cinematicFlight";
 import { flightPhotoContact } from "./landingPhotoFrame";
@@ -12,6 +17,9 @@ import type { GopherModel } from "./gopherModel";
 import type { LaunchPresentation } from "./launchPresentation";
 import { launchCue } from "./launcherMotion";
 import { rescueEpilogue } from "./terrainRescue";
+import { prepareReplayGag } from "../sponsors/optionalReplayGags";
+import { oceanDigBreachSeconds, oceanDigSurfaceSeconds } from "./oceanDigEmergence";
+import { landingGagSeconds } from "../sponsors/landingGagPolicy";
 import type { WildTerrain } from "./wildLandingTerrain";
 
 // Leave canvas textures to the browser smoke test; these tests exercise the shared film timeline.
@@ -49,12 +57,14 @@ function startShot(
   terrain?: WildTerrain,
   studio = false,
   mode: LaunchPresentation["mode"] = "flight",
+  cameo?: LaunchPresentation["cameo"],
 ) {
   const launch: LaunchPresentation = {
     launcher: "neighborhood",
     power: 0.62,
     elevation: 48,
     mode,
+    cameo,
     cinematic: {
       impact: "ground",
       angle: "Auto",
@@ -156,5 +166,59 @@ describe("terrain-specific flight rescues", () => {
     expect(rider.root.position.y).toBeGreaterThan(submergedY);
     expect(journey.update(surfaceTime + 2, "Auto").title).toBe("Ocean rescue");
     journey.dispose();
+  });
+});
+
+describe("dig gag stages", () => {
+  it.each([
+    ["tunnel-work-crew", "Tunnel work crew"],
+    ["tunnel-wrong-turn", "Tunnel wrong-turn sign"],
+  ] as const)("shows %s only around the underground pass", async (id, name) => {
+    expect(await prepareReplayGag(id)).toBe(true);
+    const { journey, rider, launch, cue } = startShot("forest", false, "tunnel", id);
+    const clean = startShot("forest", false, "tunnel");
+    const actor = journey.update(1, "Auto").scene.getObjectByName(name);
+    expect(actor?.visible).toBe(false);
+    journey.update(3.2, "Auto");
+    clean.journey.update(3.2, "Auto");
+    expect(actor?.visible).toBe(true);
+    expect(rider.root.position.equals(clean.rider.root.position)).toBe(true);
+    expect(presentationSeconds(cue, launch)).toBe(presentationSeconds(clean.cue, clean.launch));
+    const exit = journey.update(tunnelPopSeconds + 0.4, "Auto");
+    expect(actor?.visible).toBe(false);
+    expect(exit.arrival.anchor?.hole).toBeDefined();
+    journey.dispose();
+    expect(actor?.parent).toBeNull();
+    clean.journey.dispose();
+  });
+
+  it("uses the same exit-cut clock for rendering and replay length", () => {
+    const land = startShot("forest", false, "tunnel", "anthill");
+    const landCut = digLandingCutTiming("anthill");
+    expect(landCut.at).toBeGreaterThan(tunnelLandSeconds);
+    expect(landCut.from).toBeGreaterThan(0);
+    expect(
+      presentationSeconds(land.cue, land.launch) - spliceSeconds(land.cue, land.launch),
+    ).toBeCloseTo(landCut.at + landingGagSeconds.anthill - landCut.from);
+    const sea = digLandingCutTiming("whale-express");
+    expect(sea.at).toBeGreaterThan(oceanDigBreachSeconds);
+    expect(sea.at).toBeLessThan(oceanDigSurfaceSeconds);
+    expect(sea.from).toBe(0);
+    land.journey.dispose();
+  });
+
+  it("carries the shared forest and ocean rescues past the same dig contacts", () => {
+    for (const [terrain, id] of [
+      ["forest", "blackberry"],
+      ["ocean", "ufo-rescue"],
+    ] as const) {
+      const normal = startShot(terrain, false, "tunnel");
+      expect(normal.journey.update(digRescueContact(terrain) - 0.01, "Auto").title).not.toMatch(
+        /rescue/i,
+      );
+      const shot = { ...normal.launch, cameo: id };
+      expect(presentationSeconds(normal.cue, shot)).toBeGreaterThan(digRescueContact(terrain));
+      normal.journey.dispose();
+    }
   });
 });

@@ -5,7 +5,14 @@ import type { OceanCameo } from "../gopher/oceanRescue";
 import type { WildTerrain } from "../gopher/wildLandingTerrain";
 import { allowedLandingGags, type LandingCutId, type RescueGagId } from "./landingGagPolicy";
 
-export type ReplayCameo = ApexCameoId | OceanCameo | "mint" | LandingCutId | RescueGagId;
+export const tunnelCameos = ["tunnel-work-crew", "tunnel-wrong-turn"] as const;
+export type TunnelCameo = (typeof tunnelCameos)[number];
+export type ReplayCameo =
+  ApexCameoId | OceanCameo | "mint" | LandingCutId | RescueGagId | TunnelCameo;
+
+export function tunnelCameoOf(id: ReplayCameo | undefined): TunnelCameo | undefined {
+  return tunnelCameos.find((cameo) => cameo === id);
+}
 
 export function cameoRounds(rounds: number, seed: number): number[] {
   if (!Number.isInteger(rounds) || rounds < 2 || rounds > 10) return [];
@@ -29,10 +36,11 @@ export function availableReplayCameos(
   mode: "flight" | "tunnel",
   terrain: WildTerrain | undefined,
 ): readonly ReplayCameo[] {
-  const replacement = mode === "flight" ? allowedLandingGags(terrain) : [];
+  const replacement = allowedLandingGags(terrain);
   if (terrain === "ocean")
-    return ["sandwich", "rind", ...replacement, ...(mode === "flight" ? AIR_CAMEOS : [])];
-  return mode === "flight" ? ["burrow", "fizz", ...AIR_CAMEOS, ...replacement] : ["mint"];
+    return ["sandwich", "rind", ...replacement, ...(mode === "flight" ? AIR_CAMEOS : tunnelCameos)];
+  if (mode === "tunnel") return ["mint", ...replacement, ...tunnelCameos];
+  return ["burrow", "fizz", ...AIR_CAMEOS, ...replacement];
 }
 
 export function cameoForReplay<T extends string>(

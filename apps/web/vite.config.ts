@@ -50,6 +50,8 @@ const legacyGagGroups = [
   ["apex-fizz", /^apex\/(?:fizzAct|fizzCan)\.ts$/],
   ["rescue-sandwich", /^rescue\/(?:stageSandwich|sandwichModel)\.ts$/],
   ["rescue-rind", /^rescue\/(?:stageRind|rindModel)\.ts$/],
+  ["dig-work-crew", /^dig\/tunnelWorkCrew\.ts$/],
+  ["dig-wrong-turn", /^dig\/tunnelWrongTurn\.ts$/],
   ["dig-mint", /^dig\/(?:mintCameo|mintTin)\.ts$/],
   ["lobby", /^(?:lobby\/(?:lobbyProps|rainHat|fights\/[^/]+)|sneakers\/moonLoamShoe)\.ts$/],
 ] as const;

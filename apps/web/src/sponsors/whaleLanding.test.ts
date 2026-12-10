@@ -4,11 +4,12 @@ import { availableReplayCameos, cameoForReplay, type ReplayCameo } from "./cameo
 import { landingCutId, landingCutLeadSeconds, landingGagSeconds } from "./landingGagPolicy";
 
 describe("Blue Whale Express policy", () => {
-  it("is only eligible for landed ocean flight presentations", () => {
+  it("is only eligible for ocean flight and dig presentations", () => {
     expect(availableReplayCameos("flight", "ocean")).toContain("whale-express");
     expect(availableReplayCameos("flight", "open")).not.toContain("whale-express");
     expect(availableReplayCameos("flight", undefined)).not.toContain("whale-express");
-    expect(availableReplayCameos("tunnel", "ocean")).not.toContain("whale-express");
+    expect(availableReplayCameos("tunnel", "ocean")).toContain("whale-express");
+    expect(availableReplayCameos("tunnel", "forest")).not.toContain("whale-express");
     expect(landingCutId("whale-express")).toBe("whale-express");
     expect(landingCutLeadSeconds("whale-express")).toBeLessThan(0);
     expect(landingCutLeadSeconds("volcano")).toBe(1);

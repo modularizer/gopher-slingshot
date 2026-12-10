@@ -153,6 +153,19 @@ If it cannot solve the loft, the target bearing still shows without an
 invented pitch. The miss-distance line stays at least 16 px at default text
 size after it collapses into the results layout.
 
+Lobby gags can begin after 12–20 seconds of uninterrupted idle time, then
+wait longer between acts. The opening round stays clean in a normal match.
+On later scheduled rounds the replay can switch to a ready, smaller gag if
+the preferred one has not loaded or is too expensive to render. If neither
+is ready the replay continues without waiting. That skipped act does not
+count as used. Reduced motion and data saver still suppress optional gags.
+
+Digs use their own underground acts (the tunnel work crew and wrong-turn
+sign) and can also draw from the same terrain-matched endings as flights.
+A land ending follows the pop-out and touchdown; an underwater ending joins
+after the seabed breach. None changes the scored path, exit coordinates, or
+mileage. The opening round and unscheduled rounds can still play clean.
+
 ## Animation Studio
 
 Open **Animation Studio** from the game header, or add `?studio=1` to the

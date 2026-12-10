@@ -35,6 +35,12 @@ export const optionalReplayGags = {
   ),
   rind: optionalFactory(() => import("./rescue/stageRind").then((module) => module.stageRind)),
   mint: optionalFactory(() => import("./dig/mintCameo").then((module) => module.createMintCameo)),
+  "tunnel-work-crew": optionalFactory(() =>
+    import("./dig/tunnelWorkCrew").then((module) => module.createTunnelWorkCrew),
+  ),
+  "tunnel-wrong-turn": optionalFactory(() =>
+    import("./dig/tunnelWrongTurn").then((module) => module.createTunnelWrongTurn),
+  ),
   anthill: optionalFactory(() =>
     import("./optional/landing-anthill/createAnthillLanding").then(
       (module) => module.createAnthillLanding,

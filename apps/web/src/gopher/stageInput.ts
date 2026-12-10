@@ -1,4 +1,5 @@
 /** Public inputs for the aiming and replay stage. */
+import type { ReplayCameo } from "../sponsors/cameoSchedule";
 import type { AimTrajectory } from "../aimTrajectory";
 import type { CompassReading } from "./groundCompass";
 import type { ManualAim } from "./manualAimCamera";
@@ -30,6 +31,7 @@ export interface StageInput {
   aimArc?: AimTrajectory | undefined;
   idealAim?: (AimTrajectory & { headingOffset: number }) | undefined;
   inlineDigPreview?: boolean | undefined;
+  onReplayCameo?: ((id: ReplayCameo) => void) | undefined;
   onPlaybackEnd?: (() => void) | undefined;
 }
 

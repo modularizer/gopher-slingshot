@@ -9,11 +9,12 @@ import {
 } from "./landingGagPolicy";
 
 describe("Yellow Submarine", () => {
-  it("supplies the cut only for ocean flights and keeps the splash before its intro", () => {
+  it("supplies the cut for ocean flights and digs while keeping the splash before its flight intro", () => {
     expect(availableReplayCameos("flight", "ocean")).toContain("yellow-submarine");
     expect(availableReplayCameos("flight", "forest")).not.toContain("yellow-submarine");
     expect(availableReplayCameos("flight", undefined)).not.toContain("yellow-submarine");
-    expect(availableReplayCameos("tunnel", "ocean")).not.toContain("yellow-submarine");
+    expect(availableReplayCameos("tunnel", "ocean")).toContain("yellow-submarine");
+    expect(availableReplayCameos("tunnel", "forest")).not.toContain("yellow-submarine");
     expect(isScoredOceanCut(landingCutId("yellow-submarine"))).toBe(true);
     expect(landingCutLeadSeconds("yellow-submarine")).toBe(-0.36);
     expect(landingGagSeconds["yellow-submarine"]).toBe(9.08);

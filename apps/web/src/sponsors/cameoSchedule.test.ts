@@ -1,6 +1,6 @@
 /** Check pacing, distinct choices and presentation-only terrain eligibility. */
 import { expect, it } from "vitest";
-import { availableReplayCameos, cameoForReplay, cameoRounds } from "./cameoSchedule";
+import { availableReplayCameos, cameoForReplay, cameoRounds, tunnelCameos } from "./cameoSchedule";
 import { AIR_CAMEOS } from "./apex/apexGagTiming";
 import { rememberReplayCameo, replayCameoInMatch } from "./replayCameoHistory";
 
@@ -39,16 +39,23 @@ it("fills three scheduled rounds when three candidates fit, without repeating", 
   expect(cameoForReplay(slots[0] ?? 0, 5, seed, pool, used)).toBeUndefined();
 });
 
-it("leaves the third identical sea landing clean until a third eligible gag exists", () => {
-  const seed = 42;
-  const pool = availableReplayCameos("tunnel", "ocean");
-  const used: string[] = [];
-  for (const round of cameoRounds(5, seed)) {
-    const id = cameoForReplay(round, 5, seed, pool, used);
-    if (id) used.push(id);
-  }
-  expect(used.sort()).toEqual(["rind", "sandwich"]);
-  expect(availableReplayCameos("tunnel", "forest")).toEqual(["mint"]);
+it("shares terrain-specific endings and reserves underground gags for digs", () => {
+  expect(availableReplayCameos("tunnel", "ocean")).toEqual([
+    "sandwich",
+    "rind",
+    "ufo-rescue",
+    "whale-express",
+    "yellow-submarine",
+    ...tunnelCameos,
+  ]);
+  expect(availableReplayCameos("tunnel", "forest")).toEqual([
+    "mint",
+    "anthill",
+    "blackberry",
+    ...tunnelCameos,
+  ]);
+  expect(availableReplayCameos("tunnel", "snow")).toContain("ski-school");
+  expect(availableReplayCameos("tunnel", "open")).toEqual(["mint", ...tunnelCameos]);
   expect(availableReplayCameos("flight", "forest")).toEqual([
     "burrow",
     "fizz",
@@ -56,6 +63,17 @@ it("leaves the third identical sea landing clean until a third eligible gag exis
     "anthill",
     "blackberry",
   ]);
+});
+
+it("shows three distinct gags in an all-dig match even on open terrain", () => {
+  const seed = 42;
+  const pool = availableReplayCameos("tunnel", "open");
+  const used: string[] = [];
+  for (const round of cameoRounds(5, seed)) {
+    const id = cameoForReplay(round, 5, seed, pool, used);
+    if (id) used.push(id);
+  }
+  expect(used.sort()).toEqual(["mint", ...tunnelCameos].sort());
 });
 
 it("remembers each match's local choices and gives a new match fresh candidates", () => {
