@@ -197,3 +197,6 @@ test("warms two lobby, two flight and two tunnel chunks once the base install is
     assert.equal(await (await sw.get(path)).text(), "export default 1");
   await assert.rejects(sw.get("gags/never-prewarm-a-big-model.glb"), /offline/);
 });
+
+assert.equal(isGagResource("gag-models/dinosaurs/pteranodon.glb"), true);
+assert.equal(isGagResource("gag-models/dinosaurs/SOURCES.md"), false);

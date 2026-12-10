@@ -26,6 +26,15 @@ export function optionalFactory<T>(load: () => Promise<T>): LazyFactory<T> {
   };
 }
 
+async function loadDinosaurGag() {
+  const mod = await import("./optional/flight-dinosaur/dinosaurGag");
+  await mod.warmDinosaurModels();
+  return mod;
+}
+export const dinosaurLandingAct = optionalFactory(() =>
+  loadDinosaurGag().then((mod) => mod.createDinosaurLanding),
+);
+
 export const optionalReplayGags = {
   fizz: optionalFactory(() => import("./apex/fizzAct").then((module) => module.createFizzAct)),
   burrow: optionalFactory(() =>
@@ -41,6 +50,9 @@ export const optionalReplayGags = {
   ),
   "tunnel-wrong-turn": optionalFactory(() =>
     import("./dig/tunnelWrongTurn").then((module) => module.createTunnelWrongTurn),
+  ),
+  "tunnel-minecart": optionalFactory(() =>
+    import("./dig/tunnelMinecart").then((module) => module.createTunnelMinecart),
   ),
   anthill: optionalFactory(() =>
     import("./optional/landing-anthill/createAnthillLanding").then(
@@ -73,6 +85,12 @@ export const optionalReplayGags = {
   "carry-on-bird": optionalFactory(() =>
     import("./optional/flight-carry-on-bird/carryOnBird").then((mod) => mod.createCarryOnBird),
   ),
+  "dinosaur-carry": optionalFactory(() =>
+    loadDinosaurGag().then((mod) => mod.createDinosaurFlight),
+  ),
+  "broom-chase": optionalFactory(() =>
+    import("./optional/flight-broom-chase/broomChase").then((mod) => mod.createBroomChase),
+  ),
   "window-seat": optionalFactory(async () => {
     const mod = await import("./optional/flight-window-seat/windowSeat");
     await mod.warmWindowSeat();
@@ -97,9 +115,17 @@ export const optionalReplayGags = {
 };
 
 export async function prepareReplayGag(id: ReplayCameo): Promise<boolean> {
+  if (id === "dinosaur-carry") {
+    const [flight, landing] = await Promise.all([
+      optionalReplayGags[id].prepare(),
+      dinosaurLandingAct.prepare(),
+    ]);
+    return flight !== undefined && landing !== undefined;
+  }
   return id === pocketMapCameo || (await optionalReplayGags[id].prepare()) !== undefined;
 }
 
 export function replayGagReady(id: ReplayCameo): boolean {
+  if (id === "dinosaur-carry" && !dinosaurLandingAct.peek()) return false;
   return id === pocketMapCameo || optionalReplayGags[id].peek() !== undefined;
 }

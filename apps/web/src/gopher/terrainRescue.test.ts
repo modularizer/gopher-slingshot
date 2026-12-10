@@ -19,10 +19,30 @@ import { launchCue } from "./launcherMotion";
 import { rescueEpilogue } from "./terrainRescue";
 import { prepareReplayGag } from "../sponsors/optionalReplayGags";
 import { oceanDigBreachSeconds, oceanDigSurfaceSeconds } from "./oceanDigEmergence";
+import {
+  airGagAnchor,
+  airGagExtra,
+  dinosaurCameo,
+  dinosaurLandingSeconds,
+  pocketMapCameo,
+} from "../sponsors/apex/apexGagTiming";
 import { landingGagSeconds } from "../sponsors/landingGagPolicy";
 import type { WildTerrain } from "./wildLandingTerrain";
 
 // Leave canvas textures to the browser smoke test; these tests exercise the shared film timeline.
+vi.mock("../sponsors/optional/flight-dinosaur/dinosaurModels", () => ({
+  warmDinosaurModels: () => Promise.resolve(),
+  spawnDinosaur: () => {
+    const root = new Group();
+    return {
+      root,
+      pose: () => undefined,
+      dispose: () => {
+        root.removeFromParent();
+      },
+    };
+  },
+}));
 vi.mock("./cinematicWeather", () => ({
   cinematicWeather: () => ({ update: () => 0, dispose: () => undefined }),
 }));
@@ -58,6 +78,7 @@ function startShot(
   studio = false,
   mode: LaunchPresentation["mode"] = "flight",
   cameo?: LaunchPresentation["cameo"],
+  journeyCameo?: LaunchPresentation["journeyCameo"],
 ) {
   const launch: LaunchPresentation = {
     launcher: "neighborhood",
@@ -65,6 +86,7 @@ function startShot(
     elevation: 48,
     mode,
     cameo,
+    journeyCameo,
     cinematic: {
       impact: "ground",
       angle: "Auto",
@@ -124,6 +146,46 @@ describe("terrain-specific flight rescues", () => {
     });
   }
 
+  it("extends the flight and preserves the full landing cut", () => {
+    const standard = startShot("forest", false, "flight", "anthill");
+    const dual = startShot("forest", false, "flight", "anthill", pocketMapCameo);
+    const extension = airGagExtra(pocketMapCameo);
+    expect(
+      presentationSeconds(dual.cue, dual.launch) -
+        presentationSeconds(standard.cue, standard.launch),
+    ).toBeCloseTo(extension);
+    expect(
+      flightPhotoContact(flightRoute(dual.journey)) -
+        flightPhotoContact(flightRoute(standard.journey)),
+    ).toBeCloseTo(extension);
+    standard.journey.dispose();
+    dual.journey.dispose();
+  });
+
+  it("places the carry before contact and the dinosaurs after actual land contact", async () => {
+    expect(await prepareReplayGag(dinosaurCameo)).toBe(true);
+    const { journey } = startShot("forest", false, "flight", undefined, dinosaurCameo);
+    const route = flightRoute(journey);
+    const carry = route.playbackTime(airGagAnchor(route, dinosaurCameo)) + 3;
+    const at = flightPhotoContact(route);
+    expect(carry).toBeLessThan(at);
+    const inAir = journey.update(carry, "Auto");
+    expect(inAir.scene.getObjectByName("Pterodactyl carrying Jerry")?.visible).toBe(true);
+    expect(inAir.scene.getObjectByName("Landing tyrannosaur")?.visible).toBe(false);
+    const onLand = journey.update(at + 1.9, "Auto");
+    expect(onLand.scene).toBe(inAir.scene);
+    expect(onLand.scene.getObjectByName("authored arrival scenery")?.visible).toBe(true);
+    expect(onLand.scene.getObjectByName("Pterodactyl carrying Jerry")?.visible).toBe(false);
+    expect(onLand.scene.getObjectByName("Landing tyrannosaur")?.visible).toBe(true);
+    expect(onLand.scene.getObjectByName("Landing triceratops")?.visible).toBe(true);
+    expect(onLand.title).toBe("Prehistoric welcome");
+    const ordinaryRescue = journey.update(at + dinosaurLandingSeconds + 4.6, "Auto");
+    expect(ordinaryRescue.scene.getObjectByName("Landing tyrannosaur")?.visible).toBe(false);
+    expect(ordinaryRescue.scene.getObjectByName(actors.forest)).toBeDefined();
+
+    journey.dispose();
+  });
+
   it("does not extend a regular shot and still allows no-score Studio staging", () => {
     const regular = startShot();
     const preview = startShot("forest", true);
@@ -173,6 +235,7 @@ describe("dig gag stages", () => {
   it.each([
     ["tunnel-work-crew", "Tunnel work crew"],
     ["tunnel-wrong-turn", "Tunnel wrong-turn sign"],
+    ["tunnel-minecart", "Runaway tunnel minecart"],
   ] as const)("shows %s only around the underground pass", async (id, name) => {
     expect(await prepareReplayGag(id)).toBe(true);
     const { journey, rider, launch, cue } = startShot("forest", false, "tunnel", id);
@@ -190,6 +253,20 @@ describe("dig gag stages", () => {
     journey.dispose();
     expect(actor?.parent).toBeNull();
     clean.journey.dispose();
+  });
+
+  it("keeps a tunnel gag even when a separate landing cut is scheduled", async () => {
+    expect(await prepareReplayGag("tunnel-work-crew")).toBe(true);
+    const standard = startShot("forest", false, "tunnel", "anthill");
+    const dual = startShot("forest", false, "tunnel", "anthill", "tunnel-work-crew");
+    expect(
+      dual.journey.update(3.2, "Auto").scene.getObjectByName("Tunnel work crew")?.visible,
+    ).toBe(true);
+    expect(presentationSeconds(dual.cue, dual.launch)).toBe(
+      presentationSeconds(standard.cue, standard.launch),
+    );
+    standard.journey.dispose();
+    dual.journey.dispose();
   });
 
   it("uses the same exit-cut clock for rendering and replay length", () => {

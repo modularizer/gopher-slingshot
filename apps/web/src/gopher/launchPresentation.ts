@@ -1,5 +1,5 @@
 /** Near-camera choreography only. Geographic motion is rendered by the engine replay separately. */
-import type { ReplayCameo } from "../sponsors/cameoSchedule";
+import type { JourneyCameo, ReplayCameo } from "../sponsors/cameoSchedule";
 import type { GeoPoint } from "@gopher/engine";
 import type { CinematicOptions } from "./cinematicFlight";
 import type { WildTerrain } from "./wildLandingTerrain";
@@ -23,6 +23,8 @@ export interface LaunchPresentation {
   /** An eligible low-cost alternative if the first choice cannot play. */
   fallbackCameo?: ReplayCameo | undefined;
   builtInCameo?: "flight-pocket-map" | undefined;
+  /** A separate mid-trip act which can play in front of a landing gag. */
+  journeyCameo?: JourneyCameo | undefined;
 }
 export interface ExitPose {
   lift: number;

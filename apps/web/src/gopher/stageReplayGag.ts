@@ -1,18 +1,25 @@
 /** Lock the normal or embellished scene at handoff, without waiting on an optional download. */
 import { allowOptionalGag, isLightReplayGag } from "../sponsors/gagBudget";
 import { replayGagReady } from "../sponsors/optionalReplayGags";
-import type { ReplayCameo } from "../sponsors/cameoSchedule";
+import { journeyCameoOf, type ReplayCameo } from "../sponsors/cameoSchedule";
+import {
+  dinosaurCameo,
+  dinosaurLandingAllowed,
+  pocketMapCameo,
+} from "../sponsors/apex/apexGagTiming";
 import type { LaunchPresentation } from "./launchPresentation";
 import type { StageInput } from "./stageInput";
 import type { LaunchCue } from "./launcherMotion";
 import { spliceSeconds } from "./cinematicDirector";
 
 function omitGag(shot: LaunchPresentation | undefined): LaunchPresentation | undefined {
-  return shot?.cameo ? { ...shot, cameo: undefined } : shot;
+  return shot && (shot.cameo || shot.journeyCameo)
+    ? { ...shot, cameo: undefined, journeyCameo: undefined }
+    : shot;
 }
 
 function hasGag(shot: LaunchPresentation | undefined): shot is LaunchPresentation {
-  return Boolean(shot?.cameo || shot?.builtInCameo);
+  return Boolean(shot?.cameo || shot?.builtInCameo || shot?.journeyCameo);
 }
 
 export function stageReplayGag(ready: (id: ReplayCameo) => boolean = replayGagReady) {
@@ -46,10 +53,28 @@ function selectCameo(
   downloads: boolean,
   ready: (id: ReplayCameo) => boolean,
 ): LaunchPresentation | undefined {
-  const optional = downloads && playableOptional(shot, pressure, ready);
-  const cameo = optional || shot.builtInCameo;
-  if (!cameo) return;
-  return cameo === shot.cameo ? shot : { ...shot, cameo };
+  const optional = downloads ? playableOptional(shot, pressure, ready) : undefined;
+  const cameo = optional ?? (shot.journeyCameo ? undefined : shot.builtInCameo);
+  const journeyCameo = journeyCameoOf(cameo)
+    ? undefined
+    : playableJourney(shot, pressure, downloads, ready);
+  if (!cameo && !journeyCameo) return;
+  return cameo === shot.cameo && journeyCameo === shot.journeyCameo
+    ? shot
+    : { ...shot, cameo, journeyCameo };
+}
+
+function playableJourney(
+  shot: LaunchPresentation,
+  pressure: boolean,
+  downloads: boolean,
+  ready: (id: ReplayCameo) => boolean,
+) {
+  const id = shot.journeyCameo;
+  if (!id) return;
+  if (id === dinosaurCameo && !dinosaurLandingAllowed(shot.arrivalTerrain)) return pocketMapCameo;
+  if (downloads && (!pressure || isLightReplayGag(id)) && ready(id)) return id;
+  return shot.mode === "flight" ? pocketMapCameo : undefined;
 }
 
 function playableOptional(
@@ -80,4 +105,19 @@ export function chooseReplayInput(
   const downloads = allowOptionalGag(input.reducedMotion);
   const presentation = choose(shot, handoff, permitted, renderPressure, downloads);
   return presentation === shot ? input : { ...input, presentation };
+}
+
+export function noteJourneyCameos(
+  canvas: HTMLCanvasElement,
+  shot: LaunchPresentation,
+  opts: StageInput,
+): void {
+  if (shot.cameo) {
+    canvas.dataset.cameo = shot.cameo;
+    opts.onReplayCameo?.(shot.cameo, "primary");
+  }
+  if (shot.journeyCameo) {
+    canvas.dataset.journeyCameo = shot.journeyCameo;
+    opts.onReplayCameo?.(shot.journeyCameo, "journey");
+  }
 }

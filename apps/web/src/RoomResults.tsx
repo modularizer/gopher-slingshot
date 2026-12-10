@@ -2,8 +2,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ShotAimReplay } from "./DigAimReplay";
 import { ReviewAdvance } from "./ReviewAdvance";
-import { scoredPresentation } from "./gopher/scoredPresentation";
-import { roundScenery } from "./roundAimPlan";
 import { RoundStandings } from "./RoundStandings";
 import { ResultsPodium } from "./ResultsPodium";
 import { roomPodium } from "./podiumResults";
@@ -16,13 +14,8 @@ import { LaunchPreview } from "./gopher/LaunchPreview";
 import type { AimSceneSnapshot, RoomRoundProps } from "./RoomRound";
 import type { TolerantResult } from "@gopher/engine";
 import { podiumPillowAllowed } from "./sponsors/podium/podiumPillowPolicy";
-import { pocketMapCameo } from "./sponsors/apex/apexGagTiming";
-import { isLightReplayGag } from "./sponsors/gagBudget";
-import { availableReplayCameos, type ReplayCameo } from "./sponsors/cameoSchedule";
-import { rememberReplayCameo, replayCameoInMatch } from "./sponsors/replayCameoHistory";
-import { hashSeed } from "./seededRandom";
-import { volcanoCameo } from "./sponsors/volcanoCameo";
-import { filterAirCameos } from "./sponsors/airCameoEligibility";
+import { useRoomReplay } from "./useRoomReplay";
+import { isTriviaAnswerRound, TriviaAnswerReveal } from "./TriviaAnswerReveal";
 import { reconstructRoomShot } from "./roomShotReplay";
 
 interface RoomReviewProps extends RoomRoundProps {
@@ -31,52 +24,6 @@ interface RoomReviewProps extends RoomRoundProps {
 }
 
 const RoundGlobeReveal = lazy(() => import("./RoundGlobeReveal"));
-
-function useRoomReplay({ state, me, revealed }: RoomReviewProps) {
-  const launch = state.results.find(({ playerId }) => playerId === me?.id)?.launch;
-  const { code, hostId, round, rounds, matchSeed, matchSerial, targetIds } = state;
-  const match = hashSeed(JSON.stringify([code, hostId, matchSerial, matchSeed, targetIds]));
-  const replay = useMemo(() => {
-    if (!launch || !revealed || revealed.raw.status === "no-shot") return;
-    const shot = scoredPresentation(
-      {
-        launcher: launch.launcherId,
-        power: launch.power,
-        elevation: launch.elevationDeg,
-        mode: revealed.raw.mode,
-        scenery: roundScenery(round),
-      },
-      revealed.adjusted,
-    );
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return shot;
-    return replayWithGags(shot, match, round, rounds, matchSeed ?? 0);
-  }, [launch, revealed, round, rounds, matchSeed, match]);
-  function rememberCameo(id: ReplayCameo): void {
-    rememberReplayCameo(match, round, id);
-  }
-  return { replay, rememberCameo };
-}
-
-function replayWithGags(
-  shot: ReturnType<typeof scoredPresentation>,
-  match: number,
-  round: number,
-  rounds: number,
-  seed: number,
-) {
-  const normal = filterAirCameos(
-    availableReplayCameos(shot.mode, shot.arrivalTerrain),
-    shot.cinematic?.track,
-  );
-  const rare = volcanoCameo(shot, match, round);
-  const options = rare ? [...normal, rare] : normal;
-  const cameo = replayCameoInMatch(match, round, rounds, seed, options, rare);
-  const fallback = options.filter((id) => id !== cameo && isLightReplayGag(id));
-  const fallbackCameo = cameo && replayCameoInMatch(match, round, rounds, seed, fallback);
-  const builtInCameo =
-    shot.mode === "flight" && replayCameoInMatch(match, round, rounds, seed, [pocketMapCameo]);
-  return { ...shot, cameo, fallbackCameo, builtInCameo: builtInCameo || undefined };
-}
 
 /** Render the revealed round and reconstruct the local shot only for that review. */
 export default function RoomResults(props: Omit<RoomReviewProps, "revealed">): React.JSX.Element {
@@ -92,12 +39,23 @@ export default function RoomResults(props: Omit<RoomReviewProps, "revealed">): R
   return <RoomReview {...props} revealed={revealed} />;
 }
 
-function reviewPhase(replayFinished: boolean, hasShots: boolean, globeFinished: boolean) {
+function reviewPhase(
+  replayFinished: boolean,
+  hasShots: boolean,
+  globeFinished: boolean,
+  answerPending: boolean,
+): "replay" | "answer" | "globe" | "scores" {
   if (!replayFinished) return "replay";
+  if (answerPending) return "answer";
   return hasShots && !globeFinished ? "globe" : "scores";
 }
 
-function useReviewFlow({ state, onReviewReady }: RoomRoundProps, hasReplay: boolean) {
+function useReviewFlow(
+  { state, onReviewReady }: RoomRoundProps,
+  hasReplay: boolean,
+  trivia: boolean,
+) {
+  const [answerFinished, setAnswerFinished] = useState(false);
   const [finishedReplay, setFinishedReplay] = useState(false);
   const [watching, setWatching] = useState(false);
   const [manualReplay, setManualReplay] = useState(0);
@@ -109,6 +67,7 @@ function useReviewFlow({ state, onReviewReady }: RoomRoundProps, hasReplay: bool
     !hasReplay || (finishedReplay && !watching),
     state.results.length > 0,
     globeFinished,
+    trivia && !answerFinished,
   );
   useEffect(() => {
     if (!watching) panel.current?.scrollIntoView({ block: "start" });
@@ -131,6 +90,9 @@ function useReviewFlow({ state, onReviewReady }: RoomRoundProps, hasReplay: bool
     completeReplay: () => {
       setFinishedReplay(true);
       setWatching(false);
+    },
+    completeAnswer: () => {
+      setAnswerFinished(true);
     },
     completeGlobe: () => {
       setGlobeFinished(true);
@@ -167,28 +129,24 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
   const { state } = props;
   const { replay, rememberCameo } = useRoomReplay(props);
   useArrivalSearch(replay);
-  const flow = useReviewFlow(props, Boolean(replay));
+  const trivia = isTriviaAnswerRound(state, props.target);
+  const flow = useReviewFlow(props, Boolean(replay), trivia);
   const film = useMemo(
-    () =>
-      flow.manualReplay > 0 && replay
-        ? { ...replay, cameo: undefined, builtInCameo: undefined }
-        : replay,
+    () => replayForReview(replay, flow.manualReplay),
     [flow.manualReplay, replay],
   );
   const { phase, panel } = flow;
-  const showGlobe = phase === "globe";
-  const showScores = phase === "scores";
   const roundLabel = <ReviewRoundLabel round={state.round} count={state.rounds} />;
   return (
     <section
       ref={panel}
       className="panel room-shot-review"
-      aria-label={phase === "replay" ? "Flight replay" : "Round results"}
+      aria-label={reviewLabel(phase)}
       data-review-phase={phase}
     >
       {state.turnTimedOut && <p role="status">Time’s up. Unfired shots score zero.</p>}
       {film ? (
-        <div hidden={showGlobe || showScores}>
+        <div hidden={phase !== "replay"}>
           <LaunchPreview
             key={flow.manualReplay}
             costumeId={props.me?.costumeId}
@@ -201,11 +159,18 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
           />
         </div>
       ) : null}
-      {phase === "replay" && <PersonalRoomScore {...props} />}
-      {phase !== "replay" && (
+      {phase === "replay" && !trivia && <PersonalRoomScore {...props} />}
+      {phase === "answer" && (
+        <TriviaAnswerReveal
+          target={props.target}
+          costumeId={props.me?.costumeId}
+          onDone={flow.completeAnswer}
+        />
+      )}
+      {showNormalResults(phase) && (
         <RoundReveal
           {...props}
-          finished={showScores}
+          finished={phase === "scores"}
           header={
             <ReviewActions
               label={roundLabel}
@@ -219,6 +184,27 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
       )}
     </section>
   );
+}
+
+function replayForReview(replay: ReturnType<typeof useRoomReplay>["replay"], attempt: number) {
+  return attempt > 0 && replay
+    ? {
+        ...replay,
+        cameo: undefined,
+        fallbackCameo: undefined,
+        builtInCameo: undefined,
+        journeyCameo: undefined,
+      }
+    : replay;
+}
+
+type ReviewPhase = ReturnType<typeof reviewPhase>;
+const showNormalResults = (phase: ReviewPhase): boolean => phase === "globe" || phase === "scores";
+
+function reviewLabel(phase: ReturnType<typeof reviewPhase>): string {
+  if (phase === "replay") return "Flight replay";
+  if (phase === "answer") return "Trivia answer reveal";
+  return "Round results";
 }
 
 function RoundReveal({

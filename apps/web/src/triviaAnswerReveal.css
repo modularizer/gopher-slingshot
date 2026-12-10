@@ -1,0 +1,122 @@
+.trivia-answer-reveal {
+  background: radial-gradient(ellipse at 57% 35%, #253f36, #112621 75%);
+}
+
+.trivia-answer-reveal .trivia-round-card {
+  gap: clamp(5px, 1.1dvh, 10px);
+}
+
+.trivia-answer-reveal .trivia-answer-fact {
+  max-width: 36ch;
+  margin: 0.3rem auto 0;
+  color: #e2eedf;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.trivia-target-globe {
+  position: relative;
+  width: min(100%, 29dvh, 270px);
+  aspect-ratio: 1;
+  border: 1px solid #588e83;
+  border-radius: 50%;
+  background: #143b50;
+  box-shadow: 0 10px 34px #071f2faa;
+}
+
+.trivia-target-globe canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.trivia-target-pin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 13px;
+  aspect-ratio: 1;
+  border: 2px solid #fbf7e6;
+  border-radius: 50%;
+  background: #f39145;
+  box-shadow:
+    0 0 0 5px #f6b47755,
+    0 0 0 10px #f6b47726;
+  transform: translate(-50%, -50%);
+}
+
+.trivia-answer-reveal .trivia-answer-coordinates {
+  color: #a5d6cd;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.trivia-answer-reveal .trivia-round-start::before {
+  display: none;
+}
+
+.trivia-answer-reveal .trivia-round-card {
+  width: min(100%, 420px);
+  padding: clamp(12px, 3.5dvh, 28px) clamp(13px, 4vw, 28px);
+}
+
+.trivia-answer-kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+}
+
+.trivia-answer-host {
+  width: clamp(28px, 5dvh, 44px);
+  height: auto;
+  object-fit: contain;
+}
+
+.trivia-answer-reveal .trivia-round-card h2 {
+  font-size: clamp(1.15rem, min(5.6vw, 4.2dvh), 1.85rem);
+}
+
+.trivia-answer-reveal .trivia-answer-replay {
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 1px solid #779182;
+  border-radius: 12px;
+  background: #294438;
+  color: #e9f6e5;
+  font-size: 1.25rem;
+}
+
+@media (max-height: 650px) {
+  .trivia-answer-reveal {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  .trivia-answer-reveal .trivia-round-card {
+    padding-block: 12px;
+  }
+
+  .trivia-target-globe {
+    width: min(100%, 24dvh, 180px);
+  }
+}
+
+@media (max-width: 365px) {
+  .trivia-answer-reveal .trivia-round-actions {
+    gap: 7px;
+  }
+
+  .trivia-answer-reveal .trivia-round-actions .trivia-audio-toggle,
+  .trivia-answer-reveal .trivia-answer-replay {
+    width: 44px;
+    min-height: 44px;
+  }
+
+  .trivia-answer-reveal .trivia-round-start {
+    min-height: 44px;
+    padding-inline: 11px;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+}

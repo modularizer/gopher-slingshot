@@ -1,6 +1,15 @@
 /** The flight film: continuous pose, camera, weather and impact choreography. */
-import { daylightCameo, extendApex, type ApexCameoId } from "../sponsors/apex/apexGagTiming";
+import {
+  daylightCameo,
+  dinosaurCameo,
+  dinosaurLandingAllowed,
+  dinosaurLandingSeconds,
+  extendApex,
+  type ApexCameoId,
+} from "../sponsors/apex/apexGagTiming";
 import type { RescueGagId } from "../sponsors/landingGagPolicy";
+import { dinosaurLandingAct } from "../sponsors/optionalReplayGags";
+import { mountOptionalGag } from "../sponsors/mountOptionalGag";
 import { mountReplayGag } from "../sponsors/apex/apexReplayGag";
 import { createDaylightGagSky } from "../sponsors/apex/daylightGagSky";
 import type { OceanCameo } from "./oceanRescue";
@@ -237,8 +246,22 @@ export function createCinematicReplay(
     { cameo: input.oceanCameo, replacement: input.rescueGag },
   );
   const cameo = input.apexCameo && mountReplayGag(input.apexCameo, gopher, scene, route);
+  const prehistoric = mountDinosaurLanding(
+    scene,
+    route,
+    input.apexCameo,
+    input.arrivalTerrain,
+    Boolean(cameo),
+  );
   const impactAt = route.playbackTime(cinematicContactSeconds);
-  const audio = flightReplayAudio(route, input.arrivalTerrain, Boolean(rescue), impactAt);
+  const rescueDelay = prehistoric ? dinosaurLandingSeconds : 0;
+  const audio = flightReplayAudio(
+    route,
+    input.arrivalTerrain,
+    Boolean(rescue),
+    impactAt,
+    rescueDelay,
+  );
   const approachStart = scene.children.length;
   const approach = cinematicApproach(scene, route, input.arrivalTerrain);
   backgroundLayers.push(...scene.children.slice(approachStart));
@@ -272,6 +295,12 @@ export function createCinematicReplay(
   });
   const attitude = new Euler(0, Math.PI, 0, "YXZ");
   const rotation = new Quaternion();
+  function updateLanding(seconds: number, pathTime: number, camera: PerspectiveCamera): void {
+    const age = seconds - impactAt;
+    rescue?.update(age - rescueDelay, gopher, camera);
+    approach(pathTime, gopher.root.position, camera);
+    prehistoric?.update(age < rescueDelay ? age : -1, camera);
+  }
   function syncLaunchBackground(): void {
     // A late panorama can still replace the launch fallback during the low part of the film.
     scene.background = launchScene.background;
@@ -282,6 +311,7 @@ export function createCinematicReplay(
   return {
     scene,
     route,
+    rescueDelay,
     update(seconds: number, camera: PerspectiveCamera, angle: CinematicAngle): void {
       const frame = route.frame(seconds);
       const pathTime = frame.time;
@@ -330,8 +360,7 @@ export function createCinematicReplay(
         fade(heightBands.storm, 25, height) * (1 - fade(33, heightBands.atmosphere, height));
       ambient.intensity = 0.4 - storm * 0.17 + flash * 0.55;
       key.intensity = 2.3 - storm * 0.95 + flash * 0.6;
-      rescue?.update(seconds - impactAt, gopher, camera);
-      approach(pathTime, gopher.root.position, camera);
+      updateLanding(seconds, pathTime, camera);
       controlDaylight(seconds, camera);
       trail.update(
         pathTime,
@@ -343,6 +372,7 @@ export function createCinematicReplay(
       rescue?.dispose?.();
       audio.dispose();
       cameo?.dispose();
+      prehistoric?.dispose();
       scene.remove(gopher.root, borrowed);
       launcherParent?.add(launcherRoot);
       earth?.dispose();
@@ -351,4 +381,16 @@ export function createCinematicReplay(
       disposableScene(scene);
     },
   };
+}
+
+function mountDinosaurLanding(
+  scene: Scene,
+  route: ReturnType<typeof extendApex>,
+  cameo: ApexCameoId | undefined,
+  terrain: WildTerrain | undefined,
+  flightReady: boolean,
+) {
+  if (cameo !== dinosaurCameo || !flightReady || !dinosaurLandingAllowed(terrain)) return;
+  const create = dinosaurLandingAct.peek();
+  return create && mountOptionalGag(() => create(scene, route.touchdown), scene);
 }

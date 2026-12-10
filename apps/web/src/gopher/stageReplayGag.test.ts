@@ -78,6 +78,43 @@ describe("optional replay gag gate", () => {
     expect(stageReplayGag(ready)(fallbackOnly, true, true)?.cameo).toBe("flight-pocket-map");
   });
 
+  it("preserves a landing act when adding an independently ready flight gag", () => {
+    const dual = { ...shot, cameo: "anthill", journeyCameo: "fizz" } as const;
+    expect(stageReplayGag(() => true)(dual, true, true)).toBe(dual);
+    expect(stageReplayGag((id) => id === "anthill")(dual, true, true)).toMatchObject({
+      cameo: "anthill",
+      journeyCameo: "flight-pocket-map",
+    });
+    const dig = { ...dual, mode: "tunnel", journeyCameo: "tunnel-work-crew" } as const;
+    expect(stageReplayGag((id) => id === "anthill")(dig, true, true)).toMatchObject({
+      cameo: "anthill",
+      journeyCameo: undefined,
+    });
+  });
+
+  it("leaves the original midflight gag in place without stacking another one", () => {
+    const dual = { ...shot, journeyCameo: "carry-on-bird" } as const;
+    expect(stageReplayGag(() => true)(dual, true, true)).toMatchObject({
+      cameo: "fizz",
+      journeyCameo: undefined,
+    });
+  });
+
+  it("never starts the dinosaur pair for a water or unknown landing", () => {
+    for (const arrivalTerrain of ["ocean", undefined] as const) {
+      const proposed = {
+        ...shot,
+        cameo: undefined,
+        journeyCameo: "dinosaur-carry",
+        arrivalTerrain,
+      } as LaunchPresentation;
+      const ready = vi.fn(() => true);
+      const picked = stageReplayGag(ready)(proposed, true, true);
+      expect(picked?.journeyCameo).toBe("flight-pocket-map");
+      expect(ready).not.toHaveBeenCalled();
+    }
+  });
+
   it("cleans up a broken prop without removing the standing scene", () => {
     const root = new Group();
     const chair = new Group();

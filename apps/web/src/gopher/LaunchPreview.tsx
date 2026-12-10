@@ -6,7 +6,7 @@ import { useLaunchScene } from "./LaunchScenePicker";
 import { useCostume } from "./CostumePicker";
 import { gameStageAsset } from "./stageAssets";
 import { prepareReplayGag } from "../sponsors/optionalReplayGags";
-import type { ReplayCameo } from "../sponsors/cameoSchedule";
+import type { ReplayCameo, ReplayCameoLane } from "../sponsors/cameoSchedule";
 import { allowOptionalGag } from "../sponsors/gagBudget";
 
 export const GopherScene = lazy(() => import("./GopherScene"));
@@ -27,7 +27,7 @@ export function LaunchPreview({
   onResult: () => void;
   onReplay?: (() => void) | undefined;
   roundLabel?: React.ReactNode;
-  onCameo?: ((id: ReplayCameo) => void) | undefined;
+  onCameo?: ((id: ReplayCameo, lane: ReplayCameoLane) => void) | undefined;
   actions?: React.ReactNode;
 }): React.JSX.Element {
   const preferredCostume = useCostume();
@@ -36,20 +36,29 @@ export function LaunchPreview({
   const scenery = shot.scenery ?? preferred;
   const [replay, setReplay] = useState(0);
   const [finished, setFinished] = useState(false);
-  const standardReplay = useMemo(() => (shot.cameo ? { ...shot, cameo: undefined } : shot), [shot]);
+  const standardReplay = useMemo(
+    () => ({
+      ...shot,
+      cameo: undefined,
+      fallbackCameo: undefined,
+      builtInCameo: undefined,
+      journeyCameo: undefined,
+    }),
+    [shot],
+  );
   const figure = useRef<HTMLElement>(null);
-  const { cameo, fallbackCameo } = shot;
+  const { cameo, fallbackCameo, journeyCameo } = shot;
   useEffect(() => {
     if (
-      cameo &&
-      !finished &&
-      replay === 0 &&
-      allowOptionalGag(matchMedia("(prefers-reduced-motion: reduce)").matches)
-    ) {
-      void prepareReplayGag(cameo);
-      if (fallbackCameo) void prepareReplayGag(fallbackCameo);
+      finished ||
+      replay !== 0 ||
+      !allowOptionalGag(matchMedia("(prefers-reduced-motion: reduce)").matches)
+    )
+      return;
+    for (const id of new Set([cameo, fallbackCameo, journeyCameo])) {
+      if (id) void prepareReplayGag(id);
     }
-  }, [cameo, fallbackCameo, finished, replay]);
+  }, [cameo, fallbackCameo, journeyCameo, finished, replay]);
   useEffect(() => {
     if (replay > 0) figure.current?.scrollIntoView({ block: "nearest" });
   }, [replay]);

@@ -68,3 +68,20 @@ The separate audio WebRTC connections negotiate through the room's directed RTCh
 not public MQTT messages. A peer must be in the roster and opt in before negotiating; speaking
 indicators are calculated locally from received audio. The media uses the configured ICE servers;
 networks that block peer-to-peer may need TURN. The game remains playable without voice.
+
+## Replay gags and Trivia answer reveals
+
+The existing landing and rescue draws keep their original slots and terrain rules. Replays get
+a separate mid-journey gag slot on roughly four out of five rounds. A ready mid-flight or
+underground act can play before a landing gag, without changing the scored route or landing
+location. The broomstick chase is an airborne act. The dinosaur pickup and touchdown are one
+paired act and can only start when the shot ends on land and no other landing gag is scheduled.
+The ordinary pickup then follows in the same published landing scene, with the same photo or
+biome-matched panorama and a textured, modeled terrain fallback. Dinosaur models are fetched
+on demand, never on startup. Reduced motion skips gags,
+and optional assets never block a replay if they aren't ready.
+
+Trivia answers stay hidden until the room has revealed the round. After the player's replay,
+one answer card shows the place, globe pin, coordinates, and a fact for the clue. Narration
+reads the answer and its fact and follows master mute. Shot paths and scores come afterward.
+The room's results countdown still waits for the review to finish.

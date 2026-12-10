@@ -13,12 +13,14 @@ export function flightReplayAudio(
   terrain: WildTerrain | undefined,
   rescue: boolean,
   impactAt: number,
+  rescueDelay = 0,
 ) {
   const audio = replaySound("loop_air");
   const birds = playbackAt(route, route.passes.birds);
   const plane = playbackAt(route, route.passes.plane);
   const storm = playbackAt(route, route.crossing("storm"), 0.3);
   const pickup = rescue ? rescueCue(terrain) : undefined;
+  const rescueAt = impactAt + rescueDelay;
   const impact = impactCue(terrain, route.impact === "building");
   let heardBell = false;
   return {
@@ -39,9 +41,9 @@ export function flightReplayAudio(
       audio.at(plane, "plane_pass");
       audio.at(storm, "storm_flash", { gain: 0.28 });
       audio.at(impactAt, impact);
-      if (pickup) audio.at(impactAt + 0.75, pickup);
-      if (rescue && terrain === "ocean") audio.at(impactAt + 2, "rescue_rope");
-      if (rescue) audio.at(impactAt + 3.1, "rescued");
+      if (pickup) audio.at(rescueAt + 0.75, pickup);
+      if (rescue && terrain === "ocean") audio.at(rescueAt + 2, "rescue_rope");
+      if (rescue) audio.at(rescueAt + 3.1, "rescued");
     },
     dispose(): void {
       audio.dispose();

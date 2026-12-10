@@ -6,12 +6,13 @@ import type { WildTerrain } from "../gopher/wildLandingTerrain";
 import { allowedLandingGags, type LandingCutId, type RescueGagId } from "./landingGagPolicy";
 
 export const tunnelCameos = ["tunnel-work-crew", "tunnel-wrong-turn"] as const;
-export type TunnelCameo = (typeof tunnelCameos)[number];
+export const journeyTunnelCameos = [...tunnelCameos, "tunnel-minecart"] as const;
+export type TunnelCameo = (typeof journeyTunnelCameos)[number];
 export type ReplayCameo =
   ApexCameoId | OceanCameo | "mint" | LandingCutId | RescueGagId | TunnelCameo;
 
 export function tunnelCameoOf(id: ReplayCameo | undefined): TunnelCameo | undefined {
-  return tunnelCameos.find((cameo) => cameo === id);
+  return journeyTunnelCameos.find((cameo) => cameo === id);
 }
 
 export function cameoRounds(rounds: number, seed: number): number[] {
@@ -63,4 +64,20 @@ export function apexCameoOf(cameo: ReplayCameo | undefined): ApexCameoId | undef
 
 export function oceanCameoOf(cameo: ReplayCameo | undefined): OceanCameo | undefined {
   return cameo === "sandwich" || cameo === "rind" ? cameo : undefined;
+}
+
+export type JourneyCameo = ApexCameoId | TunnelCameo;
+export type ReplayCameoLane = "primary" | "journey";
+
+export function journeyCameoOf(id: ReplayCameo | undefined): JourneyCameo | undefined {
+  return apexCameoOf(id) ?? tunnelCameoOf(id);
+}
+
+/** Give the journey its own slots. It never consumes an existing landing draw. */
+export function journeyRounds(rounds: number, seed: number): number[] {
+  if (!Number.isInteger(rounds) || rounds < 1 || rounds > 10) return [];
+  const all = Array.from({ length: rounds }, (_, index) => index);
+  return seededShuffle(all, seed ^ 0x1bd83133)
+    .slice(0, Math.round((4 * rounds) / 5))
+    .sort((a, b) => a - b);
 }

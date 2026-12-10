@@ -1,4 +1,5 @@
 /** Optional physical apex hold inserts time without modifying the flight trajectory. */
+import type { WildTerrain } from "../../gopher/wildLandingTerrain";
 import type { CinematicRoute } from "../../gopher/cinematicFlight";
 
 export const AIR_CAMEOS = [
@@ -8,7 +9,11 @@ export const AIR_CAMEOS = [
   "space-window-wash",
   "cloud-cup",
 ] as const;
-export type AirCameoId = (typeof AIR_CAMEOS)[number];
+export const broomChaseCameo = "broom-chase" as const;
+export const dinosaurCameo = "dinosaur-carry" as const;
+export const dinosaurLandingSeconds = 3.4;
+export type AirCameoId =
+  (typeof AIR_CAMEOS)[number] | typeof broomChaseCameo | typeof dinosaurCameo;
 export const pocketMapCameo = "flight-pocket-map" as const;
 export type ApexCameoId = "burrow" | "fizz" | AirCameoId | typeof pocketMapCameo;
 export const APEX_GAG_EXTRA_SECONDS = 2.5;
@@ -20,10 +25,12 @@ const newGagSeconds = {
   "window-seat": 6.25,
   "space-window-wash": 7.1,
   "cloud-cup": 7.15,
+  "broom-chase": 7.4,
+  "dinosaur-carry": 7.2,
 } as const;
 
 export function isAirCameo(id: string): id is AirCameoId {
-  return AIR_CAMEOS.some((gag) => id === gag);
+  return id === broomChaseCameo || id === dinosaurCameo || AIR_CAMEOS.some((gag) => id === gag);
 }
 
 export function airGagExtra(id: ApexCameoId | undefined): number {
@@ -36,7 +43,13 @@ export function airGagPlaySeconds(id: ApexCameoId): number {
 }
 
 export function daylightCameo(id: ApexCameoId): boolean {
-  return id === "carry-on-bird" || id === "window-seat" || id === "cloud-cup";
+  return (
+    id === "carry-on-bird" ||
+    id === "window-seat" ||
+    id === "cloud-cup" ||
+    id === broomChaseCameo ||
+    id === dinosaurCameo
+  );
 }
 
 export function airGagAnchor(route: CinematicRoute, id: ApexCameoId): number {
@@ -45,6 +58,7 @@ export function airGagAnchor(route: CinematicRoute, id: ApexCameoId): number {
     const cloud = route.crossing("cloud") ?? route.apex * 0.64;
     return Math.min(route.apex * 0.85, Math.max(route.apex * 0.53, cloud));
   }
+  if (id === broomChaseCameo || id === dinosaurCameo) return route.apex * 0.65;
   if (id === "carry-on-bird") {
     return Math.min(route.apex * 0.62, route.passes.birds ?? route.apex * 0.48);
   }
@@ -71,4 +85,8 @@ export function extendApex(route: CinematicRoute, cameo: ApexCameoId | undefined
       return { ...route.frame(start), time: anchor, hold: 0, hovering: true };
     },
   };
+}
+
+export function dinosaurLandingAllowed(terrain: WildTerrain | undefined): boolean {
+  return terrain !== undefined && terrain !== "ocean";
 }

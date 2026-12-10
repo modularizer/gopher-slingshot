@@ -24,6 +24,11 @@
   text-align: center;
 }
 
+/* Leave the soundtrack playing, but keep the first five seconds free of overlays. */
+body:has(.room-setup[data-intro="true"]) :is(.navigation-music-credit, .gopher-caption) {
+  display: none;
+}
+
 .room-setup p {
   margin: 0;
 }

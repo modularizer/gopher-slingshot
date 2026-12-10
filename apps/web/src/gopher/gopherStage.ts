@@ -2,7 +2,7 @@
 import { releaseRenderer } from "./releaseRenderer";
 import { centerUncommittedDig, type StageInput } from "./stageInput";
 export type { StageInput } from "./stageInput";
-import { chooseReplayInput, stageReplayGag } from "./stageReplayGag";
+import { chooseReplayInput, noteJourneyCameos, stageReplayGag } from "./stageReplayGag";
 import {
   ACESFilmicToneMapping,
   Group,
@@ -167,8 +167,7 @@ export function mountStage(
       launcher.root,
     );
     canvas.dataset.replayReady = "true";
-    if (shot.cameo) canvas.dataset.cameo = shot.cameo;
-    if (shot.cameo) opts.onReplayCameo?.(shot.cameo);
+    noteJourneyCameos(canvas, shot, opts);
     if (film.route) {
       canvas.dataset.replay = film.route.scored ? "scored-flight" : "authored-flight";
       view?.flightRoute?.(film.route);
@@ -300,6 +299,7 @@ export function mountStage(
       delete canvas.dataset.replay;
       delete canvas.dataset.replayReady;
       delete canvas.dataset.cameo;
+      delete canvas.dataset.journeyCameo;
       currentShot = opts.presentation;
       elapsed = 0;
     } else if (Number.isFinite(last)) {

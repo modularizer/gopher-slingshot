@@ -25,6 +25,7 @@ import { districtName } from "./replayArrivalPhoto";
 import type { WildTerrain } from "./wildLandingTerrain";
 import { oceanLandingImpact } from "./oceanLandingImpact";
 import { impactDust } from "./cinematicImpactDust";
+import { naturalArrivalEnvironment } from "./naturalArrivalEnvironment";
 
 function material(color: number): MeshStandardMaterial {
   return new MeshStandardMaterial({ color, roughness: 0.86 });
@@ -195,32 +196,6 @@ function destination(scene: Scene, route: CinematicRoute): Group {
   return root;
 }
 
-const terrainColor: Record<WildTerrain, number> = {
-  ocean: 0x336c84,
-  forest: 0x4f6152,
-  dry: 0xa08161,
-  open: 0x7d884f,
-  mountain: 0x746e65,
-  snow: 0xb6c5c9,
-};
-
-function naturalSurface(scene: Scene, route: CinematicRoute, terrain: WildTerrain): Group {
-  const root = new Group();
-  const at = route.touchdown;
-  const ground = piece(
-    root,
-    new CircleGeometry(97, 48),
-    material(terrainColor[terrain]),
-    at.x,
-    0,
-    at.z,
-  );
-  ground.rotation.x = -Math.PI / 2;
-  root.visible = false;
-  scene.add(root);
-  return root;
-}
-
 function climbGrove(scene: Scene, route: CinematicRoute): Group | undefined {
   if (route.passes.treetops === undefined) return;
   const root = new Group();
@@ -251,7 +226,13 @@ function passSeconds(route: CinematicRoute, pathTime: number | undefined): numbe
 
 /** Keep close passes readable in film time even when the physical source crosses a layer quickly. */
 export function cinematicApproach(scene: Scene, route: CinematicRoute, terrain?: WildTerrain) {
-  const district = terrain ? naturalSurface(scene, route, terrain) : destination(scene, route);
+  const district = terrain
+    ? naturalArrivalEnvironment(route.touchdown, terrain)
+    : destination(scene, route);
+  if (terrain) {
+    district.visible = false;
+    scene.add(district);
+  }
   district.name = districtName;
   const commuter = route.passes.plane === undefined ? undefined : plane(scene);
   const flock = route.passes.birds === undefined ? [] : birds(scene);

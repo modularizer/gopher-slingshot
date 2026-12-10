@@ -11,7 +11,14 @@ import {
   rescueGagSeconds,
   type LandingCutId,
 } from "../sponsors/landingGagPolicy";
-import { airGagExtra, daylightCameo, airGagAnchor } from "../sponsors/apex/apexGagTiming";
+import {
+  airGagExtra,
+  daylightCameo,
+  airGagAnchor,
+  dinosaurCameo,
+  dinosaurLandingAllowed,
+  dinosaurLandingSeconds,
+} from "../sponsors/apex/apexGagTiming";
 import { DIG_CAMEO_EXTRA_SECONDS } from "../sponsors/dig/mintTiming";
 import { Vector3, type Object3D, type PerspectiveCamera, type Scene } from "three";
 import {
@@ -112,7 +119,8 @@ function landingCutTotal(
     total -
     (cinematicFlightSeconds - cinematicContactSeconds) -
     landingCutLeadSeconds(cut) +
-    landingGagSeconds[cut]
+    landingGagSeconds[cut] +
+    cameoSeconds(shot)
   );
 }
 
@@ -125,12 +133,32 @@ function regularPresentationSeconds(cue: LaunchCue, shot: LaunchPresentation, fi
       : filmSeconds(shot.mode, { ...shot, ...film });
   const replacement = rescueGagId(shot.cameo);
   const rescueDuration = replacement ? rescueGagSeconds[replacement] : (rescue?.extraSeconds ?? 0);
-  return spliceSeconds(cue, shot) + playback + rescueDuration + cameoSeconds(shot);
+  return (
+    spliceSeconds(cue, shot) +
+    playback +
+    rescueDuration +
+    cameoSeconds(shot) +
+    dinosaurLandingDelay(shot)
+  );
+}
+
+function dinosaurLandingDelay(shot: LaunchPresentation): number {
+  return flightCameo(shot) === dinosaurCameo ? dinosaurLandingSeconds : 0;
+}
+
+function digJourneyCameo(shot: LaunchPresentation) {
+  return tunnelCameoOf(shot.journeyCameo ?? shot.cameo);
+}
+
+function flightCameo(shot: LaunchPresentation) {
+  const cameo = apexCameoOf(shot.journeyCameo ?? shot.cameo);
+  if (cameo === dinosaurCameo && !dinosaurLandingAllowed(shot.arrivalTerrain)) return;
+  return cameo;
 }
 
 function cameoSeconds(shot: LaunchPresentation): number {
   if (shot.mode === "tunnel") return shot.cameo === "mint" ? DIG_CAMEO_EXTRA_SECONDS : 0;
-  return airGagExtra(apexCameoOf(shot.cameo));
+  return airGagExtra(flightCameo(shot));
 }
 
 function digChapter(
@@ -212,7 +240,7 @@ export function mountJourney(
         {
           ...shot,
           ...film,
-          apexCameo: apexCameoOf(shot.cameo),
+          apexCameo: flightCameo(shot),
           oceanCameo: oceanCameoOf(shot.cameo),
           rescueGag: rescueGagId(shot.cameo),
         },
@@ -230,7 +258,7 @@ export function mountJourney(
         originalFar,
         shot.cameo === "mint" ? "mint" : oceanCameoOf(shot.cameo),
         rescueGagId(shot.cameo),
-        tunnelCameoOf(shot.cameo),
+        digJourneyCameo(shot),
       )
     : undefined;
   const replay = flight ?? dug;
@@ -251,11 +279,7 @@ export function mountJourney(
         scene: replay.scene,
         title:
           flight && frame
-            ? (rescueChapter(
-                Boolean(flight.route.scored || shot.rescuePreview),
-                shot.arrivalTerrain,
-                seconds - flightPhotoContact(flight.route),
-              ) ?? replayFlightChapter(shot, flight.route, frame))
+            ? flightJourneyChapter(shot, flight.route, frame, seconds, flight.rescueDelay)
             : digChapter(seconds, terrain, cameoSeconds(shot)),
         opacity: tunnel ? journeyVeil(seconds, true) : 0,
         veil: tunnel ? "#554232" : "#e4e5db",
@@ -274,14 +298,34 @@ export function mountJourney(
   };
 }
 
+function flightJourneyChapter(
+  shot: LaunchPresentation,
+  route: CinematicRoute,
+  frame: ReturnType<CinematicRoute["frame"]>,
+  seconds: number,
+  delay: number,
+): string {
+  const elapsed = seconds - flightPhotoContact(route);
+  if (delay && elapsed > 0.17 && elapsed < delay) return "Prehistoric welcome";
+  return (
+    rescueChapter(
+      Boolean(route.scored || shot.rescuePreview),
+      shot.arrivalTerrain,
+      elapsed - delay,
+    ) ?? replayFlightChapter(shot, route, frame)
+  );
+}
+
 function replayFlightChapter(
   shot: LaunchPresentation,
   route: CinematicRoute,
   frame: ReturnType<CinematicRoute["frame"]>,
 ): string {
-  const gag = apexCameoOf(shot.cameo);
+  const gag = flightCameo(shot);
   if (gag && daylightCameo(gag) && frame.hovering && frame.time === airGagAnchor(route, gag)) {
     if (gag === "cloud-cup") return "Coffee break";
+    if (gag === "broom-chase") return "Broomstick chase";
+    if (gag === "dinosaur-carry") return "Pterodactyl pickup";
     return gag === "window-seat" ? "Past the plane" : "Past the birds";
   }
   return flightChapter(route, frame);

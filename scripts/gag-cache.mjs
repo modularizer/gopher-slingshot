@@ -1,6 +1,10 @@
 /** Shared build and worker policy: optional effects fetch only when requested. */
 export function isGagResource(path) {
-  return /^assets\/gag-optional-[^/]+\.js$/.test(path) || path.startsWith("gags/");
+  return (
+    /^assets\/gag-optional-[^/]+\.js$/.test(path) ||
+    path.startsWith("gags/") ||
+    /^gag-models\/dinosaurs\/[^/]+\.glb$/.test(path)
+  );
 }
 
 export function renderGagCache() {

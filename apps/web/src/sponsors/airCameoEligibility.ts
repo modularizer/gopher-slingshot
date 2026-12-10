@@ -26,6 +26,8 @@ export function filterAirCameos(
         return peak.aboveStart >= 2_500;
       case "window-seat":
         return peak.aboveStart >= 6_500;
+      case "dinosaur-carry":
+      case "broom-chase":
       case "carry-on-bird":
         return peak.aboveStart >= 350;
       default:

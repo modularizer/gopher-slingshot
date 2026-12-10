@@ -12,6 +12,7 @@ import type { useLobbyDevices } from "./useLobbyDevices";
 import "./roomEntrance.css";
 
 const setupArt = import.meta.env.BASE_URL + "guide/";
+const SETUP_INTRO_MS = 5_000;
 type LobbyDevices = ReturnType<typeof useLobbyDevices>;
 
 const permissionCopy = {
@@ -230,7 +231,7 @@ function useSetupReveal(guideOpen: boolean) {
     if (guideOpen) return;
     const timer = window.setTimeout(() => {
       setElapsed(true);
-    }, 200);
+    }, SETUP_INTRO_MS);
     return () => {
       window.clearTimeout(timer);
     };
@@ -238,15 +239,10 @@ function useSetupReveal(guideOpen: boolean) {
   return elapsed;
 }
 
-function shouldOfferSetup(
-  devices: LobbyDevices,
-  elapsed: boolean,
-  waiting: boolean,
-  started: boolean,
-): boolean {
+function shouldOfferSetup(devices: LobbyDevices, waiting: boolean, started: boolean): boolean {
   if (devices.locationHelp || devices.motionStatus.startsWith("Allow motion") || waiting || started)
     return true;
-  return elapsed && Boolean(devices.rows.location.action || devices.rows.motion.action);
+  return Boolean(devices.rows.location.action || devices.rows.motion.action);
 }
 
 export function MobileSetupScreen({
@@ -271,14 +267,14 @@ export function MobileSetupScreen({
       window.clearTimeout(timer);
     };
   }, [guideOpen, awaitingReadings]);
-  // Reusing an existing grant should just look like the usual short lobby handoff.
+  // Existing grants can enter the lobby immediately; only this screen’s controls wait.
   const elapsed = useSetupReveal(guideOpen);
-  const offerSetup = shouldOfferSetup(devices, elapsed, waiting, started);
+  const offerSetup = shouldOfferSetup(devices, waiting, started);
 
   return (
     <main className="room-entrance">
       {!guideOpen && (
-        <section className="room-setup" aria-label="Getting ready to play">
+        <section className="room-setup" aria-label="Getting ready to play" data-intro={!elapsed}>
           <div className="room-setup-visual">
             <picture className="room-setup-art" aria-hidden="true">
               <source
@@ -287,20 +283,24 @@ export function MobileSetupScreen({
               />
               <img src={setupArt + "jerry-cartwheel-still.webp"} width={320} height={150} alt="" />
             </picture>
-            <SceneAudioToggle />
+            {elapsed && <SceneAudioToggle />}
           </div>
-          {options}
-          {offerSetup ? (
-            <DeviceSetupCard
-              devices={devices}
-              stuck={waiting}
-              entrance
-              onAction={() => {
-                setStarted(true);
-              }}
-            />
-          ) : (
-            <p role="status">{devices.status || "Getting ready to play…"}</p>
+          {elapsed && (
+            <>
+              {options}
+              {offerSetup ? (
+                <DeviceSetupCard
+                  devices={devices}
+                  stuck={waiting}
+                  entrance
+                  onAction={() => {
+                    setStarted(true);
+                  }}
+                />
+              ) : (
+                <p role="status">{devices.status || "Getting ready to play…"}</p>
+              )}
+            </>
           )}
         </section>
       )}

@@ -1,8 +1,14 @@
 /** Check pacing, distinct choices and presentation-only terrain eligibility. */
 import { expect, it } from "vitest";
-import { availableReplayCameos, cameoForReplay, cameoRounds, tunnelCameos } from "./cameoSchedule";
+import {
+  availableReplayCameos,
+  cameoForReplay,
+  cameoRounds,
+  journeyRounds,
+  tunnelCameos,
+} from "./cameoSchedule";
 import { AIR_CAMEOS } from "./apex/apexGagTiming";
-import { rememberReplayCameo, replayCameoInMatch } from "./replayCameoHistory";
+import { journeyCameoInMatch, rememberReplayCameo, replayCameoInMatch } from "./replayCameoHistory";
 
 it("plans three of five rounds, keeps the opening quiet, and never stacks three", () => {
   const schedules = new Set<string>();
@@ -87,4 +93,29 @@ it("remembers each match's local choices and gives a new match fresh candidates"
   rememberReplayCameo(19, second, "other");
   expect(replayCameoInMatch(19, third, 5, seed, ["other"])).toBeUndefined();
   expect(replayCameoInMatch(20, second, 5, seed, pool)).toBe("wave");
+});
+
+it("adds four journey slots without consuming the original five-round landing chances", () => {
+  const match = 77912;
+  const seed = 42;
+  const original = Array.from({ length: 5 }, (_, round) =>
+    replayCameoInMatch(match, round, 5, seed, ["anthill", "blackberry"]),
+  );
+  const used: string[] = [];
+  for (const round of journeyRounds(5, seed)) {
+    const id = journeyCameoInMatch(match, round, 5, seed, tunnelCameos);
+    expect(id).toBeDefined();
+    if (id) {
+      expect(id).not.toBe(used.at(-1));
+      used.push(id);
+      rememberReplayCameo(match, round, id, "journey");
+    }
+  }
+  expect(used).toHaveLength(4);
+  expect(journeyRounds(1, seed)).toEqual([0]);
+  expect(
+    Array.from({ length: 5 }, (_, round) =>
+      replayCameoInMatch(match, round, 5, seed, ["anthill", "blackberry"]),
+    ),
+  ).toEqual(original);
 });

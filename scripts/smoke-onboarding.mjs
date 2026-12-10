@@ -104,6 +104,9 @@ const context = async (browser, cfg = {}, size = viewport(390, 844), mobile = tr
         });
       }
       const devices = {
+        addEventListener() {},
+        removeEventListener() {},
+        enumerateDevices: async () => [],
         getUserMedia: async () => {
           test.camera++;
           if (cfg.liveCamera) {
@@ -936,6 +939,41 @@ record("Ordinary Play tap starts sound without the speaker button", async (brows
     await shown(page.getByText("Music by Suno", { exact: true }));
     assert.equal(await setup.getByRole("button", { name: "Enable game audio" }).count(), 0);
     return "regular Play tap unlocked the cartwheel soundtrack without a second tap";
+  } finally {
+    await ctx.close();
+  }
+});
+
+record("Cartwheel intro waits five seconds before setup controls", async (browser) => {
+  const { ctx, page } = await context(browser, { apple: true, location: "never", motion: "ready" });
+  try {
+    await page.addInitScript(() => {
+      const times = (window.__introTiming = { first: null, controls: null });
+      const note = () => {
+        const screen = document.querySelector(".room-setup");
+        if (!screen) return;
+        if (screen.getAttribute("data-intro") === "true") times.first ??= performance.now();
+        if (screen.querySelector("button")) times.controls ??= performance.now();
+      };
+      new MutationObserver(note).observe(document, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+      });
+    });
+    await page.goto(url(personal));
+    await skipGuide(page);
+    const setup = page.getByRole("region", { name: "Getting ready to play" });
+    await shown(setup.locator(".room-setup-art"));
+    assert.equal(await setup.getAttribute("data-intro"), "true");
+    assert.equal(await setup.getByRole("button").count(), 0);
+    assert.equal(await setup.getByRole("status").count(), 0);
+    assert.equal(await page.getByText("Music by Suno", { exact: true }).isVisible(), false);
+    await shown(setup.locator(".scene-audio-toggle"));
+    await shown(setup.locator(".room-setup-card"));
+    const times = await page.evaluate(() => window.__introTiming);
+    assert.ok(times.controls - times.first >= 4990, JSON.stringify(times));
+    return "art only for five seconds; audio and setup controls then appear";
   } finally {
     await ctx.close();
   }
@@ -1939,6 +1977,139 @@ record("Direct invite with session storage refused", async (browser) => {
     await ctx.close();
   }
 });
+
+record(
+  "Trivia reveals only after the room shoots: answer and pin together, then scores",
+  async (browser) => {
+    const host = await context(browser, {}, viewport(390, 844));
+    const guest = await context(browser, {}, viewport(320, 568));
+    try {
+      await useOnboardingRelay([host.ctx, guest.ctx]);
+      const players = [host, guest];
+      for (const [index, { ctx, page }] of players.entries()) {
+        await ctx.addInitScript(
+          (name) => {
+            localStorage.setItem("gopher-guide-completed-v2", "yes");
+            localStorage.setItem("gopher-room-name", name);
+            // Exercise the answer's real Canvas2D globe and replay fallback without needing a GPU.
+            const getContext = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+              return type === "webgl" || type === "webgl2"
+                ? null
+                : getContext.call(this, type, ...args);
+            };
+            window.__triviaAnswerSpeech = [];
+            if ("speechSynthesis" in window) {
+              speechSynthesis.speak = (utterance) =>
+                window.__triviaAnswerSpeech.push(utterance.text);
+              speechSynthesis.cancel = () => undefined;
+            }
+          },
+          index === 0 ? "Quiz Host" : "Quiz Guest",
+        );
+        await page.goto(url("cities/trivia-mixed/1/easy/QAANSWER"));
+      }
+      const roster = host.page.getByRole("list", { name: "Players in the room" });
+      await shown(roster.getByText("Quiz Guest", { exact: false }), 14000).catch(async (e) => {
+        throw new Error(
+          String(e) +
+            "\nhost: " +
+            (await host.page.locator("body").innerText()).slice(0, 850) +
+            "\nguest: " +
+            (await guest.page.locator("body").innerText()).slice(0, 850),
+        );
+      });
+      await start(host.page).click();
+      const answer = (page) => page.getByRole("region", { name: "Trivia answer", exact: true });
+      const results = (page) => page.getByRole("region", { name: "Round results", exact: true });
+      await Promise.all(
+        players.map(async ({ page }) => {
+          const question = page.getByRole("region", { name: "Trivia question", exact: true });
+          await shown(question);
+          assert.equal(await answer(page).count(), 0);
+          await question.getByRole("button", { name: "Start aiming" }).click();
+        }),
+      );
+      async function launch(page) {
+        const scene = page.locator(".aim-scene");
+        await shown(scene);
+        for (let i = 0; i < 12; i++) await scene.press("ArrowUp");
+        await page
+          .getByRole("button", { name: /^Launch/i })
+          .first()
+          .click();
+      }
+      await launch(host.page);
+      await shown(host.page.getByText(/Shot launched. Waiting for the others/));
+      assert.equal(await answer(host.page).count(), 0);
+      assert.equal(await answer(guest.page).count(), 0);
+      await launch(guest.page);
+
+      await Promise.all(
+        players.map(async ({ page }, index) => {
+          const skip = page.getByRole("button", { name: "Skip to results", exact: true });
+          await shown(skip.or(answer(page)).first(), 25000);
+          if (await skip.isVisible()) await skip.click().catch(() => undefined);
+          await shown(answer(page), 15000);
+          const name = await answer(page).getByRole("heading", { level: 2 }).innerText();
+          const card = answer(page);
+          assert.equal(await results(page).count(), 0);
+          await shown(card.getByRole("img", { name: /^Earth centered on/ }));
+          await shown(card.getByText("Fun fact:", { exact: true }));
+          assert.match(
+            await card.locator(".trivia-answer-coordinates").innerText(),
+            /° [NS] · .+° [EW]/,
+          );
+          const fact = (await card.locator(".trivia-answer-fact").innerText()).replace(
+            /^Fun fact:\s*/,
+            "",
+          );
+          assert.ok(fact.length > 30 && name.length > 0);
+          await page.waitForFunction(() => {
+            const canvas = document.querySelector(".trivia-target-globe canvas");
+            return canvas?.getContext("2d")?.getImageData(148, 148, 1, 1).data[3] === 255;
+          });
+          if (index === 0) {
+            await page.waitForFunction(
+              (fact) =>
+                window.__triviaAnswerSpeech.some(
+                  (text) => text.startsWith("The answer was ") && text.includes(fact),
+                ),
+              fact,
+            );
+          }
+          const compare = await card.evaluate((element) => {
+            const bounds = element.querySelector(".trivia-round-card").getBoundingClientRect();
+            return {
+              top: bounds.top,
+              bottom: bounds.bottom,
+              viewport: innerHeight,
+              scrollHeight: element.scrollHeight,
+              clientHeight: element.clientHeight,
+            };
+          });
+          if (screenshotDir) {
+            const width = index === 0 ? 390 : 320;
+            await page.screenshot({
+              path: pathJoin(screenshotDir, `trivia-combined-answer-${width}.png`),
+            });
+          }
+          assert.ok(
+            compare.top >= 0 &&
+              compare.bottom <= compare.viewport &&
+              compare.scrollHeight <= compare.clientHeight + 1,
+            JSON.stringify(compare),
+          );
+          await card.getByRole("button", { name: "Show shot results" }).click();
+          await shown(results(page));
+        }),
+      );
+      return "two clients stay blind until both shoot; narrated answer, fact and true pin fit on one screen, then results";
+    } finally {
+      await Promise.all([host.ctx.close(), guest.ctx.close()]);
+    }
+  },
+);
 
 record("telemetry: guide, rounds, restart, recovery and opt-out", async (browser) => {
   const { ctx, page } = await context(browser, { noWorker: true }, viewport(990, 760), false);
