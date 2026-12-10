@@ -9,7 +9,7 @@ export const sportsTrivia = [
     -26.2349,
     27.9825,
     "africa",
-    "Which Johannesburg stadium shaped like a calabash staged Spain’s win over the Netherlands in the 2010 men’s World Cup final?",
+    "Which calabash-shaped stadium hosted the 2010 men’s World Cup final, decided by Andrés Iniesta’s extra-time goal?",
   ],
   [
     "cape-town",
@@ -18,7 +18,7 @@ export const sportsTrivia = [
     -33.925,
     18.4241,
     "africa",
-    "Which South African city beneath Table Mountain hosted the first Netball World Cup held in Africa, in 2023?",
+    "Which city hosted the 2023 Netball World Cup, where the Diamonds lifted the trophy for the twelfth time?",
   ],
   [
     "cairo",
@@ -27,7 +27,7 @@ export const sportsTrivia = [
     30.0444,
     31.2357,
     "africa",
-    "In which Egyptian city on the Nile did Algeria beat Senegal in the 2019 Africa Cup of Nations final?",
+    "In which city did Baghdad Bounedjah score the only goal of an international men’s football championship final in 2019?",
   ],
   [
     "rabat",
@@ -36,7 +36,7 @@ export const sportsTrivia = [
     34.0209,
     -6.8416,
     "africa",
-    "Which capital of Morocco held the opening ceremony of the 2019 African Games?",
+    "Which city opened the 2019 edition of its continental multisport games at the Prince Moulay Abdellah Sports Complex?",
   ],
   [
     "nairobi",
@@ -45,7 +45,7 @@ export const sportsTrivia = [
     -1.2921,
     36.8219,
     "africa",
-    "Which Kenyan capital hosted the 2021 World Athletics U20 Championships at its Kasarani sports complex?",
+    "Which city hosted the 2021 World Athletics U20 Championships, where Emmanuel Wanyonyi set the championship record in the 800 meters?",
   ],
   [
     "marrakesh",
@@ -54,7 +54,7 @@ export const sportsTrivia = [
     31.6295,
     -7.9811,
     "africa",
-    "Which Moroccan city, known for its red walls and Jemaa el-Fnaa square, hosted Formula E’s first race in Africa in 2016?",
+    "In which city did Sébastien Buemi win Formula E’s November 2016 race on a street circuit that was new to the series?",
   ],
   [
     "maracana",
@@ -63,7 +63,7 @@ export const sportsTrivia = [
     -22.9122,
     -43.2302,
     "south-america",
-    "Which Rio de Janeiro stadium hosted Germany’s extra-time victory over Argentina in the 2014 men’s World Cup final?",
+    "Which stadium hosted the 2014 men’s World Cup final, decided by Mario Götze’s extra-time volley?",
   ],
   [
     "centenario",
@@ -72,7 +72,7 @@ export const sportsTrivia = [
     -34.8943,
     -56.1527,
     "south-america",
-    "Which Montevideo stadium hosted the first men’s World Cup final in 1930, when Uruguay beat Argentina?",
+    "Which stadium hosted the first men’s World Cup final in 1930?",
   ],
   [
     "buenos-aires",
@@ -81,7 +81,7 @@ export const sportsTrivia = [
     -34.6037,
     -58.3816,
     "south-america",
-    "Which Argentine capital hosted the 2018 Summer Youth Olympics, with an opening ceremony at its famous Obelisk?",
+    "Which city opened the 2018 Summer Youth Olympics with a street party centered on a giant obelisk?",
   ],
   [
     "santiago",
@@ -90,7 +90,7 @@ export const sportsTrivia = [
     -33.4489,
     -70.6693,
     "south-america",
-    "Which Chilean capital, against the backdrop of the Andes, was the host city of the 2023 Pan American Games?",
+    "Which city hosted the 19th edition of the continental multisport games in 2023, whose mascot was a colorful bird named Fiu?",
   ],
   [
     "lima",
@@ -99,7 +99,7 @@ export const sportsTrivia = [
     -12.0464,
     -77.0428,
     "south-america",
-    "Which coastal capital of Peru hosted the 2019 Pan American Games?",
+    "Which city hosted the 18th edition of the continental multisport games in 2019, whose mascot was a figure named Milco?",
   ],
   [
     "guayaquil",
@@ -108,7 +108,7 @@ export const sportsTrivia = [
     -2.1894,
     -79.8891,
     "south-america",
-    "In which Ecuadorian port city did Flamengo beat Athletico Paranaense in the 2022 Copa Libertadores final?",
+    "In which city did Gabriel Barbosa score the winner for Flamengo in the 2022 Copa Libertadores final?",
   ],
   [
     "fenway",
@@ -117,7 +117,7 @@ export const sportsTrivia = [
     42.3467,
     -71.0972,
     "north-america",
-    "Which Boston ballpark has a towering left-field wall called the Green Monster?",
+    "Which ballpark has a towering left-field wall called the Green Monster?",
   ],
   [
     "azteca",
@@ -126,7 +126,7 @@ export const sportsTrivia = [
     19.3029,
     -99.1505,
     "north-america",
-    "In which Mexico City stadium did Diego Maradona score both the ‘Hand of God’ goal and the ‘Goal of the Century’ against England in 1986?",
+    "In which stadium did Diego Maradona score both the ‘Hand of God’ goal and the ‘Goal of the Century’ in 1986?",
   ],
   [
     "vancouver",
@@ -135,7 +135,7 @@ export const sportsTrivia = [
     49.2827,
     -123.1207,
     "north-america",
-    "Which Pacific coast city in British Columbia hosted the 2010 Winter Olympics, with many mountain events held in nearby Whistler?",
+    "Which city hosted the 2010 Winter Olympics, where Sidney Crosby scored the overtime goal to win the men’s ice hockey final?",
   ],
   [
     "lambeau-field",
@@ -144,7 +144,7 @@ export const sportsTrivia = [
     44.5013,
     -88.0622,
     "north-america",
-    "Which Green Bay stadium hosted the bitterly cold 1967 NFL championship game known as the Ice Bowl?",
+    "Which stadium hosted the bitterly cold 1967 NFL championship game known as the Ice Bowl?",
   ],
   [
     "indianapolis-motor-speedway",
@@ -153,7 +153,7 @@ export const sportsTrivia = [
     39.795,
     -86.2347,
     "north-america",
-    "Which Indiana race track nicknamed the Brickyard hosts the Indy 500?",
+    "Which race track is nicknamed the Brickyard and still has a strip of its original bricks at the finish line of its most famous 500-mile race?",
   ],
   [
     "skydome",
@@ -162,7 +162,7 @@ export const sportsTrivia = [
     43.6414,
     -79.3894,
     "north-america",
-    "Which retractable-roof Toronto ballpark witnessed Joe Carter’s walk-off home run to win the 1993 World Series?",
+    "Which retractable-roof ballpark witnessed Joe Carter’s walk-off home run to win the 1993 World Series?",
   ],
   [
     "tokyo",
@@ -180,7 +180,7 @@ export const sportsTrivia = [
     39.9929,
     116.3965,
     "asia",
-    "Which Beijing stadium with a woven-steel exterior hosted the Olympic opening ceremonies in both 2008 and 2022?",
+    "Which stadium with a woven-steel exterior hosted the Olympic opening ceremonies in both 2008 and 2022?",
   ],
   [
     "eden-gardens",
@@ -189,7 +189,7 @@ export const sportsTrivia = [
     22.5646,
     88.3433,
     "asia",
-    "At which cricket ground in Kolkata did Australia beat England by seven runs in the 1987 men’s Cricket World Cup final?",
+    "At which cricket ground did Allan Border’s team win the 1987 men’s Cricket World Cup final by seven runs?",
   ],
   [
     "seoul",
@@ -198,7 +198,7 @@ export const sportsTrivia = [
     37.5665,
     126.978,
     "asia",
-    "Which South Korean capital on the Han River hosted the 1988 Summer Olympics?",
+    "Which city hosted the 1988 Summer Olympics, where Florence Griffith Joyner won three sprint gold medals?",
   ],
   [
     "lusail-stadium",
@@ -207,7 +207,7 @@ export const sportsTrivia = [
     25.421,
     51.4905,
     "asia",
-    "Which gold-colored Qatari stadium hosted the 2022 men’s World Cup final between Argentina and France?",
+    "Which gold-colored stadium hosted the 2022 men’s World Cup final, in which Kylian Mbappé scored a hat trick?",
   ],
   [
     "wimbledon-centre-court",
@@ -216,7 +216,7 @@ export const sportsTrivia = [
     51.4336,
     -0.2141,
     "europe",
-    "On which grass court at the All England Club are the Wimbledon singles finals played?",
+    "On which grass court did Rafael Nadal beat Roger Federer in the 2008 Grand Slam singles final as daylight faded?",
   ],
   [
     "roland-garros",
@@ -225,7 +225,7 @@ export const sportsTrivia = [
     48.8472,
     2.2493,
     "europe",
-    "Which Paris tennis venue, named for a French aviator, hosts the French Open on red clay?",
+    "Which red-clay tennis complex is named for a pioneering aviator and hosted Rafael Nadal’s fourteen Grand Slam singles titles on clay?",
   ],
   [
     "munich",
@@ -234,7 +234,7 @@ export const sportsTrivia = [
     48.1351,
     11.582,
     "europe",
-    "Which Bavarian city hosted the 1972 Summer Olympics in a park known for its sweeping glass-like canopy?",
+    "Which city hosted the 1972 Summer Olympics, where swimmer Mark Spitz won seven gold medals?",
   ],
   [
     "panathenaic-stadium",
@@ -243,7 +243,7 @@ export const sportsTrivia = [
     37.9683,
     23.7411,
     "europe",
-    "Which horseshoe-shaped marble stadium in Athens hosted the opening of the first modern Olympics in 1896?",
+    "Which horseshoe-shaped marble stadium hosted the opening of the first modern Olympics in 1896?",
   ],
   [
     "helsinki",
@@ -252,7 +252,7 @@ export const sportsTrivia = [
     60.1699,
     24.9384,
     "europe",
-    "Which Finnish capital hosted the 1952 Summer Olympics, where runner Paavo Nurmi lit the Olympic cauldron?",
+    "Which city hosted the 1952 Summer Olympics, where Emil Zátopek won gold in the 5,000 meters, 10,000 meters and marathon?",
   ],
   [
     "melbourne-cricket-ground",
@@ -261,7 +261,7 @@ export const sportsTrivia = [
     -37.82,
     144.9834,
     "oceania",
-    "Which historic ground at Melbourne’s Yarra Park staged the 2015 men’s Cricket World Cup final between Australia and New Zealand?",
+    "At which historic cricket ground did Michael Clarke score 74 in his team’s winning chase in the 2015 men’s Cricket World Cup final?",
   ],
   [
     "stadium-australia",
@@ -270,7 +270,7 @@ export const sportsTrivia = [
     -33.8472,
     151.0634,
     "oceania",
-    "At which Sydney Olympic Park stadium did Cathy Freeman win the women’s 400 metres at the 2000 Summer Olympics?",
+    "In which stadium did Cathy Freeman win the women’s 400 meters at the 2000 Summer Olympics?",
   ],
   [
     "eden-park",
@@ -279,7 +279,7 @@ export const sportsTrivia = [
     -36.875,
     174.7445,
     "oceania",
-    "Which Auckland stadium hosted the 2011 men’s Rugby World Cup final, where New Zealand beat France 8–7?",
+    "Which stadium hosted the 2011 men’s Rugby World Cup final, decided by a score of 8–7?",
   ],
   [
     "brisbane",
@@ -288,6 +288,6 @@ export const sportsTrivia = [
     -27.4698,
     153.026,
     "oceania",
-    "Which capital of Queensland hosted the 1982 Commonwealth Games, whose mascot was a kangaroo named Matilda?",
+    "Which city hosted the 1982 Commonwealth Games, whose opening ceremony featured a giant mechanical kangaroo named Matilda?",
   ],
 ] as const satisfies readonly TriviaRow[];

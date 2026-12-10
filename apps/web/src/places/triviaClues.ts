@@ -4,61 +4,74 @@ import { categoryTriviaQuestion } from "./triviaCategories";
 const cluesByRegion: readonly Readonly<Record<string, string>>[] = [
   {
     // Africa
-    cairo: "Which of the three main pyramids at Giza was built for Pharaoh Khufu?",
-    "mt-kilimanjaro": "Which mountain in Tanzania is the highest peak in Africa?",
-    "mt-table": "Which flat-topped mountain towers over Cape Town?",
-    "victoria-falls": "Which waterfall on the Zambezi straddles Zambia and Zimbabwe?",
-    "lake-victoria": "Which great lake is shared by Uganda, Kenya and Tanzania?",
+    cairo: "Which surviving Wonder of the Ancient World was built as a tomb for Pharaoh Khufu?",
+    "mt-kilimanjaro":
+      "Which mountain's snow inspired the title of an Ernest Hemingway short story?",
+    "mt-table": "Which famously flat-topped mountain gets a cloud cover nicknamed the tablecloth?",
+    "victoria-falls":
+      "Which waterfall is known as “The Smoke That Thunders” and was named for a reigning queen by David Livingstone?",
+    "lake-victoria":
+      "Which tropical lake, the world's largest by surface area, was named for a nineteenth-century queen?",
     "park-serengeti":
-      "Which Tanzanian national park is famous for the great wildebeest migration to Kenya's Maasai Mara?",
+      "Which national park, whose name is often translated as “endless plains,” is famed for immense migrating wildebeest herds?",
     // Rally organizer: https://www.dakar.com/en/historical/chapter-1
     "city-dakar":
-      "Which capital of Senegal gave its name to the original Paris-to-Senegal desert rally?",
+      "Which capital hosted the finish of the inaugural Thierry Sabine desert rally in 1979 and lent the race its name?",
     // African Union: https://au.int/en/visit-au-headquarters
-    "city-addis-ababa": "Which Ethiopian capital hosts the headquarters of the African Union?",
-    "city-nairobi": "Which city is the capital of Kenya?",
+    "city-addis-ababa": "In which capital was Haile Selassie crowned emperor in 1930?",
+    "city-nairobi":
+      "In which capital can you visit Karen Blixen's former farmhouse and see wild lions in a national park the same day?",
   },
   {
     // South America
-    rio: "Which statue stands with arms outstretched atop Corcovado in Rio de Janeiro?",
-    "machu-picchu": "Which Inca citadel in Peru sits on a ridge high above the Urubamba River?",
+    rio: "Which giant Art Deco statue of Jesus stands with its arms stretched wide?",
+    "machu-picchu":
+      "Which mountaintop Inca citadel features the Intihuatana stone and the Temple of the Sun?",
     "iguazu-falls":
-      "Which waterfalls straddle Argentina and Brazil and include a cascade called Devil's Throat?",
-    "lake-titicaca": "Which high-altitude lake straddles Peru and Bolivia?",
-    "mt-aconcagua": "Which Argentine mountain is the highest peak in the Andes?",
-    "city-brasilia": "Which purpose-built city replaced Rio de Janeiro as Brazil's capital?",
-    "city-quito": "Which Andean capital is Ecuador's seat of government?",
-    "city-montevideo": "Which capital sits on the Uruguayan shore of the Río de la Plata?",
-    "city-lima": "Which city is the capital of Peru?",
+      "Which network of waterfalls plunges into a U-shaped chasm nicknamed Devil's Throat?",
+    "lake-titicaca":
+      "On which high-altitude lake did the Uros people build floating islands out of reeds?",
+    "mt-aconcagua":
+      "Which of the Seven Summits is almost 7,000 meters tall and was first climbed by Matthias Zurbriggen?",
+    "city-brasilia":
+      "Which capital was planned by Lúcio Costa and filled with civic buildings designed by Oscar Niemeyer?",
+    "city-quito":
+      "In which capital is La Compañía de Jesús, a Jesuit church famed for its gold-covered Baroque interior?",
+    "city-montevideo": "Which capital hosted the first men's FIFA World Cup final, in 1930?",
+    "city-lima":
+      "Which capital's Larco Museum displays a large collection of pre-Columbian ceramics in a former mansion?",
   },
   {
     // North America
-    sf: "Which orange-red suspension bridge links San Francisco to Marin County?",
-    "city-ottawa": "Which city is Canada's capital, rather than Toronto or Montréal?",
-    "chichen-itza": "Which Maya site in the Yucatán is home to the pyramid called El Castillo?",
-    "niagara-falls":
-      "Which waterfalls lie between Lake Erie and Lake Ontario on the Canada–U.S. border?",
+    sf: "Which suspension bridge, opened in 1937, is famously painted International Orange?",
+    "city-ottawa":
+      "Which capital's Parliament Hill is topped by the Peace Tower, built as a memorial to the First World War?",
+    "chichen-itza":
+      "Which Maya site is home to El Castillo, the pyramid famous for a serpent-shaped equinox shadow?",
+    "niagara-falls": "Over which waterfall group did Annie Edson Taylor go in a barrel in 1901?",
   },
   {
     // Asia
-    "mt-fuji": "Which near-symmetrical volcano is the highest mountain in Japan?",
-    "taj-mahal":
-      "Which white marble mausoleum in Agra did Shah Jahan build in memory of Mumtaz Mahal?",
+    "mt-fuji": "Which volcano towers over the scene in Hokusai's print The Great Wave?",
+    "taj-mahal": "Which white marble mausoleum did Shah Jahan build in memory of Mumtaz Mahal?",
     // Petra Development and Tourism Region Authority: https://www.visitpetra.jo/en/Location/25
     petra:
-      "Which rose-colored, rock-cut monument greets visitors at the end of Jordan’s Siq gorge?",
-    "angkor-wat": "Which Cambodian temple appears on the country's flag?",
+      "Which rose-colored monument carved into a cliff played the temple of the Holy Grail in Indiana Jones and the Last Crusade?",
+    "angkor-wat":
+      "Which sprawling temple with five central towers was built under King Suryavarman II?",
   },
   {
     // Europe
-    paris: "Which iron tower in Paris was built for the 1889 World's Fair?",
-    rome: "Which amphitheater in Rome was built by the Flavian emperors and hosted gladiator contests?",
-    stonehenge: "Which prehistoric stone circle stands on Salisbury Plain in England?",
+    paris: "Which iron tower was built for the 1889 World's Fair?",
+    rome: "Which amphitheater was built by the Flavian emperors and hosted gladiator contests?",
+    stonehenge:
+      "Which prehistoric monument features a ring of massive upright stones topped by horizontal lintels, and a Heel Stone just outside it?",
   },
   {
     // Oceania
-    sydney: "Which performing arts venue on Sydney Harbour has a roof of white, sail-like shells?",
-    uluru: "Which sandstone monolith in central Australia is also known as Ayers Rock?",
+    sydney:
+      "Which performing arts venue designed by Jørn Utzon has a roof of white, sail-like shells?",
+    uluru: "Which vast sandstone monolith is also known as Ayers Rock?",
   },
 ];
 

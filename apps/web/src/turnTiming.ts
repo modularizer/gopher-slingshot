@@ -1,4 +1,6 @@
 /** Shared round-limit rules and deadline helpers for rooms. */
+import { triviaReadingMs } from "./triviaReadingTime";
+
 export const turnLimits = [0, 15, 30, 60, 90, 120] as const;
 export type TurnLimit = (typeof turnLimits)[number];
 
@@ -15,8 +17,16 @@ export function validTurnDeadline(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
-export function turnDeadline(seconds: TurnLimit | undefined, now: number): number | null {
-  return seconds ? now + seconds * 1000 : null;
+export function turnDeadline(
+  seconds: TurnLimit | undefined,
+  now: number,
+  modeId?: string,
+  question?: string,
+): number | null {
+  if (!seconds) return null;
+  const reading =
+    modeId === "trivia" || modeId?.startsWith("trivia-") ? triviaReadingMs(question) : 0;
+  return now + seconds * 1000 + reading;
 }
 
 export function turnHasEnded(deadline: number | null | undefined, now: number): boolean {

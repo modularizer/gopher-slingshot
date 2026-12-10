@@ -10,7 +10,7 @@ export const natureTrivia = [
     -3.0674,
     37.3556,
     "africa",
-    "Which Tanzanian mountain is the highest peak in Africa?",
+    "Which mountain, made up of three volcanic cones, inspired a short story by Ernest Hemingway about a dying writer?",
   ],
   [
     "victoria-falls",
@@ -19,7 +19,7 @@ export const natureTrivia = [
     -17.9245,
     25.8567,
     "africa",
-    "Which waterfall on the Zambezi River is also known as Mosi-oa-Tunya, ‘the smoke that thunders’?",
+    "Which waterfall’s roar and towering spray earned it the name ‘the smoke that thunders’?",
   ],
   [
     "lake-victoria",
@@ -28,7 +28,7 @@ export const natureTrivia = [
     -1,
     33,
     "africa",
-    "What is the largest lake by surface area in Africa, shared by Uganda, Kenya and Tanzania?",
+    "Which lake, named by John Hanning Speke for a reigning queen, is the world’s largest tropical lake by surface area?",
   ],
   [
     "table-mountain",
@@ -37,7 +37,7 @@ export const natureTrivia = [
     -33.9628,
     18.4098,
     "africa",
-    "Which flat-topped mountain towers over Cape Town and has a cableway to its summit plateau?",
+    "Which flat-topped peak is famous for the bank of cloud that spills over its summit and is nicknamed its ‘tablecloth’?",
   ],
   [
     "etosha-pan",
@@ -46,7 +46,7 @@ export const natureTrivia = [
     -18.8,
     16.5,
     "africa",
-    "Which great salt pan in northern Namibia gives its name to the national park surrounding it?",
+    "Which vast salt pan has a name often translated as ‘great white place’ and becomes a seasonal gathering spot for flamingos?",
   ],
   [
     "ngorongoro-crater",
@@ -55,7 +55,7 @@ export const natureTrivia = [
     -3.1618,
     35.5878,
     "africa",
-    "Which volcanic caldera near the Serengeti contains a wildlife-rich grassland enclosed by a steep rim?",
+    "Which caldera formed when a giant volcano collapsed and is now a natural enclosure for lions, elephants and black rhinos?",
   ],
   [
     "lake-tanganyika",
@@ -64,7 +64,7 @@ export const natureTrivia = [
     -6,
     29.5,
     "africa",
-    "Which lake in the western branch of the East African Rift is the deepest lake in Africa?",
+    "Which lake is the world’s longest freshwater lake and second deepest, with a remarkable diversity of endemic cichlids?",
   ],
 
   // South America
@@ -75,7 +75,7 @@ export const natureTrivia = [
     -32.6532,
     -70.0109,
     "south-america",
-    "Which Andean summit in Argentina is the highest mountain outside Asia?",
+    "Which member of the Seven Summits is called the Sentinel of Stone and is the second highest of the seven?",
   ],
   [
     "titicaca",
@@ -84,7 +84,7 @@ export const natureTrivia = [
     -15.9254,
     -69.3354,
     "south-america",
-    "Which high-altitude lake on the Peru–Bolivia border is home to the Uros floating islands made of reeds?",
+    "Which high-altitude lake is home to the Uros, who build floating islands by layering buoyant totora reeds?",
   ],
   [
     "iguazu-falls",
@@ -93,7 +93,7 @@ export const natureTrivia = [
     -25.6953,
     -54.4367,
     "south-america",
-    "Which waterfall system on the Argentina–Brazil border includes the Devil’s Throat cascade?",
+    "Which horseshoe-shaped waterfall system takes its name from Indigenous words for ‘big water’ and includes a huge semicircular cascade nicknamed the Devil’s Throat?",
   ],
   [
     "angel-falls",
@@ -102,7 +102,7 @@ export const natureTrivia = [
     5.9675,
     -62.5356,
     "south-america",
-    "Which waterfall in Venezuela’s Canaima National Park plunges from the rim of Auyán-tepui?",
+    "Which waterfall, the world’s highest uninterrupted drop, takes its English name from an aviator who landed his plane on the plateau above it?",
   ],
   [
     "chimborazo",
@@ -111,7 +111,7 @@ export const natureTrivia = [
     -1.4693,
     -78.8175,
     "south-america",
-    "Which Ecuadorian volcano has the summit farthest from Earth’s center, thanks to the equatorial bulge?",
+    "Which volcano has the summit farthest from Earth’s center, even though it is not the highest above sea level?",
   ],
   [
     "uyuni",
@@ -120,7 +120,7 @@ export const natureTrivia = [
     -20.1338,
     -67.4891,
     "south-america",
-    "Which Bolivian salt flat, the largest on Earth, can turn into an enormous mirror after rain?",
+    "Which salt flat, the largest on Earth, becomes an enormous mirror after rain and is used to calibrate imaging instruments on satellites?",
   ],
   [
     "colca-canyon",
@@ -129,7 +129,7 @@ export const natureTrivia = [
     -15.6126,
     -71.9031,
     "south-america",
-    "Which canyon in southern Peru is famous for Andean condors soaring past the Cruz del Cóndor lookout?",
+    "Which extremely deep canyon is renowned for visitors watching condors ride thermal updrafts past its cliffside lookout?",
   ],
 
   // North America
@@ -140,7 +140,7 @@ export const natureTrivia = [
     36.0544,
     -112.1401,
     "north-america",
-    "Which Arizona canyon carved by the Colorado River has a South Rim viewpoint called Mather Point?",
+    "Which canyon’s exposed rock layers include Vishnu Schist at the bottom and Kaibab Limestone at the rim?",
   ],
   [
     "old-faithful",
@@ -149,7 +149,7 @@ export const natureTrivia = [
     44.4605,
     -110.8281,
     "north-america",
-    "Which Yellowstone geyser earned its name for the predictability of its eruptions?",
+    "Which geyser was named for its regular eruptions during the Washburn expedition of 1870?",
   ],
   [
     "crater-lake",
@@ -158,7 +158,7 @@ export const natureTrivia = [
     42.9446,
     -122.109,
     "north-america",
-    "Which Oregon lake filled the caldera of Mount Mazama and contains Wizard Island?",
+    "Which lake owes its exceptionally clear, deep-blue water to a collapsed volcano with no rivers flowing in or out, and contains a cinder-cone island?",
   ],
   [
     "niagara-falls",
@@ -167,7 +167,7 @@ export const natureTrivia = [
     43.0799,
     -79.0747,
     "north-america",
-    "Which waterfall group between Lake Erie and Lake Ontario includes Horseshoe Falls and Bridal Veil Falls?",
+    "At which group of waterfalls did Annie Edson Taylor survive a plunge in a barrel in 1901?",
   ],
   [
     "atitlan",
@@ -176,7 +176,7 @@ export const natureTrivia = [
     14.6903,
     -91.2022,
     "north-america",
-    "Which lake in the Guatemalan highlands lies beside the San Pedro and Tolimán volcanoes?",
+    "Which lake did Aldous Huxley praise for its waters ringed by immense volcanoes?",
   ],
 
   // Asia
@@ -187,7 +187,7 @@ export const natureTrivia = [
     27.9881,
     86.925,
     "asia",
-    "Which Himalayan summit rises higher above sea level than any other point on Earth?",
+    "Which summit did Tenzing Norgay and Edmund Hillary first reach in 1953?",
   ],
   [
     "baikal",
@@ -196,7 +196,7 @@ export const natureTrivia = [
     53.5,
     108,
     "asia",
-    "Which freshwater lake in Siberia is the deepest lake on Earth?",
+    "Which lake, the world’s deepest, is home to the nerpa, a seal that lives entirely in fresh water?",
   ],
   [
     "mount-fuji",
@@ -205,7 +205,7 @@ export const natureTrivia = [
     35.3606,
     138.7274,
     "asia",
-    "Which volcano, depicted in Hokusai’s Thirty-Six Views, is Japan’s highest mountain?",
+    "Which near-symmetrical volcano was depicted in Hokusai’s Thirty-Six Views, including the print The Great Wave?",
   ],
   [
     "lake-toba",
@@ -214,7 +214,7 @@ export const natureTrivia = [
     2.6,
     98.85,
     "asia",
-    "Which volcanic lake in northern Sumatra surrounds the large island of Samosir?",
+    "Which volcanic lake fills the giant caldera created by a supereruption roughly 74,000 years ago, with a large inhabited island rising inside it?",
   ],
   [
     "jiuzhaigou",
@@ -223,7 +223,7 @@ export const natureTrivia = [
     33.26,
     103.92,
     "asia",
-    "Which valley in northern Sichuan, known for colorful lakes and waterfalls, has a name that means ‘Nine Village Valley’?",
+    "Which valley takes its name from nine traditional villages and is famous for vividly colored pools with submerged tree trunks?",
   ],
 
   // Europe
@@ -234,7 +234,7 @@ export const natureTrivia = [
     40.8224,
     14.4289,
     "europe",
-    "Which volcano near Naples buried Pompeii and Herculaneum in 79 CE?",
+    "Which volcano’s eruption was described by Pliny the Younger in two letters that gave rise to the term ‘Plinian eruption’?",
   ],
   [
     "plitvice",
@@ -243,7 +243,7 @@ export const natureTrivia = [
     44.8654,
     15.582,
     "europe",
-    "Which Croatian chain of lakes is separated by natural travertine barriers and linked by waterfalls?",
+    "Which stair-step chain of 16 lakes grows its own natural dams as calcium carbonate builds up on moss and other surfaces?",
   ],
   [
     "matterhorn",
@@ -252,7 +252,7 @@ export const natureTrivia = [
     45.9763,
     7.6586,
     "europe",
-    "Which pyramidal peak straddles the border above Zermatt and is known as Monte Cervino in Italy?",
+    "Which pyramidal peak was first climbed in 1865 by Edward Whymper’s party, four of whom fell on the descent?",
   ],
   [
     "lake-bled",
@@ -261,7 +261,7 @@ export const natureTrivia = [
     46.3639,
     14.0938,
     "europe",
-    "Which Slovenian lake has a church on a small island and a medieval castle perched on a cliff above its shore?",
+    "Which lake’s island church is reached by a stairway of 99 steps traditionally climbed by bridegrooms carrying their brides?",
   ],
 
   // Oceania
@@ -272,7 +272,7 @@ export const natureTrivia = [
     -43.595,
     170.1418,
     "oceania",
-    "Which summit in the Southern Alps is the highest mountain in New Zealand?",
+    "Which mountain is named for the Ngāi Tahu ancestor who turned to stone with his brothers after their canoe struck a reef?",
   ],
   [
     "milford-sound",
@@ -281,7 +281,7 @@ export const natureTrivia = [
     -44.6715,
     167.925,
     "oceania",
-    "Which New Zealand fiord, also called Piopiotahi, is overlooked by Mitre Peak?",
+    "Which steep-sided fiord, famous for waterfalls cascading directly into the sea, did Rudyard Kipling reportedly call the ‘eighth wonder of the world’?",
   ],
   [
     "uluru",
@@ -290,7 +290,7 @@ export const natureTrivia = [
     -25.3444,
     131.0369,
     "oceania",
-    "Which sandstone monolith in central Australia shares a national park with the rock domes of Kata Tjuṯa?",
+    "Which immense red sandstone monolith is sacred to the Aṉangu and was permanently closed to climbers in 2019?",
   ],
   [
     "great-barrier-reef",
@@ -299,6 +299,6 @@ export const natureTrivia = [
     -18.287,
     147.6992,
     "oceania",
-    "Which reef system runs along the coast of Queensland and is the largest coral reef system on Earth?",
+    "Which reef system, made up of thousands of individual reefs, is the largest coral reef system on Earth?",
   ],
 ] as const satisfies readonly TriviaRow[];

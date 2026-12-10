@@ -1,6 +1,7 @@
 /** User-gesture audio unlock, bounded decode cache, and scoped game playback. */
 import { audioResumer, installedPlayback, onAudioGesture } from "./audioActivation";
 import { load } from "./audioBuffers";
+import { triviaClipPlayer } from "./triviaClipPlayer";
 import { createSceneBed } from "./sceneBed";
 import { setCaption } from "./gameAudioCaptions";
 export { subscribeCaption } from "./gameAudioCaptions";
@@ -34,9 +35,13 @@ try {
 let context: AudioContext | undefined;
 const resumeAudio = audioResumer(notifyAudioReady);
 const audioReady = new Set<() => void>();
+const narrationReady = new Set<() => void>();
 let roundIntro: { begin: () => void; stop: () => void } | undefined;
 export const audioStatus = () =>
-  currentAudioStatus(prefs.music || prefs.effects, context?.state === "running");
+  currentAudioStatus(
+    prefs.music || prefs.effects || narrationReady.size > 0,
+    context?.state === "running",
+  );
 const playing = new Set<AudioBufferSourceNode>();
 const soundscape = new Set<() => void>();
 let musicTimer = 0;
@@ -51,7 +56,8 @@ const navigationPlaylist = createNavigationPlaylist();
 export function sceneAudioNeedsUnlock(): boolean {
   const needsOutput =
     (prefs.music && (zone !== undefined || roundIntro !== undefined)) ||
-    (prefs.effects && audioReady.size > 0);
+    (prefs.effects && audioReady.size > 0) ||
+    narrationReady.size > 0;
   return typeof AudioContext !== "undefined" && needsOutput && audioStatus() === "Tap to enable";
 }
 
@@ -238,6 +244,8 @@ export function entranceCue(id: CueId, gain: number): () => void {
   };
 }
 
+export const playTriviaNarration = triviaClipPlayer(active, narrationReady);
+
 /** Play only in the first 7.5 seconds of the actual Round 1 aiming screen. */
 export function playRoundIntro(): () => void {
   roundIntro?.stop();
@@ -297,10 +305,12 @@ function notifyAudioReady(): void {
   maybeMusic();
   roundIntro?.begin();
   for (const ready of audioReady) ready();
+  for (const ready of narrationReady) ready();
 }
 
 function startAudio(gesture: boolean): void {
-  if (document.hidden || masterMuted() || (!prefs.music && !prefs.effects)) return;
+  if (document.hidden || masterMuted() || (!prefs.music && !prefs.effects && !narrationReady.size))
+    return;
   try {
     if (!context || context.state === "closed") {
       context = new AudioContext();

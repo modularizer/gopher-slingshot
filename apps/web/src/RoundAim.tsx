@@ -32,6 +32,7 @@ export interface RoundAimProps {
   target: Place;
   /** When present, this is the only destination information the player sees while aiming. */
   triviaQuestion?: string | undefined;
+  triviaReading?: boolean | undefined;
   round: number;
   /** Prepared with the real next setup, but not visible or interactive yet. */
   preparing?: boolean | undefined;
@@ -69,12 +70,16 @@ export interface RoundAimProps {
   display?: PlaceDisplay | undefined;
 }
 
+const whileAiming = <T,>(reading: boolean | undefined, value: T): T | undefined =>
+  reading ? undefined : value;
+function aimControls(props: RoundAimProps): RoundAimProps {
+  return props.triviaReading ? { ...props, preparing: true } : props;
+}
 function motionError(message: string): string {
   return /^(Motion permission denied|Motion could not|Phone aiming needs HTTPS)/.test(message)
     ? message
     : "";
 }
-
 function RoundAimActions({
   props,
   distance,
@@ -103,7 +108,6 @@ function RoundAimActions({
     </div>
   );
 }
-
 function useRoundLoading(props: RoundAimProps) {
   const digging = props.elevation < 0;
   const [digLoad, setDigLoad] = useState(0);
@@ -114,7 +118,6 @@ function useRoundLoading(props: RoundAimProps) {
     onPower: digging ? setDigLoad : props.onPower,
   };
 }
-
 /**
  * Standard rounds start on the biggest slingshot that is not over 20x the target distance.
  * Trivia starts with a fixed range and offers all launchers. The first
@@ -135,7 +138,6 @@ function useAutoLauncher(props: RoundAimProps, targetMeters: number | undefined)
   }, [best, props.round, props.preparing]);
   return settled.current && !props.preparing ? props.launcherId : best;
 }
-
 function compassFor(
   props: RoundAimProps,
   mode: CompassMode,
@@ -150,7 +152,6 @@ function compassFor(
       : props.heading;
   return { bearing: props.heading, elevation: props.elevation, mapBearing, show: mode, trim };
 }
-
 /** The pending pedestal trim, shown until confirmed or cancelled. */
 function NudgeBar({
   adjusting,
@@ -181,13 +182,11 @@ function NudgeBar({
     </div>
   );
 }
-
 /** The compass menu's phone-sensor switch; only phones with motion sensors have one. */
 function phoneSwitch(raw: RoundAimProps): { on: boolean; toggle: () => void } | undefined {
   if (!raw.onMotion || motionAccess() === "none") return undefined;
   return { on: raw.motionEnabled, toggle: raw.motionEnabled ? raw.onMotionOff : raw.onMotion };
 }
-
 /** While the calibration screen is up, the camera behind it is released. */
 function useRestWhileCalibrating(props: RoundAimProps) {
   const [calibrating, setCalibrating] = useState(false);
@@ -197,7 +196,6 @@ function useRestWhileCalibrating(props: RoundAimProps) {
   // The feed fills the screen, so the stage skips its scenery rather than load what is hidden.
   return { rest, setCalibrating, cameraStream, cameraBacked: Boolean(cameraStream) };
 }
-
 function useHeadingTrim(raw: RoundAimProps, compassMode: CompassMode) {
   const { calibrator } = raw;
   const nudge = usePedestalNudge(raw.motionTracking && compassMode !== "none" && !!calibrator);
@@ -221,7 +219,6 @@ function useHeadingTrim(raw: RoundAimProps, compassMode: CompassMode) {
   };
   return { nudge, pending, confirm, menu };
 }
-
 function MotionRecovery({ props }: { props: RoundAimProps }): React.JSX.Element | null {
   if (!props.onMotion || props.preparing || props.motionTracking || motionAccess() !== "ready")
     return null;
@@ -254,6 +251,8 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
   const origin = props.origin.point;
   const target = props.target.point;
   const hidden = props.triviaQuestion !== undefined;
+  const reading = props.triviaReading;
+  const controls = aimControls(props);
   const targetMeters = useMemo(
     () => (hidden ? undefined : surfaceDistanceMeters(origin, target)),
     [origin, target, hidden],
@@ -287,17 +286,18 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
     props.onHeading(heading);
     props.onElevation(elevation);
   };
-  const status = props.planningMessage || motionError(props.motionMessage);
+  const status = whileAiming(reading, props.planningMessage || motionError(props.motionMessage));
   return (
     <section
       className="round-aim"
       aria-label="Aim the shot"
       ref={screen}
       {...rest}
-      inert={props.preparing}
+      inert={controls.preparing}
+      data-trivia-reading={reading}
       data-preparing={props.preparing || undefined}
     >
-      <AimTarget {...props} />
+      <AimTarget {...controls} />
       <Slingshot
         launcherId={launcherId}
         costumeId={props.costumeId}
@@ -306,13 +306,13 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
         elevation={props.elevation}
         power={load.power}
         pullLabel={distance}
-        aimArc={aimArc}
+        aimArc={whileAiming(reading, aimArc)}
         digOnly={props.shotMode === "dig"}
-        disabled={props.planning || props.preparing === true}
+        disabled={props.planning || controls.preparing === true}
         preparing={props.preparing}
         {...launchOrientation(props)}
         nudge={nudge}
-        compass={compassFor(props, compassMode, meters, pending)}
+        compass={whileAiming(reading, compassFor(props, compassMode, meters, pending))}
         cameraStream={cameraStream}
         cameraBacked={cameraBacked}
         onAim={aim}
@@ -323,7 +323,7 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
         action={
           !nudge.adjusting && (
             <RoundAimActions
-              props={{ ...props, onFire: fire }}
+              props={{ ...controls, onFire: fire }}
               distance={distance}
               digging={digging}
               onAim={aim}
@@ -339,7 +339,7 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
         onCancel={nudge.clear}
       />
       <RoundStudyTools
-        props={props}
+        props={controls}
         compassMode={compassMode}
         menu={menu}
         onCalibrating={(open) => {
@@ -351,7 +351,7 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
           choose(mode);
         }}
       />
-      <MotionRecovery props={props} />
+      <MotionRecovery props={controls} />
       {status && (
         <p className="round-aim-status" role="status">
           {status}
@@ -360,7 +360,6 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
     </section>
   );
 }
-
 function AimTarget(props: RoundAimProps): React.JSX.Element | null {
   if (props.preparing) return null;
   const { target: targetDetail, origin: originDetail } = props.display ?? defaultPlaceDisplay;
@@ -387,7 +386,6 @@ function AimTarget(props: RoundAimProps): React.JSX.Element | null {
     </header>
   );
 }
-
 function launchOrientation({
   motionTracking,
   heading,

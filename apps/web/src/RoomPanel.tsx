@@ -66,6 +66,7 @@ interface Props {
   phoneMode: boolean;
   onReveal: () => void;
   onNext: () => void;
+  onTriviaReplay: (replay: number) => void;
   onReviewReady: (ready: boolean) => void;
 }
 /** Where this player shoots from, or shares from in an everyone's-locations game. */
@@ -193,6 +194,7 @@ export function RoomPanel(props: Props): React.JSX.Element {
               onMotionOff={props.onMotionOff}
               onReveal={props.onReveal}
               onNextRound={props.onNext}
+              onTriviaReplay={props.onTriviaReplay}
               onReviewReady={props.onReviewReady}
             />
           </Suspense>

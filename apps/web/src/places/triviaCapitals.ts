@@ -10,7 +10,7 @@ export const capitalTrivia = [
     34.0209,
     -6.8416,
     "africa",
-    "Casablanca may be the bigger city, but which Atlantic city is Morocco's capital?",
+    "Which capital is home to the unfinished Hassan Tower and the Mausoleum of Mohammed V?",
   ],
   [
     "tunis",
@@ -19,7 +19,7 @@ export const capitalTrivia = [
     36.8065,
     10.1815,
     "africa",
-    "Which modern capital of Tunisia lies just southwest of the ruins of ancient Carthage?",
+    "Which capital houses the Bardo Museum, renowned for mosaics displayed in a former royal palace?",
   ],
   // Rally organizer: https://www.dakar.com/en/historical/chapter-1
   [
@@ -29,7 +29,7 @@ export const capitalTrivia = [
     14.7167,
     -17.4677,
     "africa",
-    "Which Senegalese capital gave its name to the desert rally that originally started in Paris?",
+    "Which capital hosted the finish of the inaugural Thierry Sabine desert rally in 1979 and lent the race its name?",
   ],
   [
     "accra",
@@ -38,7 +38,7 @@ export const capitalTrivia = [
     5.6037,
     -0.187,
     "africa",
-    "Which city on the Gulf of Guinea is Ghana's capital?",
+    "In which capital can you visit Kwame Nkrumah's mausoleum and walk beneath the Black Star Gate?",
   ],
   [
     "abuja",
@@ -47,7 +47,7 @@ export const capitalTrivia = [
     9.0765,
     7.3986,
     "africa",
-    "Which centrally located city replaced coastal Lagos as Nigeria's capital?",
+    "Which capital's skyline is marked by Aso Rock, the huge outcrop behind the presidential complex?",
   ],
   // African Union: https://au.int/en/visit-au-headquarters
   [
@@ -57,7 +57,7 @@ export const capitalTrivia = [
     9.03,
     38.74,
     "africa",
-    "Which Ethiopian capital hosts the African Union's headquarters?",
+    "In which capital was Haile Selassie crowned emperor in 1930?",
   ],
   [
     "nairobi",
@@ -66,7 +66,7 @@ export const capitalTrivia = [
     -1.2921,
     36.8219,
     "africa",
-    "Which Kenyan capital has a national park with wild lions just outside its city center?",
+    "In which capital can you visit Karen Blixen's former farmhouse and see wild lions in a national park the same day?",
   ],
   // South America
   // Banco de la República: https://www.banrepcultural.org/bogota/museo-del-oro
@@ -77,7 +77,7 @@ export const capitalTrivia = [
     4.711,
     -74.0721,
     "south-america",
-    "Which Andean capital would you fly into to visit Colombia's Gold Museum?",
+    "Which capital's Gold Museum houses the golden raft associated with the legend of El Dorado?",
   ],
   [
     "caracas",
@@ -86,7 +86,7 @@ export const capitalTrivia = [
     10.4806,
     -66.9036,
     "south-america",
-    "Which Venezuelan capital lies inland from the Caribbean, just south of the mountain known as El Ávila?",
+    "In which capital was independence leader Simón Bolívar born?",
   ],
   [
     "quito",
@@ -95,7 +95,7 @@ export const capitalTrivia = [
     -0.1807,
     -78.4678,
     "south-america",
-    "Which capital, tucked into the Ecuadorian Andes, sits just south of the equator?",
+    "In which capital is La Compañía de Jesús, a Jesuit church famed for its gold-covered Baroque interior?",
   ],
   [
     "lima",
@@ -104,7 +104,7 @@ export const capitalTrivia = [
     -12.0464,
     -77.0428,
     "south-america",
-    "Which capital sits on Peru's Pacific coast rather than high in the Andes?",
+    "Which capital's Larco Museum displays a large collection of pre-Columbian ceramics in a former mansion?",
   ],
   [
     "brasilia",
@@ -113,7 +113,7 @@ export const capitalTrivia = [
     -15.7939,
     -47.8828,
     "south-america",
-    "Which planned city replaced Rio de Janeiro as Brazil's capital?",
+    "Which capital was planned by Lúcio Costa and filled with civic buildings designed by Oscar Niemeyer?",
   ],
   [
     "santiago",
@@ -122,8 +122,9 @@ export const capitalTrivia = [
     -33.4489,
     -70.6693,
     "south-america",
-    "Which Chilean capital sits in the valley between the Andes and the Chilean Coastal Range?",
+    "Which capital is home to La Moneda, a former mint that became a presidential palace?",
   ],
+  // FIFA: https://www.fifa.com/en/tournaments/mens/worldcup/uruguay-1930
   [
     "montevideo",
     "Montevideo",
@@ -131,7 +132,7 @@ export const capitalTrivia = [
     -34.9011,
     -56.1645,
     "south-america",
-    "Which capital sits on the Uruguayan side of the Río de la Plata?",
+    "Which capital hosted the first men's FIFA World Cup final, in 1930?",
   ],
   // North America
   [
@@ -150,7 +151,7 @@ export const capitalTrivia = [
     45.4215,
     -75.6972,
     "north-america",
-    "Which Canadian capital has Parliament Hill overlooking a river on the Ontario–Québec border?",
+    "Which capital's Parliament Hill is topped by the Peace Tower, built as a memorial to the First World War?",
   ],
   [
     "mexico-city",
@@ -159,7 +160,7 @@ export const capitalTrivia = [
     19.4326,
     -99.1332,
     "north-america",
-    "Which modern capital grew on the site of the Aztec capital, Tenochtitlan?",
+    "Which modern capital has ruins of the Aztec empire's ceremonial center beside its main square?",
   ],
   [
     "havana",
@@ -168,8 +169,9 @@ export const capitalTrivia = [
     23.1136,
     -82.3666,
     "north-america",
-    "Which capital of Cuba is known for its Malecón seafront promenade?",
+    "In which capital can you visit the Floridita bar and find a life-size bronze Ernest Hemingway at the counter?",
   ],
+  // Bob Marley Museum: https://www.bobmarleymuseum.com/the-marley-family-to-commemorate-the-birth-of-bob-marley-with-one-love-79-celebration-and-livestream/
   [
     "kingston",
     "Kingston",
@@ -177,7 +179,7 @@ export const capitalTrivia = [
     17.9714,
     -76.792,
     "north-america",
-    "Which Jamaican capital is home to the Bob Marley Museum?",
+    "In which capital did Bob Marley live at 56 Hope Road, now the site of his museum?",
   ],
   // Asia
   [
@@ -187,7 +189,7 @@ export const capitalTrivia = [
     39.9334,
     32.8597,
     "asia",
-    "Istanbul is the bigger city, but which city is Türkiye's capital?",
+    "Which capital is home to Anıtkabir, the mausoleum of Mustafa Kemal Atatürk?",
   ],
   [
     "baghdad",
@@ -196,9 +198,8 @@ export const capitalTrivia = [
     33.3152,
     44.3661,
     "asia",
-    "Which Iraqi capital is split by the Tigris River?",
+    "Which capital was founded by the Abbasid caliph al-Mansur as a round city?",
   ],
-  // Capital Development Authority: https://www.cda.gov.pk/public/aboutIslamabad
   [
     "islamabad",
     "Islamabad",
@@ -206,7 +207,7 @@ export const capitalTrivia = [
     33.6844,
     73.0479,
     "asia",
-    "Which planned capital took over from Karachi as Pakistan's permanent capital?",
+    "Which planned capital is home to the tent-shaped Faisal Mosque, which has no traditional dome?",
   ],
   [
     "kathmandu",
@@ -215,7 +216,7 @@ export const capitalTrivia = [
     27.7172,
     85.324,
     "asia",
-    "Which capital sits in a valley in Nepal, west of Mount Everest?",
+    "Which capital is home to the palace where a young girl known as the Royal Kumari lives as a living goddess?",
   ],
   [
     "hanoi",
@@ -224,7 +225,7 @@ export const capitalTrivia = [
     21.0285,
     105.8542,
     "asia",
-    "Which city on the Red River is Vietnam's capital?",
+    "Which capital's Thăng Long Water Puppet Theatre performs with puppets that glide across a pool?",
   ],
   [
     "ulaanbaatar",
@@ -233,7 +234,7 @@ export const capitalTrivia = [
     47.8864,
     106.9057,
     "asia",
-    "Which capital of Mongolia sits in the valley of the Tuul River?",
+    "Which capital's Gandantegchinlen Monastery houses a towering gilded statue of Avalokiteshvara?",
   ],
   // Europe
   [
@@ -243,7 +244,7 @@ export const capitalTrivia = [
     38.7223,
     -9.1393,
     "europe",
-    "Which Portuguese capital sits on the Tagus estuary, near where the river meets the Atlantic?",
+    "Which capital was struck by a devastating earthquake on All Saints' Day in 1755?",
   ],
   [
     "prague",
@@ -252,7 +253,7 @@ export const capitalTrivia = [
     50.0755,
     14.4378,
     "europe",
-    "Which European capital has the Charles Bridge spanning the Vltava River?",
+    "Which capital's medieval Astronomical Clock puts on a parade of the Twelve Apostles every hour during the day?",
   ],
   [
     "budapest",
@@ -261,7 +262,7 @@ export const capitalTrivia = [
     47.4979,
     19.0402,
     "europe",
-    "Which Hungarian capital grew from settlements on opposite banks of the Danube?",
+    "Which capital contains the Széchenyi thermal baths, famous for visitors playing chess in the water?",
   ],
   [
     "helsinki",
@@ -270,7 +271,7 @@ export const capitalTrivia = [
     60.1699,
     24.9384,
     "europe",
-    "Which Finnish capital faces Tallinn across the Gulf of Finland?",
+    "Which capital's Temppeliaukio Church was carved into solid rock under a copper dome?",
   ],
   [
     "reykjavik",
@@ -279,9 +280,10 @@ export const capitalTrivia = [
     64.1466,
     -21.9426,
     "europe",
-    "Which Icelandic capital is home to the striking Hallgrímskirkja church?",
+    "In which capital does Hallgrímskirkja church rise in columns inspired by basalt formations?",
   ],
   // Oceania
+  // National Archives: https://www.naa.gov.au/students-and-teachers/learning-resources/learning-resource-themes/government-and-democracy/parliament-and-elections/plan-canberra
   [
     "canberra",
     "Canberra",
@@ -289,7 +291,7 @@ export const capitalTrivia = [
     -35.2809,
     149.13,
     "oceania",
-    "Sydney and Melbourne didn't get the job. Which planned city became Australia's capital?",
+    "Which capital was designed by Walter Burley Griffin and Marion Mahony Griffin after an international competition?",
   ],
   [
     "wellington",
@@ -298,6 +300,6 @@ export const capitalTrivia = [
     -41.2866,
     174.7756,
     "oceania",
-    "Which capital sits at the southern end of New Zealand's North Island?",
+    "In which capital can you ride a red cable car to the botanic garden and visit the national museum known as Te Papa?",
   ],
 ] satisfies readonly TriviaRow[];

@@ -15,6 +15,9 @@ import { settingsEvents } from "./roomSettingsEvents";
 import type { MatchLaunch } from "./matchLaunch";
 import { publicRoom, validSubmission, type RoomState, type RoundScore } from "./room";
 
+import { projectRoomAimClock } from "./roomTriviaReplay";
+import { readingBlocksLocalShot } from "./triviaIntroState";
+
 type RoomStatus = (message: string, retry?: boolean) => void;
 const pulseMs = 650;
 /** Share what we hold every few pulses, so a missed message is repaired within seconds. */
@@ -48,7 +51,8 @@ function sameShotRound(live: RoomState, expected: RoomState): boolean {
     live.code === expected.code &&
     live.hostId === expected.hostId &&
     live.matchSerial === expected.matchSerial &&
-    live.matchSeed === expected.matchSeed
+    live.matchSeed === expected.matchSeed &&
+    live.triviaPlayback?.replay === expected.triviaPlayback?.replay
   );
 }
 
@@ -130,9 +134,8 @@ export class RoomConnection {
   /** Hide blind scores, and express deadlines on this device's clock. */
   private display(room: RoomState): RoomState {
     const shown = publicRoom(room);
-    if (shown.phase === "aim" && shown.turnEndsAt) {
-      return { ...shown, turnEndsAt: shown.turnEndsAt + this.deadlineSkew(["start", "advance"]) };
-    }
+    if (shown.phase === "aim")
+      return projectRoomAimClock(shown, this.deadlineSkew(["start", "advance"]));
     if (shown.phase === "reveal" && shown.revealAdvanceAt) {
       return { ...shown, revealAdvanceAt: shown.revealAdvanceAt + this.deadlineSkew(["review"]) };
     }
@@ -171,7 +174,8 @@ export class RoomConnection {
     if (!fresh.length) return;
     const now = Date.now();
     for (const event of fresh) {
-      if (!senderMatches(sender, event.peer)) continue;
+      // A replay is stamped in the round author's clock, not its sender's.
+      if (event.body.kind === "trivia-replay" || !senderMatches(sender, event.peer)) continue;
       const seen = this.skew.get(event.peer);
       if (seen === undefined || now - event.at < seen) this.skew.set(event.peer, now - event.at);
     }
@@ -323,6 +327,7 @@ export class RoomConnection {
   submitLocalShot(shot: RoundScore, expected: RoomState): number | undefined {
     const room = this.room;
     if (this.closed || !room || !sameShotRound(room, expected)) return;
+    if (readingBlocksLocalShot(this.display(room), Date.now())) return;
     if (!validSubmission(room, this.options.id, shot.launch, expected.round)) return;
     const at = Date.now();
     this.say({ kind: "shot", round: expected.round, scored: shot }, at);
@@ -361,6 +366,10 @@ export class RoomConnection {
 
   review(round: number, ready = true): void {
     this.say({ kind: "review", round, ready });
+  }
+
+  replayTrivia(round: number, replay: number): void {
+    this.say({ kind: "trivia-replay", round, replay }, this.authorClock(["start", "advance"]));
   }
 
   nextRound(round: number): void {

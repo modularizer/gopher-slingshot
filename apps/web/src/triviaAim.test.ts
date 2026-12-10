@@ -6,6 +6,7 @@ import type { AimCalibrator } from "./aimCalibrator";
 import { placeById } from "./locations";
 import type { TargetDetail } from "./placeDisplay";
 import { getTriviaQuestion } from "./places/triviaClues";
+import { tabStorage } from "./tabStorage";
 import { createRoom } from "./room";
 import { RoomRound, type RoomRoundProps } from "./RoomRound";
 
@@ -26,6 +27,7 @@ function renderTurn(
   waiting = false,
   motionTracking = false,
   targetDetail: TargetDetail = "full",
+  readClue = true,
 ): string {
   const origin = placeById("london");
   const target = placeById("lake-victoria");
@@ -60,10 +62,32 @@ function renderTurn(
     onNextRound: noop,
     onReviewReady: noop,
   };
-  return renderToStaticMarkup(createElement(RoomRound, props));
+  if (readClue)
+    tabStorage.setItem(
+      "gopher-trivia-intro-seen",
+      [state.code, state.matchSerial, state.matchSeed, state.round, 0].join(":"),
+    );
+  try {
+    return renderToStaticMarkup(createElement(RoomRound, props))
+      .replaceAll("&#x27;", "'")
+      .replaceAll("&quot;", '"');
+  } finally {
+    tabStorage.removeItem("gopher-trivia-intro-seen");
+  }
 }
 
 describe("trivia before reveal", () => {
+  it("keeps the real scene inert while overlaying the clue", () => {
+    const intro = renderTurn("trivia", false, false, "full", false);
+    expect(intro).toContain("Start aiming");
+    expect(intro).toContain("data-scene-audio-toggle");
+    expect(intro).not.toContain("Read questions aloud");
+    expect(intro).toContain('data-trivia-reading="true"');
+    expect(intro).toContain('inert=""');
+    expect(intro).not.toMatch(/Lake Victoria|TARGET PHOTO|TARGET GLOBE/);
+    expect(intro).toContain(getTriviaQuestion("trivia", "lake-victoria"));
+  });
+
   it.each([false, true])("shows only the clue with motion tracking %s", (motionTracking) => {
     const html = renderTurn("trivia", false, motionTracking);
     expect(html).toContain(getTriviaQuestion("trivia", "lake-victoria"));

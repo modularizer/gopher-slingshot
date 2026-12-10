@@ -95,6 +95,7 @@ const bodyChecks: Record<string, (body: RecordValue) => boolean> = {
     validLandingMarker(b),
   shot: (b) => isIndex(b.round) && isRecord(b.scored) && validResult(b.scored),
   expire: (b) => isIndex(b.round),
+  "trivia-replay": (b) => isIndex(b.round) && isIndex(b.replay),
   early: (b) => isIndex(b.round),
   review: (b) =>
     isIndex(b.round) &&

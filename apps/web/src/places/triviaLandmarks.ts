@@ -10,7 +10,7 @@ export const landmarkTrivia = [
     14.7222,
     -17.4949,
     "africa",
-    "Which colossal bronze monument shows a family looking out from one of Dakar's twin Mamelles hills?",
+    "Which colossal bronze monument shows two adults and a child held aloft pointing toward the horizon?",
   ],
   [
     "hassan-ii-mosque",
@@ -19,7 +19,7 @@ export const landmarkTrivia = [
     33.6085,
     -7.6327,
     "africa",
-    "Which mosque in Casablanca was built partly over the Atlantic Ocean?",
+    "Which mosque designed by Michel Pinseau has a prayer hall with an enormous retractable roof?",
   ],
   [
     "cairo-tower",
@@ -28,7 +28,7 @@ export const landmarkTrivia = [
     30.0459,
     31.2243,
     "africa",
-    "Which observation tower with a woven-looking exterior rises from Gezira Island in the Nile?",
+    "Which 1961 observation tower has a woven-looking concrete shaft that flares like a lotus flower at the top?",
   ],
   // South African Presidency: https://presidency.gov.za/union-buildings
   [
@@ -38,7 +38,7 @@ export const landmarkTrivia = [
     -25.7403,
     28.212,
     "africa",
-    "At which hilltop government complex in Pretoria was Nelson Mandela inaugurated as president in 1994?",
+    "At which hilltop government complex did Nelson Mandela take the presidential oath in 1994?",
   ],
   // Rwanda Convention Bureau: https://rcb.rw/IMG/pdf/mpg_2023-24_v2.pdf#page=22
   [
@@ -48,7 +48,7 @@ export const landmarkTrivia = [
     -1.9547,
     30.0939,
     "africa",
-    "Which event venue has an illuminated dome inspired by a traditional Rwandan royal dwelling?",
+    "Which convention venue has a glowing dome modeled on the beehive-shaped dwellings of traditional kings?",
   ],
   [
     "windhoek-christuskirche",
@@ -57,7 +57,7 @@ export const landmarkTrivia = [
     -22.5685,
     17.0871,
     "africa",
-    "Which Lutheran church with a steep spire stands near Namibia's parliament in Windhoek?",
+    "Which Lutheran church completed in 1910 combines a sandstone exterior with stained glass donated by Kaiser Wilhelm II?",
   ],
   [
     "accra-independence-arch",
@@ -66,7 +66,7 @@ export const landmarkTrivia = [
     5.547,
     -0.1928,
     "africa",
-    "Which gateway on Accra's waterfront stands at the south end of Black Star Square, facing the ocean?",
+    "Which triumphal arch commissioned by Kwame Nkrumah was completed in 1961 for a visit by Queen Elizabeth II?",
   ],
   [
     "holy-trinity-cathedral-addis",
@@ -75,7 +75,7 @@ export const landmarkTrivia = [
     9.0351,
     38.7664,
     "africa",
-    "Which cathedral in Addis Ababa is the burial place of Emperor Haile Selassie and Empress Menen Asfaw?",
+    "Which cathedral is the burial place of Emperor Haile Selassie and Empress Menen Asfaw?",
   ],
   [
     "rio",
@@ -84,7 +84,7 @@ export const landmarkTrivia = [
     -22.9519,
     -43.2105,
     "south-america",
-    "Which figure with outstretched arms stands on Rio de Janeiro's Corcovado mountain?",
+    "Which Art Deco statue depicts Jesus with outstretched arms and is clad in thousands of soapstone tiles?",
   ],
   [
     "obelisco",
@@ -93,7 +93,7 @@ export const landmarkTrivia = [
     -34.6037,
     -58.3816,
     "south-america",
-    "Which needle-shaped monument stands where Avenida 9 de Julio meets Avenida Corrientes in Buenos Aires?",
+    "Which slender obelisk was erected in 1936 to mark the 400th anniversary of its city's first founding?",
   ],
   [
     "cathedral-brasilia",
@@ -111,7 +111,7 @@ export const landmarkTrivia = [
     -0.0022,
     -78.4559,
     "south-america",
-    "Which monument topped by a globe marks a historic survey's estimate of the equator north of Quito?",
+    "Which monument topped by a globe marks the equator as estimated by an eighteenth-century surveying expedition?",
   ],
   [
     "gran-torre-santiago",
@@ -120,7 +120,7 @@ export const landmarkTrivia = [
     -33.4173,
     -70.6066,
     "south-america",
-    "Which glass skyscraper above Santiago's Costanera Center houses the Sky Costanera observation deck?",
+    "Which 300-meter glass skyscraper designed by César Pelli has an observation deck above a shopping complex?",
   ],
   [
     "teatro-solis",
@@ -129,7 +129,7 @@ export const landmarkTrivia = [
     -34.9076,
     -56.2016,
     "south-america",
-    "Which nineteenth-century theater with a columned entrance stands by Plaza Independencia in Montevideo?",
+    "Which column-fronted theater opened in 1856 with a performance of Verdi's Ernani?",
   ],
   // Brazil's National Historic and Artistic Heritage Institute: https://sicg.iphan.gov.br/sicg/bem/visualizar/40
   [
@@ -139,7 +139,7 @@ export const landmarkTrivia = [
     -3.1303,
     -60.0234,
     "south-america",
-    "Which opera house with a colorful tiled dome was built deep in the Amazon during the rubber boom?",
+    "Which opera house with a colorful tiled dome was built in a rainforest city during the rubber boom?",
   ],
   // UNESCO, Ciudad Universitaria de Caracas: https://whc.unesco.org/en/list/986/
   [
@@ -149,7 +149,7 @@ export const landmarkTrivia = [
     10.4908,
     -66.8906,
     "south-america",
-    "Which auditorium at the Central University of Venezuela has Alexander Calder's Floating Clouds hanging overhead?",
+    "Which university auditorium has Alexander Calder's Floating Clouds suspended overhead to shape its acoustics?",
   ],
   [
     "statue-of-liberty",
@@ -158,7 +158,7 @@ export const landmarkTrivia = [
     40.6892,
     -74.0445,
     "north-america",
-    "Which copper statue holding a torch was a gift from France and stands on an island in New York Harbor?",
+    "Which copper statue designed by Frédéric Auguste Bartholdi holds a torch in one hand and a tablet dated July 4, 1776 in the other?",
   ],
   [
     "sf",
@@ -167,7 +167,7 @@ export const landmarkTrivia = [
     37.8199,
     -122.4783,
     "north-america",
-    "Which orange-red suspension bridge crosses the entrance to San Francisco Bay?",
+    "Which orange-red suspension bridge built under chief engineer Joseph Strauss opened to pedestrians in 1937?",
   ],
   [
     "cn-tower",
@@ -176,7 +176,7 @@ export const landmarkTrivia = [
     43.6426,
     -79.3871,
     "north-america",
-    "Which Toronto landmark has a revolving restaurant and a glass floor high above the railway corridor?",
+    "Which 553-meter communications tower has a revolving restaurant and a glass floor overlooking the streets below?",
   ],
   [
     "angel-of-independence",
@@ -185,7 +185,7 @@ export const landmarkTrivia = [
     19.427,
     -99.1677,
     "north-america",
-    "Which column on Mexico City's Paseo de la Reforma is crowned by a gold-colored winged figure holding a laurel wreath?",
+    "Which monument to independence is crowned by a gilded winged figure holding a laurel wreath and broken chain?",
   ],
   [
     "burj-khalifa",
@@ -194,7 +194,7 @@ export const landmarkTrivia = [
     25.1972,
     55.2744,
     "asia",
-    "Which 828-meter skyscraper stands next to the Dubai Fountain?",
+    "Which 828-meter skyscraper designed by Adrian Smith has a three-winged floor plan that tapers in stepped setbacks?",
   ],
   [
     "petronas-towers",
@@ -203,7 +203,7 @@ export const landmarkTrivia = [
     3.1579,
     101.7116,
     "asia",
-    "Which matching skyscrapers in Kuala Lumpur are joined by a two-story skybridge?",
+    "Which pair of matching skyscrapers designed by César Pelli is joined by a two-story skybridge?",
   ],
   [
     "tokyo-skytree",
@@ -212,7 +212,7 @@ export const landmarkTrivia = [
     35.7101,
     139.8107,
     "asia",
-    "Which 634-meter broadcasting tower stands across the Sumida River from Tokyo's Asakusa neighborhood?",
+    "Which 634-meter broadcasting tower uses a central column as part of its earthquake-damping system?",
   ],
   [
     "marina-bay-sands",
@@ -221,7 +221,7 @@ export const landmarkTrivia = [
     1.2834,
     103.8607,
     "asia",
-    "Which Singapore hotel is famous for a boat-shaped rooftop spanning three towers?",
+    "Which hotel designed by Moshe Safdie has an infinity pool on a boat-shaped rooftop spanning three towers?",
   ],
   [
     "gateway-of-india",
@@ -230,7 +230,7 @@ export const landmarkTrivia = [
     18.922,
     72.8347,
     "asia",
-    "Which stone arch looks out over Mumbai Harbour from the waterfront opposite the Taj Mahal Palace hotel?",
+    "Which stone ceremonial arch completed in 1924 commemorates the visit of King George V and Queen Mary?",
   ],
   [
     "paris",
@@ -239,7 +239,7 @@ export const landmarkTrivia = [
     48.8584,
     2.2945,
     "europe",
-    "Which iron lattice tower was built for the 1889 World's Fair on the Champ de Mars?",
+    "Which iron lattice tower was built for the 1889 World's Fair?",
   ],
   [
     "tower-bridge",
@@ -248,7 +248,7 @@ export const landmarkTrivia = [
     51.5055,
     -0.0754,
     "europe",
-    "Which Victorian bridge beside the Tower of London lifts its road deck so tall vessels can pass?",
+    "Which Victorian bridge has two neo-Gothic towers and a split road deck that lifts to let vessels pass?",
   ],
   [
     "millau-viaduct",
@@ -257,7 +257,7 @@ export const landmarkTrivia = [
     44.0775,
     3.0225,
     "europe",
-    "Which French cable-stayed road bridge carries the A75 across the Tarn valley?",
+    "Which cable-stayed viaduct designed by Michel Virlogeux and Norman Foster carries its roadway across seven concrete piers?",
   ],
   [
     "sagrada-familia",
@@ -266,7 +266,7 @@ export const landmarkTrivia = [
     41.4036,
     2.1744,
     "europe",
-    "Which Barcelona basilica is Antoni Gaudí's best-known project and displays towers that look almost sculpted from sand?",
+    "Which basilica by Antoni Gaudí features a Nativity façade dense with sculpture and towers shaped like pinnacles?",
   ],
   [
     "sydney",
@@ -275,7 +275,7 @@ export const landmarkTrivia = [
     -33.8568,
     151.2153,
     "oceania",
-    "Which performing arts building with white, sail-like roofs sits on Bennelong Point?",
+    "Which performing arts building designed by Jørn Utzon has white, sail-like roofs made from sections of a sphere?",
   ],
   [
     "sky-tower",
@@ -284,7 +284,7 @@ export const landmarkTrivia = [
     -36.8485,
     174.7622,
     "oceania",
-    "Which Auckland observation tower offers a supervised jump from a platform high above the city?",
+    "Which 328-meter observation tower offers a controlled 192-meter leap on a guide cable?",
   ],
   [
     "gov-new-zealand",
@@ -293,6 +293,6 @@ export const landmarkTrivia = [
     -41.2784,
     174.7766,
     "oceania",
-    "What is the nickname of New Zealand Parliament's round, tiered Executive Wing in Wellington?",
+    "What is the nickname of the round, tiered parliamentary Executive Wing designed by Basil Spence?",
   ],
 ] as const satisfies readonly TriviaRow[];

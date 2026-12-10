@@ -13,6 +13,7 @@ import { WaitingRoster, ContinueEarly } from "./RoomWaiting";
 
 interface Props extends RoomRoundProps {
   expired: boolean;
+  triviaReading: boolean;
   reviewSettled: boolean;
   onCaptureAimScene: (scene: AimSceneSnapshot) => void;
 }

@@ -11,7 +11,7 @@ export const cultureTrivia = [
     -33.9083,
     18.4229,
     "africa",
-    "Which Cape Town museum of contemporary African art occupies a converted grain silo on the waterfront?",
+    "Which contemporary art museum turned historic grain silos into galleries and carved a soaring atrium through the concrete?",
   ],
   // https://www.unesco.org/en/articles/inauguration-black-civilizations-museum-important-milestone-history-senegal-africa-and-its-diaspora
   [
@@ -21,7 +21,7 @@ export const cultureTrivia = [
     14.6775,
     -17.4351,
     "africa",
-    "Which museum inaugurated in Dakar in 2018 explores the heritage of Africa and its diaspora?",
+    "Which museum opened in 2018 to realize poet and president Léopold Sédar Senghor’s vision of a place to tell the story of Black civilizations and their diaspora?",
   ],
   // https://www.museeyslmarrakech.com/en/medias/
   [
@@ -31,7 +31,7 @@ export const cultureTrivia = [
     31.6425,
     -8.0033,
     "africa",
-    "Which fashion museum opened near the Majorelle Garden in 2017, celebrating the designer of the Le Smoking tuxedo?",
+    "Which fashion museum, opened in 2017 in a brick building inspired by woven fabric, celebrates the designer who created the Le Smoking tuxedo?",
   ],
   // https://www.cairo.gov.eg/en/tourism/tourism-destinations/cultural/tourist-attractions/
   [
@@ -41,7 +41,7 @@ export const cultureTrivia = [
     30.0424,
     31.2248,
     "africa",
-    "Which opera house on Gezira Island opened in 1988 and stages ballet and concerts beside the Nile?",
+    "Which opera house opened in 1988 to replace the Royal Khedivial Opera House, which burned down in 1971?",
   ],
   // https://www.arc.gov.gh/portfolios/national-theatre-of-ghana/
   [
@@ -51,7 +51,7 @@ export const cultureTrivia = [
     5.5537,
     -0.2006,
     "africa",
-    "Which venue for music and drama in Accra was designed to look like a white ship?",
+    "Which 1992 national theater has white concrete curves that make its building resemble a giant ship?",
   ],
   // https://fespaco.bf/en/welcome-to-fespaco/
   [
@@ -61,7 +61,7 @@ export const cultureTrivia = [
     12.3714,
     -1.5197,
     "africa",
-    "Which West African capital hosts FESPACO, the pan-African film and television festival?",
+    "Which city hosts FESPACO, the film and television festival founded in 1969?",
   ],
   // https://www.english-heritage.org.uk/visit/blue-plaques/freddie-mercury/
   [
@@ -71,7 +71,7 @@ export const cultureTrivia = [
     -6.1655,
     39.2021,
     "africa",
-    "Which city on the island of Unguja was the birthplace of Queen singer Freddie Mercury?",
+    "In which city was the lead singer of Queen born Farrokh Bulsara in 1946?",
   ],
   // South America
   // https://masp.org.br/sobre
@@ -82,7 +82,7 @@ export const cultureTrivia = [
     -23.5614,
     -46.656,
     "south-america",
-    "Which Paulista Avenue art museum did Lina Bo Bardi design to hang above a public plaza?",
+    "Which art museum did Lina Bo Bardi suspend between pairs of massive red supports, leaving a public plaza underneath?",
   ],
   // https://www.banrepcultural.org/bogota/museo-botero
   [
@@ -92,7 +92,7 @@ export const cultureTrivia = [
     4.5967,
     -74.0731,
     "south-america",
-    "Which museum in Bogotá’s La Candelaria displays 123 works by the artist famed for his rounded figures, alongside art he collected?",
+    "Which museum grew out of a gift from the artist famous for his rounded figures, and displays 123 of his own works alongside art he collected?",
   ],
   // https://www.museolarco.org/en/about-the-museum/
   [
@@ -102,7 +102,7 @@ export const cultureTrivia = [
     -12.0723,
     -77.0709,
     "south-america",
-    "Which museum in Lima exhibits pre-Columbian ceramics and metalwork in a former viceregal mansion in Pueblo Libre?",
+    "Which eighteenth-century mansion turned museum lets visitors enter storerooms lined with thousands of pre-Columbian ceramics?",
   ],
   // https://malba.org.ar/en/evento/viva-frida/
   [
@@ -112,7 +112,7 @@ export const cultureTrivia = [
     -34.5761,
     -58.403,
     "south-america",
-    "Which Buenos Aires museum counts Frida Kahlo’s Self-Portrait with Monkey and Parrot among the signature works in its collection?",
+    "Which 2001 museum founded by Eduardo Costantini counts Frida Kahlo’s Self-Portrait with Monkey and Parrot among its signature works?",
   ],
   // https://www.teatrosolis.org.uy/QUIENES-SOMOS/El-edificio-uc589
   [
@@ -122,7 +122,7 @@ export const cultureTrivia = [
     -34.9075,
     -56.2018,
     "south-america",
-    "Which theater in Montevideo opened in 1856 with a performance of Verdi’s Ernani?",
+    "Which theater opened in 1856 with a performance of Verdi’s Ernani?",
   ],
   // https://visite.museus.gov.br/instituicoes/museu-teatro-amazonas/
   [
@@ -132,7 +132,7 @@ export const cultureTrivia = [
     -3.1303,
     -60.0234,
     "south-america",
-    "Which opera house opened in 1896 in the Amazonian city of Manaus during the rubber boom?",
+    "Which 1896 opera house, built with rubber-boom wealth, has a brightly tiled dome and a ceiling painted by Domenico de Angelis?",
   ],
   // https://cultura.fundacionneruda.org/2020/10/neruda-y-valparaiso-1959-a-1973/
   [
@@ -142,7 +142,7 @@ export const cultureTrivia = [
     -33.0537,
     -71.6213,
     "south-america",
-    "Which hillside house in Valparaíso did poet Pablo Neruda fill with curiosities overlooking the harbor?",
+    "Which house museum did poet Pablo Neruda fill with ship-inspired objects, including a carousel horse, and open to friends in 1961?",
   ],
   // North America and the Caribbean
   // https://www.preservationhall.com/about/
@@ -153,7 +153,7 @@ export const cultureTrivia = [
     29.958,
     -90.0652,
     "north-america",
-    "Which intimate venue on St. Peter Street in New Orleans’ French Quarter was established in 1961 to champion traditional jazz?",
+    "Which intimate jazz venue grew out of informal sessions in an art gallery in 1961 and became home to a touring band that takes its name?",
   ],
   [
     "tiff-lightbox",
@@ -162,7 +162,7 @@ export const cultureTrivia = [
     43.6467,
     -79.3915,
     "north-america",
-    "Which cinema complex at King and John streets serves as the year-round home of the Toronto International Film Festival?",
+    "Which cinema complex, opened in 2010 with five screens, is the year-round home of the film festival that awarded The King’s Speech its 2010 People’s Choice Award?",
   ],
   [
     "casa-azul",
@@ -171,7 +171,7 @@ export const cultureTrivia = [
     19.3552,
     -99.1625,
     "north-america",
-    "Which cobalt-blue house in Coyoacán was Frida Kahlo’s home and is now a museum about her life?",
+    "Which cobalt-blue house was Frida Kahlo’s home and became a museum four years after her death?",
   ],
   // https://www.buenavistasocialclub.com/albums/
   [
@@ -181,7 +181,7 @@ export const cultureTrivia = [
     23.1136,
     -82.3666,
     "north-america",
-    "In which Caribbean capital was the Buena Vista Social Club album recorded at EGREM’s studios in 1996?",
+    "In which city did Ry Cooder, Compay Segundo, and other musicians record the Buena Vista Social Club album at EGREM’s studios in 1996?",
   ],
   [
     "seattle-mopop",
@@ -190,7 +190,7 @@ export const cultureTrivia = [
     47.6215,
     -122.3481,
     "north-america",
-    "Which museum beside Seattle’s Space Needle occupies a curving Frank Gehry building and houses artifacts from rock music and science fiction?",
+    "Which museum, originally called the Experience Music Project, occupies a swooping Frank Gehry building and collects artifacts from rock music and science fiction?",
   ],
   // Asia
   [
@@ -200,7 +200,7 @@ export const cultureTrivia = [
     35.6962,
     139.5704,
     "asia",
-    "Which animation museum in Mitaka has a rooftop robot from Castle in the Sky and a screening room for original shorts?",
+    "Which animation museum has a rooftop robot from Castle in the Sky and shows original shorts in its Saturn Theater?",
   ],
   // https://www.nationalgallery.sg/sg/en/architecture-and-history.html
   [
@@ -210,7 +210,7 @@ export const cultureTrivia = [
     1.2903,
     103.8514,
     "asia",
-    "Which museum of Southeast Asian art occupies Singapore’s former City Hall and Supreme Court?",
+    "Which art museum connects a former City Hall and Supreme Court by a modern atrium and bridges?",
   ],
   [
     "busan-cinema-center",
@@ -219,7 +219,7 @@ export const cultureTrivia = [
     35.1712,
     129.1272,
     "asia",
-    "Which venue with a huge cantilevered roof serves as the main home of the Busan International Film Festival?",
+    "Which film festival venue shelters its outdoor theater beneath a huge cantilevered roof and hosts opening and closing ceremonies there?",
   ],
   // https://indiacinehub.gov.in/production-directory/film-cities/ramoji-film-city-hyderabad
   [
@@ -229,7 +229,7 @@ export const cultureTrivia = [
     17.2543,
     78.6814,
     "asia",
-    "Which film studio complex outside Hyderabad, named for producer Ramoji Rao, has vast sets that visitors can tour?",
+    "Which film studio complex, opened in 1996, was recognized by Guinness World Records as the largest in the world?",
   ],
   // https://digitalarchive.npm.gov.tw/Collection/Detail?dep=U&id=3
   [
@@ -239,7 +239,7 @@ export const cultureTrivia = [
     25.1024,
     121.5485,
     "asia",
-    "Which Taipei museum of imperial Chinese art holds a jadeite carving of a cabbage with two insects on its leaves?",
+    "Which museum of former imperial treasures holds a jadeite carving of a cabbage with two insects on its leaves?",
   ],
   // Europe
   [
@@ -249,7 +249,7 @@ export const cultureTrivia = [
     48.2006,
     16.3726,
     "europe",
-    "Which concert venue’s Golden Hall is the setting for the Vienna Philharmonic’s televised New Year’s Concert?",
+    "Which concert venue’s Golden Hall hosts an annual New Year’s concert traditionally ending with the Radetzky March?",
   ],
   [
     "reina-sofia",
@@ -258,7 +258,7 @@ export const cultureTrivia = [
     40.4087,
     -3.6943,
     "europe",
-    "Which Madrid art museum is home to Picasso’s monumental antiwar painting Guernica?",
+    "Which art museum holds Picasso’s huge 1937 antiwar painting showing a horse and a bull in the aftermath of a bombing?",
   ],
   [
     "abbey-road-studios",
@@ -267,7 +267,7 @@ export const cultureTrivia = [
     51.5321,
     -0.1775,
     "europe",
-    "Which London recording studio stands next to the zebra crossing photographed for the Beatles’ 1969 album cover?",
+    "Which recording studio stands next to the zebra crossing photographed for the Beatles’ 1969 album cover?",
   ],
   // https://www.munch.no/en/our-collection/den-sarbare-kunsten/
   [
@@ -277,7 +277,7 @@ export const cultureTrivia = [
     59.9059,
     10.755,
     "europe",
-    "Which waterfront museum dedicated to one Norwegian artist holds a painting, drawing and print of his image The Scream?",
+    "Which museum dedicated to the creator of The Scream has three versions on rotation: a painting, a drawing, and a print?",
   ],
   // Oceania
   // https://www.tepapa.govt.nz/digital-museum/explore-digital-museum/colossal-squid/colossal-squid-te-papa
@@ -288,7 +288,7 @@ export const cultureTrivia = [
     -41.2905,
     174.7819,
     "oceania",
-    "Which New Zealand national museum on Wellington’s waterfront houses a nearly half-tonne colossal squid?",
+    "Which national museum houses a 495-kilogram colossal squid that was caught in 2007?",
   ],
   // https://mona.net.au/visit
   [
@@ -298,7 +298,7 @@ export const cultureTrivia = [
     -42.8109,
     147.2611,
     "oceania",
-    "Which museum founded by David Walsh is carved into a peninsula on Tasmania’s River Derwent?",
+    "Which art museum founded by David Walsh leads from a ground-level entrance to three subterranean floors?",
   ],
   // https://www.nfsa.gov.au/whats-on/our-building
   [
@@ -308,7 +308,7 @@ export const cultureTrivia = [
     -35.2835,
     149.1212,
     "oceania",
-    "Which Australian institution preserves the nation’s film, television, and recorded sound from headquarters in an Art Deco building in Acton?",
+    "Which national institution preserving film, television, and recorded sound is headquartered in an Art Deco building built in 1930 for an anatomy institute?",
   ],
   [
     "ngv-international",
@@ -317,6 +317,6 @@ export const cultureTrivia = [
     -37.8226,
     144.9698,
     "oceania",
-    "Which Melbourne art gallery on St Kilda Road welcomes visitors through a glass Waterwall and has a Great Hall with a stained-glass ceiling?",
+    "Which art gallery has a glass Waterwall at the entrance and a Great Hall with a stained-glass ceiling designed by Leonard French?",
   ],
 ] as const satisfies readonly TriviaRow[];

@@ -1,4 +1,4 @@
-/** Casual WebRTC multiplayer room; rounds, scores and spectators share an event log. */
+/** Join, configure and play a synchronized room from this device. */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createRoomShotArchive } from "./matchHistory";
 import type { FinishedMatch } from "./MatchResults";
@@ -94,8 +94,8 @@ interface Props {
   code: string;
   game?: Game | undefined;
   rules?: RoomRuleDraft | undefined;
-  watchOnly: boolean;
   launch?: MatchLaunch | undefined;
+  watchOnly: boolean;
   seed?: number | undefined;
   solo?: boolean | undefined;
   fresh: boolean;
@@ -139,8 +139,7 @@ export function Multiplayer({
     () => (state ? roomView(state, id, submittedRound, personalOrigin) : null),
     [state, id, submittedRound, personalOrigin],
   );
-  const reportingPlayer = localPlaying(view, solo);
-  usePlayMilestones(state, id, reportingPlayer, view, solo);
+  usePlayMilestones(state, id, localPlaying(view, solo), view, solo);
   const {
     devices: lobbyDevices,
     mayJoin,
@@ -246,7 +245,7 @@ export function Multiplayer({
       ...playerLaunchOrigin(state, personalOrigin),
     });
     if (!sent) return;
-    noteRoundFired(state.round, reportingPlayer, solo);
+    noteRoundFired(state.round, localPlaying(view, solo), solo);
     setSubmittedRound(state.round);
   }
   useControllerReceiver((input) => {
@@ -273,7 +272,7 @@ export function Multiplayer({
           live={state}
           localId={id}
           playAgain={playAgainFor(state, () => {
-            noteMatchRestart(reportingPlayer, solo);
+            noteMatchRestart(localPlaying(view, solo), solo);
             setFinished(null);
             setSubmittedRound(null);
             connectionRef.current?.send({ kind: "reset" });
@@ -392,6 +391,7 @@ export function Multiplayer({
             }
           }}
           onNext={() => connectionRef.current?.nextRound(state.round)}
+          onTriviaReplay={(replay) => connectionRef.current?.replayTrivia(state.round, replay)}
           onReviewReady={(ready) => connectionRef.current?.review(state.round, ready)}
         />
       )}

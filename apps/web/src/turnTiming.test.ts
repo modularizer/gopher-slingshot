@@ -11,7 +11,7 @@ import {
   startRoom,
 } from "./room";
 import { decodePeerMessage } from "./peerValidation";
-import { projectTurnDeadline, remainingTurnMs } from "./turnTiming";
+import { projectTurnDeadline, remainingTurnMs, turnDeadline } from "./turnTiming";
 
 const hostId = "0123456789ab";
 const guestId = "abcdef012345";
@@ -84,4 +84,19 @@ describe("turn clocks", () => {
     expect(remainingTurnMs(local, 30, receivedAt)).toBe(25_000);
     expect(remainingTurnMs(local, 30, local + 100)).toBe(0);
   });
+});
+
+it("gives timed Trivia rounds a reading window without shortening aiming", () => {
+  expect(turnDeadline(15, 1000, "trivia-nature")).toBe(26_000);
+  expect(turnDeadline(15, 1000, "trivia")).toBe(26_000);
+  expect(turnDeadline(15, 1000, "world-mix")).toBe(16_000);
+  expect(turnDeadline(0, 1000, "trivia")).toBeNull();
+});
+
+it("uses the clue length for the reading window on timed rounds", () => {
+  const short = "Which tower tilts?";
+  const long =
+    "Which city is home to the library whose massive domed reading room once held a rotating miniature globe above a long row of wooden desks?";
+  expect(turnDeadline(15, 1000, "trivia-nature", short)).toBe(21_000);
+  expect(turnDeadline(15, 1000, "trivia-nature", long)).toBeGreaterThan(21_000);
 });

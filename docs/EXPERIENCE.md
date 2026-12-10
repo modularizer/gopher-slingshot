@@ -301,3 +301,27 @@ travel in the room link and apply to all players.
 Open **Trivia** in the course picker to choose **Capitals**, **Landmarks**, **Natural Wonders**, **History**,
 **Sports**, or **Arts & Culture** (32 questions each). **Mixed** draws from all 192. The selected pack
 is part of the room link; original Trivia links still use the original 31-question pool.
+
+Trivia clues use events, people, designs, or other identifying facts without naming the answer's
+city, country, or region. Each round opens with the clue over the same scene you will aim in.
+Tap **Start aiming** to skip the reading countdown, or wait and it advances automatically.
+Longer questions get longer to read, without cutting into a room's aiming timer.
+
+Trivia questions are read aloud when game audio is on. The speaker button uses the same remembered
+game mute as the lobby. The clock uses the packaged clip's length plus two seconds. During those
+last two seconds, **Replay question** gives the whole room another full reading window and preserves
+the aiming allowance. Audio still respects each player's own mute setting. Replay is unavailable
+after a player has fired; skipping ahead to aim doesn't stop other players from requesting a replay.
+
+The clips are synthesized locally with Kokoro v1.0 `am_fenrir` and Jerry’s approved cartoon voice processing
+([model and license](https://huggingface.co/hexgrad/Kokoro-82M)). No model or voice API is shipped.
+The player fetches only the current MP3 when unmuted. Edited or unavailable clips fall back to
+device speech. To regenerate edited questions, install `kokoro-onnx` and FFmpeg with the `rubberband` filter, download the local
+[ONNX model and voice files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0),
+and run:
+
+```sh
+node scripts/trivia-narration-input.mjs > /tmp/trivia-questions.json
+python scripts/build-trivia-narration.py --questions /tmp/trivia-questions.json \
+  --model /path/to/kokoro-v1.0.int8.onnx --voices /path/to/voices-v1.0.bin
+```

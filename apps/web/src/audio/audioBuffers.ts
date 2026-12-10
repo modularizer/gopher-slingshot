@@ -1,22 +1,26 @@
 /** Bounded, shared decoding cache for game audio. */
 import type { CueId } from "./cueIds";
 
-const cache = new Map<CueId, Promise<AudioBuffer>>();
+const cache = new Map<string, Promise<AudioBuffer>>();
 
 export function load(ctx: AudioContext, id: CueId): Promise<AudioBuffer> {
-  const found = cache.get(id);
+  return loadAudioFile(ctx, "audio/v1/" + id + ".mp3");
+}
+
+export function loadAudioFile(ctx: AudioContext, path: string): Promise<AudioBuffer> {
+  const found = cache.get(path);
   if (found) return found;
-  const pending = fetch(import.meta.env.BASE_URL + "audio/v1/" + id + ".mp3")
+  const pending = fetch(import.meta.env.BASE_URL + path)
     .then((res) => {
       if (!res.ok) throw Error("Sound unavailable");
       return res.arrayBuffer();
     })
     .then((data) => ctx.decodeAudioData(data))
     .catch((error: unknown) => {
-      cache.delete(id);
+      cache.delete(path);
       throw error;
     });
-  cache.set(id, pending);
+  cache.set(path, pending);
   if (cache.size > 36) {
     const oldest = cache.keys().next().value;
     if (oldest) cache.delete(oldest);

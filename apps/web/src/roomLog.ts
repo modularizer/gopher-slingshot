@@ -40,6 +40,7 @@ import type { ShotMode } from "./roomControls";
 import type { Difficulty } from "./roomDifficulty";
 import { configurePlaceDisplay, type PlaceDisplay } from "./placeDisplay";
 import { configureRoundGlobe, type RoundGlobeMode } from "./roundGlobeMode";
+import { replayRoomTrivia } from "./roomTriviaReplay";
 import type { TurnLimit } from "./turnTiming";
 
 /** What one player did. The sender is the event's `peer`, never a field inside the body. */
@@ -88,6 +89,7 @@ export type RoomEventBody =
     }
   | { kind: "shot"; round: number; scored: RoundScore }
   | { kind: "expire"; round: number }
+  | { kind: "trivia-replay"; round: number; replay: number }
   | { kind: "early"; round: number }
   | { kind: "review"; round: number; ready: boolean; skip?: boolean }
   | { kind: "advance"; round: number }
@@ -223,6 +225,8 @@ const handlers: Handlers = {
   // A shot only counts for its own sender, so one player cannot score for another.
   shot: (state, peer, at, body) =>
     body.scored.playerId === peer ? submitScored(state, body.scored, body.round, at) : state,
+  "trivia-replay": (state, peer, at, body) =>
+    replayRoomTrivia(state, peer, body.round, body.replay, at),
   expire: (state, _peer, at, body) =>
     state.round === body.round ? expireRoomTurn(state, at) : state,
   early: (state, _peer, at, body) =>

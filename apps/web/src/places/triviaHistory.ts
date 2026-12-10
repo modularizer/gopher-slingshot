@@ -10,7 +10,7 @@ export const historyTrivia = [
     -20.2675,
     30.9338,
     "africa",
-    "Which ruined city near Masvingo, famous for its mortarless stone walls, gave Zimbabwe its name?",
+    "Which ruined city’s mortarless walls enclose the Great Enclosure and its solid stone Conical Tower?",
   ],
   [
     "timbuktu",
@@ -19,7 +19,7 @@ export const historyTrivia = [
     16.7666,
     -3.0026,
     "africa",
-    "Which city near the Niger River was a center of scholarship in the Mali and Songhai empires, home to the Sankoré Mosque?",
+    "Which medieval center of learning grew around the Sankoré Mosque and became famous for its manuscript libraries?",
   ],
   [
     "aksum",
@@ -28,7 +28,7 @@ export const historyTrivia = [
     14.1314,
     38.7195,
     "africa",
-    "Which ancient royal city in northern Ethiopia is known for towering carved stone stelae?",
+    "Which ancient royal city is known for its towering stelae carved to look like multistory buildings?",
   ],
   [
     "kilwa-kisiwani",
@@ -37,7 +37,7 @@ export const historyTrivia = [
     -8.957,
     39.522,
     "africa",
-    "Which island port off southern Tanzania was a Swahili trading powerhouse and is home to the ruins of the Husuni Kubwa palace?",
+    "Which medieval island trading port was home to the sultan’s palace of Husuni Kubwa?",
   ],
   [
     "goree",
@@ -46,7 +46,7 @@ export const historyTrivia = [
     14.667,
     -17.398,
     "africa",
-    "Which island just off Dakar is home to the House of Slaves, a memorial to the Atlantic slave trade?",
+    "On which island does the House of Slaves commemorate people forcibly deported in the slave trade?",
   ],
   [
     "carthage",
@@ -55,7 +55,7 @@ export const historyTrivia = [
     36.852,
     10.323,
     "africa",
-    "Which ancient North African city was Rome’s rival in the Punic Wars and Hannibal’s home?",
+    "Which city was the home base of Hannibal, the general who won the Battle of Cannae with a double envelopment?",
   ],
   [
     "robben-island",
@@ -64,7 +64,7 @@ export const historyTrivia = [
     -33.806,
     18.372,
     "africa",
-    "On which island off Cape Town was Nelson Mandela imprisoned for 18 years?",
+    "On which island was Nelson Mandela imprisoned for 18 years?",
   ],
   // South America: https://whc.unesco.org/en/list/1269, /567, /420, /273, /366 and /1548.
   [
@@ -74,7 +74,7 @@ export const historyTrivia = [
     -10.893,
     -77.521,
     "south-america",
-    "Which ancient city in Peru’s Supe Valley was building pyramids roughly 5,000 years ago?",
+    "Which 5,000-year-old city had six large platform mounds, sunken circular plazas, and musical instruments made from animal bones?",
   ],
   [
     "tiwanaku",
@@ -83,7 +83,7 @@ export const historyTrivia = [
     -16.555,
     -68.674,
     "south-america",
-    "Which pre-Inca city near Lake Titicaca is home to the Kalasasaya complex and the Gateway of the Sun?",
+    "Which pre-Inca city had a monolithic Gateway of the Sun and a raised ceremonial enclosure called Kalasasaya?",
   ],
   [
     "potosi",
@@ -92,7 +92,7 @@ export const historyTrivia = [
     -19.589,
     -65.754,
     "south-america",
-    "Which Bolivian city grew at the foot of Cerro Rico, a mountain whose silver flowed into Spain’s colonial economy?",
+    "Which silver-mining city has mines so famous that Don Quixote says even their wealth would not cover what he owes Sancho?",
   ],
   [
     "cusco",
@@ -101,7 +101,7 @@ export const historyTrivia = [
     -13.517,
     -71.979,
     "south-america",
-    "From which Andean city did the Inca rulers govern their empire before the Spanish conquest?",
+    "Which city was the capital from which the Inca ruled their empire?",
   ],
   [
     "chan-chan",
@@ -110,7 +110,7 @@ export const historyTrivia = [
     -8.105,
     -79.074,
     "south-america",
-    "Which adobe city near modern Trujillo was the capital of the Chimú kingdom?",
+    "Which city of earthen palaces was the capital of the Chimú kingdom?",
   ],
   [
     "valongo-wharf",
@@ -119,7 +119,7 @@ export const historyTrivia = [
     -22.8971,
     -43.1869,
     "south-america",
-    "Which archaeological site in Rio de Janeiro preserves the wharf where enslaved Africans were brought ashore in the 1800s?",
+    "Which excavated wharf opened in 1811 to receive ships carrying enslaved people from overseas?",
   ],
   [
     "tucuman",
@@ -128,7 +128,7 @@ export const historyTrivia = [
     -26.831,
     -65.203,
     "south-america",
-    "In which northern Argentine city did delegates declare independence from Spain in 1816?",
+    "In which city did delegates meeting in the house of Francisca Bazán de Laguna declare independence in 1816?",
   ],
   // North America, including the Caribbean and Central America.
   [
@@ -138,7 +138,7 @@ export const historyTrivia = [
     17.222,
     -89.623,
     "north-america",
-    "Which ancient Maya city in Guatemala’s Petén rainforest has twin temple pyramids facing across its Great Plaza?",
+    "Which Maya city’s Great Plaza faces the Temple of the Great Jaguar on one side and the Temple of the Masks on the other?",
   ],
   [
     "tenochtitlan",
@@ -147,7 +147,7 @@ export const historyTrivia = [
     19.435,
     -99.132,
     "north-america",
-    "What Aztec capital once stood on an island in Lake Texcoco, beneath what is now central Mexico City?",
+    "Which Aztec capital was built on islands and connected to land by causeways?",
   ],
   [
     "cahokia",
@@ -156,7 +156,7 @@ export const historyTrivia = [
     38.66,
     -90.062,
     "north-america",
-    "Which pre-Columbian city near present-day St. Louis built Monks Mound, a huge earthen platform?",
+    "Which ancient city built Monks Mound, a huge earthen platform with four terraces?",
   ],
   [
     "quebec",
@@ -165,7 +165,7 @@ export const historyTrivia = [
     46.805,
     -71.208,
     "north-america",
-    "Outside which city did the 1759 Battle of the Plains of Abraham take place?",
+    "Which city changed hands after the Battle of the Plains of Abraham in 1759?",
   ],
   [
     "san-juan",
@@ -174,7 +174,7 @@ export const historyTrivia = [
     18.467,
     -66.119,
     "north-america",
-    "Which Caribbean port did Spanish forces defend with the forts of El Morro and San Cristóbal?",
+    "Which colonial port was defended by the forts of El Morro and San Cristóbal?",
   ],
   // Asia
   [
@@ -184,7 +184,7 @@ export const historyTrivia = [
     34.385,
     109.279,
     "asia",
-    "Near Xi’an, where did farmers digging a well in 1974 discover life-size soldiers buried for China’s first emperor?",
+    "Where did farmers digging a well in 1974 uncover life-size clay soldiers buried to guard Qin Shi Huang?",
   ],
   [
     "persepolis",
@@ -193,7 +193,7 @@ export const historyTrivia = [
     29.935,
     52.891,
     "asia",
-    "Which former Persian royal center, begun by Darius I, was burned after Alexander the Great captured it?",
+    "Which royal center begun by Darius I was burned after Alexander the Great captured it?",
   ],
   [
     "mohenjo-daro",
@@ -202,7 +202,7 @@ export const historyTrivia = [
     27.324,
     68.135,
     "asia",
-    "Which Bronze Age city in Sindh had a carefully planned drainage system and the structure known as the Great Bath?",
+    "Which Bronze Age city had both municipal drains and a brick-lined public structure now called the Great Bath?",
   ],
   [
     "nara",
@@ -211,7 +211,7 @@ export const historyTrivia = [
     34.685,
     135.805,
     "asia",
-    "Which Japanese city was the imperial capital from 710 to 784 and is home to the Great Buddha at Tōdai-ji?",
+    "Which imperial capital from 710 to 784 was home to a giant bronze Buddha dedicated in 752?",
   ],
   [
     "samarkand",
@@ -230,7 +230,7 @@ export const historyTrivia = [
     40.75,
     14.486,
     "europe",
-    "Which Roman city buried by Vesuvius in 79 CE was home to the House of the Faun?",
+    "Which city buried in 79 CE was home to the House of the Faun and its Alexander Mosaic?",
   ],
   [
     "waterloo",
@@ -248,7 +248,7 @@ export const historyTrivia = [
     43.858,
     18.429,
     "europe",
-    "In which city was Archduke Franz Ferdinand assassinated near the Latin Bridge in 1914?",
+    "In which city was Archduke Franz Ferdinand assassinated in 1914?",
   ],
   [
     "thingvellir",
@@ -257,7 +257,7 @@ export const historyTrivia = [
     64.258,
     -21.123,
     "europe",
-    "At which Icelandic site did the Althing first meet in 930 CE, in a rift valley between two tectonic plates?",
+    "At which open-air assembly site did lawmakers of the Althing first gather in 930 CE?",
   ],
   [
     "york",
@@ -266,7 +266,7 @@ export const historyTrivia = [
     53.958,
     -1.082,
     "europe",
-    "Which English city did the Vikings call Jórvík, a name that still appears on its Viking museum?",
+    "Which city was captured by the Great Heathen Army in 866 and became a major Viking trading center?",
   ],
   // Oceania: https://whc.unesco.org/en/list/1503 and /1306/maps; https://www.waitangi.org.nz/about/history.
   [
@@ -276,7 +276,7 @@ export const historyTrivia = [
     6.84,
     158.33,
     "oceania",
-    "Which ceremonial center off Pohnpei was built on artificial islets with huge columns of basalt?",
+    "Which ceremonial center of the Saudeleur dynasty was built on artificial islets walled with basalt columns?",
   ],
   [
     "waitangi",
@@ -285,7 +285,7 @@ export const historyTrivia = [
     -35.265,
     174.08,
     "oceania",
-    "Where in New Zealand’s Bay of Islands did Māori chiefs and Crown representatives first sign the Treaty in February 1840?",
+    "At which site did more than 40 rangatira first sign a treaty with the Crown on 6 February 1840?",
   ],
   [
     "port-arthur",
@@ -294,6 +294,6 @@ export const historyTrivia = [
     -43.148,
     147.852,
     "oceania",
-    "Which former penal settlement on the Tasman Peninsula is known for its 19th-century convict prison ruins?",
+    "Which penal settlement experimented with silent isolation at its Separate Prison?",
   ],
 ] satisfies readonly TriviaRow[];

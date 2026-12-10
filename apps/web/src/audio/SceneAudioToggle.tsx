@@ -5,13 +5,20 @@ import { subscribeAudioStatus } from "./audioStatusEvents";
 import { masterMuted, subscribeMasterMute } from "./masterMutePreference";
 import "./audio.css";
 
-export function SceneAudioToggle(): React.JSX.Element {
-  const muted = useSyncExternalStore(subscribeMasterMute, masterMuted);
-  const awaitingTap = useSyncExternalStore(subscribeAudioStatus, sceneAudioNeedsUnlock);
+const serverSnapshot = (): boolean => false;
+
+export function SceneAudioToggle({ className }: { className?: string } = {}): React.JSX.Element {
+  const muted = useSyncExternalStore(subscribeMasterMute, masterMuted, serverSnapshot);
+  const needsUnlock = useSyncExternalStore(
+    subscribeAudioStatus,
+    sceneAudioNeedsUnlock,
+    serverSnapshot,
+  );
+  const awaitingTap = !muted && needsUnlock;
   const label = awaitingTap ? "Enable game audio" : "Mute game audio";
   return (
     <button
-      className="scene-audio-toggle"
+      className={className ? `scene-audio-toggle ${className}` : "scene-audio-toggle"}
       type="button"
       data-scene-audio-toggle
       data-awaiting-tap={awaitingTap || undefined}
@@ -19,8 +26,9 @@ export function SceneAudioToggle(): React.JSX.Element {
       aria-pressed={awaitingTap ? undefined : muted}
       title={muted ? "Unmute game audio" : label}
       onClick={() => {
-        if (awaitingTap) unlockAudio();
-        else toggleMasterMute();
+        if (awaitingTap && !masterMuted()) {
+          unlockAudio();
+        } else toggleMasterMute();
       }}
     >
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">

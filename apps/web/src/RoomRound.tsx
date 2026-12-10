@@ -9,6 +9,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import type { AimCalibrator } from "./aimCalibrator";
 import type { Place } from "./locations";
 import type { RoomPlayer, RoomState } from "./room";
+import { TriviaRoundIntro, useTriviaReading } from "./TriviaRoundIntro";
 import { TurnCountdown } from "./TurnCountdown";
 import { useTurnExpired } from "./useTurnDeadline";
 import { RoomAimControls } from "./RoomAimControls";
@@ -56,6 +57,7 @@ export interface RoomRoundProps {
   personalOrigin?: string | undefined;
   onReveal: () => void;
   onNextRound: () => void;
+  onTriviaReplay?: ((replay: number) => void) | undefined;
   onReviewReady: (ready: boolean) => void;
 }
 function aimSceneOf(scene: AimSceneSnapshot | undefined, round: number) {
@@ -69,19 +71,24 @@ export function RoomRound(props: RoomRoundProps): React.JSX.Element {
   const [reviewedRound, setReviewedRound] = useState<number>();
   const [aimScene, setAimScene] = useState<AimSceneSnapshot>();
   const expired = useTurnExpired(aiming ? state.turnEndsAt : null);
-  useRoundSounds(props, aiming, expired);
   const showSummary = showRoundSummary(props, aiming, expired);
+  const intro = useRoomTriviaIntro(props, aiming && !showSummary);
+  useRoundSounds(props, intro === null && aiming, expired);
   return (
     <>
-      {aiming && <TurnCountdown deadline={state.turnEndsAt} seconds={state.turnSeconds} />}
+      {aiming && !intro && (
+        <TurnCountdown deadline={state.turnEndsAt} seconds={state.turnSeconds} />
+      )}
       {showSummary && <RoundSummary {...props} />}
       {expired && <p role="status">Time’s up. Unfired shots score zero.</p>}
       <RoomAimControls
         {...props}
         expired={expired}
+        triviaReading={intro !== null}
         reviewSettled={reviewedRound === state.round}
         onCaptureAimScene={setAimScene}
       />
+      {intro}
       {!aiming && props.showResults && (
         <Suspense fallback={<p role="status">Opening round results…</p>}>
           <RoomResults
@@ -97,6 +104,33 @@ export function RoomRound(props: RoomRoundProps): React.JSX.Element {
       )}
     </>
   );
+}
+
+function useRoomTriviaIntro(props: RoomRoundProps, active: boolean): React.JSX.Element | null {
+  const { state } = props;
+  const question = getTriviaQuestion(state.modeId, props.target.id);
+  const { reading, continueToAim, remaining, replay, startsAt } = useTriviaReading(
+    state,
+    active && question !== undefined,
+    question,
+  );
+  return reading && question !== undefined ? (
+    <TriviaRoundIntro
+      question={question}
+      round={state.round}
+      rounds={state.rounds}
+      remaining={remaining}
+      costumeId={props.me?.costumeId}
+      onContinue={continueToAim}
+      startsAt={startsAt}
+      replay={replay}
+      onReplay={
+        props.onTriviaReplay && state.firstShotAt == null
+          ? () => props.onTriviaReplay?.(replay)
+          : undefined
+      }
+    />
+  ) : null;
 }
 
 function RoundSummary(props: RoomRoundProps): React.JSX.Element {
@@ -141,7 +175,10 @@ function useRoundSounds(
 ): void {
   const { round } = state;
   const timedOut = expired && !myShotSent && me?.spectator === false;
-  const introMatch = roundIntroMatch(state, !expired && !myShotSent && me?.spectator === false);
+  const introMatch = roundIntroMatch(
+    state,
+    aiming && !expired && !myShotSent && me?.spectator === false,
+  );
   useEffect(() => {
     if (!aiming) return;
     stageCues();
