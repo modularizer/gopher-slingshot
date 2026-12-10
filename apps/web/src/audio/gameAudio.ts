@@ -1,4 +1,5 @@
 /** User-gesture audio unlock, bounded decode cache, and scoped game playback. */
+import { audioResumer, installedPlayback, onAudioGesture } from "./audioActivation";
 import { load } from "./audioBuffers";
 import { createSceneBed } from "./sceneBed";
 import { setCaption } from "./gameAudioCaptions";
@@ -31,7 +32,7 @@ try {
 }
 
 let context: AudioContext | undefined;
-let resuming: Promise<void> | undefined;
+const resumeAudio = audioResumer(notifyAudioReady);
 const audioReady = new Set<() => void>();
 let roundIntro: { begin: () => void; stop: () => void } | undefined;
 export const audioStatus = () =>
@@ -96,7 +97,7 @@ async function beginCue(
 ): Promise<AudioBufferSourceNode | undefined> {
   const start = performance.now();
   const current = active();
-  if (!current && resuming) await resuming;
+  if (!current) await resumeAudio.pendingGesture();
   const ctx = current ?? active();
   if (!ctx) return;
   return load(ctx, id)
@@ -193,7 +194,7 @@ function syncMusicZone(): void {
   stopMusic();
   zone = next;
   reportAudioStatus();
-  // A new screen starts promptly. Only songs within the same screen take a gap.
+  if (zone && prefs.music && !context && installedPlayback()) startAudio(false);
   maybeMusic();
 }
 
@@ -298,31 +299,21 @@ function notifyAudioReady(): void {
   for (const ready of audioReady) ready();
 }
 
-function resumeAudio(ctx: AudioContext): void {
-  if (ctx.state === "running") {
-    notifyAudioReady();
-    return;
-  }
-  resuming ??= ctx
-    .resume()
-    .then(notifyAudioReady)
-    .catch(() => undefined)
-    .finally(() => {
-      resuming = undefined;
-    });
-}
-
-export function unlockAudio(): void {
-  if (masterMuted() || (!prefs.music && !prefs.effects)) return;
+function startAudio(gesture: boolean): void {
+  if (document.hidden || masterMuted() || (!prefs.music && !prefs.effects)) return;
   try {
-    if (!context) {
+    if (!context || context.state === "closed") {
       context = new AudioContext();
-      context.onstatechange = reportAudioStatus;
+      context.onstatechange = notifyAudioReady;
     }
-    resumeAudio(context);
+    resumeAudio(context, gesture);
   } catch {
     // Unsupported browsers can still play the game.
   }
+}
+
+export function unlockAudio(): void {
+  startAudio(true);
 }
 
 /** Called from the local player's gesture, so unmuting can also unlock playback. */
@@ -339,13 +330,7 @@ export function toggleMasterMute(): void {
 }
 
 export function installAudio(): () => void {
-  function unlock(event: Event): void {
-    // The scene control chooses between enabling audio and muting it. Let its click
-    // handle the gesture so a capture-phase unlock cannot turn that same click into mute.
-    if (event.target instanceof Element && event.target.closest("[data-scene-audio-toggle]"))
-      return;
-    if (event.isTrusted) unlockAudio();
-  }
+  const stopListening = onAudioGesture(unlockAudio);
   function visibility(): void {
     if (document.hidden) {
       roundIntro?.stop();
@@ -356,12 +341,9 @@ export function installAudio(): () => void {
       resumeAudio(context);
     }
   }
-  window.addEventListener("pointerup", unlock, true);
-  window.addEventListener("keydown", unlock, true);
   document.addEventListener("visibilitychange", visibility);
   return () => {
-    window.removeEventListener("pointerup", unlock, true);
-    window.removeEventListener("keydown", unlock, true);
+    stopListening();
     document.removeEventListener("visibilitychange", visibility);
     roundIntro?.stop();
     stopMusic();

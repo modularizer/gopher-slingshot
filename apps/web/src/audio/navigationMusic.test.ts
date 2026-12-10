@@ -31,7 +31,14 @@ function prepare() {
   const sources: Source[] = [];
   const document = Object.assign(new EventTarget(), { hidden: false });
   vi.stubGlobal("document", document);
-  vi.stubGlobal("window", Object.assign(new EventTarget(), { setTimeout, clearTimeout }));
+  vi.stubGlobal(
+    "window",
+    Object.assign(new EventTarget(), {
+      setTimeout,
+      clearTimeout,
+      matchMedia: () => ({ matches: false }),
+    }),
+  );
   vi.stubGlobal(
     "AudioContext",
     class {
@@ -89,6 +96,34 @@ describe("navigation Suno loop", () => {
     expect(sources[2]?.loop).toBe(false);
     releaseLobby();
     dispose();
+  });
+
+  it("tries the installed app's soundtrack before a gesture when sound is permitted", async () => {
+    vi.useFakeTimers();
+    const { sources } = prepare();
+    Object.assign(window, { matchMedia: () => ({ matches: true }) });
+    const { lobbyMusic } = await import("./gameAudio");
+    const release = lobbyMusic("home");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sources[0]?.loop).toBe(true);
+    expect(mocks.load).toHaveBeenCalledOnce();
+    release();
+  });
+
+  it("leaves an installed app silent if the user muted it", async () => {
+    vi.useFakeTimers();
+    const { sources } = prepare();
+    Object.assign(window, { matchMedia: () => ({ matches: true }) });
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => (key === "gopher.audio.muted" ? "true" : null),
+    });
+    const { lobbyMusic, unlockAudio } = await import("./gameAudio");
+    const release = lobbyMusic("home");
+    unlockAudio();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sources).toEqual([]);
+    expect(mocks.load).not.toHaveBeenCalled();
+    release();
   });
 
   it("leaves Suno out of the lobby after both original tracks have played", async () => {

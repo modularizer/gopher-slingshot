@@ -923,6 +923,24 @@ record("Landing Suno loop continues and restarts after mute", async (browser) =>
   }
 });
 
+record("Ordinary Play tap starts sound without the speaker button", async (browser) => {
+  const { ctx, page } = await context(browser, { apple: true, location: "never", motion: "ready" });
+  try {
+    await page.addInitScript(() => localStorage.setItem("gopher-guide-completed-v2", "yes"));
+    await page.goto(url());
+    const play = page.getByRole("link", { name: /Swipe to play/ });
+    await shown(play);
+    await play.tap();
+    const setup = page.getByRole("region", { name: "Getting ready to play" });
+    await shown(setup);
+    await shown(page.getByText("Music by Suno", { exact: true }));
+    assert.equal(await setup.getByRole("button", { name: "Enable game audio" }).count(), 0);
+    return "regular Play tap unlocked the cartwheel soundtrack without a second tap";
+  } finally {
+    await ctx.close();
+  }
+});
+
 record("Suno loops on the cartwheel screen and stays out of the lobby", async (browser) => {
   const { ctx, page } = await context(
     browser,
@@ -951,7 +969,6 @@ record("Suno loops on the cartwheel screen and stays out of the lobby", async (b
     await shown(setup);
     assert.equal(await setup.locator("picture source[srcset*='jerry-cartwheel']").count(), 1);
     const audio = setup.locator(".scene-audio-toggle");
-    if ((await audio.getAttribute("aria-label")) === "Enable game audio") await audio.click();
     await shown(credit);
     assert.equal(requested.length, 1);
     assert.equal(await page.evaluate(() => window.__setupSunoLoops), 1);
