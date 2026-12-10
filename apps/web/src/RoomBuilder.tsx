@@ -18,6 +18,7 @@ import { roomCapacity } from "./roomCostumes";
 import { parseSeed } from "./courseSeed";
 import type { RoomRuleDraft } from "./roomRuleQuery";
 import { BuilderAdvancedRules } from "./BuilderAdvancedRules";
+import { BuilderShotRules } from "./BuilderShotRules";
 import type { RoomGuess } from "./roomGuess";
 import { useRoomNavigation } from "./roomNavigation";
 import { roomAddress, roomQuery } from "./roomRouting";
@@ -121,9 +122,9 @@ function NumberField({
 
 /** Private rooms get a random code; public ones are the shared lobby for their player limits. */
 const visibilityChoices = [
-  { id: "private", label: "Private (random code)" },
+  { id: "private", label: "Private (random code)", shortLabel: "Private" },
   { id: "public", label: "Public" },
-  { id: "solo", label: "Just me (offline)" },
+  { id: "solo", label: "Just me (offline)", shortLabel: "Just me" },
 ] as const;
 type Visibility = (typeof visibilityChoices)[number]["id"];
 const defaultPlayers: PublicRules = { min: 1, max: 5 };
@@ -213,7 +214,11 @@ function RoomBuilderFields({
       <ChoiceStrip
         label="Launch from"
         value={game.origins}
-        options={originSets.map(({ id, name }) => ({ id, label: name }))}
+        options={originSets.map(({ id, name }) => ({
+          id,
+          label: name,
+          ...(id === "each" && { shortLabel: "Everyone" }),
+        }))}
         onChange={(origins) => {
           change({ ...game, origins, targets: targetsFor(origins, game.targets) });
         }}
@@ -221,12 +226,14 @@ function RoomBuilderFields({
       {originHints[game.origins] && (
         <p className="muted room-builder-hint">{originHints[game.origins]}</p>
       )}
-      <div className="room-builder-pair">
+      <div className="room-builder-pair room-builder-course">
         <TargetPicker game={game} onGame={change} />
         <RoundsPicker game={game} onGame={change} />
       </div>
+      <BuilderShotRules game={game} onGame={change} />
       <DifficultyField
         value={difficultyOf(game)}
+        compassAllowed={game.compassAllowed}
         onChange={(difficulty) => {
           change({ ...game, difficulty });
         }}
@@ -259,28 +266,31 @@ function RoomBuilderFields({
           }}
         />
       )}
-      <label className="room-destination">
-        <strong>Course seed (optional, hex)</strong>
-        <input
-          value={seedText}
-          maxLength={8}
-          inputMode="text"
-          autoComplete="off"
-          spellCheck={false}
-          aria-invalid={seedText.trim() !== "" && seed === undefined}
-          placeholder="1a2b3c4d"
-          onChange={(event) => {
-            setSeedText(event.target.value);
-            setCopied(false);
-          }}
-        />
-      </label>
-      {seedText.trim() !== "" && seed === undefined && (
-        <p className="muted room-builder-hint" role="status">
-          A seed is one to eight hex digits (0-9, a-f).
-        </p>
-      )}
-      <code className="room-builder-path">{path}</code>
+      <details className="room-builder-advanced room-builder-link">
+        <summary>Room link &amp; seed</summary>
+        <label className="room-destination">
+          <strong>Course seed (optional, hex)</strong>
+          <input
+            value={seedText}
+            maxLength={8}
+            inputMode="text"
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={seedText.trim() !== "" && seed === undefined}
+            placeholder="1a2b3c4d"
+            onChange={(event) => {
+              setSeedText(event.target.value);
+              setCopied(false);
+            }}
+          />
+        </label>
+        {seedText.trim() !== "" && seed === undefined && (
+          <p className="muted room-builder-hint" role="status">
+            A seed is one to eight hex digits (0-9, a-f).
+          </p>
+        )}
+        <code className="room-builder-path">{path}</code>
+      </details>
       <div className="calibration-actions">
         <button
           type="button"

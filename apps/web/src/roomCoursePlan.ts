@@ -3,6 +3,9 @@ import { resolveOrigin, roundOriginIds, sharesOrigin } from "./launchOrigins";
 import { eachDestination, findMode } from "./locations";
 import type { RoomState } from "./room";
 import { eachPlan } from "./roomEach";
+import { triviaGroups } from "./places/triviaClues";
+import { mixGroups } from "./places/worldMix";
+import { regionDraw } from "./regionDraw";
 import { seededShuffle } from "./seededRandom";
 
 export interface MatchPlan {
@@ -18,6 +21,16 @@ export function prepareCourse(state: RoomState): ((seed: number) => MatchPlan) |
     return place ? !sharesOrigin(state.originId, place) : id !== state.originId;
   });
   if (targets.length === 0) return undefined;
+  const blend =
+    state.modeId === "trivia" ? triviaGroups : mixGroups(state.modeId)?.map(({ ids }) => ids);
+  if (blend) {
+    const eligible = new Set(targets);
+    const groups = blend.map((ids) => ids.filter((id) => eligible.has(id)));
+    return (seed) => {
+      const targetIds = regionDraw(groups, state.rounds, seed);
+      return { targetIds, originIds: roundOriginIds(state.originId, targetIds, seed, pool) };
+    };
+  }
 
   return (seed) => {
     const order = seededShuffle(targets, seed);

@@ -10,10 +10,11 @@ import {
   type LoadedAim,
 } from "./loadedAim";
 import type { RoomState } from "./room";
+import { restrictElevation } from "./roomControls";
 import type { RoomAimResume } from "./roomAimResume";
 import { useDeviceAim } from "./useDeviceAim";
 
-type Round = Pick<RoomState, "phase" | "round"> | null;
+type Round = Pick<RoomState, "phase" | "round" | "shotMode"> | null;
 
 function useLoadedAim(initial: RoomAimResume, state: Round) {
   const round = state?.phase === "aim" ? state.round : undefined;
@@ -63,7 +64,9 @@ function phoneCameraHeading(
 /** Sensor and paired controls preserve automatic loft; manual aiming supplies a preferred pitch. */
 export function useRoomAimDirection(initial: RoomAimResume, state: Round, phoneMode: boolean) {
   const [heading, setHeading] = useState(initial.heading);
-  const [elevation, setElevation] = useState(initial.elevation);
+  const [elevation, setElevation] = useState(() =>
+    restrictElevation(state?.shotMode, initial.elevation),
+  );
   const [paired, setPaired] = useState(false);
   const { anchor, clear, commit, followTilt } = useLoadedAim(initial, state);
   const handingOver = useRef<ReturnType<typeof aimMotionHandoff> | undefined>(undefined);
@@ -73,7 +76,7 @@ export function useRoomAimDirection(initial: RoomAimResume, state: Round, phoneM
     (reading) => {
       if (handingOver.current && !handingOver.current(reading)) return;
       handingOver.current = undefined;
-      followTilt(reading.elevation);
+      followTilt(restrictElevation(active.current?.shotMode, reading.elevation));
       setHeading(reading.heading);
       setElevation((previous) => launchElevationFromTilt(previous, reading.elevation));
     },
@@ -89,15 +92,16 @@ export function useRoomAimDirection(initial: RoomAimResume, state: Round, phoneM
     setPaired(false);
   }
 
+  const shotElevation = restrictElevation(state?.shotMode, anchor?.elevation ?? elevation);
   return {
     aim,
     heading: anchor?.heading ?? heading,
-    elevation: anchor?.elevation ?? elevation,
+    elevation: shotElevation,
     automaticLoft: automaticLoftFor(phoneMode, Boolean(anchor), aim.tracking, paired),
     phoneCameraHeading: phoneCameraHeading(state?.phase, anchor, aim, heading),
     locked: Boolean(anchor),
     commitPull: (power: number): void => {
-      if (aim.enabled && !aim.manual) commit({ heading, elevation }, power);
+      if (aim.enabled && !aim.manual) commit({ heading, elevation: shotElevation }, power);
     },
     startPhone: (power: number, choose: () => void): void => {
       if (phoneMode) {
@@ -106,7 +110,7 @@ export function useRoomAimDirection(initial: RoomAimResume, state: Round, phoneM
       }
       const shot = {
         heading: anchor?.heading ?? heading,
-        elevation: anchor?.elevation ?? elevation,
+        elevation: shotElevation,
       };
       void aim.enable(false, () => {
         if (active.current?.phase !== "aim" || active.current.round !== state?.round) return false;
@@ -131,14 +135,14 @@ export function useRoomAimDirection(initial: RoomAimResume, state: Round, phoneM
     },
     onElevation: (value: number): void => {
       takeManualControl();
-      setElevation(value);
+      setElevation(restrictElevation(state?.shotMode, value));
     },
     receive: (direction: AimDirection): void => {
       takeManualControl();
       aim.disable();
       setPaired(true);
       setHeading(direction.heading);
-      setElevation(direction.elevation);
+      setElevation(restrictElevation(state?.shotMode, direction.elevation));
     },
   };
 }

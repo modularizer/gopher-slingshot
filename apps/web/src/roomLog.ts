@@ -36,6 +36,7 @@ import { setRoomObserver } from "./roomObserver";
 import { handOffLobby } from "./publicLobby";
 import { configureResultDelays, type ResultDelays } from "./resultDelays";
 import { canSkipPodium, refreshRoomReview, setRoomReviewReady } from "./roomReview";
+import type { ShotMode } from "./roomControls";
 import type { Difficulty } from "./roomDifficulty";
 import { configurePlaceDisplay, type PlaceDisplay } from "./placeDisplay";
 import { configureRoundGlobe, type RoundGlobeMode } from "./roundGlobeMode";
@@ -69,6 +70,8 @@ export type RoomEventBody =
       allowPlayerOrigins: boolean;
       compassRules: CompassRules;
       difficulty?: Difficulty;
+      shotMode?: ShotMode;
+      compassAllowed?: boolean;
       dailyCourse?: DailyCourseKey | null;
     }
   | { kind: "turn-limit"; seconds: TurnLimit }
@@ -202,7 +205,14 @@ const handlers: Handlers = {
     if (next === state) return state;
     const selected =
       body.dailyCourse === null ? undefined : (body.dailyCourse ?? state.dailyCourse);
-    return applyDailyMarker(next, selected);
+    return applyDailyMarker(
+      {
+        ...next,
+        ...(body.shotMode !== undefined && { shotMode: body.shotMode }),
+        ...(body.compassAllowed !== undefined && { compassAllowed: body.compassAllowed }),
+      },
+      selected,
+    );
   },
   "turn-limit": (state, _peer, _at, body) => configureRoomTurnLimit(state, body.seconds),
   "result-delays": (state, _peer, _at, body) => configureResultDelays(state, body.delays),

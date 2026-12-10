@@ -14,6 +14,8 @@ import {
   type Difficulty,
 } from "./roomDifficulty";
 import { customDestinationPrefix, customOriginSetPrefix, decodeCustomPlaces } from "./customPlaces";
+import { controlSegment, type RoomControls } from "./roomControls";
+import { citiesMixId, worldMixId } from "./places/worldMix";
 import { featuredOrigins } from "./featuredOrigins";
 import { eachDestination, eachModeId, modes, places } from "./locations";
 
@@ -27,13 +29,18 @@ export const originSets = [
 export type OriginSetId = (typeof originSets)[number]["id"];
 
 /** What shots aim at: any bundled location collection. */
-export const targetSets = modes.map(({ id, name }) => ({ id, name }));
+export const targetSets = modes.map(({ id, name }) => ({
+  id,
+  name: id === "world" || id === "cities" ? name + " (classic)" : name,
+}));
+export const currentWorldTargets = worldMixId;
+export const currentCityTargets = citiesMixId;
 /** The single destinations an `each` game can aim at: any one bundled place. */
 export const destinations = places.map(({ id, name }) => ({ id, name }));
 /** The first destination offered when a room switches to an `each` game. */
 export const defaultDestination = destinations[0]?.id ?? "nyc";
 
-export interface Game {
+export interface Game extends RoomControls {
   /** A named origin set, or the blob of a custom list of places. */
   origins: string;
   /** A named collection (or, for `each`, one place), or the blob of a custom list of places. */
@@ -121,12 +128,12 @@ export function parseGame(
 
 /** `me/stadiums/5`: the address segments for a game. */
 export function gamePath(game: Game): string {
-  return [game.origins, game.targets, game.rounds, namedDifficulty(game)]
+  return [game.origins, game.targets, game.rounds, controlSegment(namedDifficulty(game), game)]
     .filter((part) => part !== undefined)
     .join("/");
 }
 
-export interface GameSettings {
+export interface GameSettings extends RoomControls {
   modeId: string;
   originId: string;
   allowPlayerOrigins: boolean;
@@ -135,13 +142,20 @@ export interface GameSettings {
   difficulty?: Difficulty;
 }
 
-interface RoomGameFields {
+interface RoomGameFields extends RoomControls {
   modeId: string;
   originId?: string | undefined;
   allowPlayerOrigins?: boolean | undefined;
   rounds?: number | undefined;
   difficulty?: Difficulty | undefined;
   compassRules?: CompassRules | undefined;
+}
+
+function controlsOf(controls: RoomControls): RoomControls {
+  return {
+    ...(controls.shotMode && controls.shotMode !== "both" && { shotMode: controls.shotMode }),
+    ...(controls.compassAllowed !== undefined && { compassAllowed: controls.compassAllowed }),
+  };
 }
 
 function originsOf(room: RoomGameFields): string {
@@ -155,11 +169,12 @@ function originsOf(room: RoomGameFields): string {
 export function gameOf(room: RoomGameFields): Game {
   const difficulty = difficultyOf(room);
   const single = eachDestination(room.modeId);
-  if (single) return { origins: "each", targets: single, difficulty };
+  const controls = controlsOf(room);
+  if (single) return { origins: "each", targets: single, difficulty, ...controls };
   const targets = room.modeId.startsWith(customDestinationPrefix)
     ? room.modeId.slice(customDestinationPrefix.length)
     : room.modeId;
-  const game: Game = { origins: originsOf(room), targets, difficulty };
+  const game: Game = { origins: originsOf(room), targets, difficulty, ...controls };
   return room.rounds === undefined ? game : { ...game, rounds: room.rounds };
 }
 
@@ -180,6 +195,7 @@ export function settingsFor(game: Game, currentOriginId: string): GameSettings {
         : game.targets;
   return {
     modeId,
+    ...controlsOf(game),
     allowPlayerOrigins: game.origins === "me",
     originId: custom ?? (keep ? currentOriginId : (featured[0]?.id ?? currentOriginId)),
     ...(game.rounds !== undefined && { rounds: game.rounds }),

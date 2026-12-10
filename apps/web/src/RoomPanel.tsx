@@ -18,7 +18,8 @@ import type { useLobbyDevices } from "./useLobbyDevices";
 import { usesDeviceOrigin } from "./lobbyDevicePolicy";
 import { validOriginId } from "./launchOrigins";
 import { RoomInvite } from "./RoomInvite";
-import { lazy, Suspense } from "react";
+import { SoloContext } from "./soloContext";
+import { lazy, Suspense, useContext } from "react";
 
 const RoomRound = lazy(async () => ({ default: (await import("./RoomRound")).RoomRound }));
 
@@ -108,6 +109,41 @@ function RoomMembers({
   return <RoomInvite key={state.code} code={state.code} game={gameOf(state)} actions={actions} />;
 }
 
+function LobbySection(props: Props): React.JSX.Element {
+  const { state, view } = props;
+  const solo = useContext(SoloContext);
+  const personalCamera = Boolean(props.lobbyDevices.camera.stream);
+  const settings = (
+    <RoomLobbySettings state={state} onSettings={props.onSettings}>
+      <LobbyAimSettings {...props} />
+    </RoomLobbySettings>
+  );
+  return (
+    <>
+      {!solo && <RoomMembers state={state} actions={settings} />}
+      <RoomLobby
+        state={state}
+        name={props.name}
+        onName={props.onName}
+        me={view.me}
+        onSettings={props.onSettings}
+        onCostume={props.onCostume}
+        onPreviewCostume={props.onPreviewCostume}
+        onObserve={props.onObserve}
+        onStart={props.onStart}
+        personalOrigin={props.personalOrigin}
+        personalCamera={personalCamera}
+        deviceSetup={<LobbyDeviceAction {...props} />}
+        playOptions={props.playOptions}
+        stageSettings={solo ? settings : undefined}
+        phoneMotion={props.phoneMode}
+        compactDeviceSetup={props.lobbyDevices.requiredReady}
+        setupBlocked={props.lobbyDevices.blocked}
+      />
+    </>
+  );
+}
+
 export function RoomPanel(props: Props): React.JSX.Element {
   const { state, view } = props;
   const personalCamera = Boolean(props.lobbyDevices.camera.stream);
@@ -118,40 +154,8 @@ export function RoomPanel(props: Props): React.JSX.Element {
     <LobbyCameraContext.Provider value={props.lobbyDevices.camera}>
       <section className="panel" data-game-phase={state.phase}>
         <ActiveRoomStandings state={state} me={view.me} />
-        {!playing && (
-          <RoomMembers
-            state={state}
-            actions={
-              state.phase === "lobby" ? (
-                <RoomLobbySettings state={state} onSettings={props.onSettings}>
-                  <LobbyAimSettings {...props} />
-                </RoomLobbySettings>
-              ) : undefined
-            }
-          />
-        )}
-        {state.phase === "lobby" && (
-          <>
-            <RoomLobby
-              state={state}
-              name={props.name}
-              onName={props.onName}
-              me={view.me}
-              onSettings={props.onSettings}
-              onCostume={props.onCostume}
-              onPreviewCostume={props.onPreviewCostume}
-              onObserve={props.onObserve}
-              onStart={props.onStart}
-              personalOrigin={props.personalOrigin}
-              personalCamera={personalCamera}
-              deviceSetup={<LobbyDeviceAction {...props} />}
-              playOptions={props.playOptions}
-              phoneMotion={props.phoneMode}
-              compactDeviceSetup={props.lobbyDevices.requiredReady}
-              setupBlocked={props.lobbyDevices.blocked}
-            />
-          </>
-        )}
+        {state.phase === "lobby" && <LobbySection {...props} />}
+        {!playing && state.phase !== "lobby" && <RoomMembers state={state} />}
         {playing && view.target && view.origin && (
           <Suspense fallback={<p role="status">Opening the slingshot…</p>}>
             <RoomRound

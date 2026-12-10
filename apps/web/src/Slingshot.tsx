@@ -26,6 +26,7 @@ interface Props {
   cameraStream?: MediaStream | undefined;
   /** A live camera fills the background, so no scenery or panorama is loaded behind it. */
   cameraBacked?: boolean | undefined;
+  digOnly?: boolean;
   manualDirection?: Omit<ManualAim, "zoom"> | undefined;
   onAim: (heading: number, elevation: number) => void;
   power: number;
@@ -123,6 +124,7 @@ export function Slingshot({
   cameraStream,
   cameraBacked,
   manualDirection,
+  digOnly = false,
   onAim,
   power,
   elevation,
@@ -150,11 +152,12 @@ export function Slingshot({
     onPower,
     onCommitPull,
     onAim,
-    onLaunchMode: manualDirection
-      ? () => {
-          onAim(manualDirection.heading, launchModeElevationDegrees);
-        }
-      : undefined,
+    onLaunchMode:
+      !digOnly && manualDirection
+        ? () => {
+            onAim(manualDirection.heading, launchModeElevationDegrees);
+          }
+        : undefined,
   });
   const { holding, zoom } = gesture;
   const interaction = stageInteraction(manualDirection, canDrag, zoom, digging);

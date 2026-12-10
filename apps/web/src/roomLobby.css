@@ -574,3 +574,40 @@ body:has(.room-lobby-landing, .room-connecting) .home-button {
     white-space: nowrap;
   }
 }
+
+/* One row under the launch origin and course, using the lobby's existing control treatment. */
+.lobby-shot-rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.lobby-shot-rules > div {
+  position: relative;
+  min-width: 0;
+}
+.lobby-shot-rules label {
+  position: absolute;
+  top: 4px;
+  left: 9px;
+  z-index: 1;
+  margin: 0;
+  color: #b8cfc4;
+  font-size: 0.7rem;
+  line-height: 1;
+  pointer-events: none;
+}
+.lobby-shot-rules select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 14px 8px 1px;
+  border: 1px solid #507669;
+  border-radius: 9px;
+  background: #203b33;
+  color: #edf9ee;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+  color-scheme: dark;
+}

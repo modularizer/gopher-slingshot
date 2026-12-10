@@ -42,6 +42,8 @@ export function useRoomGame(
   const originId = state?.originId;
   const rounds = state?.rounds;
   const difficulty = state ? difficultyOf(state) : undefined;
+  const shotMode = state?.shotMode;
+  const compassAllowed = state?.compassAllowed;
   useEffect(() => {
     if (!code || modeId === undefined || parsePublicRoom(code)) return;
     const path = roomPath(
@@ -53,9 +55,11 @@ export function useRoomGame(
         allowPlayerOrigins: personal,
         rounds,
         difficulty,
+        shotMode,
+        compassAllowed,
       }),
     );
     if (location.pathname === path) return;
     history.replaceState(null, "", path + location.search);
-  }, [code, modeId, originId, personal, rounds, difficulty]);
+  }, [code, modeId, originId, personal, rounds, difficulty, shotMode, compassAllowed]);
 }

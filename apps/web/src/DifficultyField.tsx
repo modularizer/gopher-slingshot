@@ -9,11 +9,20 @@ const descriptions: Record<Difficulty, string> = {
   expert: "No compasses or aiming globe.",
 };
 
+const withoutCompass: Record<Difficulty, string> = {
+  easy: "Explore the globe without revealing the route.",
+  medium: "Explore the globe without revealing the route.",
+  hard: "No aiming globe.",
+  expert: "No aiming globe.",
+};
+
 export function DifficultyField({
   value,
+  compassAllowed,
   onChange,
 }: {
   value: Difficulty;
+  compassAllowed?: boolean | undefined;
   onChange: (value: Difficulty) => void;
 }): React.JSX.Element {
   return (
@@ -24,7 +33,13 @@ export function DifficultyField({
         value={value}
         onChange={onChange}
       />
-      <small>{descriptions[value]}</small>
+      <small>
+        {compassAllowed === false
+          ? withoutCompass[value]
+          : compassAllowed === true && value === "expert"
+            ? descriptions.hard
+            : descriptions[value]}
+      </small>
     </div>
   );
 }

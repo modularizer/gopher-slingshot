@@ -242,3 +242,19 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.wardrobe-stage-settings {
+  position: absolute;
+  z-index: 3;
+  top: 8px;
+  right: 8px;
+}
+.wardrobe-stage-settings > .settings-button {
+  border: 1px solid #728d90;
+  border-radius: 50%;
+  background: rgb(23 45 49 / 90%);
+}
+.wardrobe-stage-settings > .settings-button:hover,
+.wardrobe-stage-settings > .settings-button:focus-visible {
+  background: #31594f;
+}

@@ -5,10 +5,14 @@ import { resolveOrigin } from "./launchOrigins";
 import { dailySeed } from "./lobbyCourse";
 import type { RoomState } from "./room";
 import { prepareCourse, type MatchPlan } from "./roomCoursePlan";
+import { citiesMixId, worldMixId } from "./places/worldMix";
 import { seededRandom } from "./seededRandom";
 
 const worldCourses = new Set([
   "world",
+  worldMixId,
+  citiesMixId,
+  "trivia",
   "wonders",
   "cities",
   "capitals",

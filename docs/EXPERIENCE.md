@@ -168,6 +168,24 @@ A land ending follows the pop-out and touchdown; an underwater ending joins
 after the seabed breach. None changes the scored path, exit coordinates, or
 mileage. The opening round and unscheduled rounds can still play clean.
 
+## World, Cities, and Trivia courses
+
+New lobbies use the updated Standard course. Standard and Cities rotate
+through six continent pools before repeating a continent, and shuffle the
+cities or landmarks inside each pool. The catalog adds 60 city locations,
+including 17 in Africa and 18 in South America. Ordinary seeded selection
+still discourages nearby rounds without forbidding them.
+
+Choose **Trivia** under **Course**. The question is the only destination cue
+while aiming; the map answer appears when the round is revealed. Trivia
+does not preselect a sling based on the hidden distance. Questions and
+coordinates are bundled for offline play. The app hides spoilers in normal
+play; it does not claim to prevent someone inspecting client data.
+
+The new world and city collections have separate course IDs so already
+shared `world` and `cities` seed links, daily challenges, and saved rooms
+keep their original courses.
+
 ## Animation Studio
 
 Open **Animation Studio** from the game header, or add `?studio=1` to the
@@ -275,3 +293,7 @@ point and target, including in photo-based rounds. On Easy, **Reveal optimal
 path** draws a dotted shortest surface route and shows its initial bearing
 and distance. It never moves the sling, takes a shot, changes scoring, or
 pauses the turn timer.
+
+In the lobby and in **Build a room**, choose **Both** (default), **Launch only**, or **Dig only**. **Compass** can be
+allowed or turned off for the room. If left unchanged, it follows the difficulty preset. These rules
+travel in the room link and apply to all players.

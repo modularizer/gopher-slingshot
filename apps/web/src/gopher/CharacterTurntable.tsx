@@ -22,6 +22,7 @@ import { WardrobeStageFrame } from "./WardrobeStageFrame";
 interface Props {
   value: string | undefined;
   stageControl?: ReactNode;
+  stageSettings?: ReactNode;
   stageEnabled?: boolean | undefined;
   phoneMotion?: boolean | undefined;
   preferred?: readonly string[] | undefined;
@@ -190,6 +191,7 @@ function publishableSpotlight(stageEnabled: boolean | undefined, selection: stri
 export default function CharacterTurntable({
   value,
   stageControl,
+  stageSettings,
   stageEnabled,
   phoneMotion,
   preferred,
@@ -314,6 +316,7 @@ export default function CharacterTurntable({
       <WardrobeStageFrame
         preview={stagePreview()}
         stageControl={stageControl}
+        stageSettings={stageSettings}
         posterIndex={preview === "ready" ? undefined : index}
         claims={claims}
       >

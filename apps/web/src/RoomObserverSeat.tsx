@@ -6,9 +6,11 @@ import { WardrobeStageFrame } from "./gopher/WardrobeStageFrame";
 
 export function RoomObserverSeat({
   control,
+  stageSettings,
   onSettled,
 }: {
   control: ReactNode;
+  stageSettings?: ReactNode;
   onSettled?: ((full: boolean) => void) | undefined;
 }): React.JSX.Element {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -31,7 +33,7 @@ export function RoomObserverSeat({
 
   return (
     <section className="wardrobe-inline room-observer-seat" aria-label="Observer seat">
-      <WardrobeStageFrame preview={status} stageControl={control}>
+      <WardrobeStageFrame preview={status} stageControl={control} stageSettings={stageSettings}>
         <canvas ref={canvas} aria-label="3D observer gopher wearing glasses" role="img" />
       </WardrobeStageFrame>
     </section>

@@ -25,10 +25,13 @@ import { roundScenery } from "./roundAimPlan";
 import { bestLauncherFor } from "./launcherSuggestion";
 import { surfaceDistanceMeters } from "@gopher/engine";
 import type { AimSceneSnapshot } from "./RoomRound";
+import type { ShotMode } from "./roomControls";
 
 export interface RoundAimProps {
   origin: Place;
   target: Place;
+  /** When present, this is the only destination information the player sees while aiming. */
+  triviaQuestion?: string | undefined;
   round: number;
   /** Prepared with the real next setup, but not visible or interactive yet. */
   preparing?: boolean | undefined;
@@ -36,6 +39,7 @@ export interface RoundAimProps {
   launcherId: string;
   costumeId: string | undefined;
   compassRules: CompassRules;
+  shotMode?: ShotMode | undefined;
   aimGlobe: "reveal" | "explore" | "off";
   heading: number;
   elevation: number;
@@ -112,16 +116,17 @@ function useRoundLoading(props: RoundAimProps) {
 }
 
 /**
- * Each round starts on the biggest slingshot that is not over 20x the target distance. The first
+ * Standard rounds start on the biggest slingshot that is not over 20x the target distance.
+ * Trivia starts with a fixed range and offers all launchers. The first
  * render already uses it, so the 3D stage is built once with the right launcher instead of being
  * built with last round's and then rebuilt when the parent catches up.
  */
-function useAutoLauncher(props: RoundAimProps, targetMeters: number): string {
+function useAutoLauncher(props: RoundAimProps, targetMeters: number | undefined): string {
   const choose = useRef(props.onLauncher);
   choose.current = props.onLauncher;
   const chosen = useRef(props.launcherId);
   chosen.current = props.launcherId;
-  const best = bestLauncherFor(targetMeters).id;
+  const best = targetMeters === undefined ? "planet" : bestLauncherFor(targetMeters).id;
   const settled = useRef(false);
   useEffect(() => {
     if (props.preparing) return;
@@ -248,7 +253,11 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
   const { nudge, pending, confirm, menu } = useHeadingTrim(props, compassMode);
   const origin = props.origin.point;
   const target = props.target.point;
-  const targetMeters = useMemo(() => surfaceDistanceMeters(origin, target), [origin, target]);
+  const hidden = props.triviaQuestion !== undefined;
+  const targetMeters = useMemo(
+    () => (hidden ? undefined : surfaceDistanceMeters(origin, target)),
+    [origin, target, hidden],
+  );
   const launcherId = useAutoLauncher(props, targetMeters);
   const launcher = launchers.find(({ id }) => id === launcherId) ?? launchers[0];
   const load = useRoundLoading(props);
@@ -298,6 +307,7 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
         power={load.power}
         pullLabel={distance}
         aimArc={aimArc}
+        digOnly={props.shotMode === "dig"}
         disabled={props.planning || props.preparing === true}
         preparing={props.preparing}
         {...launchOrientation(props)}
@@ -355,14 +365,17 @@ function AimTarget(props: RoundAimProps): React.JSX.Element | null {
   if (props.preparing) return null;
   const { target: targetDetail, origin: originDetail } = props.display ?? defaultPlaceDisplay;
   const originLocale = shownLocale(props.origin, originDetail);
-  const targetLocale = shownLocale(props.target, targetDetail);
+  const targetLocale =
+    props.triviaQuestion === undefined ? shownLocale(props.target, targetDetail) : undefined;
   return (
     <header className="round-aim-target">
       <p>
         From {props.origin.name}
         {originLocale && <small className="place-locale"> · {originLocale}</small>}
       </p>
-      {targetDetail === "pano" ? (
+      {props.triviaQuestion !== undefined ? (
+        <h2>{props.triviaQuestion}</h2>
+      ) : targetDetail === "pano" ? (
         <DestinationView target={props.target} />
       ) : (
         <h2>{props.target.name}</h2>

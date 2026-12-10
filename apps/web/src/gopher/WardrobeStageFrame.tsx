@@ -7,6 +7,7 @@ import "./turntable.css";
 export function WardrobeStageFrame({
   children,
   stageControl,
+  stageSettings,
   preview,
   posterIndex,
   onPosterSettled,
@@ -14,6 +15,7 @@ export function WardrobeStageFrame({
 }: {
   children: ReactNode;
   stageControl?: ReactNode;
+  stageSettings?: ReactNode;
   preview: "loading" | "ready" | "unavailable";
   posterIndex?: number | undefined;
   onPosterSettled?: (() => void) | undefined;
@@ -38,6 +40,7 @@ export function WardrobeStageFrame({
           {preview === "loading" ? "Loading…" : "3D preview unavailable."}
         </p>
       )}
+      {stageSettings && <div className="wardrobe-stage-settings">{stageSettings}</div>}
       {stageControl && (
         <>
           <div className="wardrobe-stage-control">{stageControl}</div>

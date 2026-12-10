@@ -1,6 +1,7 @@
 /** Strict validation of room events and sync messages received from untrusted peers. */
 import { aimScoringRule } from "@gopher/engine";
 import { isDailyCourseKey } from "./lobbyCourse";
+import { isShotMode } from "./roomControls";
 import { isDifficulty } from "./roomDifficulty";
 import { isCompassRules } from "./compassPolicy";
 import { validOriginId } from "./launchOrigins";
@@ -40,7 +41,9 @@ const isIndex = (value: unknown): value is number => isSafeIndex(value) && value
 function validOptionalConfig(body: RecordValue): boolean {
   return (
     (body.dailyCourse == null || isDailyCourseKey(body.dailyCourse)) &&
-    (body.difficulty === undefined || isDifficulty(body.difficulty))
+    (body.difficulty === undefined || isDifficulty(body.difficulty)) &&
+    (body.shotMode === undefined || isShotMode(body.shotMode)) &&
+    (body.compassAllowed === undefined || typeof body.compassAllowed === "boolean")
   );
 }
 

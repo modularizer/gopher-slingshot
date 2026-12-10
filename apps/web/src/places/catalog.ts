@@ -6,6 +6,7 @@ import { stateCapitols } from "./capitolsUs";
 import { landmarks } from "./landmarks";
 import { landmarksUs } from "./landmarksUs";
 import { lakes, mountains, nationalParks } from "./nature";
+import { newWorldCities } from "./newWorldCities";
 import { parliaments } from "./parliaments";
 import type { Place } from "./place";
 import { baseball } from "./sportsBaseball";
@@ -40,6 +41,7 @@ export const placeGroups: readonly PlaceGroup[] = [
   { name: "State capitols", places: stateCapitols },
   { name: "Parliaments and congresses", places: parliaments },
   { name: "Capital cities", places: capitals },
+  { name: "More world cities", places: newWorldCities },
 ];
 
 export const places: Place[] = placeGroups.flatMap(({ places: group }) => [...group]);

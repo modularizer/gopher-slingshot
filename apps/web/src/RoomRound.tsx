@@ -1,5 +1,6 @@
 /** Casual multiplayer shot controls, early reveal and visual result summary. */
 import { placeDisplayOf, shownLocale } from "./placeDisplay";
+import { getTriviaQuestion } from "./places/triviaClues";
 import { audioPrefs, playCue, playRoundIntro } from "./audio/gameAudio";
 import { claimRoundIntro, roundIntroMatch } from "./audio/roundIntro";
 import { tabStorage } from "./tabStorage";
@@ -70,24 +71,10 @@ export function RoomRound(props: RoomRoundProps): React.JSX.Element {
   const expired = useTurnExpired(aiming ? state.turnEndsAt : null);
   useRoundSounds(props, aiming, expired);
   const showSummary = showRoundSummary(props, aiming, expired);
-  const display = placeDisplayOf(state);
-  const originLocale = shownLocale(props.origin, display.origin);
-  const targetLocale = shownLocale(props.target, display.target);
   return (
     <>
       {aiming && <TurnCountdown deadline={state.turnEndsAt} seconds={state.turnSeconds} />}
-      {showSummary && (
-        <p>
-          Round {state.round + 1}/{state.rounds} · {props.origin.name}
-          {originLocale && <small className="place-locale"> ({originLocale})</small>} →{" "}
-          {display.target === "pano" ? (
-            <strong>a mystery destination</strong>
-          ) : (
-            <strong>{props.target.name}</strong>
-          )}
-          {targetLocale && <small className="place-locale"> {targetLocale}</small>}
-        </p>
-      )}
+      {showSummary && <RoundSummary {...props} />}
       {expired && <p role="status">Time’s up. Unfired shots score zero.</p>}
       <RoomAimControls
         {...props}
@@ -109,6 +96,29 @@ export function RoomRound(props: RoomRoundProps): React.JSX.Element {
         </Suspense>
       )}
     </>
+  );
+}
+
+function RoundSummary(props: RoomRoundProps): React.JSX.Element {
+  const { state } = props;
+  const display = placeDisplayOf(state);
+  const originLocale = shownLocale(props.origin, display.origin);
+  const question = getTriviaQuestion(state.modeId, props.target.id);
+  const targetLocale =
+    question === undefined ? shownLocale(props.target, display.target) : undefined;
+  return (
+    <p>
+      Round {state.round + 1}/{state.rounds} · {props.origin.name}
+      {originLocale && <small className="place-locale"> ({originLocale})</small>} →{" "}
+      {question !== undefined ? (
+        <strong>{question}</strong>
+      ) : display.target === "pano" ? (
+        <strong>a mystery destination</strong>
+      ) : (
+        <strong>{props.target.name}</strong>
+      )}
+      {targetLocale && <small className="place-locale"> {targetLocale}</small>}
+    </p>
   );
 }
 

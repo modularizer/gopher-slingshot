@@ -4,6 +4,8 @@ import { OnlineCount } from "./GameOnlineCount";
 import { BuildVersion } from "./BuildVersion";
 import { AppleInstallHint } from "./AppleInstallHint";
 import { GuideEntry } from "./onboarding/GuideEntry";
+import { BuilderShotRules } from "./BuilderShotRules";
+import { gameOf } from "./games";
 import { RoomBuilder } from "./RoomBuilder";
 import { canStartLobby, lobbyPlayers, parsePublicRoom } from "./publicLobby";
 import type { RoomPlayer, RoomState } from "./room";
@@ -40,6 +42,7 @@ interface Props {
   personalCamera?: boolean | undefined;
   deviceSetup?: React.ReactNode;
   playOptions?: React.ReactNode;
+  stageSettings?: React.ReactNode;
   phoneMotion?: boolean | undefined;
   compactDeviceSetup?: boolean | undefined;
   setupBlocked?: boolean;
@@ -120,6 +123,7 @@ function LobbyWardrobe(props: Props): React.JSX.Element {
       assigned={reconciled}
       stageEnabled={!connecting}
       phoneMotion={props.phoneMotion ?? false}
+      stageSettings={props.stageSettings}
       stageControl={!connecting && <RoomObserverToggle player={me} onChange={onObserve} />}
       onChoose={onCostume}
       onPreview={(id) => {
@@ -143,8 +147,19 @@ function RoomWardrobeStage(props: Props): React.JSX.Element | null {
     />
   );
   return (
-    <Suspense fallback={<div className="room-wardrobe-loading">{control}</div>}>
-      <RoomObserverSeat control={control} onSettled={props.onWardrobeSettled} />
+    <Suspense
+      fallback={
+        <div className="room-wardrobe-loading">
+          {control}
+          {props.stageSettings}
+        </div>
+      }
+    >
+      <RoomObserverSeat
+        control={control}
+        stageSettings={props.stageSettings}
+        onSettled={props.onWardrobeSettled}
+      />
     </Suspense>
   );
 }
@@ -163,6 +178,7 @@ export function RoomLobby(props: Props): React.JSX.Element {
   return (
     <div className="room-lobby-landing" data-lobby-placements data-has-stage={Boolean(me)}>
       <aside className="room-lobby-roster" aria-label="Room members">
+        {!me && props.stageSettings}
         <RoomNameEditor name={props.name} current={shownName(me)} onSave={props.onName} />
         <RoomRoster state={state} localId={me?.id} />
         {!props.compactDeviceSetup && props.deviceSetup}
@@ -170,6 +186,19 @@ export function RoomLobby(props: Props): React.JSX.Element {
           <>
             {props.playOptions}
             <RoomCoursePicker state={state} onSettings={props.onSettings} />
+            {!parsePublicRoom(state.code) && (
+              <BuilderShotRules
+                inline
+                game={gameOf(state)}
+                onGame={({ shotMode, compassAllowed }) => {
+                  props.onSettings({
+                    ...state,
+                    ...(shotMode !== undefined && { shotMode }),
+                    ...(compassAllowed !== undefined && { compassAllowed }),
+                  });
+                }}
+              />
+            )}
           </>
         )}
         <LobbyActions {...props} />

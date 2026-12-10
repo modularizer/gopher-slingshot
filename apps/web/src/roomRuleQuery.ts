@@ -1,4 +1,5 @@
 /** Optional private-room rules carried by links to a not-yet-created room. */
+import type { RoomControls } from "./roomControls";
 import { defaultGame, settingsFor, type Game } from "./games";
 import { allowedRoomOrigin, validOriginId } from "./launchOrigins";
 import { findMode } from "./locations";
@@ -127,5 +128,15 @@ export function roomWithDraft(
     next.compassRules,
     next.difficulty,
   );
-  return { ...configured, ...rest };
+  return { ...configured, ...selectedShotRules(next), ...rest };
+}
+
+function selectedShotRules(next: ReturnType<typeof settingsFor>): {
+  shotMode?: NonNullable<RoomControls["shotMode"]>;
+  compassAllowed?: boolean;
+} {
+  return {
+    ...(next.shotMode !== undefined && { shotMode: next.shotMode }),
+    ...(next.compassAllowed !== undefined && { compassAllowed: next.compassAllowed }),
+  };
 }

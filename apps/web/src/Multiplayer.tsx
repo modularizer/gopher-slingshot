@@ -16,6 +16,7 @@ import { useFlightPlanner } from "./useFlightPlanner";
 import type { Game } from "./games";
 import { useLobbyPlayMode } from "./useLobbyPlayMode";
 import type { RoomRuleDraft } from "./roomRuleQuery";
+import { restrictElevation } from "./roomControls";
 import { useRoomGame } from "./useRoomGame";
 import { useShareLocation } from "./useShareLocation";
 import { useRoomAimDirection } from "./useRoomAimDirection";
@@ -83,15 +84,11 @@ function canFireRoom(
     submittedRound !== state.round
   );
 }
-function RoomCapacityMessage({
-  state,
-  joined,
-}: {
-  state: RoomState | null;
-  joined: boolean;
-}): React.JSX.Element | null {
-  if (joined || !state || admitsGuest(state, false)) return null;
-  return <p role="status">This room is full.</p>;
+function roomIsFull(state: RoomState | null, view: RoomView | null): boolean {
+  return state !== null && !view?.me && !admitsGuest(state, false);
+}
+function usesLegacySeed(seed: number | undefined, game: Game | undefined): boolean {
+  return seed !== undefined && !game;
 }
 interface Props {
   code: string;
@@ -127,7 +124,14 @@ export function Multiplayer({
   const [connection, setConnection] = useState("Connecting to room…");
   const [canRetry, setCanRetry] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const mode = useLobbyPlayMode({ game, state, id, fresh, publish });
+  const mode = useLobbyPlayMode({
+    game,
+    state,
+    id,
+    fresh,
+    legacySeed: usesLegacySeed(seed, game),
+    publish,
+  });
   const direction = useRoomAimDirection(resume, state, mode.phone);
   const { aim, heading, elevation, automaticLoft, onHeading, onElevation, receive } = direction;
   const [submittedRound, setSubmittedRound] = useState<number | null>(null);
@@ -227,7 +231,7 @@ export function Multiplayer({
     const [launchInput, sendScoredShot] = await Promise.all([
       planner.prepare(
         { origin: view.origin.point, launcher, heading: direction.heading },
-        direction.elevation,
+        restrictElevation(state.shotMode, direction.elevation),
         pullPower,
         preferManualElevation,
       ),
@@ -318,7 +322,7 @@ export function Multiplayer({
           setAttempt((value) => value + 1);
         }}
       />
-      <RoomCapacityMessage state={state} joined={Boolean(view?.me)} />
+      {roomIsFull(state, view) && <p role="status">This room is full.</p>}
       {state && view && (
         <RoomPanel
           state={state}
@@ -387,12 +391,8 @@ export function Multiplayer({
               connectionRef.current?.send({ kind: "early", round: state.round });
             }
           }}
-          onNext={() => {
-            connectionRef.current?.nextRound(state.round);
-          }}
-          onReviewReady={(ready) => {
-            connectionRef.current?.review(state.round, ready);
-          }}
+          onNext={() => connectionRef.current?.nextRound(state.round)}
+          onReviewReady={(ready) => connectionRef.current?.review(state.round, ready)}
         />
       )}
     </main>

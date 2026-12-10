@@ -15,6 +15,8 @@ import { soccer } from "./places/sportsSoccer";
 import { bridges, towers } from "./places/structures";
 import { beaches, libraries, themeParks, vacations } from "./places/travel";
 import type { Place } from "./places/place";
+import { triviaIds } from "./places/triviaClues";
+import { citiesMixGroups, citiesMixId, worldMixGroups, worldMixId } from "./places/worldMix";
 
 export type { Place } from "./places/place";
 export { groupPlaces, placeById, placeGroups, places } from "./places/catalog";
@@ -50,6 +52,9 @@ export const modes: Mode[] = [
     name: "United States",
     ids: ["nyc", "sf", "dc", "la", "nyy", "chi", "bos", "sea", ...idsOf(landmarksUs)],
   },
+  { id: worldMixId, name: "Around the World", ids: worldMixGroups.flatMap(({ ids }) => ids) },
+  { id: citiesMixId, name: "Cities", ids: citiesMixGroups.flatMap(({ ids }) => ids) },
+  { id: "trivia", name: "Trivia", ids: triviaIds },
   { id: "stadiums", name: "Baseball Stadiums", ids: idsOf(baseball) },
   { id: "football", name: "Football Stadiums", ids: idsOf(football) },
   { id: "soccer", name: "Soccer Stadiums", ids: idsOf(soccer) },

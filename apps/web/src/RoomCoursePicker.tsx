@@ -1,14 +1,16 @@
 /** A tiny lobby control opens illustrated course cards. Selection stays in the same room. */
 import { useId, useRef, useState } from "react";
 import { dailyChallenge, utcDate } from "./dailyChallenge";
-import { gameOf, targetSets } from "./games";
+import { currentCityTargets, currentWorldTargets, gameOf, targetSets } from "./games";
 import { chooseLobbyCourse, type DailyCourseKey } from "./lobbyCourse";
 import { parsePublicRoom } from "./publicLobby";
 import type { RoomState } from "./room";
 import "./roomCoursePicker.css";
 
 const choices = [
-  { id: "world", name: "Standard", note: "A mix of famous places" },
+  { id: "world", name: "Standard", note: "Cities and landmarks across continents" },
+  { id: "cities", name: "Cities", note: "From Lagos to Medellín" },
+  { id: "trivia", name: "Trivia", note: "Solve the clue, then take your shot" },
   { id: "daily", name: "Daily Challenge", note: "Today’s five shared shots" },
   { id: "stadiums", name: "Stadiums", note: "Big-league ballparks" },
   { id: "wonders", name: "World Wonders", note: "Landmarks worth the trip" },
@@ -19,6 +21,8 @@ type CourseId = (typeof choices)[number]["id"];
 
 const palettes: Record<CourseId, [sky: string, ground: string, line: string]> = {
   world: ["#163d59", "#4da084", "#c6f3cb"],
+  cities: ["#273e65", "#9b9bca", "#f4d7a2"],
+  trivia: ["#5a3451", "#c68471", "#fff0b4"],
   daily: ["#4d315d", "#a76583", "#ffdaa2"],
   stadiums: ["#103c3a", "#497f46", "#fddea1"],
   wonders: ["#593d2d", "#be8861", "#fff0b4"],
@@ -49,6 +53,20 @@ function CourseArt({ design }: { design: CourseId }): React.JSX.Element {
               opacity=".5"
               fill="none"
               d="M58 57q42 20 84 0M100 7q-36 48 0 92m0-92q37 48 0 92"
+            />
+          </>
+        )}
+        {design === "cities" && (
+          <path d="M28 75V50h25v-8h22V28h27v17h22V19h25v27h20v29zM35 58h12m13-7h12m12-14h10m40-8h9m-9 11h9m-9 11h9m8 7h12" />
+        )}
+        {design === "trivia" && (
+          <>
+            <circle cx="100" cy="44" r="29" />
+            <path
+              fill="none"
+              strokeWidth="5"
+              strokeLinecap="round"
+              d="M89 34c0-14 26-14 24 1-1 6-9 7-11 14m0 10h.1"
             />
           </>
         )}
@@ -103,7 +121,13 @@ function CourseArt({ design }: { design: CourseId }): React.JSX.Element {
 function currentCourse(state: RoomState): { design: CourseId; label: string } {
   if (state.dailyCourse) return { design: "daily", label: "Daily Challenge" };
   const game = gameOf(state);
-  const preset = choices.find(({ id }) => id !== "daily" && id === game.targets);
+  const target =
+    game.targets === currentWorldTargets
+      ? "world"
+      : game.targets === currentCityTargets
+        ? "cities"
+        : game.targets;
+  const preset = choices.find(({ id }) => id !== "daily" && id === target);
   if (preset) return { design: preset.id, label: preset.name };
   return {
     design: "world",
@@ -128,7 +152,8 @@ export function RoomCoursePicker({
   const dailyTarget = dailyChallenge(today, 1).game.targets;
   const dailyName = targetSets.find(({ id }) => id === dailyTarget)?.name;
   function choose(id: CourseId): void {
-    const next = chooseLobbyCourse(state, id, id === "daily" ? todayCourse : undefined);
+    const target = id === "world" ? currentWorldTargets : id === "cities" ? currentCityTargets : id;
+    const next = chooseLobbyCourse(state, target, id === "daily" ? todayCourse : undefined);
     onSettings(next);
     dialog.current?.close();
   }
@@ -146,7 +171,7 @@ export function RoomCoursePicker({
         }}
       >
         <CourseArt design={selected.design} />
-        <span className="course-trigger-caption">Course</span>
+        <span className="course-trigger-caption">Aim for</span>
         <span className="course-trigger-current">{selected.label}</span>
         <span className="course-chevron" aria-hidden="true">
           ⌄

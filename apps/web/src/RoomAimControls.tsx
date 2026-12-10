@@ -6,7 +6,9 @@ import { compactWardrobeQuery } from "./gopher/turntableMotion";
 import { canStageNextRound, nextRoundStage } from "./nextRoundStage";
 import { ownsLocation } from "./roomEach";
 import { RoundAim } from "./RoundAim";
+import { restrictElevation } from "./roomControls";
 import type { AimSceneSnapshot, RoomRoundProps } from "./RoomRound";
+import { getTriviaQuestion } from "./places/triviaClues";
 import { WaitingRoster, ContinueEarly } from "./RoomWaiting";
 
 interface Props extends RoomRoundProps {
@@ -45,6 +47,17 @@ function canAimNow({ expired, me, myShotSent }: Props, aiming: boolean): boolean
   return aiming && !expired && !myShotSent && !me?.spectator;
 }
 
+function roundAids(state: Props["state"]) {
+  const rules = difficultyRules(difficultyOf(state));
+  const compass =
+    state.compassAllowed === undefined
+      ? rules.compass
+      : { heading: state.compassAllowed, map: state.compassAllowed && rules.compass.map };
+  const globe =
+    state.compassAllowed === false && rules.globe === "reveal" ? "explore" : rules.globe;
+  return { compass, globe };
+}
+
 function RoundLauncher({
   props,
   round,
@@ -55,8 +68,11 @@ function RoundLauncher({
   next: ReturnType<typeof nextRoundStage>;
 }): React.JSX.Element {
   const { state, me, personalOrigin } = props;
-  const rules = difficultyRules(difficultyOf(state));
-  const pose = next ? { heading: 0, elevation: 18, power: 0 } : {};
+  const aids = roundAids(state);
+  const question = getTriviaQuestion(state.modeId, (next?.target ?? props.target).id);
+  const pose = next
+    ? { heading: 0, elevation: restrictElevation(state.shotMode, 18), power: 0 }
+    : {};
   return (
     <RoundAim
       {...props}
@@ -67,8 +83,10 @@ function RoundLauncher({
       rounds={state.rounds}
       costumeId={me?.costumeId}
       ownLocation={next ? ownsLocation(next.origin.id, personalOrigin) : props.ownLocation}
-      compassRules={rules.compass}
-      aimGlobe={rules.globe}
+      shotMode={state.shotMode}
+      compassRules={aids.compass}
+      aimGlobe={question === undefined ? aids.globe : "off"}
+      triviaQuestion={question}
       display={placeDisplayOf(state)}
     />
   );

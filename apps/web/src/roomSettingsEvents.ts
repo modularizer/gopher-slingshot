@@ -18,6 +18,8 @@ const configSettings: readonly Setting[] = [
   (room) => room.allowPlayerOrigins ?? false,
   (room) => room.dailyCourse,
   difficultyOf,
+  (room) => room.shotMode ?? "both",
+  (room) => room.compassAllowed,
 ];
 const configChanged = (from: RoomState, to: RoomState): boolean =>
   configSettings.some((read) => !sameJson(read(from), read(to)));
@@ -35,6 +37,8 @@ function configEvent(from: RoomState, to: RoomState): RoomEventBody {
     compassRules: difficultyRules(difficulty).compass,
     dailyCourse: to.dailyCourse ?? null,
     ...(difficulty !== difficultyOf(from) && { difficulty }),
+    ...(from.shotMode !== to.shotMode && { shotMode: to.shotMode ?? "both" }),
+    ...(to.compassAllowed !== undefined && { compassAllowed: to.compassAllowed }),
   };
 }
 

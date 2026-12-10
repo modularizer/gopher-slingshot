@@ -1,5 +1,6 @@
 /** Canonical room paths, compatible with static project subpaths and old invite links. */
-import { defaultDifficulty, parseDifficulty, type Difficulty } from "./roomDifficulty";
+import { defaultDifficulty, type Difficulty } from "./roomDifficulty";
+import { controlSegment, parseControlSegment, type RoomControls } from "./roomControls";
 import { formatSeed, parseSeed, seedParam } from "./courseSeed";
 import { dailyChallenge, utcDate, validDailyNumber, validDate } from "./dailyChallenge";
 import { defaultGame, gamePath, parseGame, withDefaults, type Game } from "./games";
@@ -55,7 +56,7 @@ export function courseAddress(base: string, game: Game, seed: number): string {
   const { origins, targets, rounds, difficulty } = withDefaults(game);
   const params = new URLSearchParams();
   if (rounds !== undefined) params.set("rounds", rounds.toString());
-  params.set("difficulty", difficulty ?? defaultDifficulty);
+  params.set("difficulty", controlSegment(difficulty, game) ?? defaultDifficulty);
   params.set(seedParam, formatSeed(seed));
   return `${base}${origins}/${targets}?${params.toString()}`;
 }
@@ -110,7 +111,7 @@ function roundsSegment(segment: string | undefined): number | undefined {
  * `/<origins>/<destinations>[/<rounds>]/<room>`, or `/<origins>/<destinations>` for a fresh room.
  * The last of three segments is always the room, so an all-digit room code still works.
  */
-interface GameParts {
+interface GameParts extends RoomControls {
   origins: string;
   targets: string;
   rounds: number | undefined;
@@ -124,9 +125,9 @@ function optionsOf(middle: readonly string[]) {
   const rounds = roundsSegment(middle[0]);
   const rest = rounds === undefined ? middle : middle.slice(1);
   const word = rest[0]?.toLowerCase();
-  const difficulty = parseDifficulty(word);
-  const clean = rest.length === 0 || (rest.length === 1 && difficulty !== undefined);
-  return clean ? { rounds, difficulty } : undefined;
+  const controls = parseControlSegment(word);
+  const clean = rest.length === 0 || (rest.length === 1 && controls !== undefined);
+  return clean ? { rounds, difficulty: controls?.difficulty, ...controls } : undefined;
 }
 
 function gameParts(segment: string): GameParts | undefined {
@@ -141,13 +142,14 @@ function gameParts(segment: string): GameParts | undefined {
 /** A fresh room has no room segment, so it takes rounds and difficulty from the query instead. */
 function freshOptions(parts: GameParts, searchParams: URLSearchParams) {
   if (parts.room !== undefined) return parts;
-  const queryDifficulty =
-    parseDifficulty(searchParams.get("difficulty")?.toLowerCase()) ??
-    parseDifficulty(searchParams.get("compass")?.toLowerCase());
+  const query = parseControlSegment(
+    searchParams.get("difficulty")?.toLowerCase() ?? searchParams.get("compass")?.toLowerCase(),
+  );
   return {
     ...parts,
     rounds: parts.rounds ?? roundsSegment(searchParams.get("rounds") ?? undefined),
-    difficulty: parts.difficulty ?? queryDifficulty,
+    ...query,
+    difficulty: parts.difficulty ?? query?.difficulty,
   };
 }
 
@@ -155,8 +157,13 @@ function gameRoute(segment: string, makeCode: () => string, url: URL): AppRoute 
   const { hash, searchParams } = url;
   const found = gameParts(segment);
   const parts = found && freshOptions(found, searchParams);
-  const game = parts && parseGame(parts.origins, parts.targets, parts.rounds, parts.difficulty);
-  if (!parts || !game) return undefined;
+  const parsed = parts && parseGame(parts.origins, parts.targets, parts.rounds, parts.difficulty);
+  if (!parts || !parsed) return undefined;
+  const game = {
+    ...parsed,
+    ...(parts.shotMode && { shotMode: parts.shotMode }),
+    ...(parts.compassAllowed !== undefined && { compassAllowed: parts.compassAllowed }),
+  };
   if (parts.room === undefined) return { screen: "room", code: makeCode(), fresh: true, game };
   const controller = controllerRoute(parts.room, hash, game.origins);
   if (controller) return controller;

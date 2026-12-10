@@ -1,5 +1,13 @@
 /** Standard lobby modes are encoded by the launch-origin segment of an invite. */
-import { defaultGame, defaultRounds, gameOf, parseGame, settingsFor, type Game } from "./games";
+import {
+  currentWorldTargets,
+  defaultGame,
+  defaultRounds,
+  gameOf,
+  parseGame,
+  settingsFor,
+  type Game,
+} from "./games";
 import { mobileCameraDevice, usesDeviceOrigin } from "./lobbyDevicePolicy";
 import { configureRoom, type RoomState } from "./room";
 
@@ -15,7 +23,10 @@ export function lobbyPlayMode(game: Game): LobbyPlayMode {
 }
 
 export function defaultLobbyGame(userAgent: string, touchPoints: number): Game {
-  return { ...defaultGame, origins: mobileCameraDevice(userAgent, touchPoints) ? "me" : "cities" };
+  return {
+    targets: currentWorldTargets,
+    origins: mobileCameraDevice(userAgent, touchPoints) ? "me" : "cities",
+  };
 }
 
 export function newLobbyGame(): Game {

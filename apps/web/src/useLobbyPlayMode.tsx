@@ -25,15 +25,21 @@ export function useLobbyPlayMode({
   state,
   id,
   fresh,
+  legacySeed,
   publish,
 }: {
   game: Game | undefined;
   state: RoomState | null;
   id: string;
   fresh: boolean;
+  legacySeed?: boolean;
   publish: (state: RoomState) => void;
 }) {
-  const [created, setCreated] = useState<Game>(() => game ?? newLobbyGame());
+  const [created, setCreated] = useState<Game>(() => {
+    if (game) return game;
+    const defaults = newLobbyGame();
+    return legacySeed ? { ...defaults, targets: "world" } : defaults;
+  });
   const starting = !state || (state.revision === 0 && state.hostId === id);
   const active = starting ? created : gameOf(state);
 

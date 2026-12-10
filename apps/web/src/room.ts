@@ -18,6 +18,7 @@ import { defaultRounds, validRounds } from "./games";
 import { findMode } from "./locations";
 import { matchPlan } from "./roomCoursePlan";
 import type { PlaceDisplay } from "./placeDisplay";
+import { isPermittedElevation, type ShotMode } from "./roomControls";
 import { allowedRoomOrigin } from "./launchOrigins";
 import {
   fillCostumes,
@@ -82,6 +83,8 @@ export interface RoomState extends RoomResultSettings {
   originId: string;
   allowPlayerOrigins?: boolean;
   compassRules?: CompassRules;
+  shotMode?: ShotMode;
+  compassAllowed?: boolean;
   difficulty?: Difficulty; // Legacy state falls back to its compass rules.
   turnSeconds?: TurnLimit;
   turnEndsAt?: number | null;
@@ -263,6 +266,7 @@ export function validSubmission(
   return (
     params.every(Number.isFinite) &&
     Math.abs(launch.elevationDeg) <= 90 &&
+    isPermittedElevation(state.shotMode, launch.elevationDeg) &&
     launch.power >= 0 &&
     launch.power <= 1
   );
