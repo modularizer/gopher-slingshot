@@ -23,3 +23,20 @@ Proposed fields: target pool and round count, origin policy, controller policy, 
 ## Persistence and privacy
 
 Use transactions for shot/event commit, dedupe command IDs, retain snapshots for replay. Version IndexedDB migrations and test upgrade/recovery. Export/import local history; handle quota, private browsing and storage eviction honestly. Bundle terrain and atmosphere assets with the static app; do not fetch elevation at shot time. Minimize physical coordinates, sensor logs, IP/identity metadata; never send them to public broker. Offer delete/export and opt-in sync. Future Postgres: normalized relations for identities/membership/games/shots; JSONB for validated versioned rule snapshots and model-specific payloads; foreign keys, unique constraints, indexes, RLS/least privilege, transactional revisions and bounded queries. No browser DB credentials. Do not trust client-supplied ranked scores. Do not store secrets in logs.
+
+### Personal shot journal
+
+Once this device accepts your launch or dig into its room log, it also writes
+one compact `gopher-local-shot-v1:` record to browser local storage. This does not
+wait for round reveal. It keeps the start and target coordinate snapshots,
+submitted compass angle and pitch, launcher and power, and both as-aimed and
+scored results (end, landing if any, distance, miss, status, and points).
+Flight distance is ground track; dig distance is a straight chord. A shot
+without an impact retains its last simulated point, not a fabricated landing.
+
+This journal is separate from the tab-only multiplayer results archive.
+Only shots fired from this browser are added. The journal is not uploaded,
+shared, or synced; room and telemetry message formats are unchanged. It
+survives normal reloads and browser restarts on the same site/profile, but
+private browsing, blocked or full storage, and clearing site data can remove
+it or prevent a write. It does not backfill old games.

@@ -1,6 +1,7 @@
 /** Validate and score one submitted shot for a casual room round. */
 import { normalizeRoomLaunch, roomShotOrigin } from "./roomOrigins";
-import { scoreShot } from "./shotScoring";
+import { resolveShot, shotOutcome } from "./shotScoring";
+import { recordLocalShot } from "./localShotHistory";
 import {
   submitScored,
   validSubmission,
@@ -11,21 +12,28 @@ import {
 import type { RoomConnection } from "./roomConnection";
 import { expireRoomTurn } from "./roomTurn";
 
-export function scoreSubmission(
-  state: RoomState,
-  id: string,
-  launch: ShotCommand,
-): RoundScore | null {
+function evaluateSubmission(state: RoomState, id: string, input: ShotCommand) {
   const player = state.players.find((p) => p.id === id);
   if (!player || player.spectator) return null;
-  const outcome = scoreShot(
+  const launch = normalizeRoomLaunch(state, input);
+  const resolved = resolveShot(
     roomShotOrigin(state, launch),
     state.targetIds[state.round] ?? "",
     launch,
     state.toleranceDegrees,
     state.scoringRule,
   );
-  return outcome && { playerId: id, ...outcome, launch: normalizeRoomLaunch(state, launch) };
+  if (!resolved) return null;
+  const scored: RoundScore = { playerId: id, ...shotOutcome(resolved.simulation), launch };
+  return { scored, ...resolved };
+}
+
+export function scoreSubmission(
+  state: RoomState,
+  id: string,
+  launch: ShotCommand,
+): RoundScore | null {
+  return evaluateSubmission(state, id, launch)?.scored ?? null;
 }
 
 /** Score and apply a raw command with the shared deterministic engine. */
@@ -45,14 +53,16 @@ export function submitRoom(
 
 /** This player's device scores the shot and peers accept the result. */
 export function sendScoredShot(
-  connection: RoomConnection | null,
+  connection: Pick<RoomConnection, "submitLocalShot"> | null,
   state: RoomState,
   id: string,
   launch: ShotCommand,
 ): boolean {
-  if (!connection) return false;
-  const scored = scoreSubmission(state, id, launch);
-  if (!scored) return false;
-  connection.send({ kind: "shot", round: state.round, scored });
+  if (!connection || !validSubmission(state, id, launch, state.round)) return false;
+  const resolved = evaluateSubmission(state, id, launch);
+  if (!resolved) return false;
+  const at = connection.submitLocalShot(resolved.scored, state);
+  if (at === undefined) return false;
+  recordLocalShot(state, resolved, at);
   return true;
 }

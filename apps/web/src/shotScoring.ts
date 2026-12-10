@@ -1,9 +1,8 @@
 /** Score one launch from an origin to a target: the single scorer rooms and recaps both use. */
-import { simulateWithTolerance, type ScoringRule } from "@gopher/engine";
+import type { ScoringRule, TolerantResult } from "@gopher/engine";
 import { resolveOrigin } from "./launchOrigins";
-import { launchers } from "./locations";
+import { reconstructRoomShot } from "./roomShotReplay";
 import type { ShotCommand } from "./room";
-import { shotEnvironment } from "./terrain";
 
 export interface ShotOutcome {
   /** Score with the room's aim tolerance applied. */
@@ -16,33 +15,22 @@ export interface ShotOutcome {
   missMeters: number | null;
 }
 
-/** The outcome of a launch, or null when the launcher, origin or target is not known. */
-export function scoreShot(
+/** Reuse the replay engine and keep the resolved endpoints for the shooter's local record. */
+export function resolveShot(
   originId: string,
   targetId: string,
   launch: ShotCommand,
   toleranceDegrees: number,
   scoringRule?: ScoringRule,
-): ShotOutcome | null {
-  const launcher = launchers.find((item) => item.id === launch.launcherId);
+) {
   const origin = resolveOrigin(originId);
   const target = resolveOrigin(targetId);
-  if (!launcher || !origin || !target) return null;
-  const answer = simulateWithTolerance(
-    origin.point,
-    target.point,
-    {
-      azimuthDeg: launch.azimuthDeg,
-      elevationDeg: launch.elevationDeg,
-      power: launch.power,
-      maxSpeedMetersPerSecond: launcher.maxSpeed,
-      maxTunnelMeters: launcher.range,
-      completeTunnel: true,
-      aerodynamics: { ballisticCoefficientKgPerM2: launcher.ballisticCoefficient },
-    },
-    toleranceDegrees,
-    { ...shotEnvironment, scoringRule },
-  );
+  if (!origin || !target) return null;
+  const simulation = reconstructRoomShot(launch, origin, target, toleranceDegrees, scoringRule);
+  return simulation && { origin, target, simulation };
+}
+
+export function shotOutcome(answer: TolerantResult): ShotOutcome {
   return {
     score: answer.adjusted.score,
     rawScore: answer.raw.score,
@@ -50,4 +38,16 @@ export function scoreShot(
     status: answer.adjusted.status,
     missMeters: answer.adjusted.missMeters,
   };
+}
+
+/** Summary sent to peers and used in shared recaps; no extra GPS data is added to it. */
+export function scoreShot(
+  originId: string,
+  targetId: string,
+  launch: ShotCommand,
+  toleranceDegrees: number,
+  scoringRule?: ScoringRule,
+): ShotOutcome | null {
+  const resolved = resolveShot(originId, targetId, launch, toleranceDegrees, scoringRule);
+  return resolved && shotOutcome(resolved.simulation);
 }

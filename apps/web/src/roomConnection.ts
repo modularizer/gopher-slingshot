@@ -13,7 +13,7 @@ import { foldRoom, mergeEvents, nextEvent, type RoomEvent, type RoomEventBody } 
 import { loadRoomLog, saveRoomLog } from "./roomLogStore";
 import { settingsEvents } from "./roomSettingsEvents";
 import type { MatchLaunch } from "./matchLaunch";
-import { publicRoom, type RoomState } from "./room";
+import { publicRoom, validSubmission, type RoomState, type RoundScore } from "./room";
 
 type RoomStatus = (message: string, retry?: boolean) => void;
 const pulseMs = 650;
@@ -42,6 +42,15 @@ export interface RoomConnectOptions {
 
 const randomSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
 const eventId = (event: RoomEvent): string => `${event.peer}:${event.seq.toString()}`;
+
+function sameShotRound(live: RoomState, expected: RoomState): boolean {
+  return (
+    live.code === expected.code &&
+    live.hostId === expected.hostId &&
+    live.matchSerial === expected.matchSerial &&
+    live.matchSeed === expected.matchSeed
+  );
+}
 
 export class RoomConnection {
   private transport?: PeerRoom;
@@ -308,6 +317,16 @@ export class RoomConnection {
   /** Send an event for this player: ready, costume, shot and so on. */
   send(body: RoomEventBody): void {
     this.say(body);
+  }
+
+  /** Reject a finished planner request if the live room has moved on while it ran. */
+  submitLocalShot(shot: RoundScore, expected: RoomState): number | undefined {
+    const room = this.room;
+    if (this.closed || !room || !sameShotRound(room, expected)) return;
+    if (!validSubmission(room, this.options.id, shot.launch, expected.round)) return;
+    const at = Date.now();
+    this.say({ kind: "shot", round: expected.round, scored: shot }, at);
+    return this.room?.results.some((result) => result === shot) ? at : undefined;
   }
 
   /** Apply lobby settings as the settings screen now wants them. */
