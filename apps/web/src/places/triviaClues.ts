@@ -1,4 +1,6 @@
 /** Offline geography questions keyed by destination ID. Show the question before the shot, not the destination. */
+import { categoryTriviaQuestion } from "./triviaCategories";
+
 const cluesByRegion: readonly Readonly<Record<string, string>>[] = [
   {
     // Africa
@@ -72,4 +74,4 @@ export const triviaIds: string[] = triviaGroups.flat();
 export const getTriviaQuestion = (modeId: string, targetId: string): string | undefined =>
   modeId === "trivia"
     ? (triviaClues[targetId] ?? "No clue available for this destination.")
-    : undefined;
+    : categoryTriviaQuestion(modeId, targetId);

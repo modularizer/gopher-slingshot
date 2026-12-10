@@ -4,7 +4,7 @@
   min-width: 0;
   min-height: 44px;
   display: grid;
-  grid-template-columns: 35px auto minmax(0, 1fr) 16px;
+  grid-template-columns: 35px minmax(0, 1fr) 16px;
   align-items: center;
   gap: 0.55rem;
   padding: 4px 9px 4px 5px;
@@ -17,27 +17,14 @@
   height: 28px;
   border-radius: 5px;
 }
-.course-trigger-caption {
-  color: #b8cfc4;
-  font-size: 0.78rem;
-  font-weight: 600;
-}
 .course-trigger-current {
-  overflow-wrap: anywhere;
-  white-space: normal;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .course-chevron {
   color: #a6cdb5;
   justify-self: end;
-}
-/* In a narrow side column the current course name matters more than the caption. */
-@container (max-width: 225px) {
-  .course-trigger.secondary {
-    grid-template-columns: 35px minmax(0, 1fr) 16px;
-  }
-  .course-trigger-caption {
-    display: none;
-  }
 }
 .course-sheet {
   padding: 0;
@@ -150,5 +137,46 @@
   }
   .course-sheet-inner {
     padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}
+
+.trivia-category-step {
+  display: grid;
+  gap: 10px;
+}
+.trivia-category-back {
+  width: max-content;
+  min-height: 44px;
+  color: #d8ede0;
+}
+.trivia-categories {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.trivia-category.secondary {
+  min-height: 65px;
+  padding: 9px 12px;
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  text-align: left;
+  background: #244239;
+}
+.trivia-category[data-mixed="true"] {
+  grid-column: 1 / -1;
+}
+.trivia-category[aria-pressed="true"] {
+  border-color: #b4ed84;
+}
+.trivia-category small {
+  margin: 0;
+  color: #bdd7c8;
+  font-weight: 550;
+}
+
+@media (max-width: 335px) {
+  .course-trigger-current {
+    font-size: 0.9em;
   }
 }

@@ -3,6 +3,7 @@ import { resolveOrigin, roundOriginIds, sharesOrigin } from "./launchOrigins";
 import { eachDestination, findMode } from "./locations";
 import type { RoomState } from "./room";
 import { eachPlan } from "./roomEach";
+import { currentTriviaCategory } from "./places/triviaCategories";
 import { triviaGroups } from "./places/triviaClues";
 import { mixGroups } from "./places/worldMix";
 import { regionDraw } from "./regionDraw";
@@ -22,7 +23,8 @@ export function prepareCourse(state: RoomState): ((seed: number) => MatchPlan) |
   });
   if (targets.length === 0) return undefined;
   const blend =
-    state.modeId === "trivia" ? triviaGroups : mixGroups(state.modeId)?.map(({ ids }) => ids);
+    currentTriviaCategory(state.modeId)?.groups ??
+    (state.modeId === "trivia" ? triviaGroups : mixGroups(state.modeId)?.map(({ ids }) => ids));
   if (blend) {
     const eligible = new Set(targets);
     const groups = blend.map((ids) => ids.filter((id) => eligible.has(id)));

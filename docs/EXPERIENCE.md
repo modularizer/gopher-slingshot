@@ -297,3 +297,7 @@ pauses the turn timer.
 In the lobby and in **Build a room**, choose **Both** (default), **Launch only**, or **Dig only**. **Compass** can be
 allowed or turned off for the room. If left unchanged, it follows the difficulty preset. These rules
 travel in the room link and apply to all players.
+
+Open **Trivia** in the course picker to choose **Capitals**, **Landmarks**, **Natural Wonders**, **History**,
+**Sports**, or **Arts & Culture** (32 questions each). **Mixed** draws from all 192. The selected pack
+is part of the room link; original Trivia links still use the original 31-question pool.

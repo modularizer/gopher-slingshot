@@ -8,6 +8,7 @@ import { landmarksUs } from "./landmarksUs";
 import { lakes, mountains, nationalParks } from "./nature";
 import { newWorldCities } from "./newWorldCities";
 import { parliaments } from "./parliaments";
+import { triviaPlaces } from "./triviaCategories";
 import type { Place } from "./place";
 import { baseball } from "./sportsBaseball";
 import { football } from "./sportsFootball";
@@ -21,7 +22,7 @@ export interface PlaceGroup {
 }
 
 /** Catalogs in the order pickers list them. A place belongs to exactly one group. */
-export const placeGroups: readonly PlaceGroup[] = [
+const standardGroups: readonly PlaceGroup[] = [
   { name: "World landmarks", places: landmarks },
   { name: "US landmarks", places: landmarksUs },
   { name: "Ancient sites", places: ancient },
@@ -44,9 +45,27 @@ export const placeGroups: readonly PlaceGroup[] = [
   { name: "More world cities", places: newWorldCities },
 ];
 
+// Trivia can ask about a place already in the catalog. Keep its clue ID resolvable
+// without giving the manual destination picker two entries on the same map point.
+function pointKey({ point }: Place): string {
+  return point.latitudeDeg.toFixed(3) + "," + point.longitudeDeg.toFixed(3);
+}
+const existingPoints = new Set(standardGroups.flatMap(({ places }) => places.map(pointKey)));
+const newTriviaPlaces = triviaPlaces.filter((place) => {
+  const key = pointKey(place);
+  if (existingPoints.has(key)) return false;
+  existingPoints.add(key);
+  return true;
+});
+
+export const placeGroups: readonly PlaceGroup[] = [
+  ...standardGroups,
+  { name: "Trivia destinations", places: newTriviaPlaces },
+];
+
 export const places: Place[] = placeGroups.flatMap(({ places: group }) => [...group]);
 
-const byId = new Map(places.map((place) => [place.id, place]));
+const byId = new Map([...triviaPlaces, ...places].map((place) => [place.id, place]));
 
 /** The bundled place with this id, if any. */
 export function placeById(id: string): Place | undefined {

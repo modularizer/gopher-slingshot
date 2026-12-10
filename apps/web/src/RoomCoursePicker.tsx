@@ -3,6 +3,8 @@ import { useId, useRef, useState } from "react";
 import { dailyChallenge, utcDate } from "./dailyChallenge";
 import { currentCityTargets, currentWorldTargets, gameOf, targetSets } from "./games";
 import { chooseLobbyCourse, type DailyCourseKey } from "./lobbyCourse";
+import { currentTriviaCategory } from "./places/triviaCategories";
+import { RoomTriviaPicker } from "./RoomTriviaPicker";
 import { parsePublicRoom } from "./publicLobby";
 import type { RoomState } from "./room";
 import "./roomCoursePicker.css";
@@ -121,6 +123,8 @@ function CourseArt({ design }: { design: CourseId }): React.JSX.Element {
 function currentCourse(state: RoomState): { design: CourseId; label: string } {
   if (state.dailyCourse) return { design: "daily", label: "Daily Challenge" };
   const game = gameOf(state);
+  const trivia = currentTriviaCategory(game.targets);
+  if (trivia) return { design: "trivia", label: "Trivia · " + trivia.name };
   const target =
     game.targets === currentWorldTargets
       ? "world"
@@ -146,12 +150,22 @@ export function RoomCoursePicker({
   const trigger = useRef<HTMLButtonElement>(null);
   const title = useId();
   const [today, setToday] = useState(() => utcDate(new Date()));
+  const [choosingTrivia, setChoosingTrivia] = useState(false);
+  const triviaCard = useRef<HTMLButtonElement>(null);
   if (parsePublicRoom(state.code)) return null;
   const selected = currentCourse(state);
   const todayCourse: DailyCourseKey = { date: today, number: 1 };
   const dailyTarget = dailyChallenge(today, 1).game.targets;
   const dailyName = targetSets.find(({ id }) => id === dailyTarget)?.name;
+  function chooseCategory(id: string): void {
+    onSettings(chooseLobbyCourse(state, id));
+    dialog.current?.close();
+  }
   function choose(id: CourseId): void {
+    if (id === "trivia") {
+      setChoosingTrivia(true);
+      return;
+    }
     const target = id === "world" ? currentWorldTargets : id === "cities" ? currentCityTargets : id;
     const next = chooseLobbyCourse(state, target, id === "daily" ? todayCourse : undefined);
     onSettings(next);
@@ -167,11 +181,11 @@ export function RoomCoursePicker({
         ref={trigger}
         onClick={() => {
           setToday(utcDate(new Date()));
+          setChoosingTrivia(selected.design === "trivia");
           dialog.current?.showModal();
         }}
       >
         <CourseArt design={selected.design} />
-        <span className="course-trigger-caption">Aim for</span>
         <span className="course-trigger-current">{selected.label}</span>
         <span className="course-chevron" aria-hidden="true">
           ⌄
@@ -188,7 +202,7 @@ export function RoomCoursePicker({
       >
         <div className="course-sheet-inner">
           <header>
-            <h3 id={title}>Choose a course</h3>
+            <h3 id={title}>{choosingTrivia ? "Trivia categories" : "Choose a course"}</h3>
             <button
               type="button"
               className="secondary"
@@ -199,36 +213,48 @@ export function RoomCoursePicker({
               ×
             </button>
           </header>
-          <div className="course-cards">
-            {choices.map(({ id, name, note }) => {
-              const active =
-                id === "daily"
-                  ? selected.design === "daily" && state.dailyCourse?.date === today
-                  : selected.design === id && selected.label === name;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  className="course-card"
-                  aria-pressed={active}
-                  onClick={() => {
-                    choose(id);
-                  }}
-                >
-                  <CourseArt design={id} />
-                  <span className="course-card-name">{name}</span>
-                  <span className="course-card-note">
-                    {id === "daily" && dailyName ? dailyName + " · 5 rounds" : note}
-                  </span>
-                  {active && (
-                    <span className="course-current-mark" aria-hidden="true">
-                      ✓
+          {choosingTrivia ? (
+            <RoomTriviaPicker
+              active={gameOf(state).targets}
+              onSelect={chooseCategory}
+              onBack={() => {
+                setChoosingTrivia(false);
+                requestAnimationFrame(() => triviaCard.current?.focus());
+              }}
+            />
+          ) : (
+            <div className="course-cards">
+              {choices.map(({ id, name, note }) => {
+                const active =
+                  id === "daily"
+                    ? selected.design === "daily" && state.dailyCourse?.date === today
+                    : selected.design === id && (id === "trivia" || selected.label === name);
+                return (
+                  <button
+                    key={id}
+                    ref={id === "trivia" ? triviaCard : undefined}
+                    type="button"
+                    className="course-card"
+                    aria-pressed={active}
+                    onClick={() => {
+                      choose(id);
+                    }}
+                  >
+                    <CourseArt design={id} />
+                    <span className="course-card-name">{name}</span>
+                    <span className="course-card-note">
+                      {id === "daily" && dailyName ? dailyName + " · 5 rounds" : note}
                     </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                    {active && (
+                      <span className="course-current-mark" aria-hidden="true">
+                        ✓
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </dialog>
     </>

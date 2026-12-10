@@ -5,6 +5,7 @@ import { resolveOrigin } from "./launchOrigins";
 import { dailySeed } from "./lobbyCourse";
 import type { RoomState } from "./room";
 import { prepareCourse, type MatchPlan } from "./roomCoursePlan";
+import { currentTriviaCategory } from "./places/triviaCategories";
 import { citiesMixId, worldMixId } from "./places/worldMix";
 import { seededRandom } from "./seededRandom";
 
@@ -86,7 +87,8 @@ function varietyDistance(state: RoomState): { origin: number; target: number } |
     [customOriginSetPrefix, customPlacePrefix].some((prefix) => state.originId.startsWith(prefix))
   )
     return undefined;
-  if (worldCourses.has(state.modeId)) return { origin: 1_500_000, target: 1_000_000 };
+  if (worldCourses.has(state.modeId) || currentTriviaCategory(state.modeId))
+    return { origin: 1_500_000, target: 1_000_000 };
   if (usCourses.has(state.modeId)) return { origin: 800_000, target: 500_000 };
   return undefined;
 }
