@@ -241,6 +241,7 @@ function MotionRecovery({ props }: { props: RoundAimProps }): React.JSX.Element 
   );
 }
 
+const readingAttribute = (reading: boolean | undefined): true | undefined => reading || undefined;
 export function RoundAim(props: RoundAimProps): React.JSX.Element {
   const { preferred, choose } = useCompassPreference();
   const compassMode = effectiveCompassMode(
@@ -294,7 +295,7 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
       ref={screen}
       {...rest}
       inert={controls.preparing}
-      data-trivia-reading={reading}
+      data-trivia-reading={readingAttribute(reading)}
       data-preparing={props.preparing || undefined}
     >
       <AimTarget {...controls} />

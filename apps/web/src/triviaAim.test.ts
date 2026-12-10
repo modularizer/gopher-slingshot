@@ -93,6 +93,7 @@ describe("trivia before reveal", () => {
     expect(html).toContain(getTriviaQuestion("trivia", "lake-victoria"));
     expect(html).toContain('data-launcher="planet"');
     expect(html).toContain('data-range-hint="none"');
+    expect(html).not.toContain("data-trivia-reading");
     expect(html).not.toMatch(/Lake Victoria|TARGET GLOBE|TARGET PHOTO/);
   });
 
@@ -112,5 +113,6 @@ describe("trivia before reveal", () => {
     expect(html).toContain("Lake Victoria");
     expect(html).toContain("TARGET GLOBE");
     expect(html).not.toContain('data-range-hint="none"');
+    expect(html).not.toContain("data-trivia-reading");
   });
 });

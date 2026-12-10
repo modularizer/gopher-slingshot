@@ -23,7 +23,7 @@ main:has(.trivia-round-intro) {
   padding: max(60px, env(safe-area-inset-top)) 18px max(40px, env(safe-area-inset-bottom));
   background: rgb(14 26 23 / 47%);
 }
-.round-aim[data-trivia-reading]
+.round-aim[data-trivia-reading="true"]
   :is(.launcher-quiver, .launcher-nudge, .launcher-suggestion, .pull-hud) {
   display: none;
 }
@@ -98,8 +98,8 @@ main:has(.trivia-round-intro) {
   }
 }
 
-.round-aim[data-trivia-reading] .slingshot-control > :not(.aim-scene),
-.round-aim[data-trivia-reading] .launch-angle-controls {
+.round-aim[data-trivia-reading="true"] .slingshot-control > :not(.aim-scene),
+.round-aim[data-trivia-reading="true"] .launch-angle-controls {
   display: none;
 }
 .trivia-round-actions {
