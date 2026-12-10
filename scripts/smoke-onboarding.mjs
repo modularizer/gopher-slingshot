@@ -923,7 +923,7 @@ record("Landing Suno loop continues and restarts after mute", async (browser) =>
   }
 });
 
-record("Suno music is absent in setup and lobby, then starts in round one", async (browser) => {
+record("Suno loops on the cartwheel screen and stays out of the lobby", async (browser) => {
   const { ctx, page } = await context(
     browser,
     { apple: true, location: "never", motion: "ready" },
@@ -934,30 +934,48 @@ record("Suno music is absent in setup and lobby, then starts in round one", asyn
     page.on("request", (request) => {
       if (request.url().endsWith("/music_loading_suno.mp3")) requested.push(request.url());
     });
+    await page.addInitScript(() => {
+      const start = AudioBufferSourceNode.prototype.start;
+      window.__setupSunoLoops = 0;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        if (this.loop && this.buffer?.duration > 7 && this.buffer.duration < 8)
+          window.__setupSunoLoops++;
+        return start.apply(this, args);
+      };
+    });
     await page.goto(url(personal));
     const credit = page.getByText("Music by Suno", { exact: true });
     await shown(guide(page));
     await skipGuide(page);
     const setup = page.getByRole("region", { name: "Getting ready to play" });
     await shown(setup);
-    assert.equal(await credit.count(), 0);
-    assert.equal(requested.length, 0);
+    assert.equal(await setup.locator("picture source[srcset*='jerry-cartwheel']").count(), 1);
+    const audio = setup.locator(".scene-audio-toggle");
+    if ((await audio.getAttribute("aria-label")) === "Enable game audio") await audio.click();
+    await shown(credit);
+    assert.equal(requested.length, 1);
+    assert.equal(await page.evaluate(() => window.__setupSunoLoops), 1);
+    await audio.click();
+    await credit.waitFor({ state: "detached" });
+    await audio.click();
+    await shown(credit);
     await page.evaluate(() => localStorage.setItem("gopher-aim-controls", "drag"));
     await page.goto(url(preset));
     if (await guide(page).isVisible()) await skipGuide(page);
     await shown(start(page), 14_000);
     assert.equal(await credit.count(), 0);
-    assert.equal(requested.length, 0);
+    assert.equal(requested.length, 1);
     await start(page).click();
     await shown(page.getByRole("region", { name: "Aim the shot" }));
     await shown(credit);
-    assert.equal(requested.length, 1);
+    assert.equal(await page.evaluate(() => window.__setupSunoLoops), 0);
+    const afterRound = requested.length;
     await credit.waitFor({ state: "detached", timeout: 8500 });
     await page.reload();
     await shown(page.getByRole("region", { name: "Aim the shot" }));
     assert.equal(await credit.count(), 0);
-    assert.equal(requested.length, 1);
-    return "round-one cue plays once, expires, and never plays on setup, lobby or reload";
+    assert.equal(requested.length, afterRound);
+    return "setup loops and respects mute; lobby stays on its own music; round one plays once";
   } finally {
     await ctx.close();
   }

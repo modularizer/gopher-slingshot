@@ -1,5 +1,6 @@
 /** Show only the device permissions relevant to this room and its current setup step. */
 import { useEffect, useId, useState } from "react";
+import { useLobbyMusic } from "./audio/AudioUi";
 import { SceneAudioToggle } from "./audio/SceneAudioToggle";
 import type { DeviceKey, DeviceStatus } from "./deviceChecklistRows";
 import { DiagnosticsAccess } from "./diagnostics/DiagnosticsAccess";
@@ -256,6 +257,7 @@ export function MobileSetupScreen({
   options?: React.ReactNode;
 }) {
   const guideOpen = useGuideIsOpen();
+  useLobbyMusic("home", !guideOpen);
   const [waiting, setWaiting] = useState(false);
   const [started, setStarted] = useState(false);
   const awaitingReadings = isWaitingForDevice(devices);
