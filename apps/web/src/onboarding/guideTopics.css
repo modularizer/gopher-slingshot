@@ -1,4 +1,4 @@
-/* Optional help fits inside the guide card, with no media or app services to load. */
+/* Optional help fits inside the guide card, with local screenshots and no remote services. */
 .guide-topics {
   display: grid;
   gap: 0.7rem;
@@ -130,4 +130,56 @@
 
 .guide-topic-connection .guide-topic-rtc-label {
   fill: #d3f3a8;
+}
+
+.guide-topic-list a[data-illustrated="true"] {
+  grid-template-columns: 68px minmax(0, 1fr) auto;
+  min-height: 58px;
+  column-gap: 0.7rem;
+}
+.guide-topic-list img {
+  width: 68px;
+  height: 48px;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 6px;
+  background: #213a33;
+}
+.guide-faq-visuals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 0.8rem;
+}
+.guide-faq-visuals figure {
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 0.45rem;
+}
+.guide-faq-visuals img {
+  width: 100%;
+  max-height: 64dvh;
+  object-fit: contain;
+  border: 1px solid #45695e;
+  border-radius: 10px;
+  background: #132821;
+}
+.guide-faq-visuals figcaption {
+  display: flex;
+  align-items: start;
+  gap: 0.45rem;
+  color: #e1edde;
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+.guide-faq-visuals figcaption span {
+  display: inline-grid;
+  flex: 0 0 1.35rem;
+  height: 1.35rem;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 750;
+  background: #c2eb91;
+  color: #193023;
 }

@@ -1,5 +1,6 @@
 /** Optional, linkable walkthroughs at the end of the quick-start guide. */
 import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from "react";
+import { GuideTopicVisuals, topicThumbnail } from "./GuideTopicVisuals";
 import { GuideMakingOf } from "./GuideMakingOf";
 import "./guideTopics.css";
 
@@ -77,6 +78,24 @@ function ConnectionArt(): React.JSX.Element {
 }
 
 const topics = {
+  "launch-dig": {
+    title: "Launch or dig",
+    note: "Aim, lock in the shot, and fire.",
+    steps: [
+      <>With phone aim, point the top edge up to launch or down to dig.</>,
+      <>
+        Pull down for a launch or up for a dig. Release to lock your aim, then tap Launch or Dig.
+      </>,
+    ],
+  },
+  trivia: {
+    title: "Play Trivia",
+    note: "Solve the clue, then shoot at the answer.",
+    steps: [
+      <>In the lobby, tap the course, then Trivia and a category.</>,
+      <>Aim for the place that answers the question. The result reveals it after the shot.</>,
+    ],
+  },
   "custom-course": {
     title: "Make your own course",
     note: "Choose targets, rounds, and a launch spot.",
@@ -96,7 +115,8 @@ const topics = {
         <strong>Set virtual origin</strong>.
       </>,
       <>
-        Try a ready-made course instead: tap <strong>Course</strong> in the lobby and choose a card.
+        Try a ready-made course instead: tap the <strong>course picker</strong> in the lobby and
+        choose a card.
       </>,
     ],
     footer: <CustomTargetHelp />,
@@ -241,25 +261,49 @@ function follow(event: MouseEvent<HTMLAnchorElement>, action: () => void): void 
 function TopicIndex({ onTopic }: { onTopic: (topic: GuideTopic) => void }): React.JSX.Element {
   return (
     <ul className="guide-topic-list">
-      {topicIds.map((id) => (
-        <li key={id}>
-          <a
-            href={guideTopicHref(id)}
-            onClick={(event) => {
-              follow(event, () => {
-                onTopic(id);
-              });
-            }}
-          >
-            <span>
-              <strong>{topics[id].title}</strong>
-              <small>{topics[id].note}</small>
-            </span>
-            <span aria-hidden="true">›</span>
-          </a>
-        </li>
-      ))}
+      {topicIds.map((id) => {
+        const photo = topicThumbnail(id);
+        return (
+          <li key={id}>
+            <a
+              href={guideTopicHref(id)}
+              data-illustrated={Boolean(photo)}
+              onClick={(event) => {
+                follow(event, () => {
+                  onTopic(id);
+                });
+              }}
+            >
+              {photo && <img src={photo} alt="" loading="lazy" width={68} height={48} />}
+              <span>
+                <strong>{topics[id].title}</strong>
+                <small>{topics[id].note}</small>
+              </span>
+              <span aria-hidden="true">›</span>
+            </a>
+          </li>
+        );
+      })}
     </ul>
+  );
+}
+
+function TopicSteps({ steps, illustrated }: { steps: readonly ReactNode[]; illustrated: boolean }) {
+  if (!steps.length) return null;
+  const list = (
+    <ol className="guide-topic-steps">
+      {steps.map((step, index) => (
+        <li key={index}>{step}</li>
+      ))}
+    </ol>
+  );
+  return illustrated ? (
+    <details className="guide-topic-extra">
+      <summary>Written steps</summary>
+      {list}
+    </details>
+  ) : (
+    list
   );
 }
 
@@ -304,13 +348,8 @@ export function GuideTopics({
       {current ? (
         <>
           {topic === "connection" && <ConnectionArt />}
-          {current.steps.length > 0 && (
-            <ol className="guide-topic-steps">
-              {current.steps.map((step, index) => (
-                <li key={index}>{step}</li>
-              ))}
-            </ol>
-          )}
+          {topic && <GuideTopicVisuals id={topic} />}
+          <TopicSteps steps={current.steps} illustrated={Boolean(topic && topicThumbnail(topic))} />
           {current.footer}
         </>
       ) : (

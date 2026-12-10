@@ -4,6 +4,8 @@ import { createRoomShotArchive } from "./matchHistory";
 import type { FinishedMatch } from "./MatchResults";
 import { MobileSetupScreen } from "./LobbyPermissionPrompt";
 import { RoomPanel } from "./RoomPanel";
+import { MatchVoice } from "./voice/RoomVoice";
+import { canFireRoom } from "./roomAimEligibility";
 import { ConnectingLobby } from "./ConnectingLobby";
 import { useControllerReceiver } from "./PhoneControllerSession";
 import { FinalResultsPending, RoomConnectionStatus } from "./RoomConnectionStatus";
@@ -71,18 +73,6 @@ async function loadScoring(onError: (message: string) => void) {
     onError("Couldn't load shot scoring. Try firing again.");
     return () => false;
   }
-}
-function canFireRoom(
-  state: RoomState,
-  view: RoomView | null,
-  submittedRound: number | null,
-): boolean {
-  return (
-    state.phase === "aim" &&
-    !turnHasEnded(state.turnEndsAt, Date.now()) &&
-    view?.me?.spectator === false &&
-    submittedRound !== state.round
-  );
 }
 function roomIsFull(state: RoomState | null, view: RoomView | null): boolean {
   return state !== null && !view?.me && !admitsGuest(state, false);
@@ -264,137 +254,144 @@ export function Multiplayer({
     setPower(nextPower);
     if (shouldFire) void fire(nextPower, { heading: nextHeading, elevation: nextElevation }, false);
   });
+  const voice = <MatchVoice state={state} selfId={id} solo={solo} />;
   if (finished)
     return (
-      <Suspense fallback={<FinalResultsPending />}>
-        <FinishedRoomReview
-          match={finished}
-          live={state}
-          localId={id}
-          playAgain={playAgainFor(state, () => {
-            noteMatchRestart(localPlaying(view, solo), solo);
-            setFinished(null);
-            setSubmittedRound(null);
-            connectionRef.current?.send({ kind: "reset" });
-            connectionRef.current?.start(false, undefined, personalOrigin);
-          })}
-          close={() => {
-            setFinished(null);
-            if (state?.phase === "complete") {
+      <>
+        {voice}
+        <Suspense fallback={<FinalResultsPending />}>
+          <FinishedRoomReview
+            match={finished}
+            live={state}
+            localId={id}
+            playAgain={playAgainFor(state, () => {
+              noteMatchRestart(localPlaying(view, solo), solo);
+              setFinished(null);
               setSubmittedRound(null);
               connectionRef.current?.send({ kind: "reset" });
-            }
-          }}
-        />
-      </Suspense>
+              connectionRef.current?.start(false, undefined, personalOrigin);
+            })}
+            close={() => {
+              setFinished(null);
+              if (state?.phase === "complete") {
+                setSubmittedRound(null);
+                connectionRef.current?.send({ kind: "reset" });
+              }
+            }}
+          />
+        </Suspense>
+      </>
     );
   if (lobbyDevices.blocked)
     return <MobileSetupScreen devices={lobbyDevices} options={mode.picker(view?.me)} />;
   return (
-    <main
-      data-public-waiting={publicLobbyMarker(state, localPlaying(view))}
-      data-active-match={activeMatchPresence(state, id)}
-      data-telemetry-round={roundMarker(state, localPlaying(view))}
-    >
-      <RoomConnectionStatus
-        code={code}
-        connection={connection}
-        active={Boolean(state)}
-        watchOnly={watchOnly}
-        lobby={
-          <ConnectingLobby
-            id={id}
-            code={code}
+    <>
+      {voice}
+      <main
+        data-public-waiting={publicLobbyMarker(state, localPlaying(view))}
+        data-active-match={activeMatchPresence(state, id)}
+        data-telemetry-round={roundMarker(state, localPlaying(view))}
+      >
+        <RoomConnectionStatus
+          code={code}
+          connection={connection}
+          active={Boolean(state)}
+          watchOnly={watchOnly}
+          lobby={
+            <ConnectingLobby
+              id={id}
+              code={code}
+              name={name}
+              onName={rename}
+              onCostume={previewCostume}
+              devices={lobbyDevices}
+            />
+          }
+          name={name}
+          current={roomPlayerName(state, id)}
+          onName={rename}
+          canRetry={canRetry}
+          onRetry={() => {
+            setConnection("Connecting to room…");
+            setCanRetry(false);
+            setAttempt((value) => value + 1);
+          }}
+        />
+        {roomIsFull(state, view) && <p role="status">This room is full.</p>}
+        {state && view && (
+          <RoomPanel
+            state={state}
+            view={view}
+            lobbyDevices={lobbyDevices}
+            playOptions={mode.picker(view.me)}
+            phoneMode={mode.phone}
+            onPersonalOrigin={setPersonalOrigin}
+            personalOrigin={personalOrigin}
+            launcherId={launcherId}
+            heading={heading}
+            elevation={elevation}
+            power={power}
+            phoneCameraHeading={direction.phoneCameraHeading}
+            onCommitPull={direction.commitPull}
+            planning={planner.planning}
+            planningMessage={planner.message}
+            motionEnabled={aim.enabled}
+            motionTracking={aim.tracking}
+            automaticLoft={automaticLoft}
+            motionMessage={aim.status}
+            reference={aim.reference}
+            onReference={aim.setReference}
+            onCalibrate={aim.calibrate}
+            calibrator={aim.calibrator}
             name={name}
             onName={rename}
-            onCostume={previewCostume}
-            devices={lobbyDevices}
+            onSettings={publish}
+            onPreviewCostume={(preferences) => {
+              connectionRef.current?.send({ kind: "preview", preferences });
+            }}
+            onCostume={(costumeId) => {
+              connectionRef.current?.send({ kind: "costume", costumeId });
+            }}
+            onObserve={(observing) => {
+              if (observing) {
+                storeRoomPick(code, id);
+                aim.disable();
+              }
+              connectionRef.current?.send({ kind: "observer", observing });
+            }}
+            onStart={() => {
+              if (lobbyDevices.blocked || !view.me) return;
+              const pub = Boolean(parsePublicRoom(state.code));
+              connectionRef.current?.start(pub, pub ? undefined : takeSeed(), personalOrigin);
+            }}
+            onLauncher={(value) => {
+              planner.clear();
+              if (elevation >= 0)
+                setPower((previous) => pullAfterLauncherSwitch(launcherId, value, previous));
+              setLauncherId(value);
+            }}
+            onHeading={onHeading}
+            onElevation={onElevation}
+            onPower={(value) => {
+              planner.clear();
+              setPower(value);
+            }}
+            onFire={(value) => {
+              void fire(value, { heading, elevation }, !automaticLoft);
+            }}
+            onMotion={mode.toggleOn(direction.startPhone, power)}
+            onMotionOff={mode.withDrag(direction.turnOff)}
+            onReveal={() => {
+              if (canContinueEarly(state, Date.now())) {
+                connectionRef.current?.send({ kind: "early", round: state.round });
+              }
+            }}
+            onNext={() => connectionRef.current?.nextRound(state.round)}
+            onTriviaReplay={(replay) => connectionRef.current?.replayTrivia(state.round, replay)}
+            onReviewReady={(ready) => connectionRef.current?.review(state.round, ready)}
           />
-        }
-        name={name}
-        current={roomPlayerName(state, id)}
-        onName={rename}
-        canRetry={canRetry}
-        onRetry={() => {
-          setConnection("Connecting to room…");
-          setCanRetry(false);
-          setAttempt((value) => value + 1);
-        }}
-      />
-      {roomIsFull(state, view) && <p role="status">This room is full.</p>}
-      {state && view && (
-        <RoomPanel
-          state={state}
-          view={view}
-          lobbyDevices={lobbyDevices}
-          playOptions={mode.picker(view.me)}
-          phoneMode={mode.phone}
-          onPersonalOrigin={setPersonalOrigin}
-          personalOrigin={personalOrigin}
-          launcherId={launcherId}
-          heading={heading}
-          elevation={elevation}
-          power={power}
-          phoneCameraHeading={direction.phoneCameraHeading}
-          onCommitPull={direction.commitPull}
-          planning={planner.planning}
-          planningMessage={planner.message}
-          motionEnabled={aim.enabled}
-          motionTracking={aim.tracking}
-          automaticLoft={automaticLoft}
-          motionMessage={aim.status}
-          reference={aim.reference}
-          onReference={aim.setReference}
-          onCalibrate={aim.calibrate}
-          calibrator={aim.calibrator}
-          name={name}
-          onName={rename}
-          onSettings={publish}
-          onPreviewCostume={(preferences) => {
-            connectionRef.current?.send({ kind: "preview", preferences });
-          }}
-          onCostume={(costumeId) => {
-            connectionRef.current?.send({ kind: "costume", costumeId });
-          }}
-          onObserve={(observing) => {
-            if (observing) {
-              storeRoomPick(code, id);
-              aim.disable();
-            }
-            connectionRef.current?.send({ kind: "observer", observing });
-          }}
-          onStart={() => {
-            if (lobbyDevices.blocked || !view.me) return;
-            const pub = Boolean(parsePublicRoom(state.code));
-            connectionRef.current?.start(pub, pub ? undefined : takeSeed(), personalOrigin);
-          }}
-          onLauncher={(value) => {
-            planner.clear();
-            if (elevation >= 0)
-              setPower((previous) => pullAfterLauncherSwitch(launcherId, value, previous));
-            setLauncherId(value);
-          }}
-          onHeading={onHeading}
-          onElevation={onElevation}
-          onPower={(value) => {
-            planner.clear();
-            setPower(value);
-          }}
-          onFire={(value) => {
-            void fire(value, { heading, elevation }, !automaticLoft);
-          }}
-          onMotion={mode.toggleOn(direction.startPhone, power)}
-          onMotionOff={mode.withDrag(direction.turnOff)}
-          onReveal={() => {
-            if (canContinueEarly(state, Date.now())) {
-              connectionRef.current?.send({ kind: "early", round: state.round });
-            }
-          }}
-          onNext={() => connectionRef.current?.nextRound(state.round)}
-          onTriviaReplay={(replay) => connectionRef.current?.replayTrivia(state.round, replay)}
-          onReviewReady={(ready) => connectionRef.current?.review(state.round, ready)}
-        />
-      )}
-    </main>
+        )}
+      </main>
+    </>
   );
 }

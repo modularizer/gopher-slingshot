@@ -47,3 +47,24 @@ A game is where shots start, what they aim at and how many rounds, and the addre
 - **Build a room:** the lobby and the public-rooms page have a **Build a room…** dialog (`RoomBuilder.tsx`) that picks origins, destination, rounds and compass, shows the resulting address, and opens a fresh room there or copies the link. It has no custom-place editor yet; custom blobs are written into the address by hand.
 
 Evidence: unit tests only (routing, base path, redirect defaults, public identity, custom blobs, each-location plans). Not yet exercised in two real browsers or on a phone.
+
+## Optional voice
+
+Players and observers can start a voice invitation in the lobby. The button only appears when
+another room member reports a microphone and audio playback. The game checks device availability
+without permission prompts and shares only those two capability flags with the room. The tray starts collapsed, voice
+disconnected, and the mic off on each room entry. Invitees can join muted, explicitly join unmuted,
+or dismiss. If nobody accepts, the invite closes; while at least one person remains connected,
+the collapsed voice button shows activity and other room members may join later.
+
+Tap your own avatar to mute or unmute the mic, or a remote avatar to silence only that player.
+The ellipsis shows additional players in the same row. **Quiet shots** temporarily silences both
+incoming and outgoing voice while aiming, firing, and watching the flight replay; the previous
+sound and mic settings restore for standings, the lobby, and final results. Hanging up or leaving
+the room releases the device and closes its calls. Voice never requests the camera and is not
+recorded.
+
+The separate audio WebRTC connections negotiate through the room's directed RTChat data channels,
+not public MQTT messages. A peer must be in the roster and opt in before negotiating; speaking
+indicators are calculated locally from received audio. The media uses the configured ICE servers;
+networks that block peer-to-peer may need TURN. The game remains playable without voice.

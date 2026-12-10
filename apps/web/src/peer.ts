@@ -4,10 +4,14 @@ import { decodeRoomMessage, encodeRoomMessage, type RoomMessage } from "./roomEv
 import { validRoomCode } from "./roomRouting";
 import { roomTopic } from "./roomTopic";
 import { buildSignaling, type SignalingConfig } from "./signalingConfig";
+import { roomVoicePort } from "./voice/voicePort";
+import { decodeVoice, encodeVoice, voicePeerId } from "./voice/voiceWire";
 export type { RoomMessage } from "./roomEventWire";
 
 interface Client {
   sendRTCChat(value: string): void;
+  sendOverRTC?(channel: string, value: string, peer: string): void;
+  acceptCallFromUser?: (sender: string, media: unknown) => Promise<boolean>;
   disconnect(): void;
   on(event: string, handler: (data: unknown, sender: unknown) => void): void;
 }
@@ -49,11 +53,15 @@ export function senderMatches(sender: string, id: string): boolean {
   return sender === "GS" + id || sender.startsWith("GS" + id + "(");
 }
 export class PeerRoom {
-  private constructor(private readonly client: Client) {}
+  private constructor(
+    private readonly client: Client,
+    private readonly detachVoice: () => void,
+  ) {}
   send(message: RoomMessage): void {
     this.client.sendRTCChat(encodeRoomMessage(message));
   }
   close(): void {
+    this.detachVoice();
     this.client.disconnect();
   }
   static async connect(
@@ -80,6 +88,13 @@ export class PeerRoom {
       compression: { enabled: false },
       ...buildSignaling,
     });
+    // The vendor's generic call UI is not used by Gopher; it must never obtain
+    // media on an incoming invitation. Room voice negotiates its own audio-only tracks.
+    client.acceptCallFromUser = () => Promise.resolve(false);
+    const voice = roomVoicePort(code, id);
+    const detachVoice = voice.bind((peer, signal) => {
+      client.sendOverRTC?.("chat", encodeVoice(signal), "GS" + peer);
+    });
     client.on("mqttconnected", () => {
       onConnection("online");
     });
@@ -90,9 +105,16 @@ export class PeerRoom {
       onConnection("lost");
     });
     client.on("chat", (message, sender) => {
+      if (typeof sender !== "string") return;
+      const peer = voicePeerId(sender);
+      const signal = decodeVoice(message);
+      if (peer && signal) {
+        voice.receive(peer, signal);
+        return;
+      }
       const parsed = decodeRoomMessage(message);
-      if (parsed && typeof sender === "string") onMessage(parsed, sender);
+      if (parsed) onMessage(parsed, sender);
     });
-    return new PeerRoom(client);
+    return new PeerRoom(client, detachVoice);
   }
 }

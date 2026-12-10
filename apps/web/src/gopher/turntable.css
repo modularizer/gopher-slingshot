@@ -100,6 +100,9 @@
   align-items: center;
   width: 100%;
 }
+.wardrobe-nav:has(> .wardrobe-shuffle) {
+  grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
+}
 .wardrobe-caption {
   min-width: 0;
   text-align: center;
@@ -120,12 +123,6 @@
   color: #fff5dd;
   font-size: clamp(1.2rem, 4vw, 1.65rem);
   font-weight: 760;
-}
-.wardrobe-fallback {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
 }
 .wardrobe-footer select {
   margin: 0;

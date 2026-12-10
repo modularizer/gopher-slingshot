@@ -5,6 +5,8 @@ import { guideTopicHref, initialGuideTopic, type GuideTopic } from "./GuideTopic
 describe("guide topic links", () => {
   it("round trips every named topic through the standalone guide query", () => {
     const topics: GuideTopic[] = [
+      "launch-dig",
+      "trivia",
       "custom-course",
       "multiplayer",
       "calibration",

@@ -18,6 +18,7 @@ import { zoomKeyFactor } from "./turntableView";
 import { useWardrobeStage } from "./useWardrobeStage";
 import { findSpotlight, focusableCostume, wardrobeSpotlight } from "./wardrobeSpotlight";
 import { WardrobeStageFrame } from "./WardrobeStageFrame";
+import { WardrobeIcon, WardrobeShuffle } from "./WardrobeNavIcons";
 
 interface Props {
   value: string | undefined;
@@ -33,28 +34,6 @@ interface Props {
   onChoose: (id: string) => void;
   onClose?: (() => void) | undefined;
   onSettled?: ((full: boolean) => void) | undefined;
-}
-
-const glyphs = {
-  left: "m14 6-6 6 6 6",
-  right: "m10 6 6 6-6 6",
-};
-
-function WardrobeIcon({ kind }: { kind: keyof typeof glyphs }): React.JSX.Element {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d={glyphs[kind]} />
-    </svg>
-  );
 }
 
 function keyStop(key: string, index: number, occupied?: ReadonlySet<string>): number | undefined {
@@ -97,23 +76,6 @@ function selectionState(
   if (modal) return "available";
   if (id === value) return "selected";
   return id && occupied?.has(id) ? "taken" : "available";
-}
-
-function WardrobeFallback({
-  visible,
-  onRandom,
-}: {
-  visible: boolean;
-  onRandom: () => void;
-}): React.JSX.Element | null {
-  if (!visible) return null;
-  return (
-    <div className="wardrobe-fallback">
-      <button type="button" className="secondary" onClick={onRandom}>
-        Random character
-      </button>
-    </div>
-  );
 }
 
 /** Keep `c=<character>` in the address while the lobby turntable is browsing. */
@@ -367,11 +329,11 @@ export default function CharacterTurntable({
           >
             <WardrobeIcon kind="right" />
           </button>
+          <WardrobeShuffle
+            visible={showPosterShuffle(index, stageEnabled, preview)}
+            onRandom={shuffle}
+          />
         </div>
-        <WardrobeFallback
-          visible={showPosterShuffle(index, stageEnabled, preview)}
-          onRandom={shuffle}
-        />
       </div>
     </>
   );

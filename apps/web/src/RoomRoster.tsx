@@ -2,6 +2,7 @@
 import { publicRoom } from "./room";
 import { effectiveCostume } from "./roomCostumes";
 import { costumes } from "./gopher/costumes";
+import { ObserverPortrait } from "./gopher/ObserverPortrait";
 import type { RoomPlayer, RoomState } from "./room";
 function lobbyStatus(player: RoomPlayer): string {
   if (player.spectator) return "Watching";
@@ -23,8 +24,8 @@ function PlayerIdentity({
   return (
     <span className="room-player-identity">
       <span className="room-avatar" aria-hidden="true">
-        <span>🐹</span>
-        {outfit && (
+        {player.spectator ? <ObserverPortrait /> : <span>🐹</span>}
+        {!player.spectator && outfit && (
           <img
             key={outfit.id}
             src={import.meta.env.BASE_URL + "characters/room-portraits.webp"}

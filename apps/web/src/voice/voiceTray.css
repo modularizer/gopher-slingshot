@@ -1,0 +1,329 @@
+.gopher-voice {
+  --voice-text: #edf5e4;
+  --voice-accent: #c2ea86;
+  --voice-line: #78927a;
+  position: fixed;
+  z-index: 21;
+  inset-block-start: var(--gopher-voice-top, calc(max(0.6rem, env(safe-area-inset-top)) + 3.3rem));
+  inset-inline-end: max(0.6rem, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-inline-size: calc(100vw - 1.2rem);
+  pointer-events: none;
+  color: var(--voice-text);
+}
+
+@media (min-width: 661px) {
+  .panel[data-game-phase="lobby"] .gopher-voice {
+    inset-block-start: var(--gopher-voice-top, max(0.6rem, env(safe-area-inset-top)));
+  }
+}
+
+.gopher-voice button {
+  pointer-events: auto;
+  color: inherit;
+  font: inherit;
+}
+
+.gopher-voice button:focus-visible {
+  outline: 2px solid var(--voice-accent);
+  outline-offset: 2px;
+}
+
+.gopher-voice .gopher-voice-toggle,
+.gopher-voice .gopher-voice-membership,
+.gopher-voice .gopher-voice-quiet {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--voice-text);
+  border: 1px solid #91a792a8;
+  border-radius: 0.7rem;
+  background: #132e2bf5;
+}
+
+.gopher-voice .gopher-voice-toggle {
+  box-shadow: 0 0.25rem 0.9rem #03141042;
+}
+
+.gopher-voice .gopher-voice-toggle[data-enabled="true"] {
+  color: var(--voice-accent);
+  border-color: #8cad69;
+}
+
+.gopher-voice-panel:not([hidden]) {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: min(35rem, calc(100vw - 4.3rem));
+  min-inline-size: 0;
+  pointer-events: auto;
+  padding: 2px;
+  border: 1px solid var(--voice-line);
+  border-radius: 0.75rem;
+  background: linear-gradient(145deg, #263e33, #142923 78%);
+  box-shadow: 0 0.5rem 1.2rem #050f0b70;
+}
+
+.gopher-voice-roster {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  --voice-slot: 44px;
+  min-inline-size: 0;
+  inline-size: calc(var(--voice-roster-count) * (var(--voice-slot) + 1px) + 3px);
+  box-sizing: border-box;
+  margin: 0;
+  padding-inline: 2px;
+  list-style: none;
+  overflow: hidden;
+}
+
+.gopher-voice-roster li {
+  flex: 0 0 var(--voice-slot);
+}
+
+.gopher-voice .gopher-voice-person {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--voice-slot);
+  height: 44px;
+  padding: 2px;
+  border: 0;
+  border-radius: 0.55rem;
+  background: transparent;
+}
+
+.gopher-voice .gopher-voice-person:focus-visible {
+  outline-offset: -2px;
+}
+
+.gopher-voice .gopher-voice-person[data-joined="false"] {
+  opacity: 0.53;
+}
+
+.gopher-voice-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #6d8871;
+  border-radius: 50%;
+  background: #314b3c;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.gopher-voice-avatar img {
+  position: absolute;
+  width: 500%;
+  height: 400%;
+  max-width: none;
+}
+
+.gopher-voice-portrait {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.gopher-voice-person[data-self="true"] .gopher-voice-avatar {
+  border-color: #d7d59a;
+}
+
+.gopher-voice-person[data-speaking="true"] .gopher-voice-avatar {
+  border-color: var(--voice-accent);
+  box-shadow: 0 0 0 2px #a8cf6159;
+}
+
+.gopher-voice-avatar-status,
+.gopher-voice-wave {
+  position: absolute;
+  inset-block-end: -3px;
+  inset-inline-end: -4px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  background: #0c221b;
+  border: 1px solid #5d775f;
+  border-radius: 10px;
+}
+
+.gopher-voice-avatar-status {
+  width: 17px;
+  height: 17px;
+  color: #f4d09c;
+}
+
+.gopher-voice-avatar-status svg {
+  width: 12px;
+  height: 12px;
+}
+
+.gopher-voice-wave {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 19px;
+  height: 15px;
+  padding-inline: 2px;
+  color: var(--voice-accent);
+}
+
+.gopher-voice-wave i {
+  width: 2px;
+  height: 6px;
+  border-radius: 1px;
+  background: currentColor;
+  animation: gopher-voice-wave 0.64s ease-in-out alternate infinite;
+}
+
+.gopher-voice-wave i:nth-child(2n) {
+  height: 9px;
+  animation-delay: -0.38s;
+}
+
+.gopher-voice-wave i:nth-child(3n) {
+  height: 7px;
+  animation-delay: -0.16s;
+}
+
+@keyframes gopher-voice-wave {
+  from {
+    transform: scaleY(0.4);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gopher-voice-wave i {
+    animation: none;
+  }
+}
+
+.gopher-voice .gopher-voice-membership[data-joined="false"] {
+  color: #192e20;
+  border-color: #b5d980;
+  background: #c2ea86;
+}
+
+.gopher-voice .gopher-voice-membership[data-joined="true"] {
+  color: #ffd2c8;
+  border-color: #876861;
+  background: #432c29;
+}
+
+.gopher-voice-error {
+  position: absolute;
+  inset-block-start: calc(100% + 0.35rem);
+  inset-inline-end: 0;
+  width: max-content;
+  max-width: 15rem;
+  margin: 0;
+  padding: 0.42rem 0.58rem;
+  border-radius: 0.5rem;
+  color: #ffcbc0;
+  background: #322622;
+  font-size: 0.825rem;
+}
+
+.gopher-voice .gopher-voice-quiet[aria-pressed="true"] {
+  color: var(--voice-accent);
+  border-color: #8cad69;
+  background: #213c2b;
+}
+
+.gopher-voice-person[data-quiet="true"] .gopher-voice-avatar-status {
+  color: #ffd3a5;
+  border-color: #e7ab63;
+}
+
+/* In play, voice and Home share the same top row. */
+body:has(.round-aim) .gopher-voice {
+  inset-block-start: var(--gopher-voice-top, max(0.6rem, env(safe-area-inset-top)));
+  inset-inline-end: calc(var(--floating-home-right) + var(--floating-home-size) + 10px);
+  max-inline-size: calc(100vw - var(--floating-home-size) - 1.5rem);
+}
+
+/* Reserve the top row for multiplayer controls only. */
+body:has(.round-aim):has(.gopher-voice-panel:not([hidden])) .round-aim-target {
+  top: calc(max(0.6rem, env(safe-area-inset-top)) + var(--floating-home-size) + 0.65rem);
+}
+
+.gopher-voice-invite {
+  position: absolute;
+  inset-block-start: calc(100% + 0.4rem);
+  inset-inline-end: 0;
+  width: min(19rem, calc(100vw - 4.4rem));
+  padding: 0.65rem;
+  pointer-events: auto;
+  border: 1px solid var(--voice-line);
+  border-radius: 0.75rem;
+  background: #142923;
+  box-shadow: 0 0.5rem 1.2rem #050f0b90;
+}
+
+.gopher-voice-invite p {
+  margin: 0 0 0.45rem;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+
+.gopher-voice-invite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.gopher-voice .gopher-voice-invite-actions button {
+  flex: auto;
+  min-block-size: 44px;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid #72946f;
+  border-radius: 0.45rem;
+  background: #223b30;
+  font-size: 0.75rem;
+}
+
+.gopher-voice .gopher-voice-invite-actions button:nth-child(2) {
+  color: #192e20;
+  background: var(--voice-accent);
+}
+
+@media (max-width: 360px) {
+  .gopher-voice-roster {
+    --voice-slot: 32px;
+  }
+
+  .gopher-voice-avatar {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+.gopher-voice .gopher-voice-overflow button {
+  display: grid;
+  place-items: center;
+  width: var(--voice-slot);
+  height: 44px;
+  padding: 0 0 0.27rem;
+  border: 0;
+  border-radius: 0.55rem;
+  background: transparent;
+  color: var(--voice-accent);
+  font-size: 1.1rem;
+}

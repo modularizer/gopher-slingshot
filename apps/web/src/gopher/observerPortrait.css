@@ -1,0 +1,8 @@
+.room-avatar > img.observer-portrait,
+.gopher-voice-avatar > img.observer-portrait {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}

@@ -72,3 +72,7 @@ apps/web/public/street-view-lab/update-gopher-still.webp -filter -diff -merge -t
 apps/web/public/street-view-lab/guide-tour.mp4 -filter -diff -merge -text
 apps/web/public/street-view-lab/guide-tour-lite.mp4 -filter -diff -merge -text
 apps/web/public/street-view-lab/guide-tour.webp -filter -diff -merge -text
+
+# Small UI portraits and in-app help screenshots are ordinary Git blobs.
+apps/web/public/characters/observer-portrait.webp -filter -diff -merge -text
+apps/web/public/guide/faq/*.webp -filter -diff -merge -text
