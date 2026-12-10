@@ -1,6 +1,6 @@
 /** Round result reveal, score breakdown and physical trajectory. */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { DigAimReplay } from "./DigAimReplay";
+import { ShotAimReplay } from "./DigAimReplay";
 import { ReviewAdvance } from "./ReviewAdvance";
 import { scoredPresentation } from "./gopher/scoredPresentation";
 import { roundScenery } from "./roundAimPlan";
@@ -11,8 +11,9 @@ import { ReviewRoundLabel, RoundDistance, RoundPoints, ShotScoreCard } from "./S
 import { nearbyLandingRadius } from "./gopher/wildLandingBackdrop";
 import { gamePhoto, photoPoint } from "./mapillaryPhotos";
 import { resultFacts } from "./shotFacts";
+import { useIdealLaunch, type IdealLaunch } from "./useIdealLaunch";
 import { LaunchPreview } from "./gopher/LaunchPreview";
-import type { DigSceneSnapshot, RoomRoundProps } from "./RoomRound";
+import type { AimSceneSnapshot, RoomRoundProps } from "./RoomRound";
 import type { TolerantResult } from "@gopher/engine";
 import { podiumPillowAllowed } from "./sponsors/podium/podiumPillowPolicy";
 import { availableReplayCameos } from "./sponsors/cameoSchedule";
@@ -24,7 +25,7 @@ import { reconstructRoomShot } from "./roomShotReplay";
 
 interface RoomReviewProps extends RoomRoundProps {
   revealed: TolerantResult | null;
-  digScene?: DigSceneSnapshot | undefined;
+  aimScene?: AimSceneSnapshot | undefined;
 }
 
 const RoundGlobeReveal = lazy(() => import("./RoundGlobeReveal"));
@@ -217,10 +218,17 @@ function RoundReveal({
   const { state, me, target, revealed, onNextRound } = props;
   const shot = state.results.find(({ playerId }) => playerId === me?.id);
   const score = personalScore(revealed, shot);
-  const trajectory =
-    revealed?.raw.mode === "tunnel" && shot ? (
-      <RoundDigComparison {...props} onExpanded={setExpanded} />
-    ) : undefined;
+  const comparable = revealed && revealed.raw.status !== "no-shot" ? shot?.launch : undefined;
+  const flightLauncher = revealed?.raw.mode === "flight" ? comparable?.launcherId : undefined;
+  const idealLaunch = useIdealLaunch(
+    props.origin.point,
+    target.point,
+    flightLauncher,
+    score.aimError?.reference,
+  );
+  const trajectory = comparable && (
+    <RoundAimComparison {...props} idealLaunch={idealLaunch} onExpanded={setExpanded} />
+  );
   return (
     <Suspense fallback={<p role="status">Opening the globe…</p>}>
       <RoundGlobeReveal
@@ -290,26 +298,31 @@ function RoundStandingPanel({
   );
 }
 
-function RoundDigComparison({
+function RoundAimComparison({
   state,
   me,
   origin,
   target,
   revealed,
-  digScene,
+  aimScene,
   phoneCameraHeading,
+  idealLaunch,
   onExpanded,
-}: RoomReviewProps & { onExpanded: (expanded: boolean) => void }): React.JSX.Element | null {
-  if (revealed?.raw.mode !== "tunnel") return null;
+}: RoomReviewProps & {
+  idealLaunch: IdealLaunch | undefined;
+  onExpanded: (expanded: boolean) => void;
+}): React.JSX.Element | null {
+  if (!revealed || revealed.raw.status === "no-shot") return null;
   const launch = state.results.find(({ playerId }) => playerId === me?.id)?.launch;
   if (!launch) return null;
   return (
-    <DigAimReplay
+    <ShotAimReplay
       launch={launch}
       origin={origin.point}
       target={target.point}
       raw={revealed.raw}
-      snapshot={digScene}
+      idealLaunch={idealLaunch}
+      snapshot={aimScene}
       heading={phoneCameraHeading}
       onExpanded={onExpanded}
       costume={me?.costumeId}

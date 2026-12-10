@@ -175,6 +175,7 @@ function useStageInvalidation(
     manualAim,
     compass,
     aimArc,
+    idealAim,
     inlineDigPreview,
     cameraStream,
     preparing,
@@ -198,6 +199,7 @@ function useStageInvalidation(
     compass?.mapBearing,
     compass?.trim,
     aimArc,
+    idealAim,
     inlineDigPreview,
     cameraStream,
   ]);

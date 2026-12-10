@@ -240,7 +240,7 @@ main:has(.round-merged-review) {
   grid-area: 13 / 1 / 25 / -1;
 }
 .round-merged-podium {
-  grid-area: 1 / 1 / 17 / -1;
+  grid-area: 1 / 1 / 16 / -1;
   height: 100%;
 }
 
@@ -271,7 +271,7 @@ main:has(.round-merged-review) {
   grid-area: 19 / 7 / 25 / -1;
 }
 .round-reveal-panels[data-step="4"] .round-merged-distance {
-  grid-area: 17 / 1 / 19 / 8;
+  grid-area: 16 / 1 / 19 / 8;
 }
 .round-reveal-panels[data-step="4"] .round-merged-points {
   grid-area: 17 / 8 / 19 / -1;
@@ -331,6 +331,8 @@ main:has(.round-merged-review) {
 }
 
 .round-distance span {
+  font-size: clamp(1rem, 4.15vw, 1.125rem);
+  font-weight: 700;
   color: #c1d9c2;
 }
 .round-point-total strong {

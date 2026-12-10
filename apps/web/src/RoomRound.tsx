@@ -14,7 +14,7 @@ import { RoomAimControls } from "./RoomAimControls";
 import { useAimReplayWarmup } from "./useRoundAssetWarmup";
 const RoomResults = lazy(() => import("./RoomResults"));
 
-export interface DigSceneSnapshot {
+export interface AimSceneSnapshot {
   round: number;
   power: number;
   camera: boolean;
@@ -57,7 +57,7 @@ export interface RoomRoundProps {
   onNextRound: () => void;
   onReviewReady: (ready: boolean) => void;
 }
-function digSceneOf(scene: DigSceneSnapshot | undefined, round: number) {
+function aimSceneOf(scene: AimSceneSnapshot | undefined, round: number) {
   return scene?.round === round ? scene : undefined;
 }
 
@@ -66,7 +66,7 @@ export function RoomRound(props: RoomRoundProps): React.JSX.Element {
   const aiming = state.phase === "aim";
   useRoomReplayPreparation(props, aiming);
   const [reviewedRound, setReviewedRound] = useState<number>();
-  const [digScene, setDigScene] = useState<DigSceneSnapshot>();
+  const [aimScene, setAimScene] = useState<AimSceneSnapshot>();
   const expired = useTurnExpired(aiming ? state.turnEndsAt : null);
   useRoundSounds(props, aiming, expired);
   const showSummary = showRoundSummary(props, aiming, expired);
@@ -93,14 +93,14 @@ export function RoomRound(props: RoomRoundProps): React.JSX.Element {
         {...props}
         expired={expired}
         reviewSettled={reviewedRound === state.round}
-        onCaptureDigScene={setDigScene}
+        onCaptureAimScene={setAimScene}
       />
       {!aiming && props.showResults && (
         <Suspense fallback={<p role="status">Opening round results…</p>}>
           <RoomResults
             key={state.round}
             {...props}
-            digScene={digSceneOf(digScene, state.round)}
+            aimScene={aimSceneOf(aimScene, state.round)}
             onReviewReady={(ready) => {
               setReviewedRound(ready ? state.round : undefined);
               props.onReviewReady(ready);

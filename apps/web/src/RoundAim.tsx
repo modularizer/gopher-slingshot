@@ -24,7 +24,7 @@ import { displayRange, requestedRange } from "./rangeIntent";
 import { roundScenery } from "./roundAimPlan";
 import { bestLauncherFor } from "./launcherSuggestion";
 import { surfaceDistanceMeters } from "@gopher/engine";
-import type { DigSceneSnapshot } from "./RoomRound";
+import type { AimSceneSnapshot } from "./RoomRound";
 
 export interface RoundAimProps {
   origin: Place;
@@ -56,7 +56,7 @@ export interface RoundAimProps {
   onElevation: (elevation: number) => void;
   onPower: (power: number) => void;
   onFire: (power: number) => void;
-  onCaptureDigScene?: ((scene: DigSceneSnapshot) => void) | undefined;
+  onCaptureAimScene?: ((scene: AimSceneSnapshot) => void) | undefined;
   onMotion?: (() => void) | undefined;
   onMotionOff: () => void;
   /** The round starts from this player's own position. Anywhere else the scene is a panorama. */
@@ -262,13 +262,12 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
   );
   const distance = displayRange(meters);
   const fire = (power: number): void => {
-    if (digging)
-      props.onCaptureDigScene?.({
-        round: props.round,
-        power: power / 100,
-        camera: cameraBacked,
-        phone: props.motionTracking || props.phoneCameraHeading !== undefined,
-      });
+    props.onCaptureAimScene?.({
+      round: props.round,
+      power: power / 100,
+      camera: cameraBacked,
+      phone: props.motionTracking || props.phoneCameraHeading !== undefined,
+    });
     props.onFire(power);
   };
   const screen = useRef<HTMLElement>(null);

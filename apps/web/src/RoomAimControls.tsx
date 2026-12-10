@@ -6,13 +6,13 @@ import { compactWardrobeQuery } from "./gopher/turntableMotion";
 import { canStageNextRound, nextRoundStage } from "./nextRoundStage";
 import { ownsLocation } from "./roomEach";
 import { RoundAim } from "./RoundAim";
-import type { DigSceneSnapshot, RoomRoundProps } from "./RoomRound";
+import type { AimSceneSnapshot, RoomRoundProps } from "./RoomRound";
 import { WaitingRoster, ContinueEarly } from "./RoomWaiting";
 
 interface Props extends RoomRoundProps {
   expired: boolean;
   reviewSettled: boolean;
-  onCaptureDigScene: (scene: DigSceneSnapshot) => void;
+  onCaptureAimScene: (scene: AimSceneSnapshot) => void;
 }
 
 function canPrepare(props: Props): boolean {

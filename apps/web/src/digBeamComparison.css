@@ -9,6 +9,11 @@
   color: #fff7e5;
 }
 
+.dig-beam-comparison[data-mode="launch"] {
+  --dig-actual: #75f5ef;
+  --dig-ideal: #ffbb68;
+}
+
 .dig-beam-comparison figcaption {
   margin: 0 0 0.45rem;
   font-weight: 800;

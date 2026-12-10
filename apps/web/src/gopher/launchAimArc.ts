@@ -22,6 +22,7 @@ const ember = new Color(0xffa04f);
 const tunnelPalette = [ember, new Color(0xffc35f), new Color(0xff784b), new Color(0xffbd72)];
 const tunnelGlint = new Color(0xffe7b6);
 const idealPalette = [mint, new Color(0x83dffa), new Color(0xb9faff)];
+const idealFlightPalette = [new Color(0xffbb68), new Color(0xffe7b6), new Color(0xffa04f)];
 const maxEntryDistance = 18;
 
 function beamColors(stops: Color[], highlight: Color) {
@@ -117,8 +118,8 @@ export function createLaunchAimArc(
   // Build the colorful unit beam once; scale and rotate it instead of reallocating buffers.
   const path = new LineCurve3(new Vector3(), new Vector3(0, 0, -1));
   const geometry = new TubeGeometry(path, segments, ideal ? 0.048 : 0.09, sides);
-  const air = beamColors(ideal ? idealPalette : palette, glint);
-  const soil = ideal ? air : beamColors(tunnelPalette, tunnelGlint);
+  const air = beamColors(ideal ? idealFlightPalette : palette, glint);
+  const soil = beamColors(ideal ? idealPalette : tunnelPalette, tunnelGlint);
   const activeColor = air.clone();
   geometry.setAttribute("color", activeColor);
   let showingTunnel = false;

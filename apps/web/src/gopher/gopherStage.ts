@@ -69,7 +69,7 @@ export function mountStage(
   const props = new Group();
   const world = createWorldAlignment(props, camera, focus);
   const aimArc = createLaunchAimArc(props, canvas);
-  const idealArc = initial.idealDig && createLaunchAimArc(props, canvas, true);
+  let idealArc: ReturnType<typeof createLaunchAimArc> | undefined;
   const manualCamera = createManualAimCamera(camera, props, canvas);
   const groundCompass = createGroundCompass();
   const scenes = stageScenes(initial, props, view);
@@ -231,7 +231,8 @@ export function mountStage(
     const locked = opts.cameraHeading !== undefined;
     const cameraBacked = opts.cameraFeed === true;
     const showingGuide = aimArc(guide, rider, locked, 0, cameraBacked);
-    idealArc?.(opts.idealDig, rider, true, opts.idealDig?.headingOffset, cameraBacked);
+    if (opts.idealAim && !idealArc) idealArc = createLaunchAimArc(props, canvas, true);
+    idealArc?.(opts.idealAim, rider, true, opts.idealAim?.headingOffset, cameraBacked);
     if (!manualFocus)
       return (
         renderScene(

@@ -144,6 +144,15 @@ used by the scored globe. Its timing and distances are scaled for presentation.
 Underground shots and flights without a modeled landing still show the exact
 engine route in the geographic view; the opening 3D scene is illustrative.
 
+After the replay, both launch and dig reveal an expandable aim comparison
+beside the globe. Your beam uses the submitted compass bearing and pitch.
+The ideal dig is the straight chord to the target. For an ideal launch the
+terrain-aware flight planner searches for a loft and pull that match the
+target route; the card names a stronger launcher when one was needed.
+If it cannot solve the loft, the target bearing still shows without an
+invented pitch. The miss-distance line stays at least 16 px at default text
+size after it collapses into the results layout.
+
 ## Animation Studio
 
 Open **Animation Studio** from the game header, or add `?studio=1` to the
