@@ -42,11 +42,11 @@ describe("advanced room builder rules", () => {
   });
 
   it("keeps automatic podium timing when only the globe hold is set", () => {
-    expect(readRoomRules(new URLSearchParams("globe=3"))).toEqual({
-      resultDelays: { globeSeconds: 3, podiumSeconds: "auto" },
+    expect(readRoomRules(new URLSearchParams("globe=5"))).toEqual({
+      resultDelays: { globeSeconds: 5, podiumSeconds: "auto" },
     });
     expect(readRoomRules(new URLSearchParams("podium=15"))).toEqual({
-      resultDelays: { globeSeconds: 10, podiumSeconds: 15 },
+      resultDelays: { globeSeconds: 3, podiumSeconds: 15 },
     });
   });
 

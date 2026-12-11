@@ -153,9 +153,10 @@ interface RevealProps {
   trajectoryExpanded?: boolean;
   header: ReactNode;
   distance: ReactNode;
+  comparison?: ReactNode;
   trajectory?: ReactNode;
   points: ReactNode;
-  standings: ReactNode;
+  standings: (shots: readonly RoundGlobeShot[] | undefined) => ReactNode;
   advance: ReactNode;
 }
 
@@ -195,7 +196,15 @@ export default function RoundGlobeReveal(props: RevealProps): React.JSX.Element 
       {full && <RevealScores shots={shots} awarded={step >= 3} />}
     </div>
   );
-  return <RevealLayout {...props} step={step} globe={globe} clock={clock} />;
+  return (
+    <RevealLayout
+      {...props}
+      step={step}
+      globe={globe}
+      clock={clock}
+      standings={props.standings(shots)}
+    />
+  );
 }
 
 function RevealLayout({
@@ -203,18 +212,21 @@ function RevealLayout({
   globe,
   header,
   distance,
+  comparison,
   trajectory,
   points,
   standings,
   advance,
   onDone,
   clock,
-}: RevealProps & {
+}: Omit<RevealProps, "standings"> & {
+  standings: ReactNode;
   step: number;
   globe: ReactNode;
   clock: RevealClock | undefined;
 }): React.JSX.Element {
   const panels = useRevealMotion(step);
+  const facts = comparisonPanel(step, comparison);
   return (
     <div className="round-globe round-merged-review" aria-label="Round shot review">
       {header}
@@ -223,6 +235,7 @@ function RevealLayout({
         className="round-reveal-panels"
         data-step={step}
         data-trajectory={Boolean(trajectory)}
+        data-comparison={Boolean(facts)}
       >
         <div className="round-merged-globe" data-moment="globe">
           {globe}
@@ -242,6 +255,7 @@ function RevealLayout({
             {points}
           </div>
         )}
+        {facts}
         {step >= 4 && (
           <div className="round-merged-podium" data-moment="standings">
             {standings}
@@ -261,6 +275,15 @@ function RevealLayout({
           />
         )}
       </div>
+    </div>
+  );
+}
+
+function comparisonPanel(step: number, comparison: ReactNode) {
+  if (step < 5 || !comparison) return null;
+  return (
+    <div className="round-merged-comparison" data-moment="comparison">
+      {comparison}
     </div>
   );
 }

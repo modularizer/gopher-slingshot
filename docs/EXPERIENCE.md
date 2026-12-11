@@ -14,9 +14,9 @@ Make gopher characters expressive and launch feel tactile: elastic stretch, rele
 
 ## Round reveal
 
-After the replay, the globe draws the shots. Miss distance, the shot comparison (for digs), the round points, and the 3D podium then take focus in order. Each shrinks into place as the next arrives. The final collage fits the phone screen: the compact podium sits right above cumulative standings, and the globe and dig view keep square viewing areas. Touch or click the expand controls to inspect either full screen. Dig comparison uses the measured shot and ideal path in the original camera or panorama scene.
+After the replay, the globe draws the shots. Miss distance, the shot comparison (for launches and digs), the round points, and the 3D podium then take focus in order. Each shrinks into place as the next arrives. The final collage keeps the actual and correct bearing, elevation and range beside the globe. The compact podium sits above cumulative standings, with each player’s landing miss and bearing error for the round. The globe and aim view stay expandable. Touch or click the expand controls to inspect either full screen. Dig comparison uses the measured shot and ideal path in the original camera or panorama scene.
 
-Show results skips the animated sequence without skipping the recap. Reduced motion keeps the same order without zooming the tiles. Full standings remain available in larger rooms. Final match results use their separate match-level layout.
+Show results skips the animated sequence without skipping the recap. The default globe recap opens three seconds after the last trace finishes; longer room-selected holds are still available. Reduced motion keeps the same order without zooming the tiles. Full standings remain available in larger rooms. Final match results use their separate match-level layout.
 
 ## Quality
 

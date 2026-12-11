@@ -3,6 +3,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ShotAimReplay } from "./DigAimReplay";
 import { ReviewAdvance } from "./ReviewAdvance";
 import { RoundStandings } from "./RoundStandings";
+import { reviewedLaunch, roundShotSummary } from "./RoundShotSummary";
+import type { RoundGlobeShot } from "./roundGlobe";
 import { ResultsPodium } from "./ResultsPodium";
 import { roomPodium } from "./podiumResults";
 import { ReviewRoundLabel, RoundDistance, RoundPoints, ShotScoreCard } from "./ShotScoreCard";
@@ -223,8 +225,9 @@ function RoundReveal({
   const { state, me, target, revealed, onNextRound } = props;
   const shot = state.results.find(({ playerId }) => playerId === me?.id);
   const score = personalScore(revealed, shot);
-  const comparable = revealed && revealed.raw.status !== "no-shot" ? shot?.launch : undefined;
-  const flightLauncher = revealed?.raw.mode === "flight" ? comparable?.launcherId : undefined;
+  const raw = revealed?.raw;
+  const comparable = reviewedLaunch(raw, shot?.launch);
+  const flightLauncher = raw?.mode === "flight" ? comparable?.launcherId : undefined;
   const idealLaunch = useIdealLaunch(
     props.origin.point,
     target.point,
@@ -246,8 +249,17 @@ function RoundReveal({
         trajectoryExpanded={expanded}
         trajectory={trajectory}
         distance={<RoundDistance target={target.name} {...score} />}
+        comparison={roundShotSummary(
+          comparable,
+          raw,
+          props.origin.point,
+          target.point,
+          idealLaunch,
+        )}
         points={<RoundPoints score={score.score} longRouteBonus={score.longRouteBonus} />}
-        standings={<RoundStandingPanel state={state} me={me} onSettled={onSettled} />}
+        standings={(shots) => (
+          <RoundStandingPanel state={state} me={me} onSettled={onSettled} shots={shots} />
+        )}
         advance={<ReviewAdvance state={state} me={me} onNextRound={onNextRound} />}
       />
     </Suspense>
@@ -279,7 +291,9 @@ function RoundStandingPanel({
   state,
   me,
   onSettled,
+  shots,
 }: Pick<RoomReviewProps, "state" | "me"> & {
+  shots: readonly RoundGlobeShot[] | undefined;
   onSettled: () => void;
 }): React.JSX.Element {
   const podium = roomPodium(state);
@@ -298,7 +312,7 @@ function RoundStandingPanel({
           )}
         />
       </div>
-      <RoundStandings entries={podium.after} localId={me?.id} />
+      <RoundStandings entries={podium.after} localId={me?.id} shots={shots} />
     </div>
   );
 }
@@ -361,9 +375,10 @@ function PersonalRoomScore({
   target,
   me,
   revealed,
-}: Pick<RoomReviewProps, "state" | "origin" | "target" | "me" | "revealed"> & {
-  showFacts?: boolean;
-}): React.JSX.Element | null {
+}: Pick<
+  RoomReviewProps,
+  "state" | "origin" | "target" | "me" | "revealed"
+>): React.JSX.Element | null {
   const shot = state.results.find(({ playerId }) => playerId === me?.id);
   if (!shot && !isMissingShot(state, me)) return null;
   const score = personalScore(revealed, shot);

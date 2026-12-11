@@ -39,6 +39,14 @@ describe("round globe", () => {
     expect(cards.map(({ player }) => player)).toEqual(["Hazel", "Milo"]);
     expect(cards[0]?.trajectory?.length).toBeGreaterThan(1);
     expect(cards[0]?.score).toBe(round.results[0]?.score);
+    expect(cards.map(({ missMeters }) => missMeters)).toEqual([
+      round.results[0]?.missMeters,
+      undefined,
+    ]);
+    expect(cards.map(({ headingErrorDeg }) => typeof headingErrorDeg)).toEqual([
+      "number",
+      "undefined",
+    ]);
     expect(cards[1]).toMatchObject({ fired: false, score: 0 });
     expect(cards[1]?.trajectory).toBeUndefined();
   });
@@ -119,11 +127,13 @@ describe("round globe", () => {
 });
 
 describe("incremental round results", () => {
-  it("gives each detail a hero beat before docking into recap even with the shortest hold", () => {
-    const stage = (elapsed: number) => roundRevealBeat(elapsed, 8, false, "simultaneous", 1, true);
-    expect([2099, 2100, 3350, 4600, 5850].map((time) => stage(time).step)).toEqual([0, 1, 2, 3, 4]);
-    expect(stage(8699)).toMatchObject({ done: false, durationMs: 8700 });
-    expect(stage(8700)).toMatchObject({ done: true, durationMs: 8700 });
+  it("shows every detail and opens results three seconds after the default globe trace", () => {
+    const stage = (ms: number) =>
+      roundRevealBeat(ms, 8, false, "simultaneous", defaultResultDelays.globeSeconds, true);
+    expect([2099, 2100, 2700, 3300, 3900].map((ms) => stage(ms).step)).toEqual([0, 1, 2, 3, 4]);
+    expect(stage(5099)).toMatchObject({ done: false, durationMs: 5100 });
+    expect(stage(5100)).toMatchObject({ done: true, durationMs: 5100 });
+    expect(roundRevealBeat(3100, 8, false, "simultaneous", 1, true).done).toBe(true);
   });
 
   it("skips the trajectory beat for shots without a comparison and keeps the configured globe hold", () => {

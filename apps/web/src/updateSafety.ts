@@ -2,6 +2,10 @@
 const protectedScreens =
   '[data-game-phase="aim"], [data-game-phase="reveal"], [data-game-phase="complete"], .match-results, .phone-controller, .room-connecting, .room-setup, .calibration-dialog[open]';
 
+function lobbyOpen(): boolean {
+  return document.querySelector('[data-game-phase="lobby"]') !== null;
+}
+
 export function deferUpdates(): boolean {
   return document.querySelector(protectedScreens) !== null;
 }
@@ -12,9 +16,13 @@ export function watchUpdateSafety(
   const root = document.getElementById("root");
   if (!root) return;
   let blocked = deferUpdates();
+  let inLobby = lobbyOpen();
   const watch = new MutationObserver(() => {
     const next = deferUpdates();
-    if (blocked === next) return;
+    const nextLobby = lobbyOpen();
+    const enteredLobby = nextLobby && !inLobby;
+    inLobby = nextLobby;
+    if (blocked === next && !(enteredLobby && !next)) return;
     blocked = next;
     change(next);
   });

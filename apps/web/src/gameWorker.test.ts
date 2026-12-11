@@ -148,6 +148,40 @@ describe("installed app controller changes", () => {
     expect(page.registration.update).toHaveBeenCalledTimes(2);
   });
 
+  it("checks immediately once for each entry from a safe landing page into the lobby", async () => {
+    const page = appPage(true);
+    page.setPhase("home");
+    await boot();
+    expect(page.registration.update).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(0);
+    page.setPhase("lobby");
+    expect(page.registration.update).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(0);
+    page.setPhase("lobby");
+    expect(page.registration.update).toHaveBeenCalledTimes(2);
+    page.setPhase("home");
+    expect(page.registration.update).toHaveBeenCalledTimes(2);
+    page.setPhase("lobby");
+    expect(page.registration.update).toHaveBeenCalledTimes(3);
+  });
+
+  it("defers a lobby-entry check until the foreground tab is back online", async () => {
+    const page = appPage(true);
+    page.setPhase("home");
+    await boot();
+    await vi.advanceTimersByTimeAsync(0);
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
+    page.setPhase("lobby");
+    expect(page.registration.update).toHaveBeenCalledTimes(1);
+    Object.defineProperty(document, "visibilityState", { value: "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(page.registration.update).toHaveBeenCalledTimes(1);
+    Object.defineProperty(navigator, "onLine", { value: true });
+    window.dispatchEvent(new Event("online"));
+    expect(page.registration.update).toHaveBeenCalledTimes(2);
+  });
+
   it("hides while aiming, replaying or viewing final results, then refreshes automatically in the lobby", async () => {
     const page = appPage(true);
     await boot();

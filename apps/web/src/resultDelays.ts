@@ -16,7 +16,7 @@ export interface RoomResultSettings {
 }
 
 export const defaultResultDelays: Readonly<ResultDelays> = {
-  globeSeconds: 10,
+  globeSeconds: 3,
   podiumSeconds: "auto",
 };
 

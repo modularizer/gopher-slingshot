@@ -512,6 +512,9 @@ try {
       await click("Show results");
     }
     await waitFor(reviewPhase("scores"));
+    await waitFor(
+      `document.querySelector(".round-shot-summary")?.textContent?.includes("Correct shot")`,
+    );
     if (cameoMode && cameosSeen[0]?.round === round) {
       await evaluate(
         `[...document.querySelectorAll(".replay-actions button")]
@@ -565,6 +568,17 @@ try {
     `Object.keys(sessionStorage).some((key) => key.startsWith("gopher-room-log-v1:"))`,
   );
   if (!saved) throw new Error("The room was not persisted for a reload");
+  const finishedRoomPath = await evaluate("location.pathname");
+  await evaluate('document.querySelector(".home-button").click()');
+  await waitFor('document.querySelector("[data-game-phase=lobby]") !== null');
+  if (
+    await evaluate(
+      'Boolean(document.querySelector(".home-dialog[open]")) || location.pathname !== ' +
+        JSON.stringify(finishedRoomPath),
+    )
+  )
+    throw new Error("Home should go straight back to the finished game's own lobby");
+  console.log("PASS: finished-game Home keeps the room and skips confirmation");
   console.log("Five solo rounds complete with tunnel release replay");
   await waitFor("Boolean(navigator.serviceWorker?.controller)");
   const cache = await evaluate(
@@ -579,7 +593,7 @@ try {
     downloadThroughput: 0,
     uploadThroughput: 0,
   });
-  // The finished room would reopen on its results, so go to a new solo room instead.
+  // Open a fresh solo room to prove a cached entry works without the network.
   await command("Page.navigate", { url: base + "/solo" });
   await waitFor(hasButton("Start game"));
   await click("Start game");

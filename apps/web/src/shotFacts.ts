@@ -12,6 +12,7 @@ import { bearingDegrees } from "./bearing";
 import { launchers } from "./locations";
 import { displayRange } from "./rangeIntent";
 import type { ShotCommand } from "./room";
+import type { IdealLaunch } from "./useIdealLaunch";
 
 const points = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
 
@@ -127,5 +128,35 @@ export function resultFacts(
           heading: headingLabel(reference.heading, 1),
         }
       : correctFact(origin, target),
+  };
+}
+
+/** The replay and recap must use the same raw distance and solved launch angle. */
+export function aimComparisonFacts(
+  launch: ShotCommand,
+  origin: GeoPoint,
+  target: GeoPoint,
+  raw: PhysicalResult,
+  ideal?: IdealLaunch,
+): { fired: ShotFact; correct: ShotFact } {
+  if (raw.mode === "tunnel") return digFacts(launch, origin, target, raw);
+  const up = (elevation: number): string => `${elevation.toFixed(1)}° up`;
+  return {
+    fired: {
+      heading:
+        Math.abs(launch.elevationDeg) >= 89.95 ? "Any heading" : headingLabel(launch.azimuthDeg, 1),
+      down: up(launch.elevationDeg),
+      miles: raw.impact ? displayRange(groundTrackMeters(raw.trajectory)) : undefined,
+    },
+    correct: {
+      ...(ideal
+        ? { heading: headingLabel(ideal.heading, 1), miles: displayRange(ideal.meters) }
+        : correctFact(origin, target)),
+      down: ideal?.pending
+        ? "Calculating angle…"
+        : ideal?.elevation === undefined
+          ? "Loft unavailable"
+          : up(ideal.elevation),
+    },
   };
 }

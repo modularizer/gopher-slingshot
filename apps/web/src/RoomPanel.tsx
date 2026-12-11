@@ -1,6 +1,7 @@
 /** Room lobby, active rounds, spectator view and completed score. */
 import { useRoundAssetWarmup } from "./useRoundAssetWarmup";
 import type { AimCalibrator } from "./aimCalibrator";
+import { displayedRoomPhase } from "./finishedRoomLobby";
 import type { RoomState } from "./room";
 import type { RoomView } from "./roomView";
 import { AimCalibration } from "./AimCalibration";
@@ -25,6 +26,7 @@ const RoomRound = lazy(async () => ({ default: (await import("./RoomRound")).Roo
 
 interface Props {
   state: RoomState;
+  waitingForHost?: boolean;
   name: string;
   onName: (name: string) => void;
   view: RoomView;
@@ -113,9 +115,9 @@ function RoomMembers({
 
 function LobbySection(props: Props): React.JSX.Element {
   const solo = useContext(SoloContext);
-  const { state, view } = props;
+  const { state, view, waitingForHost = false } = props;
   const personalCamera = Boolean(props.lobbyDevices.camera.stream);
-  const settings = (
+  const settings = !waitingForHost && (
     <RoomLobbySettings state={state} onSettings={props.onSettings}>
       <LobbyAimSettings {...props} />
     </RoomLobbySettings>
@@ -123,8 +125,10 @@ function LobbySection(props: Props): React.JSX.Element {
   return (
     <>
       {!solo && <RoomMembers state={state} actions={settings} />}
+      {waitingForHost && <p role="status">Waiting for the host to reopen the lobby.</p>}
       <RoomLobby
         state={state}
+        connecting={waitingForHost}
         name={props.name}
         onName={props.onName}
         me={view.me}
@@ -136,8 +140,8 @@ function LobbySection(props: Props): React.JSX.Element {
         startDeadline={props.lobbyStartDeadline()}
         personalOrigin={props.personalOrigin}
         personalCamera={personalCamera}
-        deviceSetup={<LobbyDeviceAction {...props} />}
-        playOptions={props.playOptions}
+        deviceSetup={!waitingForHost && <LobbyDeviceAction {...props} />}
+        playOptions={waitingForHost ? undefined : props.playOptions}
         stageSettings={solo ? settings : undefined}
         phoneMotion={props.phoneMode}
         compactDeviceSetup={props.lobbyDevices.requiredReady}
@@ -153,12 +157,14 @@ export function RoomPanel(props: Props): React.JSX.Element {
   useRoundAssetWarmup(state, view.me, props.personalOrigin, undefined, personalCamera);
 
   const playing = state.phase === "aim" || state.phase === "reveal";
+  const phase = displayedRoomPhase(state.phase, props.waitingForHost);
+  const inLobby = phase === "lobby";
   return (
     <LobbyCameraContext.Provider value={props.lobbyDevices.camera}>
-      <section className="panel" data-game-phase={state.phase}>
+      <section className="panel" data-game-phase={phase}>
         <ActiveRoomStandings state={state} me={view.me} />
-        {state.phase === "lobby" && <LobbySection {...props} />}
-        {!playing && state.phase !== "lobby" && <RoomMembers state={state} />}
+        {inLobby && <LobbySection {...props} />}
+        {!playing && !inLobby && <RoomMembers state={state} />}
         {playing && view.target && view.origin && (
           <Suspense fallback={<p role="status">Opening the slingshot…</p>}>
             <RoomRound

@@ -2,20 +2,27 @@
 import { useId, useRef } from "react";
 import "./homeButton.css";
 
-export function HomeButton({ home }: { home: string }): React.JSX.Element {
+export function HomeButton({
+  home,
+  onReturnToLobby,
+}: {
+  home: string;
+  onReturnToLobby?: (() => void) | undefined;
+}): React.JSX.Element {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const title = useId();
+  const label = onReturnToLobby ? "Return to lobby" : "Back home";
   return (
     <>
       <button
         type="button"
         className="home-button"
         ref={trigger}
-        aria-haspopup="dialog"
-        aria-label="Back home"
-        title="Back home"
-        onClick={() => dialog.current?.showModal()}
+        aria-haspopup={onReturnToLobby ? undefined : "dialog"}
+        aria-label={label}
+        title={label}
+        onClick={onReturnToLobby ?? (() => dialog.current?.showModal())}
       >
         <svg
           viewBox="0 0 24 24"
@@ -33,29 +40,31 @@ export function HomeButton({ home }: { home: string }): React.JSX.Element {
           <path d="M10 20v-6h4v6" />
         </svg>
       </button>
-      <dialog
-        className="home-dialog"
-        ref={dialog}
-        aria-labelledby={title}
-        onClose={() => trigger.current?.focus()}
-      >
-        <h3 id={title}>Are you sure you want to leave?</h3>
-        <p className="muted">Your current game will be left behind.</p>
-        <div className="home-dialog-actions">
-          <button
-            type="button"
-            autoFocus
-            onClick={() => {
-              location.assign(home);
-            }}
-          >
-            Yes, go home
-          </button>
-          <button type="button" className="secondary" onClick={() => dialog.current?.close()}>
-            No, keep playing
-          </button>
-        </div>
-      </dialog>
+      {!onReturnToLobby && (
+        <dialog
+          className="home-dialog"
+          ref={dialog}
+          aria-labelledby={title}
+          onClose={() => trigger.current?.focus()}
+        >
+          <h3 id={title}>Are you sure you want to leave?</h3>
+          <p className="muted">Your current game will be left behind.</p>
+          <div className="home-dialog-actions">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => {
+                location.assign(home);
+              }}
+            >
+              Yes, go home
+            </button>
+            <button type="button" className="secondary" onClick={() => dialog.current?.close()}>
+              No, keep playing
+            </button>
+          </div>
+        </dialog>
+      )}
     </>
   );
 }

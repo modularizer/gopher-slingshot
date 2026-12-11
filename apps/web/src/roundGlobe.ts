@@ -1,4 +1,5 @@
 /** The shared reveal keeps the shot order and exact round scores. */
+import { measureAim, type PhysicalResult } from "@gopher/engine";
 import type { MatchGlobeShot } from "./matchGlobeScene";
 import type { Place } from "./locations";
 import { resolveOrigin } from "./launchOrigins";
@@ -13,6 +14,8 @@ export interface RoundGlobeShot extends MatchGlobeShot {
   player: string;
   playerId: string;
   fired: boolean;
+  missMeters?: number | null | undefined;
+  headingErrorDeg?: number | undefined;
 }
 
 /** Apply viewer-relative emphasis without altering shot order, names or identity colors. */
@@ -45,6 +48,7 @@ export function roundGlobeInputs(state: RoomState, target: Place) {
       target,
       launch: shot?.launch,
       score: shot?.score ?? 0,
+      missMeters: shot?.missMeters,
       tolerance: state.toleranceDegrees,
       scoringRule: state.scoringRule,
     };
@@ -74,9 +78,27 @@ export function buildRoundGlobeShot(
     target: input.target.point,
     targetName: input.target.name,
     score: input.score,
+    missMeters: input.missMeters,
+    headingErrorDeg: roundHeadingError(input, result),
     mode: result?.mode,
     trajectory: result?.status === "no-shot" ? undefined : result?.trajectory,
   };
+}
+
+function roundHeadingError(
+  input: ReturnType<typeof roundGlobeInputs>[number],
+  result: PhysicalResult | undefined,
+) {
+  if (!input.launch || !result || result.status === "no-shot") return undefined;
+  return (
+    result.aimError?.headingDegrees ??
+    measureAim(
+      result.start,
+      input.target.point,
+      result.landing ?? input.target.point,
+      input.launch.azimuthDeg,
+    ).headingDegrees
+  );
 }
 
 /** Milliseconds from the first trace until `roundGlobeBeat` reports done. */
@@ -138,6 +160,10 @@ function revealTimings(
   const extras = hasTrajectory ? 3 : 2;
   const total = roundGlobeTotalMs(count, reduced, mode, holdSeconds);
   const trace = total - holdSeconds * 1000;
+  // Short holds cover the detail beats and final pause instead of stacking another delay.
+  if (holdSeconds <= 3) {
+    return { first: trace, interval: (holdSeconds * 1000) / (extras + 2), duration: total };
+  }
   const first = Math.max(trace, total - extras * interval);
   const podiumHold = reduced ? 1350 : 2850;
   return { first, interval, duration: first + extras * interval + podiumHold };

@@ -28,7 +28,6 @@ import { TelemetryObserver } from "./telemetry/TelemetryObserver";
 import { installRuntimeFailureTelemetry } from "./telemetry/runtimeFailureTelemetry";
 import { OnlinePresence } from "./GameOnlineCount";
 import { RoomEntrance } from "./RoomEntrance";
-import { HomeButton } from "./HomeButton";
 import { DesktopCorners } from "./DesktopCorners";
 import "./styles.css";
 import { registerGameWorker } from "./gameWorker";
@@ -134,9 +133,9 @@ function AppScreen({ route, guess, launch, watchOnly }: Screen): React.JSX.Eleme
       <SoloContext.Provider value={route.solo === true}>
         <DailyContext.Provider value={route.daily}>
           <SessionProvider solo={route.solo === true}>
-            <HomeButton home={base} />
             <Multiplayer
               key={route.code}
+              home={base}
               code={roomIdentity(route.code, route.game)}
               game={route.game}
               rules={route.rules}

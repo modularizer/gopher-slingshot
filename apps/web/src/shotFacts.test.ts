@@ -1,7 +1,16 @@
 /** Bearings, heading labels and fired/true facts shown on the personal result card. */
 import { describe, expect, it } from "vitest";
+import { reconstructRoomShot } from "./roomShotReplay";
+import { places } from "./locations";
 import { bearingDegrees, mapBearingDegrees } from "./bearing";
-import { correctFact, digFacts, firedFact, headingLabel, resultFacts } from "./shotFacts";
+import {
+  aimComparisonFacts,
+  correctFact,
+  digFacts,
+  firedFact,
+  headingLabel,
+  resultFacts,
+} from "./shotFacts";
 
 const at = (latitudeDeg: number, longitudeDeg: number) => ({
   latitudeDeg,
@@ -51,6 +60,25 @@ describe("shot facts", () => {
       down: "90.0° down",
       miles: "7,926 mi",
     });
+  });
+  it("uses the actual and solver-recommended launch pitch and distance in the recap", () => {
+    const origin = places[0];
+    const target = places[1];
+    if (!origin || !target) throw new Error("Expected demo places");
+    const launch = { launcherId: "toothpick", azimuthDeg: 90, elevationDeg: 38, power: 0.5 };
+    const raw = reconstructRoomShot(launch, origin, target, 0)?.raw;
+    if (!raw) throw new Error("Expected a resolved flight");
+    const ideal = { heading: 270, meters: 1609.344, elevation: 42, pending: false };
+    const facts = aimComparisonFacts(launch, origin.point, target.point, raw, ideal);
+    expect(facts.fired).toMatchObject({ heading: "90.0° E", down: "38.0° up" });
+    expect(facts.fired.miles).toMatch(/mi$/);
+    expect(facts.correct).toEqual({ heading: "270.0° W", down: "42.0° up", miles: "1 mi" });
+    expect(
+      aimComparisonFacts(launch, origin.point, target.point, raw, {
+        ...ideal,
+        pending: true,
+      }).correct,
+    ).toEqual({ ...facts.correct, down: "Calculating angle…" });
   });
   it("reports the true distance and heading", () => {
     const fact = correctFact(at(0, 0), at(0, 1));

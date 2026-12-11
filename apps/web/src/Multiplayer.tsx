@@ -1,7 +1,10 @@
 /** Join, configure and play a synchronized room from this device. */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { HomeButton } from "./HomeButton";
+import { canReopenFinishedLobby, finishedHomeAction, showDeviceSetup } from "./finishedRoomLobby";
 import { createRoomShotArchive } from "./matchHistory";
-import type { FinishedMatch } from "./MatchResults";
+import { useFinishedRoomRecap } from "./useFinishedRoomRecap";
+import { usePendingWardrobe } from "./usePendingWardrobe";
 import { MobileSetupScreen } from "./LobbyPermissionPrompt";
 import { RoomPanel } from "./RoomPanel";
 import { MatchVoice } from "./voice/RoomVoice";
@@ -48,23 +51,6 @@ import { usePlayedRoomCostume } from "./usePlayedRoomCostume";
 const FinishedRoomReview = lazy(async () => ({
   default: (await import("./MatchResults")).FinishedRoomReview,
 }));
-function usePendingWardrobe(
-  state: RoomState | null,
-  view: RoomView | null,
-  connectionRef: React.RefObject<RoomConnection | null>,
-) {
-  const pendingCostume = useRef<string | undefined>(undefined);
-  const joinedLobby = state?.phase === "lobby" && Boolean(view?.me);
-  useEffect(() => {
-    if (!joinedLobby || !pendingCostume.current || !connectionRef.current) return;
-    const costumeId = pendingCostume.current;
-    pendingCostume.current = undefined;
-    connectionRef.current.send({ kind: "costume", costumeId });
-  }, [joinedLobby, connectionRef]);
-  return (costumeId: string): void => {
-    pendingCostume.current = costumeId;
-  };
-}
 async function loadScoring(onError: (message: string) => void) {
   try {
     return (await import("./roomScoring")).sendScoredShot;
@@ -82,6 +68,7 @@ function usesLegacySeed(seed: number | undefined, game: Game | undefined): boole
 }
 interface Props {
   code: string;
+  home: string;
   game?: Game | undefined;
   rules?: RoomRuleDraft | undefined;
   launch?: MatchLaunch | undefined;
@@ -92,6 +79,7 @@ interface Props {
 }
 export function Multiplayer({
   code,
+  home,
   game,
   rules,
   watchOnly,
@@ -109,7 +97,8 @@ export function Multiplayer({
   const personalOriginRef = useRef(personalOrigin);
   personalOriginRef.current = personalOrigin;
   const [state, setState] = useState<RoomState | null>(null);
-  const [finished, setFinished] = useState<FinishedMatch | null>(null);
+  const recap = useFinishedRoomRecap(archive, state);
+  const { finished, capture, waitingForHost } = recap;
   const connectionRef = useRef<RoomConnection | null>(null);
   const [connection, setConnection] = useState("Connecting to room…");
   const [canRetry, setCanRetry] = useState(false);
@@ -155,11 +144,7 @@ export function Multiplayer({
       tutorialOpen: () => tutorial.current,
       onState(next) {
         archive.record(next, personalOriginRef.current);
-        if (next.phase === "complete") {
-          setFinished(
-            (prior) => prior ?? { state: next, shots: archive.shots(), allShots: archive.all() },
-          );
-        }
+        capture(next);
         setState(next);
       },
       onStatus(message, retry = false) {
@@ -177,7 +162,7 @@ export function Multiplayer({
       room.close();
       connectionRef.current = null;
     };
-  }, [archive, attempt, code, id, launch, mayJoin, solo, tutorial, watchOnly]);
+  }, [archive, attempt, capture, code, id, launch, mayJoin, solo, tutorial, watchOnly]);
   useMatchHandoff(state, id, () => {
     setState(null);
     setAttempt((value) => value + 1);
@@ -254,10 +239,25 @@ export function Multiplayer({
     setPower(nextPower);
     if (shouldFire) void fire(nextPower, { heading: nextHeading, elevation: nextElevation }, false);
   });
+  function dismissRecap(): void {
+    recap.dismiss();
+    setSubmittedRound(null);
+  }
+  function returnToLobby(): void {
+    dismissRecap();
+    if (canReopenFinishedLobby(state, id)) connectionRef.current?.send({ kind: "reset" });
+  }
+  const homeControl = (
+    <HomeButton
+      home={home}
+      onReturnToLobby={finishedHomeAction(Boolean(finished), returnToLobby)}
+    />
+  );
   const voice = <MatchVoice state={state} selfId={id} solo={solo} />;
   if (finished)
     return (
       <>
+        {homeControl}
         {voice}
         <Suspense fallback={<FinalResultsPending />}>
           <FinishedRoomReview
@@ -266,26 +266,25 @@ export function Multiplayer({
             localId={id}
             playAgain={playAgainFor(state, () => {
               noteMatchRestart(localPlaying(view, solo), solo);
-              setFinished(null);
-              setSubmittedRound(null);
+              dismissRecap();
               connectionRef.current?.send({ kind: "reset" });
               connectionRef.current?.start(false, undefined, personalOrigin);
             })}
-            close={() => {
-              setFinished(null);
-              if (state?.phase === "complete") {
-                setSubmittedRound(null);
-                connectionRef.current?.send({ kind: "reset" });
-              }
-            }}
+            close={returnToLobby}
           />
         </Suspense>
       </>
     );
-  if (lobbyDevices.blocked)
-    return <MobileSetupScreen devices={lobbyDevices} options={mode.picker(view?.me)} />;
+  if (showDeviceSetup(lobbyDevices.blocked, waitingForHost))
+    return (
+      <>
+        {homeControl}
+        <MobileSetupScreen devices={lobbyDevices} options={mode.picker(view?.me)} />
+      </>
+    );
   return (
     <>
+      {homeControl}
       {voice}
       <main
         data-public-waiting={publicLobbyMarker(state, localPlaying(view))}
@@ -321,6 +320,7 @@ export function Multiplayer({
         {state && view && (
           <RoomPanel
             state={state}
+            waitingForHost={waitingForHost}
             view={view}
             lobbyDevices={lobbyDevices}
             playOptions={mode.picker(view.me)}

@@ -1,10 +1,9 @@
 /** Orthographic compass and pitch comparisons when a 3D aiming camera is unavailable. */
 import type { ReactNode } from "react";
-import { groundTrackMeters, type GeoPoint, type PhysicalResult } from "@gopher/engine";
-import { displayRange } from "./rangeIntent";
+import { type GeoPoint, type PhysicalResult } from "@gopher/engine";
 import type { IdealLaunch } from "./useIdealLaunch";
 import type { ShotCommand } from "./room";
-import { digFacts, headingLabel, idealDigDirection, type ShotFact } from "./shotFacts";
+import { aimComparisonFacts, idealDigDirection, type ShotFact } from "./shotFacts";
 import "./digBeamComparison.css";
 
 const rad = Math.PI / 180;
@@ -103,8 +102,6 @@ function BeamKey({
   );
 }
 
-const up = (elevation: number): string => `${elevation.toFixed(1)}° up`;
-
 const digCopy = {
   mode: "dig",
   label: "Dig beam comparison",
@@ -148,7 +145,7 @@ export function DigBeamComparison({
   const dig = raw.mode === "tunnel";
   const copy = dig ? digCopy : launchCopy;
   const { bestHeading, bestElevation } = comparisonAngles(raw, target, idealLaunch);
-  const facts = dig ? digFacts(launch, origin, target, raw) : launchFacts(launch, raw, idealLaunch);
+  const facts = aimComparisonFacts(launch, origin, target, raw, idealLaunch);
 
   return (
     <figure className="dig-beam-comparison" data-mode={copy.mode} aria-label={copy.label}>
@@ -174,24 +171,6 @@ export function DigBeamComparison({
       </dl>
     </figure>
   );
-}
-
-function launchFacts(launch: ShotCommand, raw: PhysicalResult, ideal: IdealLaunch | undefined) {
-  const elevation = ideal?.elevation;
-  const loft = elevation === undefined ? "Loft unavailable" : up(elevation);
-  return {
-    fired: {
-      heading:
-        Math.abs(launch.elevationDeg) >= 89.95 ? "Straight up" : headingLabel(launch.azimuthDeg, 1),
-      down: up(launch.elevationDeg),
-      miles: raw.impact ? displayRange(groundTrackMeters(raw.trajectory)) : undefined,
-    },
-    correct: {
-      heading: ideal ? headingLabel(ideal.heading, 1) : "Unavailable",
-      down: ideal?.pending ? "Solving…" : loft,
-      miles: ideal ? displayRange(ideal.meters) : undefined,
-    },
-  };
 }
 
 function AimDiagram({
