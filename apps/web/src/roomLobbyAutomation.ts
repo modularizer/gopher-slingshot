@@ -7,6 +7,18 @@ import { randomizedCourseSeed } from "./roomCourseVariety";
 /** After this long a handed-off match starts with whoever arrived, if the minimum is met. */
 export const launchGraceMs = 15000;
 
+/** Only show a timer when the grace-period fallback can actually start this handoff. */
+export function lobbyStartDeadline(
+  state: RoomState,
+  launch: MatchLaunch | undefined,
+  connectedAt: number,
+): number | undefined {
+  if (state.phase !== "lobby" || !launch || state.code !== launch.code) return undefined;
+  if (parsePublicRoom(state.code)) return undefined;
+  const here = lobbyPlayers(state);
+  return here >= launch.min && here < launch.expected ? connectedAt + launchGraceMs : undefined;
+}
+
 /** Return the lobby state that should come next; unchanged when nothing applies. */
 export function lobbyAutomation(
   state: RoomState,

@@ -1,4 +1,6 @@
 /** Keep the answer/target beats isolated from aiming and the scored globe. */
+import { statSync } from "node:fs";
+import clips from "./triviaAnswerNarration.json";
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -56,6 +58,25 @@ describe("trivia answer reveal", () => {
       expect(fact, id).not.toBe(target.locale);
       expect(fact, id).not.toBe(clue);
       expect(triviaAnswerNarration(target), id).toContain(fact ?? "Missing fact");
+    }
+  });
+
+  it("packages the exact spoken answer and fact for every revealed target", () => {
+    const spoken = new Set(
+      Object.keys(catalog).map((id) => {
+        const target = placeById(id);
+        if (!target) throw Error(`Unknown Trivia answer ${id}`);
+        return triviaAnswerNarration(target);
+      }),
+    );
+    expect(new Set(Object.keys(clips))).toEqual(spoken);
+    for (const [line, clip] of Object.entries(clips)) {
+      expect(clip.durationMs, line).toBeGreaterThan(2000);
+      expect(clip.file, line).toMatch(/^[a-f0-9]{20}\.mp3$/u);
+      expect(
+        statSync(new URL(`../public/audio/trivia/${clip.file}`, import.meta.url)).size,
+        line,
+      ).toBeGreaterThan(1000);
     }
   });
 

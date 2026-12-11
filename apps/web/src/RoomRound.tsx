@@ -9,6 +9,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import type { AimCalibrator } from "./aimCalibrator";
 import type { Place } from "./locations";
 import type { RoomPlayer, RoomState } from "./room";
+import { sharedAimStart } from "./roomTriviaReplay";
 import { TriviaRoundIntro, useTriviaReading } from "./TriviaRoundIntro";
 import { TurnCountdown } from "./TurnCountdown";
 import { useTurnExpired } from "./useTurnDeadline";
@@ -73,10 +74,11 @@ export function RoomRound(props: RoomRoundProps): React.JSX.Element {
   const expired = useTurnExpired(aiming ? state.turnEndsAt : null);
   const showSummary = showRoundSummary(props, aiming, expired);
   const intro = useRoomTriviaIntro(props, aiming && !showSummary);
-  useRoundSounds(props, intro === null && aiming, expired);
+  const preparing = useAimPreparation(state, intro);
+  useRoundSounds(props, !preparing && aiming, expired);
   return (
     <>
-      {aiming && !intro && (
+      {aiming && !preparing && (
         <TurnCountdown deadline={state.turnEndsAt} seconds={state.turnSeconds} />
       )}
       {showSummary && <RoundSummary {...props} />}
@@ -84,7 +86,7 @@ export function RoomRound(props: RoomRoundProps): React.JSX.Element {
       <RoomAimControls
         {...props}
         expired={expired}
-        triviaReading={intro !== null}
+        triviaReading={preparing}
         reviewSettled={reviewedRound === state.round}
         onCaptureAimScene={setAimScene}
       />
@@ -106,10 +108,16 @@ export function RoomRound(props: RoomRoundProps): React.JSX.Element {
   );
 }
 
+function useAimPreparation(state: RoomState, intro: React.JSX.Element | null): boolean {
+  const opensAt = state.phase === "aim" ? sharedAimStart(state) : undefined;
+  const opened = useTurnExpired(opensAt);
+  return intro !== null || (opensAt !== undefined && !opened);
+}
+
 function useRoomTriviaIntro(props: RoomRoundProps, active: boolean): React.JSX.Element | null {
   const { state } = props;
   const question = getTriviaQuestion(state.modeId, props.target.id);
-  const { reading, continueToAim, remaining, replay, startsAt } = useTriviaReading(
+  const { reading, continueToAim, remaining, replay, startsAt, shared, waiting } = useTriviaReading(
     state,
     active && question !== undefined,
     question,
@@ -124,6 +132,8 @@ function useRoomTriviaIntro(props: RoomRoundProps, active: boolean): React.JSX.E
       onContinue={continueToAim}
       startsAt={startsAt}
       replay={replay}
+      shared={shared}
+      waiting={waiting}
       onReplay={
         props.onTriviaReplay && state.firstShotAt == null
           ? () => props.onTriviaReplay?.(replay)

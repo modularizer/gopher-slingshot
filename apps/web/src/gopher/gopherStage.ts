@@ -11,6 +11,7 @@ import {
   WebGLRenderer,
   Vector3,
 } from "three";
+import { createAdvanceClock } from "../advanceClock";
 import { createSlingGripProjection } from "./slingGripProjection";
 import { createManualAimCamera, frameDefaultCamera } from "./manualAimCamera";
 import { createGroundCompass } from "./groundCompass";
@@ -24,10 +25,9 @@ import {
   presentationSeconds,
   spliceSeconds,
 } from "./cinematicDirector";
-import { airborneBlend } from "./launchPresentation";
+import { airborneBlend, type LaunchPresentation } from "./launchPresentation";
 import { launchCue } from "./launcherMotion";
 import { createLauncher } from "./launcherArt";
-import type { LaunchPresentation } from "./launchPresentation";
 import { createSeatChoreography } from "./gopherStageSeat";
 import type { GopherModel } from "./gopherModel";
 import { stageRider } from "./stageRider";
@@ -273,15 +273,14 @@ export function mountStage(
     return camera;
   }
   function replayDuration(shot: LaunchPresentation): number {
-    return presentationSeconds(
-      cue,
-      journey?.missedOptionalLanding ? { ...shot, cameo: undefined } : shot,
-    );
+    return presentationSeconds(cue, shot, journey?.missedOptionalLanding);
   }
+  const reportClock = createAdvanceClock();
   function renderPose(gopher: GopherModel, opts: StageInput): void {
     const shot = opts.presentation;
     const duration = shot ? replayDuration(shot) : launcher.duration;
     const time = opts.reducedMotion ? 0 : elapsed;
+    reportClock(time * 1000, duration * 1000, opts.onPlaybackTiming);
     view?.progress(shot ? Math.min(1, time / duration) : 0);
     const splice = shot?.cinematic ? spliceSeconds(cue, shot) : Infinity;
     if (shot && time >= splice) drawJourney(gopher, opts, shot, splice, duration);

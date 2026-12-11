@@ -1,4 +1,6 @@
 /** A shared globe reveal between personal replay and the standings. */
+import { createAdvanceClock } from "./advanceClock";
+import { AdvanceCountdownButton } from "./AdvanceCountdownButton";
 import { playCue } from "./audio/gameAudio";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { globeShotColor, mountMatchGlobe } from "./matchGlobeScene";
@@ -15,6 +17,7 @@ import "./matchGlobe.css";
 import "./roundGlobe.css";
 
 type Cue = { index: number; awarded: boolean; step: number };
+type RevealClock = { remainingMs: number; durationMs: number };
 
 function useGlobeSequence(
   shots: readonly RoundGlobeShot[] | undefined,
@@ -34,6 +37,7 @@ function useGlobeSequence(
   skip.current = forced;
   const [cue, setCue] = useState<Cue>({ index: 0, awarded: false, step: 0 });
   const [fallback, setFallback] = useState(false);
+  const [clock, setClock] = useState<RevealClock>();
   useEffect(() => {
     if (!shots?.length || !canvas.current) return;
     const element = canvas.current;
@@ -67,12 +71,16 @@ function useGlobeSequence(
         globe?.reveal(index, progress, !reduce.matches);
       }
     }
+    const reportClock = createAdvanceClock();
+    const updateClock = (remainingMs: number, durationMs: number): void => {
+      setClock({ remainingMs, durationMs });
+    };
     function tick(now: number): void {
       if (!document.hidden && !hold.current) elapsed += Math.min(180, now - last);
       last = now;
       const reduced = reduce.matches || !globe;
       const beat = roundGlobeBeat(elapsed, count, reduced, mode, holdSeconds);
-      const { step, done } = roundRevealBeat(
+      const { step, done, durationMs } = roundRevealBeat(
         elapsed,
         count,
         reduced,
@@ -85,6 +93,7 @@ function useGlobeSequence(
         finish.current();
         return;
       }
+      reportClock(elapsed, durationMs, updateClock);
       draw(beat.index, beat.progress);
       if (step >= 3 && beat.awarded && beat.index !== awardFor) {
         awardFor = beat.index;
@@ -106,7 +115,7 @@ function useGlobeSequence(
       globe?.dispose();
     };
   }, [shots, mode, holdSeconds, hasTrajectory]);
-  return { canvas, cue, fallback };
+  return { canvas, cue, fallback, clock };
 }
 
 function ShotCard({
@@ -156,7 +165,7 @@ export default function RoundGlobeReveal(props: RevealProps): React.JSX.Element 
   const mode = state.roundGlobeMode ?? defaultRoundGlobeMode;
   const hold = resultDelaysFor(state).globeSeconds;
   const { frame, full, toggle } = useRoundViewFullscreen();
-  const { canvas, cue, fallback } = useGlobeSequence(
+  const { canvas, cue, fallback, clock } = useGlobeSequence(
     shots,
     mode,
     hold,
@@ -186,7 +195,7 @@ export default function RoundGlobeReveal(props: RevealProps): React.JSX.Element 
       {full && <RevealScores shots={shots} awarded={step >= 3} />}
     </div>
   );
-  return <RevealLayout {...props} step={step} globe={globe} />;
+  return <RevealLayout {...props} step={step} globe={globe} clock={clock} />;
 }
 
 function RevealLayout({
@@ -199,7 +208,12 @@ function RevealLayout({
   standings,
   advance,
   onDone,
-}: RevealProps & { step: number; globe: ReactNode }): React.JSX.Element {
+  clock,
+}: RevealProps & {
+  step: number;
+  globe: ReactNode;
+  clock: RevealClock | undefined;
+}): React.JSX.Element {
   const panels = useRevealMotion(step);
   return (
     <div className="round-globe round-merged-review" aria-label="Round shot review">
@@ -238,9 +252,13 @@ function RevealLayout({
         {step >= 5 ? (
           advance
         ) : (
-          <button type="button" className="review-next" onClick={onDone}>
-            Show results
-          </button>
+          <AdvanceCountdownButton
+            className="review-next"
+            label="Show results"
+            remainingMs={clock?.remainingMs}
+            durationMs={clock?.durationMs}
+            onClick={onDone}
+          />
         )}
       </div>
     </div>

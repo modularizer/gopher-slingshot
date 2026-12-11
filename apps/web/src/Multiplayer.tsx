@@ -359,6 +359,7 @@ export function Multiplayer({
               }
               connectionRef.current?.send({ kind: "observer", observing });
             }}
+            lobbyStartDeadline={() => connectionRef.current?.lobbyStartDeadline(state)}
             onStart={() => {
               if (lobbyDevices.blocked || !view.me) return;
               const pub = Boolean(parsePublicRoom(state.code));

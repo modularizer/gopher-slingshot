@@ -51,6 +51,7 @@ interface Props {
   onCostume: (id: string) => void;
   onPreviewCostume: (preferences: string[]) => void;
   onStart: () => void;
+  lobbyStartDeadline: () => number | undefined;
   onLauncher: (launcherId: string) => void;
   onHeading: (heading: number) => void;
   onElevation: (elevation: number) => void;
@@ -111,8 +112,8 @@ function RoomMembers({
 }
 
 function LobbySection(props: Props): React.JSX.Element {
-  const { state, view } = props;
   const solo = useContext(SoloContext);
+  const { state, view } = props;
   const personalCamera = Boolean(props.lobbyDevices.camera.stream);
   const settings = (
     <RoomLobbySettings state={state} onSettings={props.onSettings}>
@@ -132,6 +133,7 @@ function LobbySection(props: Props): React.JSX.Element {
         onPreviewCostume={props.onPreviewCostume}
         onObserve={props.onObserve}
         onStart={props.onStart}
+        startDeadline={props.lobbyStartDeadline()}
         personalOrigin={props.personalOrigin}
         personalCamera={personalCamera}
         deviceSetup={<LobbyDeviceAction {...props} />}

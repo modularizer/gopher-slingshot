@@ -1,7 +1,7 @@
 /** A shared speech budget, with two seconds after narration for replay. */
 import narration from "./triviaNarration.json";
 
-interface NarrationClip {
+export interface NarrationClip {
   readonly file: string;
   readonly durationMs: number;
 }

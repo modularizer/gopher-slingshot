@@ -1,4 +1,5 @@
 /** Public inputs for the aiming and replay stage. */
+import type { AdvanceClockListener } from "../advanceClock";
 import type { ReplayCameo, ReplayCameoLane } from "../sponsors/cameoSchedule";
 import type { AimTrajectory } from "../aimTrajectory";
 import type { CompassReading } from "./groundCompass";
@@ -32,6 +33,7 @@ export interface StageInput {
   idealAim?: (AimTrajectory & { headingOffset: number }) | undefined;
   inlineDigPreview?: boolean | undefined;
   onReplayCameo?: ((id: ReplayCameo, lane: ReplayCameoLane) => void) | undefined;
+  onPlaybackTiming?: AdvanceClockListener | undefined;
   onPlaybackEnd?: (() => void) | undefined;
 }
 

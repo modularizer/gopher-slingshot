@@ -26,12 +26,14 @@ function scoringMarker(
   route?: boolean,
   landing?: boolean,
   longRoute?: boolean,
+  sharedAim?: boolean,
 ): Partial<RoomPlayer> {
   return {
     ...(aim && { supportsAimScoring: true }),
     ...(route && { supportsRouteScoring: true }),
     ...(landing && { supportsLandingScoring: true }),
     ...(longRoute && { supportsLongRouteScoring: true }),
+    ...(sharedAim && { supportsSharedAim: true }),
   };
 }
 
@@ -51,6 +53,7 @@ export function joinRoom(
   supportsRouteScoring?: boolean,
   supportsLandingScoring?: boolean,
   supportsLongRouteScoring?: boolean,
+  supportsSharedAim?: boolean,
 ): RoomState {
   if (id.length < 2 || id.length > 80 || name.length < 1 || name.length > 50) return state;
   const existing = state.players.find((p) => p.id === id);
@@ -67,6 +70,7 @@ export function joinRoom(
                   supportsRouteScoring,
                   supportsLandingScoring,
                   supportsLongRouteScoring,
+                  supportsSharedAim,
                 ),
               }
             : p,
@@ -87,6 +91,7 @@ export function joinRoom(
           supportsRouteScoring,
           supportsLandingScoring,
           supportsLongRouteScoring,
+          supportsSharedAim,
         ),
         ...(isDefaultName(name) ? { autoName: true } : {}),
         ...tutorialMarker(tutorial, role.spectator),

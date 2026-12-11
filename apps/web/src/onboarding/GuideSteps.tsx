@@ -1,5 +1,6 @@
 /** Picture-led lessons: objective, geography, and controls. */
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
+import { AdvanceCountdownButton } from "../AdvanceCountdownButton";
 import { GuidePlayPhotos } from "./GuidePlayPhotos";
 import { GuideGreeting } from "./GuideGreeting";
 import { GuideVideo } from "./GuideVideo";
@@ -178,7 +179,7 @@ export default function GuideSteps({
       // The visible player retries, including in muted mode if the browser requires it.
     });
   }, [showVideo]);
-  const announcing = useGuideAutoplay(
+  const autoplay = useGuideAutoplay(
     welcomeVisible(step, watching, finished, showTopics),
     showVideo,
   );
@@ -227,12 +228,14 @@ export default function GuideSteps({
             kind={lesson.kind}
             hemisphere={hemisphere}
             choose={setHemisphere}
-            announcing={announcing}
+            announcing={autoplay.announcing}
           />
           <GuideNavigation
             step={step}
             go={go}
             onVideo={watch}
+            videoDeadline={autoplay.deadline}
+            videoDuration={autoplay.durationMs}
             onNext={() => {
               if (last) {
                 notePlay("feature.guide-finished");
@@ -261,19 +264,26 @@ function GuideNavigation({
   step,
   go,
   onVideo,
+  videoDeadline,
+  videoDuration,
   onNext,
 }: {
   step: number;
   go: (next: number) => void;
   onVideo: () => void;
+  videoDeadline?: number | undefined;
+  videoDuration: number;
   onNext: () => void;
 }): React.JSX.Element {
   if (step === 0) {
     return (
       <div className="guide-actions guide-choice">
-        <button type="button" onClick={onVideo}>
-          Watch the video
-        </button>
+        <AdvanceCountdownButton
+          label="Watch the video"
+          onClick={onVideo}
+          deadline={videoDeadline}
+          durationMs={videoDuration}
+        />
         <button
           type="button"
           className="secondary"

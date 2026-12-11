@@ -1,21 +1,28 @@
 /** Give each clue a quiet, full-screen read before the controls appear. */
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
+import { AdvanceCountdownButton } from "./AdvanceCountdownButton";
+import { SceneAudioToggle } from "./audio/SceneAudioToggle";
 import { TriviaReadAloud } from "./TriviaReadAloud";
 import { costumes } from "./gopher/costumes";
 import { triviaPlaybackEnd } from "./roomTriviaReplay";
 import { triviaReadingMs, triviaReplayGraceMs } from "./triviaReadingTime";
 import type { RoomState } from "./room";
 import { tabStorage } from "./tabStorage";
-import { useTurnExpiry } from "./useTurnDeadline";
+import { useTurnExpired, useTurnExpiry } from "./useTurnDeadline";
 import "./triviaRoundIntro.css";
 
 import { triviaPlaybackToken, triviaSeenKey } from "./triviaIntroState";
 
-function useReadingClock(token: string, reading: boolean, budget: number) {
+function useReadingClock(
+  token: string,
+  reading: boolean,
+  budget: number,
+  sharedEnd: number | undefined,
+) {
   const [clock, setClock] = useState<{ token: string; localEnd: number; now: number }>();
   useEffect(() => {
     if (!reading) return;
-    const localEnd = Date.now() + budget;
+    const localEnd = sharedEnd ?? Date.now() + budget;
     const update = (): void => {
       setClock({ token, localEnd, now: Date.now() });
     };
@@ -24,7 +31,7 @@ function useReadingClock(token: string, reading: boolean, budget: number) {
     return () => {
       window.clearInterval(timer);
     };
-  }, [budget, reading, token]);
+  }, [budget, reading, token, sharedEnd]);
   return clock?.token === token ? clock : undefined;
 }
 
@@ -33,17 +40,49 @@ export function useTriviaReading(state: RoomState, eligible: boolean, question?:
   const replay = playback?.replay ?? 0;
   const token = triviaPlaybackToken(state);
   const [seen, setSeen] = useState(() => tabStorage.getItem(triviaSeenKey));
-  const reading = eligible && seen !== token;
+  const shared = Boolean(state.aimClock);
+  const end = playbackEnd(playback);
+  const seenCurrent = seen === token;
+  const reading = useReadingGate(eligible, shared, end, seenCurrent);
   function continueToAim(): void {
     tabStorage.setItem(triviaSeenKey, token);
     setSeen(token);
   }
   const budget = triviaReadingMs(question);
-  const local = useReadingClock(token, reading, budget);
-  const end = playback ? triviaPlaybackEnd(playback) : local?.localEnd;
-  useTurnExpiry(reading ? end : null, continueToAim);
-  const remaining = end === undefined || !local ? budget : Math.max(0, end - local.now);
-  return { reading, continueToAim, remaining, replay, startsAt: playback?.startsAt };
+  const local = useReadingClock(token, reading, budget, end);
+  useLegacyReadingExpiry(reading, shared, end ?? local?.localEnd, continueToAim);
+  const remaining = local ? Math.max(0, local.localEnd - local.now) : budget;
+  return {
+    reading,
+    continueToAim,
+    remaining,
+    replay,
+    startsAt: playback?.startsAt,
+    shared,
+    waiting: shared && seenCurrent,
+  };
+}
+
+const playbackEnd = (playback: RoomState["triviaPlayback"]) =>
+  playback ? triviaPlaybackEnd(playback) : undefined;
+
+function useReadingGate(
+  eligible: boolean,
+  shared: boolean,
+  end: number | undefined,
+  seen: boolean,
+) {
+  const opened = useTurnExpired(shared ? end : null);
+  return eligible && (shared ? !opened : !seen);
+}
+
+function useLegacyReadingExpiry(
+  reading: boolean,
+  shared: boolean,
+  end: number | undefined,
+  onDone: () => void,
+) {
+  useTurnExpiry(reading && !shared ? end : null, onDone);
 }
 
 export function TriviaRoundIntro({
@@ -56,6 +95,8 @@ export function TriviaRoundIntro({
   startsAt,
   replay,
   onReplay,
+  shared,
+  waiting,
 }: {
   question: string;
   round: number;
@@ -66,11 +107,12 @@ export function TriviaRoundIntro({
   startsAt?: number | undefined;
   replay: number;
   onReplay?: (() => void) | undefined;
+  shared: boolean;
+  waiting: boolean;
 }): React.JSX.Element {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), [round]);
   const host = costumes.find(({ id }) => id === costumeId) ?? costumes[0];
-  const progress = Math.min(1, remaining / triviaReadingMs(question));
   return (
     <section className="trivia-round-intro" aria-label="Trivia question">
       <div className="trivia-round-card">
@@ -88,22 +130,23 @@ export function TriviaRoundIntro({
           {question}
         </h2>
         <div className="trivia-round-actions">
-          <TriviaReadAloud
-            key={question + replay.toString()}
-            question={question}
-            startsAt={startsAt}
-          />
-          <button
+          {waiting ? (
+            <SceneAudioToggle className="trivia-audio-toggle" />
+          ) : (
+            <TriviaReadAloud
+              key={question + replay.toString()}
+              question={question}
+              startsAt={startsAt}
+            />
+          )}
+          <AdvanceCountdownButton
             className="trivia-round-start"
-            type="button"
+            label={waiting ? "Waiting to aim" : shared ? "Skip narration" : "Start aiming"}
+            disabled={waiting}
             onClick={onContinue}
-            style={{ "--reading-remaining": progress } as CSSProperties}
-          >
-            <span>Start aiming</span>
-            <span className="trivia-round-count" aria-hidden="true">
-              {Math.ceil(remaining / 1000)}s
-            </span>
-          </button>
+            remainingMs={remaining}
+            durationMs={triviaReadingMs(question)}
+          />
         </div>
         {onReplay && (
           <div className="trivia-replay-slot">

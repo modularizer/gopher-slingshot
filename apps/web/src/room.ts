@@ -9,7 +9,12 @@ import {
 } from "./roomDifficulty";
 import { getTriviaQuestion } from "./places/triviaClues";
 import { turnDeadline, type TurnLimit } from "./turnTiming";
-import { triviaPlaybackFor, type TriviaPlayback } from "./roomTriviaReplay";
+import {
+  sharedAimStart,
+  triviaPlaybackFor,
+  type RoundAimClock,
+  type TriviaPlayback,
+} from "./roomTriviaReplay";
 import type { RoomResultSettings } from "./resultDelays";
 import type { DailyCourseKey } from "./lobbyCourse";
 import type { ReplayGate } from "./roomReview";
@@ -47,6 +52,7 @@ export interface RoomPlayer {
   supportsRouteScoring?: boolean;
   supportsLandingScoring?: boolean;
   supportsLongRouteScoring?: boolean;
+  supportsSharedAim?: boolean;
   costumeId?: string;
   tentativeCostume?: boolean;
   costumePreferences?: string[];
@@ -92,6 +98,7 @@ export interface RoomState extends RoomResultSettings {
   turnEndsAt?: number | null;
   turnTimedOut?: boolean;
   triviaPlayback?: TriviaPlayback | null;
+  aimClock?: RoundAimClock | null;
   /** Wall-clock time of the round's first accepted shot; gates the early-continue. */
   firstShotAt?: number | null;
   revealAdvanceAt?: number | null;
@@ -133,6 +140,7 @@ export function createRoom(
   supportsRouteScoring?: boolean,
   supportsLandingScoring?: boolean,
   supportsLongRouteScoring?: boolean,
+  supportsSharedAim?: boolean,
 ): RoomState {
   return {
     protocol: 1,
@@ -158,6 +166,7 @@ export function createRoom(
         ...(supportsRouteScoring && { supportsRouteScoring: true }),
         ...(supportsLandingScoring && { supportsLandingScoring: true }),
         ...(supportsLongRouteScoring && { supportsLongRouteScoring: true }),
+        ...(supportsSharedAim && { supportsSharedAim: true }),
         ...(isDefaultName(hostName) ? { autoName: true } : {}),
         ready: true,
         spectator: false,
@@ -233,11 +242,13 @@ export function startRoom(
   seed: number,
   now = Date.now(),
   scoringRule?: ScoringRule,
+  aimClock?: RoundAimClock,
 ): RoomState {
   if (state.phase !== "lobby" || parsePublicRoom(state.code)) return state;
   if (!state.players.some((p) => !p.spectator)) return state;
   const plan = matchPlan(state, seed);
   if (!plan) return state;
+  const begins = aimClock?.opensAt ?? now;
   const next = change(state, {
     scoringRule,
     matchSerial: state.revision + 1,
@@ -247,8 +258,9 @@ export function startRoom(
     roundOriginIds: plan.originIds,
     round: 0,
     phase: "aim",
-    turnEndsAt: roomShotDeadline(state, now, plan.targetIds[0]),
-    triviaPlayback: triviaPlaybackFor(state, now, plan.targetIds[0]),
+    aimClock: aimClock ?? null,
+    turnEndsAt: roomShotDeadline(state, begins, plan.targetIds[0]),
+    triviaPlayback: triviaPlaybackFor(state, begins, plan.targetIds[0]),
     turnTimedOut: false,
     firstShotAt: null,
     results: [],
@@ -289,6 +301,8 @@ export function submitScored(
 ): RoomState {
   const active = expireRoomTurn(state, now);
   if (active !== state) return active;
+  const begins = sharedAimStart(state);
+  if (begins !== undefined && now < begins) return state;
   const player = state.players.find((p) => p.id === scored.playerId);
   if (!player || player.spectator || !validSubmission(state, scored.playerId, scored.launch, round))
     return state;
@@ -308,22 +322,29 @@ function recordScore(state: RoomState, scored: RoundScore, now: number): RoomSta
     phase: complete ? "reveal" : "aim",
   });
 }
-export function advanceRoom(state: RoomState, now = Date.now()): RoomState {
+export function advanceRoom(
+  state: RoomState,
+  now = Date.now(),
+  aimClock?: RoundAimClock,
+): RoomState {
   if (state.phase !== "reveal") return state;
   if (state.round + 1 === state.rounds)
     return change(state, {
       phase: "complete",
       turnEndsAt: null,
       triviaPlayback: null,
+      aimClock: null,
       revealAdvanceAt: null,
       replayGate: null,
     });
+  const begins = aimClock?.opensAt ?? now;
   return change(state, {
     phase: "aim",
+    aimClock: aimClock ?? null,
     revealAdvanceAt: null,
     replayGate: null,
-    turnEndsAt: roomShotDeadline(state, now, state.targetIds[state.round + 1]),
-    triviaPlayback: triviaPlaybackFor(state, now, state.targetIds[state.round + 1]),
+    turnEndsAt: roomShotDeadline(state, begins, state.targetIds[state.round + 1]),
+    triviaPlayback: triviaPlaybackFor(state, begins, state.targetIds[state.round + 1]),
     turnTimedOut: false,
     firstShotAt: null,
     round: state.round + 1,
@@ -343,6 +364,7 @@ export function resetRoom(state: RoomState): RoomState {
     phase: "lobby",
     turnEndsAt: null,
     triviaPlayback: null,
+    aimClock: null,
     turnTimedOut: false,
     round: 0,
     targetIds: [],

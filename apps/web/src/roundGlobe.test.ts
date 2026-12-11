@@ -122,8 +122,8 @@ describe("incremental round results", () => {
   it("gives each detail a hero beat before docking into recap even with the shortest hold", () => {
     const stage = (elapsed: number) => roundRevealBeat(elapsed, 8, false, "simultaneous", 1, true);
     expect([2099, 2100, 3350, 4600, 5850].map((time) => stage(time).step)).toEqual([0, 1, 2, 3, 4]);
-    expect(stage(8699).done).toBe(false);
-    expect(stage(8700).done).toBe(true);
+    expect(stage(8699)).toMatchObject({ done: false, durationMs: 8700 });
+    expect(stage(8700)).toMatchObject({ done: true, durationMs: 8700 });
   });
 
   it("skips the trajectory beat for shots without a comparison and keeps the configured globe hold", () => {
@@ -131,6 +131,6 @@ describe("incremental round results", () => {
     const stage = (elapsed: number) => roundRevealBeat(elapsed, 8, true, "sequential", 10, false);
     expect(stage(total - 1701).step).toBe(0);
     expect([total - 1700, total - 850, total].map((time) => stage(time).step)).toEqual([1, 3, 4]);
-    expect(stage(total + 1350).done).toBe(true);
+    expect(stage(total + 1350)).toMatchObject({ done: true, durationMs: total + 1350 });
   });
 });

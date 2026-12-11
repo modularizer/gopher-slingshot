@@ -201,17 +201,6 @@
   align-items: center;
   gap: 0.4rem;
 }
-.replay-actions .review-countdown,
-.round-review-controls .review-countdown {
-  display: inline-flex;
-  flex: none;
-  padding: 0.1rem 0.35rem;
-  border-radius: 0.3rem;
-  color: inherit;
-  background: #112c3029;
-  font-size: 0.78em;
-  font-variant-numeric: tabular-nums;
-}
 .round-review-controls {
   display: flex;
   align-items: center;

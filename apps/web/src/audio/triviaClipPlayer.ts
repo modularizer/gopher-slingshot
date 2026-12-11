@@ -14,6 +14,7 @@ export function triviaClipPlayer(
     startsAt: number,
     expiresAt: number,
     fallback: () => void,
+    onScheduled?: (endsAt: number) => void,
   ): () => void {
     let disposed = false;
     let source: AudioBufferSourceNode | undefined;
@@ -28,7 +29,9 @@ export function triviaClipPlayer(
           source.buffer = buffer;
           source.connect(audioOutput(ctx));
           source.onended = () => source?.disconnect();
-          source.start(ctx.currentTime + Math.max(0, startsAt - Date.now()) / 1000);
+          const now = Date.now();
+          source.start(ctx.currentTime + Math.max(0, startsAt - now) / 1000);
+          onScheduled?.(Math.max(now, startsAt) + Math.ceil(buffer.duration * 1000));
         })
         .catch(() => {
           if (!disposed && !masterMuted() && Date.now() < expiresAt) fallback();

@@ -1,0 +1,35 @@
+.advance-countdown {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  overflow: hidden;
+}
+.advance-countdown-bar {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: currentColor;
+  opacity: 0.6;
+  pointer-events: none;
+  transform: scaleX(var(--advance-remaining));
+  transform-origin: left;
+}
+.advance-countdown-seconds {
+  display: inline-flex;
+  justify-content: center;
+  flex: none;
+  min-width: 2.7ch;
+  padding: 0.12rem 0.33rem;
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 0.82em;
+  font-variant-numeric: tabular-nums;
+}
+.advance-countdown-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}

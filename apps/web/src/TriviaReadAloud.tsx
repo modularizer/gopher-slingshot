@@ -3,7 +3,12 @@ import { useEffect } from "react";
 import { playTriviaNarration } from "./audio/gameAudio";
 import { SceneAudioToggle } from "./audio/SceneAudioToggle";
 import { masterMuted, subscribeMasterMute } from "./audio/masterMutePreference";
-import { triviaClipFor, triviaSpeechMs } from "./triviaReadingTime";
+import {
+  type NarrationClip,
+  triviaClipFor,
+  triviaReplayGraceMs,
+  triviaSpeechMs,
+} from "./triviaReadingTime";
 
 function voiceScore(voice: SpeechSynthesisVoice): number {
   const quality = /natural|enhanced|premium|neural/i.test(voice.name) ? 8 : 0;
@@ -36,14 +41,19 @@ function playDeviceVoice(question: string): (() => void) | undefined {
 export function TriviaReadAloud({
   question,
   startsAt,
+  answerClip,
+  onScheduled,
 }: {
   question: string;
   startsAt?: number | undefined;
+  answerClip?: NarrationClip | undefined;
+  onScheduled?: ((endsAt: number) => void) | undefined;
 }): React.JSX.Element {
   useEffect(() => {
     const from = startsAt ?? Date.now();
-    const until = from + triviaSpeechMs(question);
-    const clip = triviaClipFor(question);
+    const until =
+      from + (answerClip ? answerClip.durationMs + triviaReplayGraceMs : triviaSpeechMs(question));
+    const clip = answerClip ?? triviaClipFor(question);
     let stopClip: (() => void) | undefined;
     let endSpeech: (() => void) | undefined;
     let timer: number | undefined;
@@ -66,7 +76,13 @@ export function TriviaReadAloud({
       if (masterMuted()) stop();
       else if (Date.now() < until) {
         if (clip)
-          stopClip = playTriviaNarration("audio/trivia/" + clip.file, from, until, fallback);
+          stopClip = playTriviaNarration(
+            "audio/trivia/" + clip.file,
+            from,
+            until,
+            fallback,
+            onScheduled,
+          );
         else fallback();
       }
     }
@@ -76,7 +92,7 @@ export function TriviaReadAloud({
       unsubscribe();
       stop();
     };
-  }, [question, startsAt]);
+  }, [question, startsAt, answerClip, onScheduled]);
 
   return <SceneAudioToggle className="trivia-audio-toggle" />;
 }

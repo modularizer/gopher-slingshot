@@ -1,5 +1,5 @@
 /** One answer and target-only globe card, before showing the player’s shot paths and scores. */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Place } from "./locations";
 import type { RoomState } from "./room";
 import { getTriviaQuestion } from "./places/triviaClues";
@@ -10,7 +10,11 @@ import {
   triviaAnswerNarration,
   triviaPinCoordinates,
 } from "./triviaAnswerDetails";
-import { triviaReadingMs } from "./triviaReadingTime";
+import { type NarrationClip, triviaReadingMs, triviaReplayGraceMs } from "./triviaReadingTime";
+import { AdvanceCountdownButton } from "./AdvanceCountdownButton";
+import { unlockAudio } from "./audio/gameAudio";
+import answerNarration from "./triviaAnswerNarration.json";
+import { useTurnExpiry } from "./useTurnDeadline";
 import { paintTriviaGlobe } from "./triviaGlobeProjection";
 import "./triviaRoundIntro.css";
 import "./triviaAnswerReveal.css";
@@ -19,17 +23,22 @@ export function isTriviaAnswerRound(state: Pick<RoomState, "phase" | "modeId">, 
   return state.phase === "reveal" && getTriviaQuestion(state.modeId, target.id) !== undefined;
 }
 
-function useRevealAdvance(duration: number, cycle: number, onDone: () => void) {
-  const done = useRef(onDone);
-  done.current = onDone;
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      done.current();
-    }, duration);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [cycle, duration]);
+const answerClips: Readonly<Record<string, NarrationClip>> = answerNarration;
+
+function useAnswerClock(budget: number, onDone: () => void) {
+  const [clock, setClock] = useState(() => ({ cycle: 0, start: Date.now(), duration: budget }));
+  useTurnExpiry(clock.start + clock.duration, onDone);
+  const keepClipOnScreen = useCallback((endsAt: number) => {
+    setClock((value) => {
+      const duration = endsAt + triviaReplayGraceMs - value.start;
+      return duration > value.duration ? { ...value, duration } : value;
+    });
+  }, []);
+  function replay(): void {
+    unlockAudio();
+    setClock((value) => ({ cycle: value.cycle + 1, start: Date.now(), duration: budget }));
+  }
+  return { clock, keepClipOnScreen, replay };
 }
 
 function TargetGlobe({ target }: { target: Place }): React.JSX.Element {
@@ -74,8 +83,12 @@ export function TriviaAnswerReveal({
   costumeId?: string | undefined;
 }): React.JSX.Element {
   const narration = triviaAnswerNarration(target);
-  const [speech, setSpeech] = useState(0);
-  useRevealAdvance(Math.max(7_000, triviaReadingMs(narration)), speech, onDone);
+  const clip = answerClips[narration];
+  const budget = Math.max(
+    7_000,
+    clip ? clip.durationMs + triviaReplayGraceMs : triviaReadingMs(narration),
+  );
+  const { clock, keepClipOnScreen, replay } = useAnswerClock(budget, onDone);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const fact = triviaAnswerFact(target);
@@ -98,26 +111,29 @@ export function TriviaAnswerReveal({
           </p>
         )}
         <div className="trivia-round-actions">
-          <TriviaReadAloud key={speech} question={narration} />
+          <TriviaReadAloud
+            key={clock.cycle}
+            question={narration}
+            answerClip={clip}
+            onScheduled={keepClipOnScreen}
+          />
           <button
             type="button"
             className="secondary trivia-answer-replay"
             aria-label="Replay answer"
             title="Replay answer"
-            onClick={() => {
-              setSpeech((id) => id + 1);
-            }}
+            onClick={replay}
           >
             <span aria-hidden="true">↻</span>
           </button>
-          <button
+          <AdvanceCountdownButton
             className="trivia-round-start"
-            type="button"
-            aria-label="Show shot results"
+            label="Shot results"
+            ariaLabel="Show shot results"
+            deadline={clock.start + clock.duration}
+            durationMs={clock.duration}
             onClick={onDone}
-          >
-            Shot results
-          </button>
+          />
         </div>
       </div>
     </section>

@@ -315,7 +315,7 @@ after a player has fired; skipping ahead to aim doesn't stop other players from 
 
 The clips are synthesized locally with Kokoro v1.0 `am_fenrir` and Jerry’s approved cartoon voice processing
 ([model and license](https://huggingface.co/hexgrad/Kokoro-82M)). No model or voice API is shipped.
-The player fetches only the current MP3 when unmuted. Edited or unavailable clips fall back to
+The player fetches only the current MP3 when unmuted. After the shot replay, Jerry reads the answer and fun fact in the same voice. The shot-results button shows when the card will advance; replay restarts both the clip and its countdown. Edited or unavailable clips fall back to
 device speech. To regenerate edited questions, install `kokoro-onnx` and FFmpeg with the `rubberband` filter, download the local
 [ONNX model and voice files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0),
 and run:
@@ -325,3 +325,7 @@ node scripts/trivia-narration-input.mjs > /tmp/trivia-questions.json
 python scripts/build-trivia-narration.py --questions /tmp/trivia-questions.json \
   --model /path/to/kokoro-v1.0.int8.onnx --voices /path/to/voices-v1.0.bin
 ```
+
+To regenerate the answer clips separately, use `node scripts/trivia-narration-input.mjs --answers`
+as the input and pass `--manifest apps/web/src/triviaAnswerNarration.json` to the same renderer.
+Both banks share the on-demand MP3 directory.

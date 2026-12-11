@@ -4,6 +4,7 @@ import { join as pathJoin } from "node:path";
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { useOnboardingRelay } from "./onboarding-transport-fixture.mjs";
+import { sharedAimCases } from "./smoke-shared-aim.mjs";
 import qrCode from "../apps/web/src/vendor/qrcode-generator.min.mjs";
 
 const playwright = process.env.PLAYWRIGHT_MODULE;
@@ -205,6 +206,7 @@ const assertLayout = async (page, loc) => {
   );
   return dims;
 };
+sharedAimCases({ record, context, url, shown, start });
 const only = process.env.CASE ? new RegExp(process.env.CASE) : /.*/;
 for (const [name, w, h] of [
   ["compact", 320, 568],
@@ -1984,6 +1986,13 @@ record(
     const host = await context(browser, {}, viewport(390, 844));
     const guest = await context(browser, {}, viewport(320, 568));
     try {
+      const { readFile } = await import("node:fs/promises");
+      const manifest = JSON.parse(
+        await readFile(
+          new URL("../apps/web/src/triviaAnswerNarration.json", import.meta.url),
+          "utf8",
+        ),
+      );
       await useOnboardingRelay([host.ctx, guest.ctx]);
       const players = [host, guest];
       for (const [index, { ctx, page }] of players.entries()) {
@@ -1998,12 +2007,41 @@ record(
                 ? null
                 : getContext.call(this, type, ...args);
             };
-            window.__triviaAnswerSpeech = [];
+            const started = (window.__decodedTriviaAudio = []);
+            if (name === "Quiz Guest") localStorage.setItem("gopher.audio.muted", "true");
+            // No system voices. Track the fetched MP3 through real Web Audio decoding and playback.
             if ("speechSynthesis" in window) {
-              speechSynthesis.speak = (utterance) =>
-                window.__triviaAnswerSpeech.push(utterance.text);
-              speechSynthesis.cancel = () => undefined;
+              speechSynthesis.speak = () => undefined;
+              speechSynthesis.getVoices = () => [];
             }
+            const encoded = new WeakMap(),
+              decoded = new WeakMap();
+            const fetchAsset = window.fetch;
+            window.fetch = async (...args) => {
+              const response = await fetchAsset(...args);
+              if (response.url.includes("/audio/trivia/")) {
+                const arrayBuffer = response.arrayBuffer.bind(response);
+                response.arrayBuffer = async () => {
+                  const bytes = await arrayBuffer();
+                  encoded.set(bytes, new URL(response.url).pathname.split("/").at(-1));
+                  return bytes;
+                };
+              }
+              return response;
+            };
+            const decode = AudioContext.prototype.decodeAudioData;
+            AudioContext.prototype.decodeAudioData = async function (bytes, ...callbacks) {
+              const file = encoded.get(bytes);
+              const buffer = await decode.call(this, bytes, ...callbacks);
+              if (file) decoded.set(buffer, file);
+              return buffer;
+            };
+            const startSource = AudioBufferSourceNode.prototype.start;
+            AudioBufferSourceNode.prototype.start = function (...args) {
+              const value = startSource.apply(this, args);
+              if (decoded.has(this.buffer)) started.push(decoded.get(this.buffer));
+              return value;
+            };
           },
           index === 0 ? "Quiz Host" : "Quiz Guest",
         );
@@ -2027,7 +2065,8 @@ record(
           const question = page.getByRole("region", { name: "Trivia question", exact: true });
           await shown(question);
           assert.equal(await answer(page).count(), 0);
-          await question.getByRole("button", { name: "Start aiming" }).click();
+          await question.getByRole("button", { name: "Skip narration" }).click();
+          await question.waitFor({ state: "hidden", timeout: 18000 });
         }),
       );
       async function launch(page) {
@@ -2069,13 +2108,30 @@ record(
             const canvas = document.querySelector(".trivia-target-globe canvas");
             return canvas?.getContext("2d")?.getImageData(148, 148, 1, 1).data[3] === 255;
           });
+          const clip = manifest[`The answer was ${name.replaceAll(" / ", ", ")}. ${fact}`];
+          assert.ok(clip, "packaged clip contains this answer and its specific fun fact");
+          const countdown = card.getByRole("button", { name: "Show shot results" });
+          await shown(countdown.locator(".advance-countdown-bar"));
+          assert.match(await countdown.innerText(), /[1-9]\d?s/);
           if (index === 0) {
             await page.waitForFunction(
-              (fact) =>
-                window.__triviaAnswerSpeech.some(
-                  (text) => text.startsWith("The answer was ") && text.includes(fact),
-                ),
-              fact,
+              (file) => window.__decodedTriviaAudio.includes(file),
+              clip.file,
+            );
+            await card.getByRole("button", { name: "Replay answer" }).click();
+            await page.waitForFunction(
+              (file) => window.__decodedTriviaAudio.filter((value) => value === file).length === 2,
+              clip.file,
+            );
+          } else {
+            assert.equal(
+              await page.evaluate((file) => window.__decodedTriviaAudio.includes(file), clip.file),
+              false,
+            );
+            await card.locator("[data-scene-audio-toggle]").click();
+            await page.waitForFunction(
+              (file) => window.__decodedTriviaAudio.includes(file),
+              clip.file,
             );
           }
           const compare = await card.evaluate((element) => {
@@ -2100,11 +2156,11 @@ record(
               compare.scrollHeight <= compare.clientHeight + 1,
             JSON.stringify(compare),
           );
-          await card.getByRole("button", { name: "Show shot results" }).click();
-          await shown(results(page));
+          if (index === 0) await countdown.click();
+          await shown(results(page), 20000);
         }),
       );
-      return "two clients stay blind until both shoot; narrated answer, fact and true pin fit on one screen, then results";
+      return "two clients stay blind until both shoot; actual answer/fact audio honors mute and replay; one client skips, the other auto-advances";
     } finally {
       await Promise.all([host.ctx.close(), guest.ctx.close()]);
     }

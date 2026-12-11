@@ -94,7 +94,12 @@ export function digLandingCutTiming(cut: LandingCutId): { at: number; from: numb
     : { at: tunnelLandSeconds + 0.12, from: 0.8 };
 }
 
-export function presentationSeconds(cue: LaunchCue, shot: LaunchPresentation): number {
+export function presentationSeconds(
+  cue: LaunchCue,
+  scheduled: LaunchPresentation,
+  missedOptionalLanding = false,
+): number {
+  const shot = missedOptionalLanding ? { ...scheduled, cameo: undefined } : scheduled;
   const film = shot.cinematic;
   if (!film) return spliceSeconds(cue, shot);
   const cut = landingCutForShot(shot);

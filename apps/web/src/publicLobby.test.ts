@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { createRoom, joinRoom, startRoom } from "./room";
 import { canStartLobby, handOffLobby, parsePublicRoom, shouldAutoLaunch } from "./publicLobby";
-import { lobbyAutomation } from "./roomLobbyAutomation";
+import { launchGraceMs, lobbyAutomation, lobbyStartDeadline } from "./roomLobbyAutomation";
 import { storeLaunch, takeLaunch } from "./matchLaunch";
 import { readRoute } from "./roomRouting";
 import { decodePeerMessage } from "./peerValidation";
@@ -94,6 +94,17 @@ describe("handed-off match room", () => {
     expect(lobbyAutomation(two, launch, 16000, () => "X", 0).phase).toBe("aim");
     expect(lobbyAutomation(lobby("MATCH2345", 2), launch, 1000, () => "X", 0).phase).toBe("aim");
     expect(lobbyAutomation(lobby("MATCH2345", 0), launch, 99999, () => "X", 0).phase).toBe("lobby");
+  });
+  it("shows only a real grace-period deadline, not a roster-only start", () => {
+    const two = lobby("MATCH2345", 1);
+    const connectedAt = 7000;
+    expect(lobbyStartDeadline(two, launch, connectedAt)).toBe(connectedAt + launchGraceMs);
+    expect(lobbyAutomation(two, launch, launchGraceMs - 1, () => "X", 0)).toBe(two);
+    expect(lobbyAutomation(two, launch, launchGraceMs, () => "X", 0).phase).toBe("aim");
+    expect(lobbyStartDeadline(two, undefined, connectedAt)).toBeUndefined();
+    expect(lobbyStartDeadline(lobby("MATCH2345", 2), launch, connectedAt)).toBeUndefined();
+    expect(lobbyStartDeadline(lobby("MATCH2345", 0), launch, connectedAt)).toBeUndefined();
+    expect(lobbyStartDeadline(lobby("PUBLIC-2-4", 1), launch, connectedAt)).toBeUndefined();
   });
   it("stores a launch once, for the right room, and expires it", () => {
     const store = memory();

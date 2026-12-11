@@ -31,6 +31,7 @@ import {
   type RoomState,
   type RoundScore,
 } from "./room";
+import { roundAimClock } from "./roomTriviaReplay";
 import { departRoomPlayer } from "./roomDeparture";
 import { setRoomObserver } from "./roomObserver";
 import { handOffLobby } from "./publicLobby";
@@ -54,6 +55,7 @@ export type RoomEventBody =
       routeScoring?: true;
       landingScoring?: true;
       longRouteScoring?: true;
+      sharedAim?: true;
     }
   | { kind: "ready"; ready: boolean; tutorial?: boolean }
   | { kind: "costume"; costumeId: string }
@@ -86,13 +88,14 @@ export type RoomEventBody =
       routeScoring?: true;
       landingScoring?: true;
       longRouteScoring?: true;
+      sharedAim?: true;
     }
-  | { kind: "shot"; round: number; scored: RoundScore }
+  | { kind: "shot"; round: number; scored: RoundScore; roundAt?: number }
   | { kind: "expire"; round: number }
   | { kind: "trivia-replay"; round: number; replay: number }
-  | { kind: "early"; round: number }
+  | { kind: "early"; round: number; roundAt?: number }
   | { kind: "review"; round: number; ready: boolean; skip?: boolean }
-  | { kind: "advance"; round: number }
+  | { kind: "advance"; round: number; sharedAim?: true; aimAt?: number }
   | { kind: "depart" }
   | { kind: "reset" }
   | { kind: "handoff"; code: string };
@@ -185,6 +188,7 @@ const handlers: Handlers = {
       body.routeScoring,
       body.landingScoring,
       body.longRouteScoring,
+      body.sharedAim,
     ),
   ready: (state, peer, _at, body) => readyRoom(state, peer, body.ready, body.tutorial),
   costume: (state, peer, _at, body) => claimRoomCostume(state, peer, body.costumeId),
@@ -220,24 +224,40 @@ const handlers: Handlers = {
   "result-delays": (state, _peer, _at, body) => configureResultDelays(state, body.delays),
   "globe-mode": (state, _peer, _at, body) => configureRoundGlobe(state, body.mode),
   "place-display": (state, _peer, _at, body) => configurePlaceDisplay(state, body.display),
-  start: (state, _peer, at, body) =>
-    startRoom(state, dailySeed(state.dailyCourse) ?? body.seed, at, matchScoringRule(state, body)),
+  start: (state, peer, at, body) =>
+    startRoom(
+      state,
+      dailySeed(state.dailyCourse) ?? body.seed,
+      at,
+      matchScoringRule(state, body),
+      roundAimClock(state, peer, at, body.sharedAim === true),
+    ),
   // A shot only counts for its own sender, so one player cannot score for another.
-  shot: (state, peer, at, body) =>
-    body.scored.playerId === peer ? submitScored(state, body.scored, body.round, at) : state,
+  shot: (state, peer, at, body) => {
+    if (body.scored.playerId !== peer) return state;
+    const shotAt = state.aimClock ? body.roundAt : at;
+    return shotAt === undefined ? state : submitScored(state, body.scored, body.round, shotAt);
+  },
   "trivia-replay": (state, peer, at, body) =>
     replayRoomTrivia(state, peer, body.round, body.replay, at),
   expire: (state, _peer, at, body) =>
     state.round === body.round ? expireRoomTurn(state, at) : state,
   early: (state, _peer, at, body) =>
-    state.round === body.round && canContinueEarly(state, at) ? revealRoom(state) : state,
+    state.round === body.round &&
+    canContinueEarly(state, state.aimClock ? (body.roundAt ?? at) : at)
+      ? revealRoom(state)
+      : state,
   review: (state, peer, at, body) =>
     setRoomReviewReady(state, body.round, body.ready, at, peer, body.skip),
-  advance: (state, _peer, at, body) =>
+  advance: (state, peer, at, body) =>
     state.phase === "reveal" &&
     state.round === body.round &&
     (canSkipPodium(state) || (state.revealAdvanceAt != null && at >= state.revealAdvanceAt))
-      ? advanceRoom(state, at)
+      ? advanceRoom(
+          state,
+          at,
+          roundAimClock(state, peer, body.aimAt ?? at, body.sharedAim === true),
+        )
       : state,
   depart: (state, peer) => departRoomPlayer(releaseFirstPlayer(state, peer), peer),
   reset: (state) => resetRoom(state),
@@ -261,6 +281,7 @@ function apply(
           body.routeScoring,
           body.landingScoring,
           body.longRouteScoring,
+          body.sharedAim,
         )
       : undefined;
   }

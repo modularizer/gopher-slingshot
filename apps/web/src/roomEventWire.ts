@@ -21,7 +21,7 @@ import type { RoomEvent, RoomEventBody } from "./roomLog";
 import { validRoomCode } from "./roomRouting";
 import { isPlaceDisplay } from "./placeDisplay";
 import { isRoundGlobeMode } from "./roundGlobeMode";
-import { validTurnLimit } from "./turnTiming";
+import { validTurnDeadline, validTurnLimit } from "./turnTiming";
 
 /** Messages exchanged between browsers in a room. */
 export type RoomMessage =
@@ -68,6 +68,10 @@ const validLandingMarker = (b: RecordValue): boolean =>
   (b.landingScoring === undefined || (b.landingScoring === true && b.routeScoring === true)) &&
   (b.longRouteScoring === undefined || (b.longRouteScoring === true && b.landingScoring === true));
 
+const sharedAimMarker = (b: RecordValue): boolean =>
+  b.sharedAim === undefined || b.sharedAim === true;
+const optionalClock = (at: unknown): boolean => at === undefined || validTurnDeadline(at);
+
 const bodyChecks: Record<string, (body: RecordValue) => boolean> = {
   hello: (b) =>
     isName(b.name) &&
@@ -75,7 +79,8 @@ const bodyChecks: Record<string, (body: RecordValue) => boolean> = {
     optionalTutorial(b.tutorial) &&
     (b.aimScoring === undefined || b.aimScoring === true) &&
     (b.routeScoring === undefined || (b.routeScoring === true && b.aimScoring === true)) &&
-    validLandingMarker(b),
+    validLandingMarker(b) &&
+    sharedAimMarker(b),
   ready: (b) => typeof b.ready === "boolean" && optionalTutorial(b.tutorial),
   costume: (b) => validCostume(b.costumeId),
   location: (b) => validOriginId(b.originId),
@@ -92,16 +97,18 @@ const bodyChecks: Record<string, (body: RecordValue) => boolean> = {
     (b.scoringRule === undefined || b.scoringRule === aimScoringRule) &&
     (b.routeScoring === undefined ||
       (b.routeScoring === true && b.scoringRule === aimScoringRule)) &&
-    validLandingMarker(b),
-  shot: (b) => isIndex(b.round) && isRecord(b.scored) && validResult(b.scored),
+    validLandingMarker(b) &&
+    sharedAimMarker(b),
+  shot: (b) =>
+    isIndex(b.round) && isRecord(b.scored) && validResult(b.scored) && optionalClock(b.roundAt),
   expire: (b) => isIndex(b.round),
   "trivia-replay": (b) => isIndex(b.round) && isIndex(b.replay),
-  early: (b) => isIndex(b.round),
+  early: (b) => isIndex(b.round) && optionalClock(b.roundAt),
   review: (b) =>
     isIndex(b.round) &&
     typeof b.ready === "boolean" &&
     (b.skip === undefined || typeof b.skip === "boolean"),
-  advance: (b) => isIndex(b.round),
+  advance: (b) => isIndex(b.round) && sharedAimMarker(b) && optionalClock(b.aimAt),
   depart: () => true,
   reset: () => true,
   handoff: (b) => validRoomCode(b.code),

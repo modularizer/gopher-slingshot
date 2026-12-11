@@ -48,6 +48,17 @@ A game is where shots start, what they aim at and how many rounds, and the addre
 
 Evidence: unit tests only (routing, base path, redirect defaults, public identity, custom blobs, each-location plans). Not yet exercised in two real browsers or on a phone.
 
+## Shared shot starts
+
+At the start of each supported multiplayer round, one accepted room event opens aiming on a
+shared clock after a 1.2-second lead-in. Both screens prepare their scenes during this interval,
+and the full configured shot timer starts when aiming opens. Trivia uses the end of the room's
+clue playback plus its two-second replay window as the opening; **Skip narration** only stops
+the local voice and waits for that same opening. A shared question replay extends the deadline for
+everyone. The event log refuses shots timestamped before the opening, and paired controllers use
+the same gate. Solo and older peers retain their prior behavior. The clock uses directly observed
+peer timing; end-to-end alignment is bounded by network latency and client rendering.
+
 ## Optional voice
 
 Players and observers can start a voice invitation in the lobby. The button only appears when

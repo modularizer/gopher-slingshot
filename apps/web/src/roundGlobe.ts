@@ -126,6 +126,23 @@ export function roundGlobeBeat(
   };
 }
 
+/** Keep the clock and the reveal's last hold on a single authoritative timing plan. */
+function revealTimings(
+  count: number,
+  reduced: boolean,
+  mode: RoundGlobeMode,
+  holdSeconds: ResultDelays["globeSeconds"],
+  hasTrajectory: boolean,
+) {
+  const interval = reduced ? 850 : 1250;
+  const extras = hasTrajectory ? 3 : 2;
+  const total = roundGlobeTotalMs(count, reduced, mode, holdSeconds);
+  const trace = total - holdSeconds * 1000;
+  const first = Math.max(trace, total - extras * interval);
+  const podiumHold = reduced ? 1350 : 2850;
+  return { first, interval, duration: first + extras * interval + podiumHold };
+}
+
 /** Every beat gets enough time to be read even when the host selects a short globe hold. */
 export function roundRevealBeat(
   elapsed: number,
@@ -134,17 +151,14 @@ export function roundRevealBeat(
   mode: RoundGlobeMode,
   holdSeconds: ResultDelays["globeSeconds"],
   hasTrajectory: boolean,
-): { step: number; done: boolean } {
-  const interval = reduced ? 850 : 1250;
+): { step: number; done: boolean; durationMs: number } {
+  const {
+    first,
+    interval,
+    duration: durationMs,
+  } = revealTimings(count, reduced, mode, holdSeconds, hasTrajectory);
+  if (elapsed < first) return { step: 0, done: false, durationMs };
   const beats = hasTrajectory ? [1, 2, 3, 4] : [1, 3, 4];
-  const total = roundGlobeTotalMs(count, reduced, mode, holdSeconds);
-  const trace = total - holdSeconds * 1000;
-  const first = Math.max(trace, total - (beats.length - 1) * interval);
-  if (elapsed < first) return { step: 0, done: false };
   const index = Math.min(beats.length - 1, Math.floor((elapsed - first) / interval));
-  const podiumHold = reduced ? 1350 : 2850;
-  return {
-    step: beats[index] ?? 4,
-    done: elapsed >= first + index * interval + podiumHold && index === beats.length - 1,
-  };
+  return { step: beats[index] ?? 4, done: elapsed >= durationMs, durationMs };
 }

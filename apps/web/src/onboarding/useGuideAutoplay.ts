@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 const welcomeDelayMs = 6_800; // 3.9s greeting, then roughly 3s to choose.
 const handoffDelayMs = 1_500;
 
-export function useGuideAutoplay(enabled: boolean, watch: () => void): boolean {
+export function useGuideAutoplay(enabled: boolean, watch: () => void) {
   const declined = useRef(false);
   const visitedWelcome = useRef(false);
   const [announcing, setAnnouncing] = useState(false);
+  const [deadline, setDeadline] = useState<number>();
   useEffect(() => {
     if (!enabled) {
       // Leaving the welcome by choice also prevents a later Back tap from restarting autoplay.
@@ -20,7 +21,11 @@ export function useGuideAutoplay(enabled: boolean, watch: () => void): boolean {
     function wait(): void {
       window.clearTimeout(timer);
       setAnnouncing(false);
-      if (document.hidden || declined.current) return;
+      if (document.hidden || declined.current) {
+        setDeadline(undefined);
+        return;
+      }
+      setDeadline(Date.now() + welcomeDelayMs + handoffDelayMs);
       timer = window.setTimeout(() => {
         setAnnouncing(true);
         timer = window.setTimeout(() => {
@@ -38,5 +43,9 @@ export function useGuideAutoplay(enabled: boolean, watch: () => void): boolean {
       document.removeEventListener("visibilitychange", wait);
     };
   }, [enabled, watch]);
-  return enabled && announcing;
+  return {
+    announcing: enabled && announcing,
+    deadline: enabled && !declined.current ? deadline : undefined,
+    durationMs: welcomeDelayMs + handoffDelayMs,
+  };
 }

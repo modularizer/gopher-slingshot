@@ -3,7 +3,7 @@
  * others, and rebuilds the room from it, so any player can start, configure or leave at any time.
  */
 import { aimScoringRule } from "@gopher/engine";
-import { lobbyAutomation } from "./roomLobbyAutomation";
+import { lobbyAutomation, lobbyStartDeadline } from "./roomLobbyAutomation";
 import { randomizedCourseSeed } from "./roomCourseVariety";
 import { newCode, PeerRoom, senderMatches, type RoomMessage } from "./peer";
 import { maxEventsPerMessage } from "./roomEventWire";
@@ -15,6 +15,7 @@ import { settingsEvents } from "./roomSettingsEvents";
 import type { MatchLaunch } from "./matchLaunch";
 import { publicRoom, validSubmission, type RoomState, type RoundScore } from "./room";
 
+import { RoomClockSync } from "./roomClockSync";
 import { projectRoomAimClock } from "./roomTriviaReplay";
 import { readingBlocksLocalShot } from "./triviaIntroState";
 
@@ -65,8 +66,7 @@ export class RoomConnection {
   private failed = false;
   private pulses = 0;
   private helloSent = false;
-  /** Per player: smallest (arrival time - their clock) seen, i.e. how far behind their clock runs. */
-  private readonly skew = new Map<string, number>();
+  private readonly clocks = new RoomClockSync();
   private readonly sentAt = new Map<string, number>();
   private readonly startedAt = Date.now();
   private readonly pulse = window.setInterval(() => {
@@ -135,25 +135,11 @@ export class RoomConnection {
   private display(room: RoomState): RoomState {
     const shown = publicRoom(room);
     if (shown.phase === "aim")
-      return projectRoomAimClock(shown, this.deadlineSkew(["start", "advance"]));
+      return projectRoomAimClock(shown, this.clocks.round(shown, this.log));
     if (shown.phase === "reveal" && shown.revealAdvanceAt) {
-      return { ...shown, revealAdvanceAt: shown.revealAdvanceAt + this.deadlineSkew(["review"]) };
+      return { ...shown, revealAdvanceAt: shown.revealAdvanceAt + this.clocks.review(this.log) };
     }
     return shown;
-  }
-
-  /** How far this device's clock runs ahead of the clock of whoever set the latest deadline. */
-  private deadlineSkew(kinds: readonly RoomEventBody["kind"][]): number {
-    for (let i = this.log.length - 1; i >= 0; i--) {
-      const event = this.log[i];
-      if (event && kinds.includes(event.body.kind)) return this.skew.get(event.peer) ?? 0;
-    }
-    return 0;
-  }
-
-  /** The time as the deadline's author's clock reads it, which is what the room rules compare. */
-  private authorClock(kinds: readonly RoomEventBody["kind"][]): number {
-    return Date.now() - this.deadlineSkew(kinds);
   }
 
   private say(body: RoomEventBody, at = Date.now()): void {
@@ -173,12 +159,8 @@ export class RoomConnection {
     const fresh = message.events.filter((event) => !known.has(eventId(event)));
     if (!fresh.length) return;
     const now = Date.now();
-    for (const event of fresh) {
-      // A replay is stamped in the round author's clock, not its sender's.
-      if (event.body.kind === "trivia-replay" || !senderMatches(sender, event.peer)) continue;
-      const seen = this.skew.get(event.peer);
-      if (seen === undefined || now - event.at < seen) this.skew.set(event.peer, now - event.at);
-    }
+    for (const event of fresh)
+      if (senderMatches(sender, event.peer)) this.clocks.observed(event, now);
     this.log = mergeEvents(this.log, fresh);
     this.refresh();
   }
@@ -236,7 +218,7 @@ export class RoomConnection {
     const me = this.room?.players.find((player) => player.id === this.options.id);
     if (me) {
       this.helloSent = true;
-      if (!me.supportsLongRouteScoring) this.refreshScoringCapability();
+      if (!me.supportsLongRouteScoring || !me.supportsSharedAim) this.refreshScoringCapability();
       return;
     }
     if (this.options.mayJoin?.(this.room) === false) return;
@@ -257,6 +239,7 @@ export class RoomConnection {
       routeScoring: true,
       landingScoring: true,
       longRouteScoring: true,
+      sharedAim: true,
       ...(tutorial && { tutorial: true }),
     });
   }
@@ -272,26 +255,35 @@ export class RoomConnection {
   private automate(): void {
     const room = this.room;
     if (!room?.players.some((player) => player.id === this.options.id)) return;
-    if (room.phase === "aim")
-      this.reportDeadline(room, room.turnEndsAt, ["start", "advance"], "expire");
+    if (room.phase === "aim") this.reportDeadline(room, room.turnEndsAt, "expire");
     else if (room.phase === "reveal") {
-      if (canSkipPodium(room)) this.say({ kind: "advance", round: room.round });
-      else this.reportDeadline(room, room.revealAdvanceAt, ["review"], "advance");
+      if (canSkipPodium(room)) this.advance(room.round, Date.now());
+      else this.reportDeadline(room, room.revealAdvanceAt, "advance");
     } else if (room.phase === "lobby") this.lobbyRules(room);
   }
 
   private reportDeadline(
     room: RoomState,
     deadline: number | null | undefined,
-    setBy: readonly RoomEventBody["kind"][],
     kind: "expire" | "advance",
   ): void {
     if (deadline == null) return;
-    const now = this.authorClock(setBy);
+    const offset =
+      kind === "expire" ? this.clocks.round(room, this.log) : this.clocks.review(this.log);
+    const now = Date.now() - offset;
     if (now < deadline + this.stagger(room)) return;
     if (this.due(`${kind}:${room.round.toString()}`, dueRetryMs)) {
-      this.say({ kind, round: room.round }, now);
+      if (kind === "advance") this.advance(room.round, now);
+      else this.say({ kind, round: room.round }, now);
     }
+  }
+
+  private advance(round: number, reviewsNow: number): void {
+    this.say({ kind: "advance", round, sharedAim: true, aimAt: Date.now() }, reviewsNow);
+  }
+
+  lobbyStartDeadline(state: RoomState): number | undefined {
+    return lobbyStartDeadline(state, this.options.launch, this.startedAt);
   }
 
   /** Full public lobbies hand off to a private room; a handed-off match starts when all arrive. */
@@ -315,12 +307,16 @@ export class RoomConnection {
         routeScoring: true,
         landingScoring: true,
         longRouteScoring: true,
+        sharedAim: true,
       });
   }
 
   /** Send an event for this player: ready, costume, shot and so on. */
   send(body: RoomEventBody): void {
-    this.say(body);
+    const room = this.room;
+    if (body.kind === "early" && room?.aimClock)
+      this.say({ ...body, roundAt: Date.now() - this.clocks.round(room, this.log) });
+    else this.say(body);
   }
 
   /** Reject a finished planner request if the live room has moved on while it ran. */
@@ -330,7 +326,8 @@ export class RoomConnection {
     if (readingBlocksLocalShot(this.display(room), Date.now())) return;
     if (!validSubmission(room, this.options.id, shot.launch, expected.round)) return;
     const at = Date.now();
-    this.say({ kind: "shot", round: expected.round, scored: shot }, at);
+    const timing = room.aimClock ? { roundAt: at - this.clocks.round(room, this.log) } : {};
+    this.say({ kind: "shot", round: expected.round, scored: shot, ...timing }, at);
     return this.room?.results.some((result) => result === shot) ? at : undefined;
   }
 
@@ -360,6 +357,7 @@ export class RoomConnection {
             routeScoring: true,
             landingScoring: true,
             longRouteScoring: true,
+            sharedAim: true,
           },
     );
   }
@@ -369,7 +367,12 @@ export class RoomConnection {
   }
 
   replayTrivia(round: number, replay: number): void {
-    this.say({ kind: "trivia-replay", round, replay }, this.authorClock(["start", "advance"]));
+    if (this.room) {
+      this.say(
+        { kind: "trivia-replay", round, replay },
+        Date.now() - this.clocks.round(this.room, this.log),
+      );
+    }
   }
 
   nextRound(round: number): void {

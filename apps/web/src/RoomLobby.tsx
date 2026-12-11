@@ -1,4 +1,6 @@
 /** Casual room lobby: every player can start and gets ready by completing setup. */
+import { AdvanceCountdownButton } from "./AdvanceCountdownButton";
+import { launchGraceMs } from "./roomLobbyAutomation";
 import { useLobbyMusic } from "./audio/AudioUi";
 import { OnlineCount } from "./GameOnlineCount";
 import { BuildVersion } from "./BuildVersion";
@@ -38,6 +40,7 @@ interface Props {
   onCostume: (id: string) => void;
   onPreviewCostume: (preferences: string[]) => void;
   onStart: () => void;
+  startDeadline?: number | undefined;
   personalOrigin?: string | undefined;
   personalCamera?: boolean | undefined;
   deviceSetup?: React.ReactNode;
@@ -59,18 +62,25 @@ function PublicProgress({ state }: { state: RoomState }): React.JSX.Element | nu
     </p>
   );
 }
-function LobbyActions({ state, onStart, connecting, setupBlocked, me }: Props): React.JSX.Element {
+function LobbyActions({
+  state,
+  onStart,
+  connecting,
+  setupBlocked,
+  me,
+  startDeadline,
+}: Props): React.JSX.Element {
   return (
     <>
       <PublicProgress state={state} />
-      <button
-        type="button"
+      <AdvanceCountdownButton
         className="room-lobby-start"
+        label="Start game"
         onClick={onStart}
+        deadline={startDeadline}
+        durationMs={launchGraceMs}
         disabled={connecting || setupBlocked || !me || !canStartLobby(state)}
-      >
-        Start game
-      </button>
+      />
     </>
   );
 }

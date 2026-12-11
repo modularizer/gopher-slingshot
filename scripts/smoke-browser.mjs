@@ -174,6 +174,16 @@ try {
     })()`;
     await waitFor(position, 20);
   }
+  async function checkAdvanceClock(label) {
+    const visible = `(() => {
+      const button = [...document.querySelectorAll("button.advance-countdown")].find(
+        (candidate) => candidate.getAttribute("aria-label") === ${JSON.stringify(label)});
+      const badge = button?.querySelector(".advance-countdown-seconds");
+      const bar = button?.querySelector(".advance-countdown-bar");
+      return /^\\d+s$/.test(badge?.textContent ?? "") && bar?.getBoundingClientRect().height === 4;
+    })()`;
+    await waitFor(visible);
+  }
   async function checkControls(read = evaluate) {
     if (await read(hasDropdownOrSlider)) throw new Error("Found a dropdown or slider in the game");
   }
@@ -475,6 +485,7 @@ try {
       await waitFor(hasStage(".launch-preview"));
       const mode = dig ? "tunnel" : "flight";
       await waitFor(`Boolean(document.querySelector('.launch-preview [data-mode="${mode}"]'))`);
+      await checkAdvanceClock("Skip to results");
     }
     if (round === 1 && process.env.TEST_AUDIO === "1") {
       await waitFor('window.__gopherSoundStarts.includes("sling_snap")');
@@ -497,6 +508,7 @@ try {
     if (checkPhone) await setReviewViewport(true);
     if (await evaluate(hasButton("Show results"))) {
       if (checkPhone) await checkThumbAction("Show results");
+      await checkAdvanceClock("Show results");
       await click("Show results");
     }
     await waitFor(reviewPhase("scores"));
@@ -517,9 +529,10 @@ try {
     }
     await checkControls();
     if (checkPhone) await checkThumbAction(round === 5 ? "Finish game" : "Next round");
+    if (round === 1) await checkAdvanceClock("Next round");
     if (round === 5) {
       // Last round uses the same countdown and reaches final results without a click.
-      await waitFor('Boolean(document.querySelector(".round-review-controls .review-countdown"))');
+      await checkAdvanceClock("Finish game");
       await waitFor('document.body?.innerText.includes("Final standings")', 115);
     } else {
       await click("Next round");

@@ -7,6 +7,7 @@ import { useCostume } from "./CostumePicker";
 import { gameStageAsset } from "./stageAssets";
 import { prepareReplayGag } from "../sponsors/optionalReplayGags";
 import type { ReplayCameo, ReplayCameoLane } from "../sponsors/cameoSchedule";
+import { AdvanceCountdownButton } from "../AdvanceCountdownButton";
 import { allowOptionalGag } from "../sponsors/gagBudget";
 
 export const GopherScene = lazy(() => import("./GopherScene"));
@@ -36,6 +37,7 @@ export function LaunchPreview({
   const scenery = shot.scenery ?? preferred;
   const [replay, setReplay] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [clock, setClock] = useState<{ remainingMs: number; durationMs: number }>();
   const standardReplay = useMemo(
     () => ({
       ...shot,
@@ -88,6 +90,9 @@ export function LaunchPreview({
               holding={false}
               presentation={replay === 0 ? shot : standardReplay}
               onReplayCameo={onCameo}
+              onPlaybackTiming={(remainingMs, durationMs) => {
+                setClock({ remainingMs, durationMs });
+              }}
               onPlaybackEnd={() => {
                 setFinished(true);
                 onResult();
@@ -104,6 +109,7 @@ export function LaunchPreview({
             className="secondary"
             onClick={() => {
               onReplay?.();
+              setClock(undefined);
               setFinished(false);
               setReplay((n) => n + 1);
             }}
@@ -111,16 +117,16 @@ export function LaunchPreview({
             Watch replay
           </button>
         ) : (
-          <button
-            type="button"
+          <AdvanceCountdownButton
             className="secondary"
+            label="Skip to results"
+            remainingMs={clock?.remainingMs}
+            durationMs={clock?.durationMs}
             onClick={() => {
               setFinished(true);
               onResult();
             }}
-          >
-            Skip to results
-          </button>
+          />
         )}
         {actions}
       </figcaption>
