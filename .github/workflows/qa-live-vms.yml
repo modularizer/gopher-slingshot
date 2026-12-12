@@ -1,0 +1,42 @@
+name: Public Gopher on separate VMs
+on:
+  push:
+    branches: ["qa/live-vms-*"]
+permissions:
+  contents: read
+jobs:
+  player:
+    name: Player ${{ matrix.player }} on its own VM
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        player: [Juniper, Spruce]
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    env:
+      QA_PLAYER: ${{ matrix.player }}
+      QA_ROOM: QA${{ github.run_id }}R${{ github.run_attempt }}
+      QA_REVISION: 20641819a503053618c061fef214d0d98c0ea288
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/qa-live-vm.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Play the public site without changing its network
+        run: |
+          deps="$RUNNER_TEMP/live-vm-browser"
+          npm install --prefix "$deps" --no-audit --no-fund playwright@1.65.2
+          export PLAYWRIGHT_MODULE="$deps/node_modules/playwright/index.mjs"
+          export CHROME_BIN="$(command -v google-chrome)"
+          node scripts/qa-live-vm.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-game-${{ matrix.player }}
+          path: qa-live-output/
+          if-no-files-found: ignore
+          retention-days: 3

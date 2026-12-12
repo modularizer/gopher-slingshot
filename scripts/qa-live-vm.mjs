@@ -1,0 +1,223 @@
+/** On each independent runner, drive one browser against the deployed public game. */
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdir, readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const base = "https://modularizer.github.io/gopher-slingshot/";
+const name = process.env.QA_PLAYER;
+const code = process.env.QA_ROOM;
+const desired = process.env.QA_REVISION;
+assert.ok(name === "Juniper" || name === "Spruce");
+assert.match(code, /^QA[0-9]+R[0-9]+$/);
+assert.match(desired, /^[0-9a-f]{40}$/);
+const vm = createHash("sha256")
+  .update(await readFile("/proc/sys/kernel/random/boot_id"))
+  .digest("hex")
+  .slice(0, 12);
+const other = name === "Juniper" ? "Spruce" : "Juniper";
+console.log({ vm, name, code, target: base, desired, brokerOverride: false });
+
+let revision;
+for (let i = 0; i < 38; i++) {
+  try {
+    const response = await fetch(base + "?qa-verify=" + i, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(4000),
+    });
+    const html = await response.text();
+    revision = html.match(
+      /name="gopher-build-revision" content="([^"]+)"/,
+    )?.[1];
+    if (revision === desired) break;
+  } catch {
+    // Allow Pages to finish the already running release.
+  }
+  await sleep(4500);
+}
+assert.equal(revision, desired, "Expected revision not live; no game test run");
+
+const { chromium } = await import(
+  pathToFileURL(process.env.PLAYWRIGHT_MODULE).href
+);
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_BIN,
+  args: [
+    "--no-sandbox",
+    "--disable-dev-shm-usage",
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+  ],
+});
+const output = "qa-live-output";
+await mkdir(output, { recursive: true });
+const ctx = await browser.newContext({
+  viewport: { width: 1100, height: 850 },
+});
+await ctx.addInitScript(
+  ({ name }) => {
+    localStorage.setItem("gopher-guide-completed-v2", "yes");
+    localStorage.setItem("gopher-room-name", name);
+    localStorage.setItem("gopher-aim-controls", "drag");
+    // Observe native WebRTC state; pass the original ICE configuration through unchanged.
+    const Native = window.RTCPeerConnection;
+    window.qaConnections = [];
+    window.RTCPeerConnection = class extends Native {
+      constructor(...args) {
+        super(...args);
+        window.qaConnections.push(this);
+      }
+    };
+  },
+  { name },
+);
+const page = await ctx.newPage();
+const sockets = [];
+page.on("websocket", (ws) => {
+  const url = new URL(ws.url());
+  const socket = {
+    endpoint: url.origin + url.pathname,
+    received: 0,
+    errors: [],
+  };
+  sockets.push(socket);
+  ws.on("framereceived", () => {
+    socket.received++;
+  });
+  ws.on("socketerror", (error) => {
+    socket.errors.push(String(error).slice(0, 200));
+  });
+});
+const peers = page.locator(".room-lobby-player-label");
+const check = async (selector, timeout = 40000) =>
+  page.locator(selector).first().waitFor({ timeout });
+try {
+  // Both tabs use the same normal city-course invite. No test server or request interception.
+  await page.goto(base + "cities/world/1/easy/" + code, {
+    waitUntil: "domcontentloaded",
+    timeout: 35000,
+  });
+  await page.waitForFunction(() =>
+    document.querySelector('meta[name="gopher-build-revision"]'),
+  );
+  assert.equal(
+    await page
+      .locator('meta[name="gopher-build-revision"]')
+      .getAttribute("content"),
+    desired,
+  );
+  await peers.filter({ hasText: other }).first().waitFor({ timeout: 85000 });
+  await page.waitForFunction(() =>
+    qaConnections.some((pc) => pc.connectionState === "connected"),
+  );
+  console.log(name, "sees both players:", await peers.allTextContents());
+  await page.screenshot({ path: output + "/01-lobby.png", timeout: 5000 });
+
+  if (name === "Juniper") {
+    // Allow the second VM to independently observe both names before leaving the lobby.
+    await sleep(8500);
+    await page.getByRole("button", { name: "Start game", exact: true }).click();
+  }
+  await check(".round-aim-target");
+  console.log(
+    name,
+    "entered",
+    await page.locator(".round-aim-target").first().innerText(),
+  );
+  await check(".aim-scene [data-scene=ready] canvas[data-pull-x]");
+  const pull = await page
+    .locator(".aim-scene canvas[data-pull-x]")
+    .evaluate((canvas) => {
+      const box = canvas.getBoundingClientRect();
+      return {
+        x: box.x + box.width * Number(canvas.dataset.pullX),
+        y: box.y + box.height * Number(canvas.dataset.pullY),
+      };
+    });
+  await page.mouse.move(pull.x, pull.y);
+  await page.mouse.down();
+  await page.mouse.move(pull.x, pull.y + 90, { steps: 12 });
+  await page.mouse.up();
+  await page
+    .getByRole("button", { name: "Launch", exact: true })
+    .click({ timeout: 40000 });
+  console.log(name, "fired from the actual slingshot controls");
+  const skip = page.getByRole("button", { name: /Skip to results/ });
+  const scores = page.locator(".round-shot-summary");
+  await skip.or(scores).first().waitFor({ timeout: 70000 });
+  if (await skip.first().isVisible()) await skip.first().click();
+  await scores.first().waitFor({ timeout: 40000 });
+  console.log(
+    name,
+    "results:",
+    (await scores.first().innerText()).slice(0, 500),
+  );
+  await page.screenshot({ path: output + "/02-results.png", timeout: 5000 });
+  console.log("PASS: public site joined, started, fired, and showed results", {
+    vm,
+    name,
+    code,
+  });
+} catch (error) {
+  let state;
+  try {
+    state = await page.evaluate(() => ({
+      revision: document.querySelector('meta[name="gopher-build-revision"]')
+        ?.content,
+      roster: [...document.querySelectorAll(".room-lobby-player-label")].map(
+        (x) => x.textContent.trim(),
+      ),
+      warning: document.querySelector(".room-connection-warning-card")
+        ?.textContent,
+      stage: document
+        .querySelector("[data-game-phase]")
+        ?.getAttribute("data-game-phase"),
+      rtc: window.qaConnections?.map((pc) => [
+        pc.connectionState,
+        pc.iceConnectionState,
+        pc.signalingState,
+      ]),
+      visibleText: document.body.innerText.slice(0, 400),
+    }));
+    await page.screenshot({ path: output + "/failure.png", timeout: 5000 });
+  } catch {
+    /* Preserve the original error. */
+  }
+  console.error("Public VM scenario failed:", {
+    vm,
+    name,
+    code,
+    state,
+    sockets,
+  });
+  throw error;
+} finally {
+  const pairs = await page
+    .evaluate(async () =>
+      Promise.all(
+        (window.qaConnections ?? []).map(async (pc) => {
+          const report = await pc.getStats();
+          const transport = [...report.values()].find(
+            (stat) => stat.type === "transport",
+          );
+          const pair = report.get(transport?.selectedCandidatePairId);
+          return pair
+            ? {
+                local: report.get(pair.localCandidateId)?.candidateType,
+                remote: report.get(pair.remoteCandidateId)?.candidateType,
+                pair: pair.state,
+                bytesSent: pair.bytesSent,
+                bytesReceived: pair.bytesReceived,
+              }
+            : { ice: pc.iceConnectionState, state: pc.connectionState };
+        }),
+      ),
+    )
+    .catch(() => []);
+  console.log(
+    "Native WebRTC observations:",
+    JSON.stringify({ vm, name, sockets, pairs }),
+  );
+  await browser.close();
+}
