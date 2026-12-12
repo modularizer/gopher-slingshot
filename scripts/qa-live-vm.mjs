@@ -204,29 +204,42 @@ try {
   await page.screenshot({ path: output + "/01-lobby.png", timeout: 5000 });
 
   if (name === "Juniper") {
-    for (const rejoinName of ["Spruce R1", "Spruce R2"]) {
+    for (const index of [1, 2]) {
+      const guestName = "Spruce R" + index;
       await peers
-        .filter({ hasText: rejoinName })
+        .filter({ hasText: guestName })
         .first()
         .waitFor({ timeout: 85000 });
+      await page
+        .getByRole("textbox", { name: "Your name" })
+        .fill("Juniper ACK" + index);
       console.log(
         name,
         "received a fresh lobby event after the other VM reloaded:",
-        rejoinName,
+        guestName,
       );
     }
-    await sleep(3500);
+    await sleep(4500);
     await page.getByRole("button", { name: "Start game", exact: true }).click();
   } else {
-    for (const rejoinName of ["Spruce R1", "Spruce R2"]) {
+    for (const index of [1, 2]) {
       await page.reload({ waitUntil: "domcontentloaded", timeout: 35000 });
       await peers
         .filter({ hasText: "Juniper" })
         .first()
         .waitFor({ timeout: 85000 });
-      await page.getByRole("textbox", { name: "Your name" }).fill(rejoinName);
-      await sleep(3500);
-      console.log(name, "rejoined and published a new room name:", rejoinName);
+      await page
+        .getByRole("textbox", { name: "Your name" })
+        .fill("Spruce R" + index);
+      await peers
+        .filter({ hasText: "Juniper ACK" + index })
+        .first()
+        .waitFor({ timeout: 85000 });
+      console.log(
+        name,
+        "rejoined and received the host's fresh acknowledgment:",
+        index,
+      );
     }
   }
   await check(".round-aim-target");
