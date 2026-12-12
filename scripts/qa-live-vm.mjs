@@ -9,6 +9,7 @@ const base = "https://modularizer.github.io/gopher-slingshot/";
 const name = process.env.QA_PLAYER;
 const code = process.env.QA_ROOM;
 const desired = process.env.QA_REVISION;
+const testRelay = process.env.QA_RELAY === "1";
 assert.ok(name === "Juniper" || name === "Spruce");
 assert.match(code, /^QA[0-9]+R[0-9]+T[0-9]+$/);
 assert.match(desired, /^[0-9a-f]{40}$/);
@@ -17,7 +18,15 @@ const vm = createHash("sha256")
   .digest("hex")
   .slice(0, 12);
 const other = name === "Juniper" ? "Spruce" : "Juniper";
-console.log({ vm, name, code, target: base, desired, brokerOverride: false });
+console.log({
+  vm,
+  name,
+  code,
+  target: base,
+  desired,
+  brokerOverride: false,
+  temporaryEvaluationRelay: testRelay,
+});
 
 let revision;
 for (let i = 0; i < 38; i++) {
@@ -52,15 +61,52 @@ const browser = await chromium.launch({
 });
 const output = "qa-live-output";
 await mkdir(output, { recursive: true });
+async function requestEvaluationRelay() {
+  const issuer = await browser.newContext({ acceptDownloads: true });
+  try {
+    const page = await issuer.newPage();
+    await page.goto("https://rstream.io/tools/turn-server", {
+      waitUntil: "domcontentloaded",
+    });
+    await page.getByRole("button", { name: "Generate", exact: true }).click();
+    const button = page.getByRole("button", { name: "Download", exact: true });
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 20000 }),
+      button.click(),
+    ]);
+    const json = JSON.parse(await readFile(await download.path(), "utf8"));
+    // Never log the short-lived credentials or include them in artifacts.
+    const entries = Array.isArray(json) ? json : json.iceServers;
+    assert.ok(
+      Array.isArray(entries),
+      "Evaluation service did not return an ICE server list",
+    );
+    const relay = entries.flatMap(({ urls, username, credential }) => {
+      const usable = [urls]
+        .flat()
+        .filter((url) => typeof url === "string" && /^turns?:/.test(url));
+      return usable.length &&
+        typeof username === "string" &&
+        typeof credential === "string"
+        ? [{ urls: usable, username, credential }]
+        : [];
+    });
+    assert.ok(relay.length, "Evaluation service returned no TURN credentials");
+    return relay;
+  } finally {
+    await issuer.close();
+  }
+}
+const servers = testRelay ? await requestEvaluationRelay() : [];
 const ctx = await browser.newContext({
   viewport: { width: 1100, height: 850 },
 });
 await ctx.addInitScript(
-  ({ name }) => {
+  ({ name, testRelay, servers }) => {
     localStorage.setItem("gopher-guide-completed-v2", "yes");
     localStorage.setItem("gopher-room-name", name);
     localStorage.setItem("gopher-aim-controls", "drag");
-    // Observe native WebRTC state; pass the original ICE configuration through unchanged.
+    // Both arms observe native WebRTC; only the explicit relay arm changes ICE routing.
     const Native = window.RTCPeerConnection;
     window.qaConnections = [];
     window.qaRtcTimeline = [];
@@ -75,7 +121,19 @@ await ctx.addInitScript(
     };
     window.RTCPeerConnection = class extends Native {
       constructor(...args) {
-        super(...args);
+        if (testRelay) {
+          const [configuration, ...extra] = args;
+          super(
+            {
+              ...configuration,
+              iceServers: servers,
+              iceTransportPolicy: "relay",
+            },
+            ...extra,
+          );
+        } else {
+          super(...args);
+        }
         const id = window.qaConnections.push(this) - 1;
         this.qaNumber = id;
         record(
@@ -148,7 +206,7 @@ await ctx.addInitScript(
       }
     };
   },
-  { name },
+  { name, testRelay, servers },
 );
 const page = await ctx.newPage();
 const sockets = [];
@@ -226,9 +284,7 @@ try {
   await page.mouse.down();
   await page.mouse.move(pull.x, pull.y + 90, { steps: 12 });
   await page.mouse.up();
-  await page
-    .getByRole("button", { name: /^Launch/ })
-    .click({ timeout: 40000 });
+  await page.getByRole("button", { name: /^Launch/ }).click({ timeout: 40000 });
   console.log(name, "fired from the actual slingshot controls");
   const skip = page.getByRole("button", { name: /Skip to results/ });
   const scores = page.locator(".round-shot-summary");
@@ -241,6 +297,24 @@ try {
     (await scores.first().innerText()).slice(0, 500),
   );
   await page.screenshot({ path: output + "/02-results.png", timeout: 5000 });
+  if (testRelay) {
+    const selectedRelay = await page.evaluate(async () => {
+      for (const pc of window.qaConnections) {
+        const stats = await pc.getStats();
+        const transport = [...stats.values()].find(
+          (stat) => stat.type === "transport",
+        );
+        const pair = stats.get(transport?.selectedCandidatePairId);
+        if (
+          pair?.state === "succeeded" &&
+          stats.get(pair.localCandidateId)?.candidateType === "relay"
+        )
+          return true;
+      }
+      return false;
+    });
+    assert.ok(selectedRelay, "No successful native TURN path was observed");
+  }
   console.log("PASS: public site joined, started, fired, and showed results", {
     vm,
     name,
