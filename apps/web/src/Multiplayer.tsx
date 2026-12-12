@@ -1,3 +1,4 @@
+/** Multiplayer game code and checks. */
 import { useCallback, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { HomeButton } from "./HomeButton";
 import { canReopenFinishedLobby, finishedHomeAction, showDeviceSetup } from "./finishedRoomLobby";
@@ -155,9 +156,7 @@ export function Multiplayer({
   const sendRoom = useCallback((body: RoomEventBody) => {
     connectionRef.current?.send(body);
   }, []);
-  function retryRoom(): void {
-    connectionRef.current?.retryDiscovery();
-  }
+  const retryRoom = (): void => connectionRef.current?.retryDiscovery();
   function rename(next: string): void {
     setName(next);
     nameRef.current = next;
