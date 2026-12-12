@@ -1,0 +1,32 @@
+name: Verify the public game on the same virtual LAN
+on:
+  push:
+    branches: ["qa/same-lan-*"]
+permissions:
+  contents: read
+jobs:
+  same-lan:
+    name: Two separate KVM guests on one local network
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/qa-same-lan.sh
+            scripts/qa-live-vm.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Boot separate Linux VMs and play the public game
+        env:
+          QA_REVISION: 67f226c8da7139bb735f7d4192a71163c1198ccf
+        run: bash scripts/qa-same-lan.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: same-lan-browser-logs
+          path: qa-lan-output/
+          if-no-files-found: ignore
+          retention-days: 3
