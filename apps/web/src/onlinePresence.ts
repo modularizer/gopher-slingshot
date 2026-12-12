@@ -1,4 +1,5 @@
 /** Anonymous, best-effort presence over RTChat's MQTT broker, without creating a WebRTC mesh. */
+import { rtchatAssetUrl } from "./rtchatAsset";
 import { activityCountry, subscribeActivityCountry } from "./activityCountry";
 import {
   ActivityPeers,
@@ -83,7 +84,7 @@ let mqttLibrary:
 
 export function loadMqtt(): NonNullable<typeof mqttLibrary> {
   mqttLibrary ??= (async () => {
-    const url = new URL(import.meta.env.BASE_URL + "vendor/rtchat.esm.min.js", location.href).href;
+    const url = rtchatAssetUrl();
     // Same vendored SDK and MQTT loader as the room connection.
     const sdk = (await import(/* @vite-ignore */ url)) as RtChatPresenceApi;
     const mqtt = await new sdk.MQTTLoader({ compression: { enabled: false } }).load();

@@ -97,7 +97,13 @@ const keepPreview = new Set([
 ]);
 const files = assets
   .sort()
-  .filter((name) => !isGagResource(name) && (!deferredArt(name) || keepPreview.has(name)))
+  // Leave the legacy URL available for older open tabs, but new builds pin and cache the hashed SDK.
+  .filter(
+    (name) =>
+      name !== "vendor/rtchat.esm.min.js" &&
+      !isGagResource(name) &&
+      (!deferredArt(name) || keepPreview.has(name)),
+  )
   .map((name) => "./" + name);
 const hash = createHash("sha256");
 // A worker-only fix must not share a cache with the active worker.

@@ -220,3 +220,22 @@ test("installed navigation uses the pack importer, not the room shell", async ()
   const room = await worker.get("room-code", undefined, true);
   assert.equal(await room.text(), html);
 });
+
+test("an update never substitutes the old RTChat bytes for the new fingerprint", async () => {
+  const old = "assets/rtchat-1111111111111111.js";
+  const current = "assets/rtchat-2222222222222222.js";
+  const unversioned = "vendor/rtchat.esm.min.js";
+  const worker = setup({ coreFiles: [...builder.coreFiles, "./" + current] });
+  worker.stores.set(
+    "gopher-previous-build",
+    new Map(
+      [old, unversioned].map((file) => [new URL(file, base).href, new Response("old RTChat")]),
+    ),
+  );
+  await worker.lifecycle("install");
+  await worker.lifecycle("activate");
+  worker.offline();
+  assert.equal(await (await worker.get(current)).text(), "export default 1");
+  assert.equal(await (await worker.get(old)).text(), "old RTChat");
+  await assert.rejects(worker.get(unversioned), /offline/);
+});

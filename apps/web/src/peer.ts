@@ -1,4 +1,5 @@
 /** RTChat WebRTC adapter; room messages are validated by `roomEventWire`. */
+import { rtchatAssetUrl } from "./rtchatAsset";
 import { tabStorage } from "./tabStorage";
 import { decodeRoomMessage, encodeRoomMessage, type RoomMessage } from "./roomEventWire";
 import { validRoomCode } from "./roomRouting";
@@ -105,10 +106,7 @@ export class PeerRoom {
     if (!validRoomCode(code)) throw new RangeError("Invalid room code");
     // Imported only when multiplayer is opened.
     // Absolute URL: Vite dev rewrites root-relative dynamic imports and rejects /public files.
-    const url: string = new URL(
-      import.meta.env.BASE_URL + "vendor/rtchat.esm.min.js",
-      globalThis.location.href,
-    ).href;
+    const url: string = rtchatAssetUrl();
     const sdk: unknown = await import(/* @vite-ignore */ url);
     if (!validSdk(sdk)) throw new Error("RTChat bundle did not provide its expected client");
     const client = new sdk.MQTTRTCClient({

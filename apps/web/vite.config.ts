@@ -1,4 +1,5 @@
 /** Static build configuration for GitHub Pages project subpath. */
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { hostname } from "node:os";
@@ -45,6 +46,9 @@ function buildVersion(): { revision: string | null; updatedAt: string } {
 }
 
 const build = buildVersion();
+const rtchat = readFileSync(new URL("./public/vendor/rtchat.esm.min.js", import.meta.url));
+const rtchatAsset =
+  "assets/rtchat-" + createHash("sha256").update(rtchat).digest("hex").slice(0, 16) + ".js";
 
 const legacyGagGroups = [
   ["apex-burrow", /^apex\/burrow(?:Act|Prop|Brand)\.ts$/],
@@ -77,6 +81,13 @@ const rollup4ChunkIsolation = { onlyExplicitManualChunks: true };
 
 export default defineConfig({
   plugins: [
+    {
+      name: "gopher-versioned-rtchat",
+      apply: "build",
+      generateBundle() {
+        this.emitFile({ type: "asset", fileName: rtchatAsset, source: rtchat });
+      },
+    },
     replayRig(),
     packPreviewBundle(),
     {
@@ -104,7 +115,10 @@ export default defineConfig({
     },
   ],
   base: process.env.GITHUB_PAGES === "true" ? "/gopher-slingshot/" : "/",
-  define: { __GOPHER_BUILD__: JSON.stringify(build) },
+  define: {
+    __GOPHER_BUILD__: JSON.stringify(build),
+    __GOPHER_RTCHAT_ASSET__: JSON.stringify(rtchatAsset),
+  },
   build: {
     outDir: "dist",
     emptyOutDir: true,

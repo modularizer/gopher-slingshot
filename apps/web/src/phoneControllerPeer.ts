@@ -1,4 +1,5 @@
 /** Separate RTChat channel for a single display and an invited phone. */
+import { rtchatAssetUrl } from "./rtchatAsset";
 import {
   controllerKeys,
   controllerName,
@@ -56,10 +57,7 @@ export async function connectPhoneController({
   disconnected,
 }: Options): Promise<PhoneControllerPeer> {
   // Absolute URL: Vite dev rewrites root-relative dynamic imports and rejects /public files.
-  const vendor: string = new URL(
-    import.meta.env.BASE_URL + "vendor/rtchat.esm.min.js",
-    globalThis.location.href,
-  ).href;
+  const vendor: string = rtchatAssetUrl();
   const [{ topic, key }, sdk] = await Promise.all([
     controllerKeys(token),
     import(/* @vite-ignore */ vendor) as Promise<unknown>,

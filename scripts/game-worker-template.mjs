@@ -125,7 +125,9 @@ async function keepPreviousBuild() {
 }
 async function previousAsset(request, url) {
   const assets = new URL("./assets/", self.registration.scope);
-  if (!url.pathname.startsWith(assets.pathname) || !/[-.][A-Za-z0-9_-]{8}\\.(js|css)$/.test(url.pathname)) return;
+  if (!url.pathname.startsWith(assets.pathname)) return;
+  const name = url.pathname.slice(assets.pathname.length);
+  if (!/^rtchat-[a-f0-9]{16}[.]js$/.test(name) && !/[-.][A-Za-z0-9_-]{8}\\.(js|css)$/.test(name)) return;
   const previous = precedingCache ?? (await caches.keys())
     .filter((key) => key.startsWith("gopher-") && key !== CACHE).at(-1);
   if (previous) return (await caches.open(previous)).match(request, { ignoreVary: true });

@@ -1,4 +1,5 @@
 /** Transport for sealed owner requests over RTChat DMs; broker signaling carries no reports. */
+import { rtchatAssetUrl } from "../rtchatAsset";
 import { combinedAbort } from "../combinedAbort";
 import { buildSignaling, type SignalingConfig } from "../signalingConfig";
 import { roomTopic } from "../roomTopic";
@@ -34,7 +35,7 @@ function object(data: unknown): data is Record<string, unknown> {
 }
 
 async function rtcClient(options: RtcOptions): Promise<RtcClient> {
-  const url = new URL(import.meta.env.BASE_URL + "vendor/rtchat.esm.min.js", location.href).href;
+  const url = rtchatAssetUrl();
   const module: unknown = await import(/* @vite-ignore */ url);
   if (!object(module) || typeof module.MQTTRTCClient !== "function")
     throw new Error("RTChat unavailable");
