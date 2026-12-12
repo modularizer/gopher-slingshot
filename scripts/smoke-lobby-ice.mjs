@@ -17,6 +17,28 @@ const { createWebSocketStream, WebSocketServer } = deps("ws");
 
 const broker = deps("aedes")();
 const http = createHttpServer();
+const heldOffers = new Map();
+let crossedOffers = false;
+broker.authorizePublish = (client, packet, done) => {
+  if (!client || !packet.topic.endsWith("QAGLARE") || crossedOffers) return done(null);
+  let frame;
+  try {
+    frame = JSON.parse(packet.payload.toString());
+  } catch {
+    return done(null);
+  }
+  if (frame?.subtopic !== "RTCOffer") return done(null);
+  heldOffers.set(frame.sender, () => done(null));
+  if (heldOffers.size === 2) {
+    crossedOffers = true;
+    for (const release of heldOffers.values()) release();
+    heldOffers.clear();
+  } else {
+    setTimeout(() => {
+      if (heldOffers.delete(frame.sender)) done(null);
+    }, 6_300).unref();
+  }
+};
 const sockets = new WebSocketServer({ server: http });
 sockets.on("connection", (socket) => broker.handle(createWebSocketStream(socket)));
 await new Promise((ready) => http.listen(0, "127.0.0.1", ready));
@@ -55,12 +77,17 @@ try {
       "--no-sandbox",
       "--disable-dev-shm-usage",
       "--allow-loopback-in-peer-connection",
+      "--disable-features=WebRtcHideLocalIpsWithMdns",
       "--disable-background-timer-throttling",
     ],
   });
 
-  for (const delay of [650, 0]) {
-    const code = "QAICE" + delay;
+  const cases = [
+    { delay: 650, code: "QAICE", direct: false },
+    { delay: 0, code: "QAJOIN", direct: false },
+    { delay: 0, code: "QAGLARE", direct: true },
+  ];
+  for (const { delay, code, direct } of cases) {
     const pages = [];
     for (const [index, name] of ["Juniper QA", "Spruce QA"].entries()) {
       const ctx = await browser.newContext({
@@ -77,7 +104,7 @@ try {
         return route.abort();
       });
       await ctx.addInitScript(
-        ({ delay, index, name }) => {
+        ({ delay, direct, index, name, turnPort }) => {
           localStorage.setItem("gopher-guide-completed-v2", "yes");
           localStorage.setItem("gopher-room-name", name);
           localStorage.setItem("gopher-aim-controls", "drag");
@@ -91,7 +118,15 @@ try {
           window.RTCPeerConnection = class extends NativeConnection {
             constructor(config) {
               // Exercise the native relay path, without letting a local host candidate hide the race.
-              super({ ...config, iceTransportPolicy: "relay" });
+              super(
+                direct
+                  ? {
+                      ...config,
+                      iceServers: [{ urls: "stun:127.0.0.1:" + turnPort }],
+                      iceTransportPolicy: "all",
+                    }
+                  : { ...config, iceTransportPolicy: "relay" },
+              );
               window.lobbyIceTest.connections.push(this);
             }
             async setRemoteDescription(description) {
@@ -109,7 +144,7 @@ try {
             }
           };
         },
-        { delay, index, name },
+        { delay, direct, index, name, turnPort },
       );
       const page = await ctx.newPage();
       await page.goto(origin + (index ? "/" : "/cities/world/2/easy/") + code);
@@ -141,7 +176,9 @@ try {
         }),
       ),
     );
-    console.log(inspect({ delay, states }, { depth: null }));
+    console.log(inspect({ code, delay, states }, { depth: null }));
+    if (direct)
+      assert.ok(crossedOffers, "Both real clients must send an offer before either receives one");
     if (delay)
       assert.ok(
         states.some((s) => s.earlyOffer > 0 && s.offerRelay > 0),

@@ -135,7 +135,9 @@ This publishes the broker on `127.0.0.1:9001` only. Build or run the site with `
 `scripts/smoke-lobby-ice.mjs` opens two independent Chromium profiles in the real lobby using
 the vendored RTChat bundle. Its MQTT and TURN servers listen on loopback only. The test first
 delays the receiving browser's offer setup so the real relay candidate arrives early, then checks
-a normal join. Both profiles must see the other player and establish a real WebRTC connection.
+a normal join. It also holds two incoming offers until they cross, then checks that a direct
+connection succeeds without TURN. Both profiles must see the other player and establish a real
+WebRTC connection.
 
 Run it with the same optional `aedes`, `ws`, `node-turn`, `mqtt`, and `playwright` test dependencies
 used by the mesh stress runner:
