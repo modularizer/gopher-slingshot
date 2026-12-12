@@ -1,28 +1,13 @@
 /** Responsive award stage using the same rigged wardrobe models as the game. */
+import { focusPodiumRaid, mountRobinHood } from "./podiumRobinHood";
+import type { RobinHoodRaid } from "../robinHoodRaid";
+import { allowOptionalGag } from "../sponsors/gagBudget";
 import { podiumAudio } from "../audio/podiumAudio";
 import { mountPodiumPillows, pillowTakeover } from "../sponsors/podium/podiumPillowFight";
 import { releaseRenderer } from "./releaseRenderer";
 import { useEffect, useRef, useState } from "react";
-import {
-  ACESFilmicToneMapping,
-  AmbientLight,
-  BoxGeometry,
-  CanvasTexture,
-  CircleGeometry,
-  CylinderGeometry,
-  DirectionalLight,
-  Group,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  OrthographicCamera,
-  PlaneGeometry,
-  Scene,
-  SRGBColorSpace,
-  WebGLRenderer,
-  type BufferGeometry,
-  type Material,
-} from "three";
+import { ACESFilmicToneMapping, OrthographicCamera, Scene, WebGLRenderer } from "three";
+import { stageArt } from "./podiumStageArt";
 import { costumes } from "./costumes";
 import { loadGopher, loadReplayGopher } from "./gopherModel";
 import {
@@ -41,150 +26,9 @@ interface Props {
   before: readonly PodiumEntrant[];
   after: readonly PodiumEntrant[];
   onSettled?: (() => void) | undefined;
+  robinHood?: RobinHoodRaid | undefined;
   pillowFight?: boolean | undefined;
   silent?: boolean | undefined;
-}
-const metal = [0xc69238, 0x82a5b6, 0xb97556];
-const lit = [0xffe08b, 0xc4edff, 0xffc7a3];
-function numberTexture(value: number): CanvasTexture | null {
-  const canvas = document.createElement("canvas");
-  canvas.width = 192;
-  canvas.height = 192;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-  ctx.fillStyle = "#13272b";
-  ctx.beginPath();
-  ctx.roundRect(30, 30, 132, 132, 33);
-  ctx.fill();
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = "#fff2c2";
-  ctx.stroke();
-  ctx.fillStyle = "#fff2c2";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = "bold 92px sans-serif";
-  ctx.fillText(value.toString(), 96, 102);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
-}
-function stageArt(scene: Scene, after: readonly PodiumEntrant[]) {
-  const staticArt = new Group();
-  scene.add(staticArt);
-  const cleanups: (() => void)[] = [];
-  function piece(
-    geometry: BufferGeometry,
-    material: Material,
-    x: number,
-    y: number,
-    z: number,
-  ): Mesh {
-    const result = new Mesh(geometry, material);
-    result.position.set(x, y, z);
-    staticArt.add(result);
-    cleanups.push(() => {
-      geometry.dispose();
-      material.dispose();
-    });
-    return result;
-  }
-  piece(
-    new CylinderGeometry(2.5, 2.57, 0.16, 96),
-    new MeshStandardMaterial({ color: 0x25474c, roughness: 0.83 }),
-    0,
-    0,
-    0.21,
-  );
-  piece(
-    new CylinderGeometry(2.54, 2.55, 0.034, 96),
-    new MeshBasicMaterial({ color: 0x42777c }),
-    0,
-    -0.045,
-    0.21,
-  );
-  marks.forEach(([x, y, z], slot) => {
-    const winner = after[slot];
-    if (!winner) return;
-    const shine = lit[slot] ?? 0xffdd96;
-    const body = metal[slot] ?? 0x999999;
-    piece(
-      new BoxGeometry(1.13, y - 0.06, 1.07),
-      new MeshStandardMaterial({
-        color: body,
-        roughness: 0.57,
-        metalness: 0.34,
-      }),
-      x,
-      y / 2 + 0.03,
-      z,
-    );
-    piece(
-      new BoxGeometry(1.19, 0.1, 1.13),
-      new MeshStandardMaterial({
-        color: body,
-        roughness: 0.46,
-        metalness: 0.32,
-      }),
-      x,
-      y - 0.05,
-      z,
-    );
-    piece(
-      new BoxGeometry(1.16, 0.024, 1.09),
-      new MeshBasicMaterial({ color: shine }),
-      x,
-      y - 0.105,
-      z,
-    );
-    piece(
-      new BoxGeometry(1.15, 0.065, 1.1),
-      new MeshStandardMaterial({ color: 0x153034, roughness: 0.61 }),
-      x,
-      0.105,
-      z,
-    );
-    const badge = numberTexture(winner.place);
-    if (badge) {
-      piece(
-        new PlaneGeometry(0.56, 0.56),
-        new MeshBasicMaterial({
-          map: badge,
-          transparent: true,
-          depthWrite: false,
-        }),
-        x,
-        y * 0.52 + 0.035,
-        z + 0.546,
-      );
-      cleanups.push(() => {
-        badge.dispose();
-      });
-    }
-    const shadow = piece(
-      new CircleGeometry(0.31, 24),
-      new MeshBasicMaterial({
-        color: 0x19261f,
-        transparent: true,
-        opacity: 0.2,
-        depthWrite: false,
-      }),
-      x,
-      y + 0.007,
-      z,
-    );
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.scale.y = 0.65;
-  });
-  const key = new DirectionalLight(0xffe2b9, 2.25);
-  const rim = new DirectionalLight(0x88e6ff, 2.6);
-  key.position.set(-3, 6, 5);
-  rim.position.set(1.3, 4, -4);
-  scene.add(new AmbientLight(0xffefdc, 1.02), key, rim);
-  return () => {
-    cleanups.forEach((dispose) => {
-      dispose();
-    });
-  };
 }
 function fit(camera: OrthographicCamera, renderer: WebGLRenderer, canvas: HTMLCanvasElement): void {
   const width = Math.max(1, canvas.clientWidth);
@@ -206,6 +50,38 @@ async function castActor(actor: Actor, compact: boolean) {
   model.root.scale.setScalar(1.07);
   return { actor, model };
 }
+type CastActor = Awaited<ReturnType<typeof castActor>>;
+
+function paintActor({ actor, model }: CastActor, index: number, elapsed: number, reduced: boolean) {
+  const pose = podiumFrame(actor, elapsed, reduced);
+  model.root.visible = pose.visible;
+  if (!pose.visible) return;
+  model.root.position.set(pose.x, pose.y, pose.z);
+  model.root.rotation.set(pose.pitch, pose.yaw, pose.roll, "YXZ");
+  const blink = reduced ? undefined : turntableBlink(index, elapsed);
+  model.pose(pose.clip, pose.pose, undefined, blink);
+  if (pose.sulk > 0) model.expressSulk(pose.sulk);
+}
+
+function podiumElapsed(passed: number, moves: boolean, reduced: boolean, total: number) {
+  return reduced ? total : Math.min(total, passed + (moves ? 0 : podiumSeconds));
+}
+
+function podiumPhase(canvas: HTMLCanvasElement, elapsed: number, total: number) {
+  canvas.dataset.podiumPhase = elapsed >= podiumSeconds ? "settled" : "moving";
+  if (total === podiumSeconds) return;
+  const raidTime = elapsed - podiumSeconds;
+  canvas.dataset.podiumRaid = elapsed >= total ? "finished" : raidTime >= 0 ? "playing" : "waiting";
+  canvas.dataset.podiumRaidBeat =
+    raidTime >= 5.04
+      ? "getaway"
+      : raidTime >= 2.85
+        ? "handoff"
+        : raidTime >= 1.25
+          ? "steal"
+          : "sneak";
+}
+
 function mountPodium(
   canvas: HTMLCanvasElement,
   before: Props["before"],
@@ -214,6 +90,7 @@ function mountPodium(
   settled: () => void,
   pillowFight: boolean,
   silent: boolean,
+  robinHood: RobinHoodRaid | undefined,
 ): () => void {
   const renderer = new WebGLRenderer({
     canvas,
@@ -235,7 +112,7 @@ function mountPodium(
   let disposed = false;
   let elapsed = 0;
   const audio = podiumAudio(actors);
-  const beat = pillowFight ? pillowTakeover(actors) : undefined;
+  const beat = pillowFight && !robinHood ? pillowTakeover(actors) : undefined;
   const pillow =
     beat &&
     mountPodiumPillows(
@@ -243,37 +120,44 @@ function mountPodium(
       beat,
       (actor) => cast.find((entry) => entry.actor === actor)?.model.root,
     );
+  let raid: ReturnType<typeof mountRobinHood>;
+  let guestWait: number | undefined;
+  let notified = false;
   let frame = 0;
   let start: number | undefined;
   let loaded = false;
   let visible = false;
+  delete canvas.dataset.podiumRaid;
+  delete canvas.dataset.podiumRaidBeat;
   canvas.dataset.podiumBump = String(actors.some(({ bumped }) => bumped));
   canvas.dataset.podiumPillowFight = String(pillow !== undefined && !motion.matches);
   function paint(): void {
     if (document.hidden || (loaded && !visible)) return;
     pillow?.restore();
-    for (const [index, { actor, model }] of cast.entries()) {
-      const pose = podiumFrame(actor, elapsed, motion.matches);
-      model.root.visible = pose.visible;
-      if (!pose.visible) continue;
-      model.root.position.set(pose.x, pose.y, pose.z);
-      model.root.rotation.set(pose.pitch, pose.yaw, pose.roll, "YXZ");
-      const blink = motion.matches ? undefined : turntableBlink(index, elapsed);
-      model.pose(pose.clip, pose.pose, undefined, blink);
-      if (pose.sulk > 0) model.expressSulk(pose.sulk);
-    }
+    cast.forEach((entry, index) => {
+      paintActor(entry, index, elapsed, motion.matches);
+    });
     pillow?.paint(elapsed, motion.matches);
+    if (raid) {
+      const beatSeconds = elapsed - podiumSeconds;
+      focusPodiumRaid(camera, beatSeconds);
+      raid.paint(beatSeconds, motion.matches, visible && !silent);
+    }
     renderer.render(scene, camera);
   }
   function tick(now: number): void {
     start ??= now;
-    elapsed =
-      motion.matches || !moves ? podiumSeconds : Math.min(podiumSeconds, (now - start) / 1000);
+    const total = podiumSeconds + (raid?.duration ?? 0);
+    const elapsedMs = (now - start) / 1000;
+    elapsed = podiumElapsed(elapsedMs, moves, motion.matches, total);
     audio(elapsed, !silent && visible && !motion.matches);
     paint();
-    canvas.dataset.podiumPhase = elapsed >= podiumSeconds ? "settled" : "moving";
-    if (elapsed < podiumSeconds) frame = requestAnimationFrame(tick);
-    else settled();
+    podiumPhase(canvas, elapsed, total);
+    if (!notified && elapsed >= podiumSeconds) {
+      notified = true;
+      settled();
+    }
+    if (elapsed < total) frame = requestAnimationFrame(tick);
   }
   function begin(): void {
     if (loaded && visible && start === undefined) tick(performance.now());
@@ -298,21 +182,63 @@ function mountPodium(
     settled();
   };
   canvas.addEventListener("webglcontextlost", unavailable);
+  const robin =
+    robinHood && allowOptionalGag(motion.matches)
+      ? loadReplayGopher("classic").catch((error: unknown) => {
+          console.debug("Robin Hood costume unavailable", error);
+          return undefined;
+        })
+      : undefined;
+  // Standings never wait indefinitely for the optional guest costume or delay the ordinary timer.
+  function guestForStage() {
+    if (!robin) return undefined;
+    return new Promise<Awaited<typeof robin>>((resolve) => {
+      let expired = false;
+      guestWait = window.setTimeout(() => {
+        expired = true;
+        resolve(undefined);
+      }, 1100);
+      void robin.then((guest) => {
+        window.clearTimeout(guestWait);
+        if (expired || disposed) {
+          guest?.dispose();
+          resolve(undefined);
+        } else resolve(guest);
+      });
+    });
+  }
+  function addCast(results: PromiseSettledResult<CastActor>[]) {
+    for (const result of results) {
+      if (result.status !== "fulfilled") continue;
+      if (disposed) result.value.model.dispose();
+      else cast.push(result.value);
+    }
+  }
+  function addRaid(guest: Awaited<typeof robin>) {
+    if (!guest) return;
+    if (robinHood)
+      raid = mountRobinHood(
+        scene,
+        robinHood,
+        actors,
+        (target) => cast.find(({ actor }) => actor === target)?.model,
+        guest,
+      );
+    if (!raid) guest.dispose();
+  }
   void Promise.allSettled(actors.map((actor) => castActor(actor, isCompactCanvas(canvas))))
-    .then((results) => {
-      for (const result of results) {
-        if (result.status !== "fulfilled") continue;
-        if (disposed) result.value.model.dispose();
-        else cast.push(result.value);
-      }
-      if (disposed) return;
-      if (cast.length !== actors.length) {
-        unavailable();
+    .then(async (results) => {
+      const guest = await guestForStage();
+      addCast(results);
+      if (disposed || cast.length !== actors.length) {
+        guest?.dispose();
+        if (!disposed) unavailable();
         return;
       }
       cast.forEach(({ model }) => {
         scene.add(model.root);
       });
+      addRaid(guest);
       fit(camera, renderer, canvas);
       loaded = true;
       paint();
@@ -330,6 +256,7 @@ function mountPodium(
       model.dispose();
     });
     pillow?.dispose();
+    raid?.dispose();
     disposeArt();
     releaseRenderer(renderer, canvas);
   };
@@ -354,6 +281,7 @@ export default function PodiumScene({
   after,
   onSettled,
   pillowFight = false,
+  robinHood,
   silent = false,
 }: Props): React.JSX.Element | null {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -374,12 +302,13 @@ export default function PodiumScene({
         },
         pillowFight,
         silent,
+        robinHood,
       );
     } catch {
       complete.current?.();
       return;
     }
-  }, [before, after, pillowFight, silent]);
+  }, [before, after, pillowFight, silent, robinHood]);
   if (!after.length) return null;
   return (
     <div className="podium-visual" aria-hidden="true" data-podium={ready ? "ready" : "fallback"}>

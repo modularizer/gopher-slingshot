@@ -27,6 +27,27 @@ export class RoomClockSync {
     return 0;
   }
 
+  /** Project shared animation timing; the canonical log stays unchanged. */
+  court(shown: RoomState): Partial<RoomState> {
+    if (!shown.scoreAppealCases?.length && !shown.courtRulings?.length) return {};
+    return {
+      scoreAppealCases: shown.scoreAppealCases?.map((item) => ({
+        ...item,
+        filedAt: this.forPeer(item.who, item.filedAt),
+      })),
+      courtRulings: shown.courtRulings?.map((ruling) => ({
+        ...ruling,
+        filedAt: this.forPeer(ruling.who, ruling.filedAt),
+        ruledAt: this.forPeer(ruling.who, ruling.ruledAt),
+      })),
+    };
+  }
+
+  /** Convert a sender's courtroom event time to this tab's clock. */
+  forPeer(peer: string, time: number): number {
+    return time + (this.offset.get(peer) ?? 0);
+  }
+
   round(room: RoomState, log: readonly RoomEvent[]): number {
     return room.aimClock
       ? (this.offset.get(room.aimClock.peer) ?? 0)

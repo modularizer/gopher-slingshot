@@ -5,7 +5,8 @@ import type { GopherModel } from "./gopherModel";
 import { castTurntable } from "./turntableCast";
 import { starterStageAsset } from "./stageAssets";
 
-const loader = vi.hoisted(() => vi.fn());
+const { loader, cue } = vi.hoisted(() => ({ loader: vi.fn(), cue: vi.fn() }));
+vi.mock("../audio/gameAudio", () => ({ playCue: cue }));
 vi.mock("./gopherModel", () => ({ loadGopher: loader }));
 
 function model() {
@@ -15,6 +16,7 @@ function model() {
 describe("turntable cast", () => {
   beforeEach(() => {
     loader.mockReset();
+    cue.mockClear();
   });
 
   it("wobbles visible gophers together and settles without disturbing the stage", async () => {
@@ -48,6 +50,24 @@ describe("turntable cast", () => {
     expect(frame(0)).toBe(false);
     expect(frame(0.15, true)).toBe(false);
     expect(rotations()).toEqual([0, 0, 0, 0]);
+    cast.dispose();
+  });
+
+  it("clicks once when a fast spin settles, but not during small nudges or reduced motion", () => {
+    const cast = castTurntable([], vi.fn(), () => true);
+    const frame = (turning: number, reduced = false) =>
+      cast.animate(0, 100, turning, 0.032, false, reduced, 0);
+    frame(1.2);
+    frame(0.1);
+    frame(5, true);
+    frame(0, true);
+    expect(cue).not.toHaveBeenCalled();
+    frame(-5);
+    frame(-1);
+    expect(cue).not.toHaveBeenCalled();
+    frame(-0.3);
+    frame(0);
+    expect(cue.mock.calls).toEqual([["turntable_stop", { gain: 0.46 }]]);
     cast.dispose();
   });
 

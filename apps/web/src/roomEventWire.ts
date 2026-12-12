@@ -80,7 +80,11 @@ function validAppeal(body: unknown): boolean {
     body.match.length > 0 &&
     body.match.length <= 160 &&
     isId(body.ticket) &&
-    ["file", "verdict", "withdraw"].some((step) => body.action === step)
+    ["file", "verdict", "withdraw", "again", "proceed", "release"].some(
+      (step) => body.action === step,
+    ) &&
+    (body.evidence === undefined ||
+      (body.action === "file" && (body.evidence === "glitch" || body.evidence === "cookie")))
   );
 }
 
@@ -98,6 +102,7 @@ function validGagCapabilities(b: RecordValue): boolean {
 const extraHelloFlags = (b: RecordValue): boolean =>
   sharedAimMarker(b) &&
   (b.scoreAppeals === undefined || b.scoreAppeals === true) &&
+  (b.sharedCourt === undefined || (b.sharedCourt === true && b.scoreAppeals === true)) &&
   (b.robinHood === undefined || b.robinHood === true) &&
   validGagCapabilities(b);
 

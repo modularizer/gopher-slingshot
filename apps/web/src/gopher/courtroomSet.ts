@@ -247,6 +247,14 @@ function paperwork(root: Group) {
   return { docket, stamp };
 }
 
+/** Small timber riser keeps the claimant's feet in frame beside the judge's bench. */
+export function witnessStep(root: Group): void {
+  const wood = material(0x704629);
+  const rim = material(0xc29356);
+  box(root, wood, 1.13, 0.335, 1.24, 0.58, 0.17, 0.5).rotation.y = -0.49;
+  box(root, rim, 1.13, 0.43, 1.24, 0.65, 0.045, 0.55).rotation.y = -0.49;
+}
+
 /** Build the stage without fetching any additional art. */
 export function courtroomSet() {
   const root = new Group();

@@ -9,14 +9,6 @@
   margin: 0.35rem 0 0.65rem;
 }
 
-.robin-hood-scene {
-  width: 100%;
-  aspect-ratio: 2.75;
-  max-height: 150px;
-  display: block;
-  background: #344c35;
-}
-
 .robin-hood-receipt {
   display: flex;
   justify-content: space-between;
@@ -39,10 +31,4 @@
   color: #ffe986;
   font-size: 1.16rem;
   line-height: 1;
-}
-.robin-hood-receipt button {
-  margin: 0;
-  min-height: 34px;
-  padding: 0.22rem 0.55rem;
-  font-size: 0.76rem;
 }

@@ -1,5 +1,6 @@
 /** One shared countdown starts after players finish their own reviews. */
 import type { RoomState } from "./room";
+import { expireCourtHolds, hasCourtHold } from "./roomAppeals";
 import { podiumHoldSeconds } from "./resultDelays";
 const abandonedReviewMs = 60_000;
 
@@ -18,18 +19,20 @@ function requiredReviewersReady(state: RoomState, ready: readonly string[]): boo
 }
 
 function advanceTime(state: RoomState, gate: ReplayGate, now: number): number | null {
-  if (!gate.ready.length) return null;
+  if (hasCourtHold(state) || !gate.ready.length) return null;
   const expired = gate.bypassAt !== null && now >= gate.bypassAt;
   if (!expired && !requiredReviewersReady(state, gate.ready)) return null;
   const seconds = podiumHoldSeconds(state);
-  return state.revealAdvanceAt ?? now + seconds * 1000;
+  return state.revealAdvanceAt ?? Math.max(now, state.courtOffer?.readyAt ?? now) + seconds * 1000;
 }
 
 export function refreshRoomReview(state: RoomState, now: number): RoomState {
-  if (state.phase !== "reveal" || !state.replayGate) return state;
-  const revealAdvanceAt = advanceTime(state, state.replayGate, now);
-  if (revealAdvanceAt === (state.revealAdvanceAt ?? null)) return state;
-  return { ...state, revealAdvanceAt, revision: state.revision + 1 };
+  const current = expireCourtHolds(state, now);
+  if (current.phase !== "reveal") return current;
+  if (!current.replayGate) return current;
+  const revealAdvanceAt = advanceTime(current, current.replayGate, now);
+  if (revealAdvanceAt === (current.revealAdvanceAt ?? null)) return current;
+  return { ...current, revealAdvanceAt, revision: current.revision + 1 };
 }
 
 /** Any player in the room may mark themselves ready to continue; no one player holds the gate. */
@@ -39,6 +42,8 @@ function acceptsReview(state: RoomState, playerId: string): boolean {
 
 /** The manual button skips the timer only when every playing member has pressed it. */
 export function canSkipPodium(state: RoomState): boolean {
+  if (hasCourtHold(state)) return false;
+  if (state.courtOffer) return state.courtOffer.kind === "proceed";
   const votes = state.replayGate?.skip;
   if (!votes) return false;
   const players = state.players.filter(({ spectator }) => !spectator);
@@ -86,6 +91,7 @@ export function setRoomReviewReady(
 ): RoomState {
   if (state.phase !== "reveal" || state.round !== round) return state;
   if (!acceptsReview(state, playerId)) return state;
+  if (hasCourtHold(state)) skip = false;
   if (!reviewChanged(state.replayGate, playerId, ready, skip)) return state;
   const next = updatedGate(state, playerId, ready, now, skip);
   return {

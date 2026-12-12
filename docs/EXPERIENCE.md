@@ -175,12 +175,16 @@ In the Shotbook, **Get free points** opens a small vending counter. The gopher
 turns the crank and counts three traffic cones. Nothing changes in the player
 record or the ranking table.
 
-**Appeal my score** opens a slow, repeatable courtroom on round results and
-final standings. Each deliberate case pays one real match point after at
-least 16 seconds, with one open case per player. Replay does not change the
-measured shot or accuracy rating. Multiplayer can proceed without the
-appellant, and a filed case can finish in the background against its
-original round. Rooms with older scoring clients do not offer appeals.
+**Appeal my score** opens a repeatable courtroom on round results and final
+standings. Each hearing takes at least 16 seconds. Give the judge a cookie to
+earn one real match point, even above 5,000; a claim that the game glitched earns nothing. Each appellant sees their own costumed gopher
+before the judge; other players watch the ongoing hearing. The camera cuts to
+the appellant’s celebration or disappointment after the ruling. While another player has an
+open hearing, the standings show **Watch [name]’s appeal**, which jumps to the live moment. The next round
+waits for all filed cases, then starts a fresh countdown so anyone can
+appeal again. After the last verdict, the first player to choose Continue or Appeal again
+decides what the room does. The courtroom has its own mute control, and its bonus never
+changes the measured shot or accuracy rating.
 
 **Sudden death round** is a local soccer shootout gag for a player behind the
 unique match winner. The shootout keeps that player behind and does not
@@ -373,3 +377,10 @@ In solo play these gags can surprise you without a sender: roughly one match in 
 Coffee Break and Teddy Copilot can appear in the same next-round item slot as the pranks. They’re little 3D gifts with no gameplay effect. With Teddy Copilot, the gopher cradles the plush on the launch rig, through the real replay and landing, and when rewatching that shot. The replay names the sender when another player sent one; solo surprises have no sender.
 
 In rooms that start with the Gag-o-Gram picker, a small package icon floats on the round podium. Players can choose from the prank and charm icons, pick a recipient, and spend their one delivery for the round. Older rooms keep their original assigned-item rule.
+
+When Robin Hood raids the round or final standings, he enters the existing 3D
+podium, lifts the leader’s purse and sends coin hand-offs to the podium gophers.
+Coins for players below the podium go into the wings. There is no cutaway scene.
+The receipt shows the actual transfer even with reduced motion or without WebGL.
+The gag uses the room’s recorded transfer; it does not change player scores or
+delay the ordinary round-advance countdown.

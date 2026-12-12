@@ -1,4 +1,5 @@
 /** The player's on-device match ledger, with real standings and seeded course replays. */
+import { playProfileCue } from "../audio/profileAudio";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { gameOf } from "../games";
 import { findMode } from "../locations";
@@ -223,6 +224,7 @@ export default function HistoryPanel() {
               key={entryKey(entry)}
               entry={entry}
               open={() => {
+                playProfileCue("open");
                 setSelected(entry);
               }}
             />

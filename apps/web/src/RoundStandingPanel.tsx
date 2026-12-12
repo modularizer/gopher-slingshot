@@ -3,6 +3,7 @@ import type { RoomState, RoomPlayer } from "./room";
 import { ResultsPodium } from "./ResultsPodium";
 import { RoomSabotage, SabotageCredit } from "./RoomSabotageUi";
 import type { SabotageCommand } from "./roomSabotage";
+import { podiumRaid } from "./robinHoodRaid";
 import { RobinHoodStandings } from "./RobinHoodStandings";
 import { RoundStandings } from "./RoundStandings";
 import { GlobalRoundStandings } from "./GlobalRoundStandings";
@@ -43,6 +44,7 @@ export function RoundStandingPanel({
           hideRows
           localId={me?.id}
           onSettled={onSettled}
+          robinHood={podiumRaid(state, true, state.round)}
           pillowFight={podiumPillowAllowed(
             [state.code, state.matchSeed ?? 0, state.matchSerial ?? 0].join(":"),
             state.round,

@@ -1,11 +1,20 @@
-/** Finish an already-filed appeal on this peer even if the room advances while it is heard. */
+/** File and settle this player's replicated courtroom cases. */
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { RoomConnection } from "./roomConnection";
-import { applyRoomAppeal, courtWaitMs, type AppealCommand } from "./roomAppeals";
+import {
+  applyRoomAppeal,
+  courtWaitMs,
+  sharedCourtEnabled,
+  type AppealCommand,
+} from "./roomAppeals";
 import type { RoomState } from "./room";
 
 function letOthersProceed(room: RoomState, wire: RoomConnection, round: number) {
-  if (room.phase === "reveal" && room.players.filter((p) => !p.spectator).length > 1)
+  if (
+    room.phase === "reveal" &&
+    !sharedCourtEnabled(room) &&
+    room.players.filter((p) => !p.spectator).length > 1
+  )
     wire.nextRound(round);
 }
 

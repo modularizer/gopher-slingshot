@@ -15,7 +15,7 @@ export function SceneAudioToggle({ className }: { className?: string } = {}): Re
     serverSnapshot,
   );
   const awaitingTap = !muted && needsUnlock;
-  const label = awaitingTap ? "Enable game audio" : "Mute game audio";
+  const label = awaitingTap ? "Enable game audio" : muted ? "Unmute game audio" : "Mute game audio";
   return (
     <button
       className={className ? `scene-audio-toggle ${className}` : "scene-audio-toggle"}
@@ -24,7 +24,7 @@ export function SceneAudioToggle({ className }: { className?: string } = {}): Re
       data-awaiting-tap={awaitingTap || undefined}
       aria-label={label}
       aria-pressed={awaitingTap ? undefined : muted}
-      title={muted ? "Unmute game audio" : label}
+      title={label}
       onClick={() => {
         if (awaitingTap && !masterMuted()) {
           unlockAudio();

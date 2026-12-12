@@ -3,6 +3,8 @@ import { useId, useRef, useState } from "react";
 import { ShareIcon } from "./ShareIcon";
 import { ShareDestinationToggle } from "./ShareDestinationToggle";
 import { qrShareTarget } from "./qrShareTarget";
+import { playCue } from "./audio/gameAudio";
+import { SceneAudioToggle } from "./audio/SceneAudioToggle";
 import { nativeShare } from "./shareLinks";
 import "./linkShare.css";
 
@@ -35,6 +37,7 @@ export function LinkShare({ url }: { url: string }): React.JSX.Element {
   async function copy(): Promise<void> {
     try {
       await navigator.clipboard.writeText(selected.url);
+      playCue("compass_confirm", { gain: 0.27 });
       setStatus("Link copied.");
     } catch {
       address.current?.focus();
@@ -96,6 +99,7 @@ export function LinkShare({ url }: { url: string }): React.JSX.Element {
         }}
       >
         <header>
+          <SceneAudioToggle className="share-audio-toggle" />
           <h3 id={title}>{mode === "copy" ? "Copy a link" : "Share a link"}</h3>
           <button
             className="secondary"

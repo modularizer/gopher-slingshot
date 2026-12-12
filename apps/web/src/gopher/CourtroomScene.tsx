@@ -4,6 +4,7 @@ import {
   ACESFilmicToneMapping,
   Color,
   DirectionalLight,
+  Group,
   HemisphereLight,
   OrthographicCamera,
   Quaternion,
@@ -11,12 +12,15 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { playCue } from "../audio/gameAudio";
+import type { CourtEvidence } from "../roomAppeals";
+import type { CueId } from "../audio/cueIds";
+import { playCue, warmAudio } from "../audio/gameAudio";
 import { apexActing } from "../sponsors/apex/apexActing";
 import { courtEndSeconds, courtMotion, courtStrikeSeconds } from "./courtroomMotion";
-import { courtroomRobe, courtroomSet, courtroomSpecs } from "./courtroomSet";
+import { courtReactionSeconds, createCourtClaimant, frameCourtReaction } from "./courtroomReaction";
+import { courtroomRobe, courtroomSet, courtroomSpecs, witnessStep } from "./courtroomSet";
 import { disposeTurntableArt } from "./disposeTurntableArt";
-import { loadReplayGopher, type GopherModel } from "./gopherModel";
+import { loadReplayGopher, loadStarterGopher, type GopherModel } from "./gopherModel";
 import { releaseRenderer } from "./releaseRenderer";
 
 function movePaperwork(art: ReturnType<typeof courtroomSet>, beat: ReturnType<typeof courtMotion>) {
@@ -39,7 +43,13 @@ function movePaperwork(art: ReturnType<typeof courtroomSet>, beat: ReturnType<ty
   stamp.rotation.z = 0.3 * Math.sin(beat.stamp * Math.PI);
 }
 
-function courtActors(model: GopherModel, art: ReturnType<typeof courtroomSet>) {
+function courtActors(
+  model: GopherModel,
+  art: ReturnType<typeof courtroomSet>,
+  evidence: CourtEvidence,
+) {
+  const cookieCase = evidence === "cookie";
+  const cookieWeight = Number(cookieCase);
   const outfit = courtroomRobe();
   const specs = courtroomSpecs();
   const gestures = apexActing(model.root);
@@ -72,7 +82,7 @@ function courtActors(model: GopherModel, art: ReturnType<typeof courtroomSet>) {
     );
     model.pose("Idle", 0.16 + 0.095 * Math.sin(seconds * 2.05), undefined, 0.46 * beat.swipe);
     movePaperwork(art, beat);
-    dish.visible = beat.arriving > 0.001;
+    dish.visible = cookieCase && beat.arriving > 0.001;
     dish.position.set(-1.41 + 0.88 * beat.arriving, 0.964, 0.575);
     cookie.position.set(
       dish.position.x + 0.27 * beat.pocket,
@@ -87,7 +97,7 @@ function courtActors(model: GopherModel, art: ReturnType<typeof courtroomSet>) {
     gavel.rotation.set(-1.36 + 1.18 * beat.lift, 0.03 + 0.23 * beat.lift, -2.82 * beat.lift);
     gestures.right(art.docket.localToWorld(target.set(-0.17, -0.12, -0.01)), beat.papers * 0.82);
     gestures.left(art.stamp.localToWorld(target.set(0, 0.105, 0)), beat.stamp * 0.91);
-    gestures.right(target.copy(cookie.position), beat.swipe * 0.87);
+    gestures.right(target.copy(cookie.position), cookieWeight * beat.swipe * 0.87);
     const grip = gavel.localToWorld(target.set(0, 0.245, -0.049));
     gestures.left(grip, beat.hold * (0.45 + 0.53 * beat.lift));
     if (gavelPaw && beat.lift > 0)
@@ -95,12 +105,13 @@ function courtActors(model: GopherModel, art: ReturnType<typeof courtroomSet>) {
         gavelPaw.getWorldPosition(placement).sub(grip),
         beat.lift ** 0.6,
       );
-    if (beat.sniff > 0.02) gestures.look(cookie.position, beat.sniff * 0.64);
+    if (cookieCase && beat.sniff > 0.02) gestures.look(cookie.position, beat.sniff * 0.64);
     else {
       gestures.look(art.docket.position, beat.papers * 0.61);
-      gestures.look(target.set(0.1, 1.54, 4), beat.judgy * 0.66 + beat.lift * 0.37);
+      const shake = cookieCase ? 0 : Math.sin(seconds * 22) * beat.judgy * 0.62;
+      gestures.look(target.set(0.1 + shake, 1.54, 4), beat.judgy * 0.66 + beat.lift * 0.37);
     }
-    gestures.mouth(0.29 * beat.swipe + 0.15 * beat.judgy);
+    gestures.mouth(cookieWeight * 0.29 * beat.swipe + 0.15 * beat.judgy);
     if (head) {
       model.root.worldToLocal(head.getWorldPosition(target));
       model.root.getWorldQuaternion(rootSpace).invert();
@@ -119,7 +130,52 @@ function courtActors(model: GopherModel, art: ReturnType<typeof courtroomSet>) {
   return { pose, dispose };
 }
 
-function renderCourtroom(canvas: HTMLCanvasElement, model: GopherModel, verdict: () => void) {
+const courtCues = [
+  [0.4, "podium_climb", 0.36],
+  [2.74, "profile_tab", 0.32],
+  [5.63, "podium_thud", 0.34],
+  [6.62, "podium_thud", 0.26],
+  [10.65, "profile_catch", 0.35],
+  [courtStrikeSeconds, "podium_thud", 0.68],
+] as const satisfies readonly (readonly [number, CueId, number])[];
+
+function playCourtBeats(previous: number, elapsed: number, cookie: boolean) {
+  const crossed = (at: number) => previous < at && elapsed >= at && elapsed - at < 0.45;
+  for (const [at, cue, gain] of courtCues)
+    if ((cookie || cue !== "profile_catch") && crossed(at)) playCue(cue, { gain });
+  if (crossed(15.9)) playCue(cookie ? "jingle_score" : "points_miss", { gain: 0.38 });
+}
+
+function frameCourt(
+  camera: OrthographicCamera,
+  canvas: HTMLCanvasElement,
+  elapsed: number,
+  canCut: boolean,
+) {
+  if (canCut && elapsed >= courtReactionSeconds) {
+    frameCourtReaction(camera, elapsed);
+    if (canvas.dataset.courtroomShot !== "appellant") canvas.dataset.courtroomShot = "appellant";
+    return;
+  }
+  const { sniff, judgy } = courtMotion(elapsed);
+  camera.position.set(0.41, 2.44, 7);
+  camera.lookAt(0, 1.12, 0.24);
+  camera.zoom = 1 + 0.09 * sniff + 0.035 * judgy;
+}
+
+interface CourtCast {
+  judge: GopherModel;
+  appellant?: GopherModel | undefined;
+}
+
+function renderCourtroom(
+  canvas: HTMLCanvasElement,
+  cast: CourtCast,
+  verdict: () => void,
+  filedAt: number,
+  evidence: CourtEvidence,
+) {
+  const { judge: model, appellant } = cast;
   const renderer = new WebGLRenderer({
     canvas,
     alpha: false,
@@ -134,7 +190,8 @@ function renderCourtroom(canvas: HTMLCanvasElement, model: GopherModel, verdict:
   camera.position.set(0.41, 2.44, 7);
   camera.lookAt(0, 1.12, 0.24);
   const art = courtroomSet();
-  const judge = courtActors(model, art);
+  const judge = courtActors(model, art, evidence);
+  const cookieCase = evidence === "cookie";
   const fill = new HemisphereLight(0xffe8c2, 0x8396a6, 2.24);
   const key = new DirectionalLight(0xffd6a1, 2.98);
   key.position.set(-2.4, 3.5, 5);
@@ -142,7 +199,20 @@ function renderCourtroom(canvas: HTMLCanvasElement, model: GopherModel, verdict:
   rim.position.set(2, 2.9, -2.6);
   scene.add(art.root, fill, key, rim, model.root);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const started = performance.now();
+  const witness = new Group();
+  witness.position.set(1.13, 0.46, 1.24);
+  witness.rotation.y = -0.49;
+  if (appellant) {
+    witness.add(appellant.root);
+    witnessStep(art.root);
+    witness.scale.setScalar(0.84);
+    scene.add(witness);
+  }
+  const claimant = appellant && createCourtClaimant(appellant, witness, evidence);
+  warmAudio([...courtCues.map(([, cue]) => cue), cookieCase ? "jingle_score" : "points_miss"]);
+  const started = performance.now() - Math.max(0, Date.now() - filedAt);
+  let lastBeat = (performance.now() - started) / 1000;
+  if (lastBeat < 0.7) lastBeat = 0;
   let frame = 0;
   let struck = false;
   let still = false;
@@ -151,14 +221,15 @@ function renderCourtroom(canvas: HTMLCanvasElement, model: GopherModel, verdict:
     const motionOff = reduced.matches || document.hidden;
     const elapsed = motionOff ? courtEndSeconds : Math.min(courtEndSeconds, (now - started) / 1000);
     judge.pose(elapsed);
-    const { sniff, judgy } = courtMotion(elapsed);
-    camera.zoom = 1 + 0.09 * sniff + 0.035 * judgy;
+    claimant?.(elapsed);
+    if (!motionOff) playCourtBeats(lastBeat, elapsed, cookieCase);
+    lastBeat = elapsed;
+    frameCourt(camera, canvas, elapsed, Boolean(claimant) && !motionOff);
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
     if (elapsed >= courtStrikeSeconds && !struck) {
       struck = true;
-      canvas.dataset.courtroomVerdict = "granted";
-      if (!motionOff) playCue("podium_thud", { gain: 0.47 });
+      canvas.dataset.courtroomVerdict = cookieCase ? "granted" : "denied";
       verdict();
     }
     still = elapsed >= courtEndSeconds;
@@ -183,7 +254,7 @@ function renderCourtroom(canvas: HTMLCanvasElement, model: GopherModel, verdict:
   observer.observe(canvas);
   canvas.addEventListener("webglcontextlost", verdict, { once: true });
   size();
-  draw(started);
+  draw(performance.now());
   canvas.dataset.courtroomScene = "ready";
   return () => {
     cancelAnimationFrame(frame);
@@ -191,20 +262,30 @@ function renderCourtroom(canvas: HTMLCanvasElement, model: GopherModel, verdict:
     canvas.removeEventListener("webglcontextlost", verdict);
     judge.dispose();
     disposeTurntableArt(art.root);
-    scene.remove(model.root);
+    scene.remove(model.root, witness);
     releaseRenderer(renderer, canvas);
   };
 }
 
 /** The canvas is optional presentation; a rig failure cannot block the verdict. */
-export default function CourtroomScene({ onVerdict }: { onVerdict: () => void }) {
+export default function CourtroomScene({
+  onVerdict,
+  filedAt,
+  appellantCostume,
+  evidence = "cookie",
+}: {
+  onVerdict: () => void;
+  filedAt: number;
+  appellantCostume?: string | undefined;
+  evidence?: CourtEvidence;
+}) {
   const currentVerdict = useRef(onVerdict);
   const canvas = useRef<HTMLCanvasElement>(null);
   currentVerdict.current = onVerdict;
   useEffect(() => {
     let closed = false;
     let announced = false;
-    let model: GopherModel | undefined;
+    let cast: CourtCast | undefined;
     let dispose: (() => void) | undefined;
     function verdict(): void {
       if (closed || announced) return;
@@ -213,15 +294,28 @@ export default function CourtroomScene({ onVerdict }: { onVerdict: () => void })
     }
     const assetDeadline = window.setTimeout(verdict, 3200);
     if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) verdict();
-    void loadReplayGopher("classic")
-      .then((loaded) => {
+    const models = [
+      loadReplayGopher("classic"),
+      appellantCostume
+        ? loadStarterGopher(appellantCostume).catch(() => loadStarterGopher("classic"))
+        : Promise.resolve(undefined),
+    ] as const;
+    void Promise.allSettled(models)
+      .then(([judge, appellant]) => {
+        const guest = appellant.status === "fulfilled" ? appellant.value : undefined;
+        if (judge.status === "rejected") {
+          guest?.dispose();
+          throw judge.reason;
+        }
         if (closed || !canvas.current) {
-          loaded.dispose();
+          judge.value.dispose();
+          guest?.dispose();
           return;
         }
         window.clearTimeout(assetDeadline);
-        model = loaded;
-        dispose = renderCourtroom(canvas.current, loaded, verdict);
+        cast = { judge: judge.value, appellant: guest };
+        dispose = renderCourtroom(canvas.current, cast, verdict, filedAt, evidence);
+        if (guest) canvas.current.dataset.courtroomAppellant = appellantCostume;
       })
       .catch((error: unknown) => {
         if (closed) return;
@@ -234,9 +328,10 @@ export default function CourtroomScene({ onVerdict }: { onVerdict: () => void })
       closed = true;
       window.clearTimeout(assetDeadline);
       dispose?.();
-      model?.dispose();
+      cast?.judge.dispose();
+      cast?.appellant?.dispose();
     };
-  }, []);
+  }, [appellantCostume, evidence, filedAt]);
   return (
     <canvas
       ref={canvas}

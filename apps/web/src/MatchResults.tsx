@@ -4,6 +4,7 @@ import type { RoomState } from "./room";
 import { roomPodium } from "./podiumResults";
 import { FinalShotDetails } from "./FinalShotDetails";
 import type { ArchivedShot } from "./matchHistory";
+import { podiumRaid } from "./robinHoodRaid";
 import { RobinHoodStandings } from "./RobinHoodStandings";
 import { RecapShare } from "./RecapShare";
 import { ResultsPodium } from "./ResultsPodium";
@@ -155,6 +156,7 @@ function MatchResults({
         <div className="final-standings-content">
           <ResultsPodium
             compactStandings
+            robinHood={podiumRaid(state, !audience)}
             before={[]}
             after={after}
             localId={localId}

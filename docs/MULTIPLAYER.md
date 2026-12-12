@@ -96,3 +96,20 @@ Trivia answers stay hidden until the room has revealed the round. After the play
 one answer card shows the place, globe pin, coordinates, and a fact for the clue. Narration
 reads the answer and its fact and follows master mute. Shot paths and scores come afterward.
 The room's results countdown still waits for the review to finish.
+
+## Shared score appeals
+
+When every active player supports the shared courtroom, filing an appeal starts the same hearing
+on all clients viewing the round. Each appellant sees their own costumed gopher before the
+judge; other viewers see the earliest open hearing and can file their own. An open appeal blocks
+both countdown and skip-vote advancement. When the last hearing ends, the selected podium
+countdown starts fresh. Everyone who played sees Continue or Appeal again; the room’s event log
+accepts the first of those choices. Continuing moves the game on; replay reserves the next
+hearing for that player, with a 12-second evidence-picking timeout. Auto holds are 18 seconds for two players,
+22 for three or more, and 10 for solo. Explicit lobby settings are unchanged. A withdrawn or
+abandoned appeal pays nothing; abandoned cases expire after 75 seconds so a closed tab cannot
+stall the room. Mixed releases retain their legacy timing.
+
+A cookie exhibit wins one official round and match point; a glitch claim is denied and pays
+nothing. Cookie appeals have no 5,000-point cap and never change the measured shot or accuracy. The room sync uses the existing RTChat event
+log; viewing or replaying an animation does not send a verdict or award points.

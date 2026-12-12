@@ -9,6 +9,12 @@ export interface RobinHoodRaid {
   each: 1 | 2;
 }
 
+/** Select a recorded raid only on its round, or on the final local standings. */
+export function podiumRaid(state: RoomState, show: boolean, round?: number) {
+  const raid = state.robinHoodRaid;
+  return show && (round === undefined || raid?.round === round) ? raid : undefined;
+}
+
 export function robinHoodDelta(raid: RobinHoodRaid, playerId: string): number {
   if (raid.donor === playerId) return -(raid.recipients.length * raid.each);
   return raid.recipients.includes(playerId) ? raid.each : 0;

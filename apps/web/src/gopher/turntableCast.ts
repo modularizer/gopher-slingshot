@@ -52,6 +52,7 @@ export function castTurntable(
   let disposed = false;
   let spotlight = -1;
   let wobble = 0;
+  let spunFast = false;
   let handheldWobble = 0;
   let trickCount = 0;
   let started: number | undefined;
@@ -180,7 +181,6 @@ export function castTurntable(
   }
 
   let hasFocused = false;
-  let quietUntil = 0;
   function begin(index: number, kind: TurntableReaction, now: number): void {
     const actor = models.get(index);
     if (!actor) return;
@@ -255,6 +255,12 @@ export function castTurntable(
   }
 
   function updateSpinWobble(turning: number, dt: number, reduced: boolean): boolean {
+    if (reduced) spunFast = false;
+    else if (Math.abs(turning) >= 3.4) spunFast = true;
+    else if (spunFast && Math.abs(turning) <= 0.45) {
+      spunFast = false;
+      playCue("turntable_stop", { gain: 0.46 });
+    }
     const goal = reduced ? 0 : Math.min(0.19, Math.max(-0.19, turning * 0.026));
     const previous = wobble;
     wobble += (goal - wobble) * (1 - Math.exp(-8 * dt));
@@ -265,16 +271,6 @@ export function castTurntable(
   function updateHandheldWobble(shake: number, reduced: boolean): boolean {
     const previous = handheldWobble;
     handheldWobble = reduced ? 0 : shake;
-    const now = performance.now();
-    if (now >= quietUntil && Math.abs(handheldWobble) > 0.05) {
-      const sustained = Math.abs(handheldWobble) > 0.095;
-      playCue(sustained ? "wobble_sustain" : "wobble_jolt", {
-        profile: Math.max(0, spotlight),
-        text: sustained ? "Walowalo!" : "Walo!",
-        gain: 0.33,
-      });
-    }
-    if (Math.abs(handheldWobble) > 0.025) quietUntil = now + 520;
     return previous !== handheldWobble;
   }
 

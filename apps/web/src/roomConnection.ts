@@ -9,6 +9,7 @@ import { lobbyAutomation, lobbyStartDeadline } from "./roomLobbyAutomation";
 import { roomGameSeed } from "./roomGameSeed";
 import { newCode, PeerRoom, senderMatches, type DiscoverySignal, type RoomMessage } from "./peer";
 import { maxEventsPerMessage } from "./roomEventWire";
+import { courtHoldExpired } from "./roomAppeals";
 import { canSkipPodium } from "./roomReview";
 import { foldRoom, mergeEvents, nextEvent, type RoomEvent, type RoomEventBody } from "./roomLog";
 import { loadRoomLog, saveRoomLog } from "./roomLogStore";
@@ -62,7 +63,10 @@ function sameShotRound(live: RoomState, expected: RoomState): boolean {
 }
 function needsCapabilityRefresh(player: RoomPlayer): boolean {
   return (
-    !player.supportsLongRouteScoring || !player.supportsSharedAim || !player.supportsGagConsent
+    !player.supportsLongRouteScoring ||
+    !player.supportsSharedAim ||
+    !player.supportsGagConsent ||
+    !player.supportsSharedCourt
   );
 }
 export class RoomConnection {
@@ -153,10 +157,14 @@ export class RoomConnection {
     const shown = publicRoom(room);
     if (shown.phase === "aim")
       return projectRoomAimClock(shown, this.clocks.round(shown, this.log));
-    if (shown.phase === "reveal" && shown.revealAdvanceAt) {
-      return { ...shown, revealAdvanceAt: shown.revealAdvanceAt + this.clocks.review(this.log) };
-    }
-    return shown;
+    return {
+      ...shown,
+      ...(shown.phase === "reveal" &&
+        shown.revealAdvanceAt && {
+          revealAdvanceAt: shown.revealAdvanceAt + this.clocks.review(this.log),
+        }),
+      ...this.clocks.court(shown),
+    };
   }
   private say(body: RoomEventBody, at = Date.now()): void {
     const event = nextEvent(this.log, this.options.id, body, at);
@@ -245,6 +253,7 @@ export class RoomConnection {
       longRouteScoring: true,
       sharedAim: true,
       scoreAppeals: true,
+      sharedCourt: true,
       robinHood: true,
       sabotage: true,
       prankGifts: true,
@@ -261,11 +270,17 @@ export class RoomConnection {
   private automate(): void {
     const room = this.room;
     if (!room?.players.some((player) => player.id === this.options.id)) return;
+    if (courtHoldExpired(room, Date.now()) && this.due("court-expiry", dueRetryMs)) {
+      this.review(room.round, room.replayGate?.ready.includes(this.options.id) ?? false);
+      return;
+    }
     if (room.phase === "aim") this.reportDeadline(room, room.turnEndsAt, "expire");
-    else if (room.phase === "reveal") {
-      if (canSkipPodium(room)) this.advance(room.round, Date.now());
-      else this.reportDeadline(room, room.revealAdvanceAt, "advance");
-    } else if (room.phase === "lobby") this.lobbyRules(room);
+    else if (room.phase === "reveal") this.automateReveal(room);
+    else if (room.phase === "lobby") this.lobbyRules(room);
+  }
+  private automateReveal(room: RoomState): void {
+    if (canSkipPodium(room)) this.advance(room.round, Date.now());
+    else this.reportDeadline(room, room.revealAdvanceAt, "advance");
   }
   private reportDeadline(
     room: RoomState,

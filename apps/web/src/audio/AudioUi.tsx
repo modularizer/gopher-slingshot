@@ -2,6 +2,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { audioPrefs, installAudio, lobbyMusic, setAudioPref, subscribeCaption } from "./gameAudio";
 import { subscribeMusicCredit, sunoCreditPlaying } from "./musicCredit";
+import { SceneAudioToggle } from "./SceneAudioToggle";
+import { masterMuted, subscribeMasterMute } from "./masterMutePreference";
 import type { MusicZone } from "./soundtrack";
 import "./audio.css";
 
@@ -11,6 +13,7 @@ export function useLobbyMusic(zone: MusicZone, enabled = true): void {
 
 export function AudioUi(): React.JSX.Element {
   const [caption, setCaption] = useState("");
+  const muted = useSyncExternalStore(subscribeMasterMute, masterMuted, masterMuted);
   const credit = useSyncExternalStore(subscribeMusicCredit, sunoCreditPlaying);
   useEffect(installAudio, []);
   useEffect(() => subscribeCaption(setCaption), []);
@@ -19,6 +22,7 @@ export function AudioUi(): React.JSX.Element {
       <div className="gopher-caption" aria-live="polite">
         {caption}
       </div>
+      {muted && <SceneAudioToggle className="game-muted-fallback" />}
       {credit && <span className="navigation-music-credit">Music by Suno</span>}
     </>
   );

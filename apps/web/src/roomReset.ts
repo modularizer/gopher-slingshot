@@ -31,6 +31,8 @@ export function resetRoom(state: RoomState, now = Date.now()): RoomState {
   delete next.matchId;
   delete next.scoreAppealCases;
   delete next.scoreAppealCount;
+  delete next.courtRulings;
+  delete next.courtOffer;
   delete next.scoreAppealAwards;
   delete next.robinHoodRaid;
   delete next.sabotage;

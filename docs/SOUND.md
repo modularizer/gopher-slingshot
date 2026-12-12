@@ -32,3 +32,11 @@ in the shipped bank are original synthesized recordings.
 Jerry’s tutorial handoff, “Okay, here goes!”, and the three game-objective beats
 after the Jerry-and-Frank greeting are original voiceover rendered locally with the [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 ONNX export
 and its `am_puck` voice. The app ships only the rendered audio, not the model.
+
+The homepage mascot and lobby/wardrobe cast use the same phone-wobble cue
+scheduler. A small shake makes a quick bounce sound; a strong shake has a
+longer sound. The cue begins with the scene’s wobble, not when the oscillation
+first crosses a cutoff. It respects the local master mute, sound-effects
+preference, and reduced motion; opening a hidden or paused scene won’t play
+old cues. The wardrobe adds a soft stop click after a fast spin, not on
+every small costume nudge.

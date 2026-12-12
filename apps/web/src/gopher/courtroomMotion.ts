@@ -9,7 +9,7 @@ function pulse(on: number, peak: number, off: number, time: number): number {
 }
 
 export const courtStrikeSeconds = 15.45;
-export const courtEndSeconds = 16.31;
+export const courtEndSeconds = 18.45;
 
 export function courtMotion(time: number) {
   const papers = ramp(0.5, 1.9, time) * (1 - ramp(4.4, 5.18, time));

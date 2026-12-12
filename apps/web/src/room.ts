@@ -21,7 +21,8 @@ import type { RoomResultSettings } from "./resultDelays";
 import type { DailyCourseKey } from "./lobbyCourse";
 import type { SabotageDelivery } from "./roomSabotage";
 import type { RobinHoodRaid } from "./robinHoodRaid";
-import type { CourtAward, CourtCase } from "./roomAppeals";
+import { hasCourtHold, type CourtAward, type CourtCase, type CourtRuling } from "./roomAppeals";
+import type { CourtOffer } from "./courtTurnChoice";
 import type { ReplayGate } from "./roomReview";
 export { resetRoom } from "./roomReset";
 export { revealRoom } from "./roomReview";
@@ -59,6 +60,7 @@ export interface RoomPlayer {
   supportsLongRouteScoring?: boolean;
   supportsSharedAim?: boolean;
   supportsScoreAppeals?: boolean;
+  supportsSharedCourt?: true;
   supportsRobinHood?: boolean;
   supportsSabotage?: boolean;
   supportsPrankGifts?: boolean;
@@ -117,6 +119,8 @@ export interface RoomState extends RoomResultSettings {
   replayGate?: ReplayGate | null;
   scoreAppealCases?: readonly CourtCase[] | undefined;
   scoreAppealCount?: number | undefined;
+  courtRulings?: readonly CourtRuling[] | undefined;
+  courtOffer?: CourtOffer | undefined;
   scoreAppealAwards?: readonly CourtAward[] | undefined;
   robinHoodRaid?: RobinHoodRaid;
   sabotage?: readonly SabotageDelivery[];
@@ -360,10 +364,11 @@ export function advanceRoom(
   now = Date.now(),
   aimClock?: RoundAimClock,
 ): RoomState {
-  if (state.phase !== "reveal") return state;
+  if (state.phase !== "reveal" || hasCourtHold(state)) return state;
   if (state.round + 1 === state.rounds)
     return change(state, {
       phase: "complete",
+      courtOffer: undefined,
       turnEndsAt: null,
       triviaPlayback: null,
       aimClock: null,
@@ -373,6 +378,7 @@ export function advanceRoom(
   const begins = aimClock?.opensAt ?? now;
   return change(state, {
     phase: "aim",
+    courtOffer: undefined,
     aimClock: aimClock ?? null,
     revealAdvanceAt: null,
     replayGate: null,

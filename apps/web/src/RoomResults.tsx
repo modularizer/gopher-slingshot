@@ -3,10 +3,11 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRoundPrank } from "./useRoundPrank";
 import { RoomReplayTheater } from "./SabotagedReplay";
 import { ShotAimReplay } from "./DigAimReplay";
+import { RoundReviewCourt, RoundReviewHeader } from "./RoundReviewCourt";
 import { CourtRoundAdvance, ReviewActions } from "./CourtRoundAdvance";
 import { RoundStandingPanel } from "./RoundStandingPanel";
 import { reviewedLaunch, roundShotSummary } from "./RoundShotSummary";
-import { ReviewRoundLabel, RoundDistance, RoundPoints, ShotScoreCard } from "./ShotScoreCard";
+import { RoundDistance, RoundPoints, ShotScoreCard } from "./ShotScoreCard";
 import { nearbyLandingRadius } from "./gopher/wildLandingBackdrop";
 import { gamePhoto, photoPoint } from "./mapillaryPhotos";
 import { resultFacts } from "./shotFacts";
@@ -143,6 +144,7 @@ function useBullseyeCandidate({ state, me, revealed, origin, target }: RoomRevie
 
 function RoomReview(props: RoomReviewProps): React.JSX.Element {
   const { state } = props;
+  const [courtTrigger, setCourtTrigger] = useState<HTMLSpanElement | null>(null);
   const pranked = useRoundPrank(state, props.me?.id)?.item;
   const { replay, rememberCameo } = useRoomReplay(props, pranked);
   const bullseye = useBullseyeCandidate(props);
@@ -154,7 +156,7 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
     [flow.manualReplay, replay, bullseye, pranked],
   );
   const { phase, panel } = flow;
-  const roundLabel = <ReviewRoundLabel round={state.round} count={state.rounds} />;
+  const roundLabel = <RoundReviewHeader state={state} />;
   return (
     <section
       ref={panel}
@@ -162,6 +164,7 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
       aria-label={reviewLabel(phase)}
       data-review-phase={phase}
     >
+      <RoundReviewCourt props={props} trigger={courtTrigger} />
       {state.turnTimedOut && <p role="status">Time’s up. Unfired shots score zero.</p>}
       <RoomReplayTheater
         props={props}
@@ -183,6 +186,7 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
         <RoundReveal
           {...props}
           finished={phase === "scores"}
+          courtTrigger={setCourtTrigger}
           header={
             <ReviewActions
               label={roundLabel}
@@ -235,12 +239,14 @@ function RoundReveal({
   header,
   onDone,
   onSettled,
+  courtTrigger,
   finished,
   ...props
 }: RoomReviewProps & {
   header: React.ReactNode;
   onDone: () => void;
   onSettled: () => void;
+  courtTrigger: React.RefCallback<HTMLSpanElement>;
   finished: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -294,7 +300,7 @@ function RoundReveal({
             onSabotage={props.onSabotage}
           />
         )}
-        advance={<CourtRoundAdvance {...props} />}
+        advance={<CourtRoundAdvance {...props} courtTrigger={courtTrigger} />}
       />
     </Suspense>
   );

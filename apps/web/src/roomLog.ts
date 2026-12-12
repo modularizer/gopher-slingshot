@@ -31,7 +31,7 @@ import {
   type RoomState,
   type RoundScore,
 } from "./room";
-import { applyRoomAppeal, type AppealCommand } from "./roomAppeals";
+import { applyRoomAppeal, markSharedCourt, type AppealCommand } from "./roomAppeals";
 import { roundAimClock } from "./roomTriviaReplay";
 import { departRoomPlayer } from "./roomDeparture";
 import { setRoomObserver } from "./roomObserver";
@@ -73,6 +73,7 @@ export type RoomEventBody =
       longRouteScoring?: true;
       sharedAim?: true;
       scoreAppeals?: true;
+      sharedCourt?: true;
       robinHood?: true;
       sabotage?: true;
       prankGifts?: true;
@@ -320,25 +321,29 @@ function apply(
   if (!state) {
     // The first player to join, in the agreed order, starts the room; spectators cannot.
     return body.kind === "hello" && !body.spectator
-      ? markSabotageSupport(
-          createRoom(
-            code,
+      ? markSharedCourt(
+          markSabotageSupport(
+            createRoom(
+              code,
+              peer,
+              body.name,
+              body.aimScoring,
+              body.routeScoring,
+              body.landingScoring,
+              body.longRouteScoring,
+              body.sharedAim,
+              at,
+              body.scoreAppeals,
+              body.robinHood,
+            ),
             peer,
-            body.name,
-            body.aimScoring,
-            body.routeScoring,
-            body.landingScoring,
-            body.longRouteScoring,
-            body.sharedAim,
-            at,
-            body.scoreAppeals,
-            body.robinHood,
+            body.sabotage,
+            body.prankGifts,
+            body.gagOGram,
+            body.gagConsent,
           ),
           peer,
-          body.sabotage,
-          body.prankGifts,
-          body.gagOGram,
-          body.gagConsent,
+          body.sharedCourt,
         )
       : undefined;
   }
@@ -356,13 +361,17 @@ function updatePrankCapabilities(
   peer: string,
 ): RoomState {
   if (body.kind === "hello")
-    return markSabotageSupport(
-      handled,
+    return markSharedCourt(
+      markSabotageSupport(
+        handled,
+        peer,
+        body.sabotage,
+        body.prankGifts,
+        body.gagOGram,
+        body.gagConsent,
+      ),
       peer,
-      body.sabotage,
-      body.prankGifts,
-      body.gagOGram,
-      body.gagConsent,
+      body.sharedCourt,
     );
   return body.kind === "start" && before.phase === "lobby" && handled.phase === "aim"
     ? freezePrankGifts(handled)

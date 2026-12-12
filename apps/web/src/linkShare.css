@@ -13,3 +13,8 @@
 .room-share-actions > * {
   min-height: 44px;
 }
+.room-share-dialog header .share-audio-toggle {
+  position: relative;
+  inset: auto;
+  flex: 0 0 44px;
+}

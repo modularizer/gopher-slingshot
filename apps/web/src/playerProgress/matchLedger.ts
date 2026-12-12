@@ -109,6 +109,8 @@ export function rememberMatch(
       phase,
       results: [],
       scoreAppealCases: undefined,
+      courtRulings: undefined,
+      courtOffer: undefined,
       players: state.players.map(
         ({ id, name, costumeId, ready, spectator, watchOnly, submitted, total }) => ({
           id,

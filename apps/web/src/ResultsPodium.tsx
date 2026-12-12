@@ -1,5 +1,6 @@
 /** Scoreboard text remains available even in reduced motion or without WebGL. */
 import { lazy, Suspense, useEffect, useState } from "react";
+import type { RobinHoodRaid } from "./robinHoodRaid";
 import type { PodiumEntrant } from "./gopher/PodiumScene";
 import { podiumAndViewer, podiumOrder } from "./podiumResults";
 import "./gameResults.css";
@@ -19,6 +20,7 @@ interface PodiumProps {
   onSelect?: ((id: string) => void) | undefined;
   selectedId?: string | undefined;
   onSettled?: (() => void) | undefined;
+  robinHood?: RobinHoodRaid | undefined;
   pillowFight?: boolean | undefined;
 }
 
@@ -128,6 +130,7 @@ export function ResultsPodium(props: PodiumProps): React.JSX.Element | null {
           after={motion.after}
           onSettled={onSettled}
           pillowFight={props.pillowFight}
+          robinHood={props.robinHood}
         />
       </Suspense>
       {!props.hideRows && <PodiumStandings {...props} />}

@@ -41,12 +41,8 @@ export function WardrobeStageFrame({
         </p>
       )}
       {stageSettings && <div className="wardrobe-stage-settings">{stageSettings}</div>}
-      {stageControl && (
-        <>
-          <div className="wardrobe-stage-control">{stageControl}</div>
-          <SceneAudioToggle />
-        </>
-      )}
+      {stageControl && <div className="wardrobe-stage-control">{stageControl}</div>}
+      <SceneAudioToggle />
     </div>
   );
 }

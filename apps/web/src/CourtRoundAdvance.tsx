@@ -1,20 +1,16 @@
-/** During a networked match a courtroom cannot hold up players who are ready to continue. */
-import { CourtroomAppeal } from "./CourtroomAppeal";
+/** Round standings let players file a case or advance once court has adjourned. */
 import { ReviewAdvance } from "./ReviewAdvance";
-import { useMatchAudience } from "./matchAudience";
 import type { RoomRoundProps } from "./RoomRound";
 
-export function CourtRoundAdvance(props: RoomRoundProps) {
-  const { state, me, court, courtSolo, onReviewReady, onNextRound } = props;
-  const audience = useMatchAudience(state.code);
+export function CourtRoundAdvance(
+  props: RoomRoundProps & {
+    courtTrigger: React.RefCallback<HTMLSpanElement>;
+  },
+) {
+  const { state, me, onNextRound, courtTrigger } = props;
   return (
     <div className="appeal-between">
-      <CourtroomAppeal
-        state={state}
-        who={me?.id}
-        send={audience ? undefined : court}
-        soloReview={courtSolo ? onReviewReady : undefined}
-      />
+      <span className="appeal-trigger-slot" ref={courtTrigger} />
       <ReviewAdvance state={state} me={me} onNextRound={onNextRound} />
     </div>
   );

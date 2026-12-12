@@ -1,5 +1,7 @@
 /** Local, bounded phone parallax and a damped bounce after a jolt. */
 import { Euler, Quaternion, Vector3 } from "three";
+import { playCue, warmAudio } from "../audio/gameAudio";
+import { handheldWobbleAudio } from "./handheldWobbleAudio";
 import { displayAngle, motionAccess, requestOrientation } from "../controls";
 
 const radians = Math.PI / 180;
@@ -145,6 +147,15 @@ export function mountHandheldMotion(
   if (motionAccess() !== "ready") return { frame: () => restful, dispose() {} };
   const tilt = createRelativeTilt();
   const shake = createShakeEnvelope(shakeProfile);
+  const wobbleAudio = handheldWobbleAudio(shakeProfile.delayMs, (cue, gain) => {
+    playCue(cue, { gain, text: cue === "wobble_jolt" ? "Walo!" : "Walowalo!" });
+  });
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  function bump(impulse: number, now: number): boolean {
+    if (!shake.bump(impulse, now)) return false;
+    wobbleAudio.impact(impulse, now);
+    return true;
+  }
   let target = still;
   let current = still;
   let previousFrame = 0;
@@ -158,7 +169,7 @@ export function mountHandheldMotion(
     const sample = tilt.read(event, displayAngle(), now);
     if (!sample) return;
     source = event.type;
-    const jolt = shake.bump((sample.speed - 2.55) * 0.025, now);
+    const jolt = bump((sample.speed - 2.55) * 0.025, now);
     const wantsTilt =
       captureTilt &&
       Math.max(Math.abs(sample.yaw - target.yaw), Math.abs(sample.pitch - target.pitch)) > 0.0014;
@@ -180,7 +191,7 @@ export function mountHandheldMotion(
     }
     gravity = includingGravity;
     hasAcceleration ||= Boolean(linear || includingGravity);
-    if (shake.bump((jerk - 2.25) * 0.026, performance.now())) wake();
+    if (bump((jerk - 2.25) * 0.026, performance.now())) wake();
   }
 
   function reset(): void {
@@ -189,10 +200,12 @@ export function mountHandheldMotion(
     target = still;
     tilt.reset();
     shake.reset();
+    wobbleAudio.reset();
     if (!document.hidden) wake();
   }
 
   function permission(): void {
+    warmAudio(["wobble_jolt", "wobble_sustain"]);
     askForMotion(source !== undefined, hasAcceleration);
   }
 
@@ -214,9 +227,10 @@ export function mountHandheldMotion(
         pitch: approach(current.pitch, target.pitch, easing),
       };
       const motion = shake.at(now);
+      wobbleAudio.frame(now, !document.hidden && !reduced.matches);
       return {
         ...current,
-        wobble: motion.wobble,
+        wobble: reduced.matches ? 0 : motion.wobble,
         moving: motion.active || current.yaw !== target.yaw || current.pitch !== target.pitch,
       };
     },

@@ -1,4 +1,5 @@
 /** Room-selected holds after the round globe and the podium animations settle. */
+import { sharedCourtEnabled } from "./roomAppeals";
 import type { RoomState } from "./room";
 import type { RoundGlobeMode } from "./roundGlobeMode";
 
@@ -30,12 +31,14 @@ export const podiumDelayChoices = [
   ...podiumDelays.map(toChoice),
 ];
 
-/** Keep the default podium moving in small rooms without changing explicit holds. */
+/** Give shared-room standings more time, without changing solo or explicit holds. */
 export function podiumHoldSeconds(state: RoomState): number {
   const setting = resultDelaysFor(state).podiumSeconds;
   if (setting !== "auto") return setting;
   const players = state.players.filter(({ spectator }) => !spectator).length;
-  return players <= 1 ? 10 : players === 2 ? 12 : 15;
+  if (players <= 1) return 10;
+  if (sharedCourtEnabled(state)) return players === 2 ? 18 : 22;
+  return players === 2 ? 12 : 15;
 }
 
 export function validResultDelays(value: unknown): value is ResultDelays {
