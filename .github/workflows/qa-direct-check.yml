@@ -1,0 +1,69 @@
+name: Check whether native room ICE packets reach the other VM
+on:
+  push:
+    branches: ["qa/direct-check-*"]
+permissions:
+  contents: read
+jobs:
+  player:
+    name: ${{ matrix.player }} on its own VM
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        player: [Juniper, Spruce]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      QA_GATE_TIME: ${{ github.event.head_commit.timestamp }}
+      QA_PLAYER: ${{ matrix.player }}
+      QA_REVISION: 67f226c8da7139bb735f7d4192a71163c1198ccf
+      QA_ENGINE: ${{ matrix.player == 'Spruce' && 'webkit' || 'chromium' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/qa-live-vm.mjs
+            scripts/qa-stun-counters.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Play the public site without changing its network
+        run: |
+          deps="$RUNNER_TEMP/live-vm-browser"
+          npm install --prefix "$deps" --no-audit --no-fund playwright@1.65.2
+          export PLAYWRIGHT_MODULE="$deps/node_modules/playwright/index.mjs"
+          export CHROME_BIN="$(command -v google-chrome)"
+          if [[ "$QA_ENGINE" == "webkit" ]]; then
+            "$deps/node_modules/.bin/playwright" install --with-deps webkit
+          fi
+          start="$(( $(date -d "$QA_GATE_TIME" +%s) + 155 ))"
+          command -v tcpdump
+          mkdir -p checks
+          export QA_JOIN_ONLY=1
+          failed=0
+          for trial in 1 2; do
+            when="$((start+(trial-1)*95))"
+            now="$(date +%s)"
+            if (( when > now )); then sleep "$((when-now))"; fi
+            export QA_ROOM="QA${GITHUB_RUN_ID}R${GITHUB_RUN_ATTEMPT}T${trial}"
+            export QA_KEEP_OPEN_UNTIL="$(( (when+77)*1000 ))"
+            path="$RUNNER_TEMP/webrtc-stun-$trial.pcap"
+            sudo timeout --signal=INT 86 tcpdump -i any -U -s 180 -w "$path" \
+              'udp and udp[12:4] = 0x2112a442' > "$RUNNER_TEMP/stun-$trial.log" 2>&1 &
+            capture=$!
+            node scripts/qa-live-vm.mjs || failed=$((failed+1))
+            wait "$capture" || true
+            sudo python3 scripts/qa-stun-counters.py "$path" "$QA_ROOM" > "checks/$trial.json"
+            echo "ICE_WIRE_CHECK trial=$trial player=$QA_PLAYER $(cat "checks/$trial.json")"
+            rm -rf qa-live-output
+          done
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ice-counters-${{ matrix.player }}
+          path: checks/
+          if-no-files-found: ignore
+          retention-days: 3
