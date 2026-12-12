@@ -30,6 +30,14 @@ export class RoomDiscovery {
     this.reported = false;
   }
 
+  /** A peer retry uses the existing broker and keeps each native WebRTC attempt intact. */
+  continuePeers(now = Date.now()): void {
+    this.startedAt = now;
+    this.scheduled = undefined;
+    this.reported = false;
+    for (const peer of this.pending.keys()) this.pending.set(peer, now);
+  }
+
   resetBudget(): void {
     this.retries = 0;
   }
@@ -86,7 +94,7 @@ export class RoomDiscovery {
     if (failure) this.fail(failure, now);
     if (!idleLobby || this.linked.size || !this.scheduled || now < this.scheduled.at) return false;
     this.retries += 1;
-    this.begin();
+    this.scheduled = undefined;
     return true;
   }
 }

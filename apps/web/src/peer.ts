@@ -19,6 +19,8 @@ interface Client {
   acceptCallFromUser?: (sender: string, media: unknown) => Promise<boolean>;
   readonly connectedUsers?: string[];
   isConnectedToUser?(peer: string): boolean;
+  readonly client?: { connected?: boolean };
+  postPubliclyToMQTTServer?(event: "connect", data: Record<string, never>): void;
   disconnect(): void;
   on(event: "connectionrequest", handler: (peer: unknown) => Promise<boolean>): void;
   on(event: string, handler: (data: unknown, sender: unknown) => void): void;
@@ -87,6 +89,16 @@ export class PeerRoom {
   ) {}
   send(message: RoomMessage): void {
     broadcastChat(this.client, encodeRoomMessage(message));
+  }
+  /** Ask RTChat to discover again without closing a live broker or a pending ICE handshake. */
+  continueDiscovery(): boolean {
+    if (!this.client.client?.connected || !this.client.postPubliclyToMQTTServer) return false;
+    try {
+      this.client.postPubliclyToMQTTServer("connect", {});
+      return true;
+    } catch {
+      return false;
+    }
   }
   close(): void {
     this.ratings.close();

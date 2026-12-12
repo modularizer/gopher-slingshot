@@ -125,11 +125,17 @@ export class RoomConnection {
   }
   retryDiscovery(manual = true): void {
     if (this.options.solo || this.closed) return;
-    if (manual) {
-      this.discovery.resetBudget();
-      this.discovery.begin();
-    }
+    if (manual) this.discovery.resetBudget();
     this.options.onStatus("Trying the room connection again…", true);
+    if (
+      this.discovery.warning === "peer" &&
+      this.transport instanceof PeerRoom &&
+      this.transport.continueDiscovery()
+    ) {
+      this.discovery.continuePeers();
+      return;
+    }
+    this.discovery.begin();
     this.transportAttempt += 1;
     this.transport?.close();
     this.transport = undefined;

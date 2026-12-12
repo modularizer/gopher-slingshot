@@ -1,0 +1,63 @@
+name: Test preserving direct joins against the live build
+on:
+  push:
+    branches: ["qa/live-warm-*"]
+permissions:
+  contents: read
+jobs:
+  player:
+    name: ${{ matrix.arm }} · ${{ matrix.player }} on its own VM
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        player: [Juniper, Spruce]
+        arm: [candidate, current]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      QA_PLAYER: ${{ matrix.player }}
+      QA_ROOM: QA${{ github.run_id }}R${{ github.run_attempt }}T${{ matrix.arm == 'candidate' && '1' || '2' }}
+      QA_REVISION: ${{ matrix.arm == 'candidate' && github.sha || '20641819a503053618c061fef214d0d98c0ea288' }}
+      QA_BASE: ${{ matrix.arm == 'candidate' && 'http://127.0.0.1:4191/' || 'https://modularizer.github.io/gopher-slingshot/' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/qa-live-vm.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/checkout@v4
+        if: matrix.arm == 'candidate'
+        with:
+          ref: ${{ github.sha }}
+          path: candidate
+          lfs: true
+      - uses: pnpm/action-setup@v4
+        if: matrix.arm == 'candidate'
+        with:
+          package_json_file: candidate/package.json
+      - name: Build candidate with unchanged broker and direct WebRTC
+        if: matrix.arm == 'candidate'
+        working-directory: candidate
+        run: pnpm install --frozen-lockfile && pnpm build
+      - name: Play the real game over the public broker and direct WebRTC
+        run: |
+          deps="$RUNNER_TEMP/live-vm-browser"
+          npm install --prefix "$deps" --no-audit --no-fund playwright@1.65.2
+          export PLAYWRIGHT_MODULE="$deps/node_modules/playwright/index.mjs"
+          export CHROME_BIN="$(command -v google-chrome)"
+          if [[ "$QA_BASE" == http://127.0.0.1:* ]]; then
+            (cd candidate; pnpm --filter @gopher/web exec vite preview --host 127.0.0.1 --port 4191 --strictPort) &
+            server=$!
+            trap 'kill "$server" 2>/dev/null || true' EXIT
+          fi
+          node scripts/qa-live-vm.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: direct-${{ matrix.arm }}-${{ matrix.player }}
+          path: qa-live-output/
+          if-no-files-found: ignore
+          retention-days: 3
