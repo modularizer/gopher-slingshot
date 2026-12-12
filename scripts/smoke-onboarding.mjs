@@ -1905,20 +1905,34 @@ record("Mobile lobby fits with both play selectors", async (browser) => {
       await shown(start(page), 14_000);
       const lobby = page.locator(".room-lobby-landing");
       await shown(lobby.locator(".wardrobe-view"), 14_000);
-      await shown(lobby.locator(".lobby-play-options fieldset").nth(1), 14_000);
-      assert.equal(await lobby.locator(".lobby-play-options fieldset").count(), 2);
+      const inline = lobby.locator(".room-lobby-roster .lobby-play-options fieldset:visible");
+      await shown(
+        inline.filter({ has: page.locator("legend").getByText("Launch from", { exact: true }) }),
+        14_000,
+      );
+      const short = height <= 610;
+      if (!short)
+        await shown(
+          inline.filter({ has: page.locator("legend").getByText("Aim with", { exact: true }) }),
+          14_000,
+        );
+      assert.equal(await inline.count(), short ? 1 : 2, "inline selectors fit the lobby height");
       await page.evaluate(() => document.fonts.ready);
       const layout = await page.evaluate(() => {
         const root = document.scrollingElement;
-        const rows = [...document.querySelectorAll(".lobby-play-options fieldset")].map((field) => {
-          const [first, last] = [...field.querySelectorAll("label")].map((label) =>
-            label.getBoundingClientRect(),
-          );
-          return {
-            labelsStayOnOneRow: Math.abs(first.y - last.y) < 2,
-            right: Math.round(last.right),
-          };
-        });
+        const rows = [
+          ...document.querySelectorAll(".room-lobby-roster .lobby-play-options fieldset"),
+        ]
+          .filter((field) => field.getClientRects().length)
+          .map((field) => {
+            const [first, last] = [...field.querySelectorAll("label")].map((label) =>
+              label.getBoundingClientRect(),
+            );
+            return {
+              labelsStayOnOneRow: Math.abs(first.y - last.y) < 2,
+              right: Math.round(last.right),
+            };
+          });
         return { scroll: root.scrollHeight - innerHeight, width: root.scrollWidth, rows };
       });
       const sizes = await page
@@ -1942,16 +1956,22 @@ record("Mobile lobby fits with both play selectors", async (browser) => {
       assert(layout.rows.every((row) => row.labelsStayOnOneRow && row.right <= width));
       if (height >= 740) {
         assert(layout.scroll <= 1, "normal phone lobby fits without scrolling");
-      } else {
-        assert(layout.scroll > 0, "tiny phone can scroll to the remaining controls");
-        const footer = lobby.locator(".apple-install-hint summary");
-        await footer.scrollIntoViewIfNeeded();
-        const reached = await footer.evaluate((element) => {
-          const { top, bottom } = element.getBoundingClientRect();
-          return scrollY > 0 && top >= 0 && bottom <= innerHeight;
-        });
-        assert(reached, "scrolling reveals the footer controls");
       }
+      await start(page).scrollIntoViewIfNeeded();
+      await shown(start(page));
+      const more = lobby.getByRole("button", { name: "More lobby options" });
+      await more.scrollIntoViewIfNeeded();
+      await more.click();
+      const options = lobby.getByRole("dialog", { name: "Lobby options" });
+      await shown(options);
+      if (short) {
+        const aim = options.getByRole("group", { name: "Aim with", exact: true });
+        await shown(aim);
+        assert.equal(await aim.getByRole("radio").count(), 2, "both aiming choices are reachable");
+      }
+      await shown(options.getByRole("button", { name: "Close lobby options" }));
+      await options.getByRole("button", { name: "Close lobby options" }).click();
+      assert(!(await options.isVisible()), "the options close without changing the lobby");
     } finally {
       await ctx.close();
     }

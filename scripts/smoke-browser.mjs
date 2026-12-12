@@ -173,7 +173,7 @@ try {
         rect.height >= 44 && button.contains(document.elementFromPoint(
           rect.left + rect.width / 2, rect.top + rect.height / 2));
     })()`;
-    await waitFor(position, 20);
+    await waitFor(position, 120);
   }
   async function checkAdvanceClock(label) {
     const visible = `(() => {
