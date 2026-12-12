@@ -190,6 +190,7 @@ main:has(.round-merged-review) {
   flex: 1;
   min-height: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: clamp(5px, 1dvh, 12px);
   margin: 0;
@@ -197,7 +198,10 @@ main:has(.round-merged-review) {
 
 .round-merged-review > .replay-actions {
   display: flex;
+  box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
   align-items: center;
   margin: 0;
   padding-inline-end: 52px;

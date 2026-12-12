@@ -166,4 +166,5 @@ starting point. Neither choice puts a precise position in the shared link.
 keeps every earlier result in that branch. There is no server to merge two separately shared
 branches. Links carry up to 256 scores; the app never silently evicts a result. The intro
 randomly picks a character not already in the branch when one is available and lets the
-player open the wardrobe to change it before starting.
+player open the wardrobe to change it before starting. The intro shows the selected costume
+on the real 3D game rig; it uses the replay assets and releases the scene for the chooser or aim.

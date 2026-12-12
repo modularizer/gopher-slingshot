@@ -3209,6 +3209,12 @@ record("Open a friend's one-shot challenge and reach the lobby", async (browser)
     await shown(share.or(skip).first(), 25000);
     if (await skip.isVisible()) await skip.click().catch(() => undefined);
     await shown(share, 20000);
+    const bounds = await share.boundingBox();
+    assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 390, "share must fit on screen");
+    if (screenshotDir) {
+      await share.scrollIntoViewIfNeeded();
+      await sender.page.screenshot({ path: pathJoin(screenshotDir, "challenge-share-button.png") });
+    }
     await share.click();
     await sender.page.waitForFunction(() => Boolean(window.testChallengeLink));
     link = new URL(await sender.page.evaluate(() => window.testChallengeLink));
@@ -3236,10 +3242,12 @@ record("Open a friend's one-shot challenge and reach the lobby", async (browser)
     });
     await page.goto(link.href);
     await shown(page.getByRole("heading", { name: /You’re/ }), 20000);
-    const assignedImage = await page.locator(".challenge-character img").getAttribute("src");
+    const readyModel = page.locator('.challenge-character [data-reward-preview="ready"] canvas');
+    await shown(readyModel, 15000);
+    const assignedCostume = await readyModel.getAttribute("data-character");
     const sourceCostume = link.searchParams.get("k");
     assert(sourceCostume);
-    assert(!assignedImage.includes("-" + sourceCostume + "."));
+    assert(assignedCostume && assignedCostume !== sourceCostume);
     if (screenshotDir)
       await page.screenshot({ path: pathJoin(screenshotDir, "challenge-intro.png") });
     await page.getByRole("button", { name: "Choose another character" }).click();
@@ -3248,6 +3256,10 @@ record("Open a friend's one-shot challenge and reach the lobby", async (browser)
     await wardrobe.getByRole("button", { name: "Next character" }).click();
     await wardrobe.getByRole("button", { name: /Lock in/ }).click();
     await wardrobe.waitFor({ state: "hidden" });
+    await shown(readyModel, 15000);
+    const chosenCostume = await readyModel.getAttribute("data-character");
+    assert(chosenCostume && chosenCostume !== assignedCostume);
+
     await page.getByRole("button", { name: "Aim your shot" }).click();
     await shown(page.getByRole("complementary", { name: "Challenge aiming tutorial" }), 22000);
     await shown(page.getByText("Scout’s challenge"));

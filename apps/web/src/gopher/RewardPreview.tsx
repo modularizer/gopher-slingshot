@@ -276,7 +276,9 @@ function RewardView({
       />
       {status !== "ready" && (
         <small role="status">
-          {status === "loading" ? "Loading 3D gear…" : "3D preview unavailable on this device."}
+          {status === "loading"
+            ? "Loading your 3D gopher…"
+            : "3D preview unavailable on this device."}
         </small>
       )}
     </div>

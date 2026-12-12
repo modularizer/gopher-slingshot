@@ -6,11 +6,11 @@ import { PersonalChallengeStart } from "./PersonalChallengeStart";
 import { challengeSender, type ShotChallenge } from "./shotChallenge";
 import type { Place } from "../locations";
 
+const CharacterPreview = lazy(() => import("./ChallengeCharacterPreview"));
 const Turntable = lazy(() => import("../gopher/CharacterTurntable"));
 
 export function ChallengeIntro({
   challenge,
-  base,
   origin,
   target,
   costume,
@@ -18,7 +18,6 @@ export function ChallengeIntro({
   start,
 }: {
   challenge: ShotChallenge;
-  base: string;
   origin: Place;
   target: Place;
   costume: string;
@@ -32,8 +31,14 @@ export function ChallengeIntro({
     <main className="panel challenge-start">
       <p className="challenge-eyebrow">{challengeSender(challenge).name}’s challenge</p>
       <div className="challenge-character">
-        <img src={base + character.src} width="160" height="160" alt="" />
-        <div>
+        <div className="challenge-character-stage">
+          {!open && (
+            <Suspense fallback={<p role="status">Loading your 3D gopher…</p>}>
+              <CharacterPreview costume={character.id} />
+            </Suspense>
+          )}
+        </div>
+        <div className="challenge-character-heading">
           <h1>You’re {character.name}</h1>
           <button
             type="button"
