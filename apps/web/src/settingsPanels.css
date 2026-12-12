@@ -1,0 +1,323 @@
+/* Inside each settings section. Outside cards and the sound strip keep their original layout. */
+.settings-section-content:not([hidden]) {
+  display: grid;
+  gap: 0.56rem;
+  min-width: 0;
+  border-top: 1px solid #527665;
+  padding: 0.52rem;
+}
+
+.settings-section-content :is(button, .link-button, select) {
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.settings-well {
+  min-inline-size: 0;
+  border: 1px solid #496e5f;
+  border-radius: 0.7rem;
+  background: #172f27;
+}
+
+.settings-dialog .settings-well h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.6rem 0.73rem;
+  border-bottom: 1px solid #426755;
+  border-radius: 0.7rem 0.7rem 0 0;
+  background: #29493a;
+  color: #f0f5e7;
+  font-size: 0.9rem;
+  font-weight: 740;
+}
+
+.settings-well h4 svg,
+.settings-guide-action svg {
+  color: #c7ef9b;
+  flex: 0 0 auto;
+}
+
+.settings-well-body {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.66rem 0.73rem;
+}
+
+.settings-well-body :is(p, small) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-summary,
+.settings-version-info,
+.settings-well-body small {
+  color: #c4d9cd;
+  font-size: 0.83rem;
+}
+
+.settings-well-body .choice-strip > div {
+  gap: 0.28rem;
+}
+
+.settings-well-body .choice-strip label {
+  flex: 1 1 auto;
+  min-inline-size: 44px;
+}
+
+.settings-well-body .choice-strip span {
+  display: flex;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0.25rem 0.39rem;
+  border-color: #739383;
+  border-radius: 0.4rem;
+  background: #244438;
+  text-align: center;
+  font-size: 0.82rem;
+}
+
+.settings-well-body .choice-strip input:checked + span {
+  border-color: #b5ea83;
+  background: #b5ea83;
+}
+
+.settings-well-body .choice-strip legend,
+.settings-well-body .room-destination strong,
+.settings-well-body .room-origin-row > strong {
+  margin-block-end: 0.29rem;
+  color: #edf5ed;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.settings-well-body .room-origin-row {
+  display: grid;
+  gap: 0.25rem;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0.55rem 0 0;
+}
+
+.settings-well-body .room-origin-row > strong {
+  margin: 0;
+  padding: 0;
+}
+
+.settings-well-body .launch-origin-picker {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.settings-well-body .room-destination {
+  display: grid;
+  gap: 0.05rem;
+}
+
+.settings-well-body
+  :is(
+    .room-destination select,
+    .launch-origin-fields input,
+    .aim-calibration input,
+    .settings-google-form input
+  ) {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid #739383;
+  border-radius: 0.42rem;
+  color: #f1f7ef;
+  background: #182d27;
+  font: inherit;
+  color-scheme: dark;
+}
+
+.settings-well-body .controls {
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.settings-holds,
+.settings-photo-locations,
+.settings-google-form,
+.settings-google-form form,
+.settings-well-body .aim-calibration {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.settings-google-form button,
+.settings-well-body .aim-calibration button {
+  justify-self: start;
+}
+
+.settings-action {
+  width: fit-content;
+}
+
+.settings-saved-photos {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-inline-start: 1.1rem;
+}
+
+.settings-share {
+  display: grid;
+  gap: 0.56rem;
+  min-width: 0;
+}
+
+.settings-share .game-share-destination {
+  min-width: 0;
+  margin: 0;
+  padding: 0.7rem;
+  border: 1px solid #496e5f;
+  border-radius: 0.7rem;
+  background: #172f27;
+}
+
+.settings-share .game-share-destination p:empty {
+  display: none;
+}
+
+.settings-share .game-share-destination :is(h3, p, input) {
+  margin-block-start: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-share .game-share-link-row {
+  grid-template-columns: minmax(0, 1fr) 44px 44px;
+}
+
+.settings-section-content .settings-extras:not(:empty) {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+}
+
+.room-invite .settings-extras :is(.room-qr-toggle, .room-invite-link) {
+  min-height: 44px;
+  justify-content: flex-start;
+  text-align: start;
+}
+
+.settings-guide {
+  display: grid;
+  gap: 0.46rem;
+}
+
+button.settings-guide-action {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.66rem 0.68rem;
+  border: 1px solid #5c8570;
+  border-radius: 0.65rem;
+  background: #172f27;
+  text-align: start;
+}
+
+.settings-guide-action small {
+  display: block;
+  margin-block-start: 0.13rem;
+  color: #c4d9cd;
+  font-size: 0.78rem;
+  font-weight: 470;
+}
+
+.settings-guide-action:hover {
+  background: #335844;
+}
+
+.settings-section-content .feedback-settings {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.settings-section-content .feedback-settings p[hidden] {
+  display: none;
+}
+
+.settings-version-info {
+  display: block;
+  margin-block-start: 0.33rem;
+}
+
+.settings-update-button {
+  width: fit-content;
+  gap: 0.35rem;
+}
+
+@media (min-width: 550px) {
+  .settings-share,
+  .settings-photo-locations {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.settings-share .game-share-destination h3 {
+  margin-block-end: 0.2rem;
+  color: #eff6e9;
+  font-size: 0.95rem;
+}
+.settings-share .game-share-destination p {
+  margin: 0;
+  color: #c4d9cd;
+  font-size: 0.83rem;
+}
+.settings-share .game-share-link-row {
+  display: grid;
+}
+.settings-share .game-share-link-row input {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.45rem;
+  border: 1px solid #739383;
+  border-radius: 0.42rem;
+  color: #d2eddb;
+  background: #182d27;
+  font-size: 0.81rem;
+  text-overflow: ellipsis;
+}
+.settings-share .game-share-icon {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid #739383;
+  border-radius: 0.42rem;
+  color: #d2eddb;
+  background: #29493a;
+}
+.settings-share .game-share-icon:hover {
+  background: #335844;
+}
+.settings-share .game-share-status:not(:empty) {
+  margin-block-start: 0.4rem;
+}
+
+@media (max-width: 500px) {
+  .settings-section[data-expanded="true"] {
+    scroll-margin-top: 4rem;
+  }
+}
+
+.settings-photo-locations {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.settings-photo-locations button {
+  overflow-wrap: anywhere;
+  padding-inline: 0.45rem;
+  font-size: 0.86rem;
+}

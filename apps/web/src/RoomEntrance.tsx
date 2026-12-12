@@ -1,5 +1,6 @@
 /** First stop at the base URL: choose how to get into a room before requesting setup permissions. */
 import { useLobbyMusic } from "./audio/AudioUi";
+import { useOfflinePlay } from "./offlinePlay";
 import { OnlineCount } from "./GameOnlineCount";
 import { BuildVersion } from "./BuildVersion";
 import { AppleInstallHint } from "./AppleInstallHint";
@@ -20,6 +21,7 @@ const invalidInvite = "Enter a room code or paste a room invite link.";
 
 export function RoomEntrance({ base }: { base: string }): React.JSX.Element {
   const navigate = useRoomNavigation();
+  const { offline } = useOfflinePlay();
   const guideOpen = useGuideIsOpen();
   useLobbyMusic("home", !guideOpen);
   const [code, setCode] = useState("");
@@ -28,7 +30,7 @@ export function RoomEntrance({ base }: { base: string }): React.JSX.Element {
   const enteredRoom = hasCode ? roomInviteDestination(code, base, location.origin) : undefined;
   const playHref = hasCode
     ? (enteredRoom ?? "#entrance-room-code")
-    : base + gamePath(newLobbyGame());
+    : base + gamePath(newLobbyGame()) + (offline ? "?solo=1" : "");
 
   function showInvalidInvite(): void {
     setError(invalidInvite);
@@ -51,40 +53,44 @@ export function RoomEntrance({ base }: { base: string }): React.JSX.Element {
             <GameShare base={base} />
           </div>
         </div>
-        <form
-          className="room-code-entry"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!join(code)) showInvalidInvite();
-          }}
-        >
-          <label htmlFor="entrance-room-code">Room code</label>
-          <div className="room-code-controls">
-            <input
-              className="room-code-input"
-              id="entrance-room-code"
-              type="text"
-              autoCapitalize="characters"
-              autoComplete="off"
-              spellCheck={false}
-              value={code}
-              onChange={(event) => {
-                setCode(event.target.value);
-                setError("");
-              }}
-            />
-            <button
-              type="submit"
-              className="secondary"
-              aria-label="Join room"
-              disabled={!code.trim()}
-            >
-              Join
-            </button>
-            <RoomQRCodes base={base} phoneMode={false} />
-          </div>
-          {error && <p role="alert">{error}</p>}
-        </form>
+        {offline ? (
+          <p role="status">Offline only · Play solo</p>
+        ) : (
+          <form
+            className="room-code-entry"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!join(code)) showInvalidInvite();
+            }}
+          >
+            <label htmlFor="entrance-room-code">Room code</label>
+            <div className="room-code-controls">
+              <input
+                className="room-code-input"
+                id="entrance-room-code"
+                type="text"
+                autoCapitalize="characters"
+                autoComplete="off"
+                spellCheck={false}
+                value={code}
+                onChange={(event) => {
+                  setCode(event.target.value);
+                  setError("");
+                }}
+              />
+              <button
+                type="submit"
+                className="secondary"
+                aria-label="Join room"
+                disabled={!code.trim()}
+              >
+                Join
+              </button>
+              <RoomQRCodes base={base} phoneMode={false} />
+            </div>
+            {error && <p role="alert">{error}</p>}
+          </form>
+        )}
         <div className="room-create-actions">
           <SwipeToPlay
             href={playHref}

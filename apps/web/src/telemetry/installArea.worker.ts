@@ -6,7 +6,7 @@ async function locate(
   longitude: number,
   accuracy: number,
 ): Promise<string | undefined> {
-  // The URL is identical for everyone. The fix stays in local worker memory.
+  // The URL is identical for everyone. Only the displaced fix reaches the local worker.
   const response = await fetch(import.meta.env.BASE_URL + "telemetry/us-counties-2025.json.gz", {
     credentials: "omit",
     referrerPolicy: "no-referrer",

@@ -1,0 +1,101 @@
+.replay-export {
+  box-sizing: border-box;
+  inline-size: min(42rem, calc(100vw - 1.25rem));
+  max-block-size: calc(100dvh - 1.25rem);
+  margin: auto;
+  padding: 0.75rem;
+  border: 1px solid #6c9680;
+  border-radius: 1rem;
+  background: #19362d;
+  color: #edf8ec;
+}
+
+.replay-export::backdrop {
+  background: #04110ed9;
+}
+
+.replay-export header,
+.replay-export footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.replay-export header {
+  padding-inline-start: 0.2rem;
+  margin-block-end: 0.65rem;
+}
+
+.replay-export h2,
+.replay-export footer p {
+  margin: 0;
+}
+
+.replay-export header button {
+  display: grid;
+  place-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+}
+
+.replay-export-stage,
+.replay-export video {
+  inline-size: 100%;
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.6rem;
+  overflow: hidden;
+  background: #091614;
+}
+
+.replay-export-stage {
+  position: relative;
+  isolation: isolate;
+}
+
+.replay-export-stage .gopher-webgl {
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.replay-export-stage .gopher-webgl canvas {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.replay-export footer {
+  margin-block-start: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.replay-export footer small {
+  color: #bed0bd;
+}
+
+.replay-export-download {
+  display: inline-grid;
+  place-items: center;
+  padding: 0.5rem 0.75rem;
+  min-block-size: 44px;
+  border-radius: 0.55rem;
+  color: #142b1f;
+  background: #b9eb8e;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.replay-export-boot {
+  position: fixed;
+  inset: auto 1rem 1rem auto;
+  z-index: 40;
+  background: #19362d;
+  padding: 0.65rem;
+  border-radius: 0.55rem;
+}
+
+.room-shot-review .replay-actions:has(.replay-save-button) {
+  flex-wrap: wrap;
+}

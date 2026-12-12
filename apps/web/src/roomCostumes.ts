@@ -63,7 +63,7 @@ function preferredAvailable(
 ): string | undefined {
   const preference = player.costumePreferences?.find((id) => sharing || !held.has(id));
   return (
-    preference ?? standardCostumes.find(({ id }) => !held.has(id))?.id ?? standardCostumes[0]?.id
+    preference ?? standardCostumes.find(({ id }) => !held.has(id))?.id ?? standardCostumes[0].id
   );
 }
 

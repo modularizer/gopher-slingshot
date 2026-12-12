@@ -2,6 +2,14 @@
 let database: Promise<IDBDatabase | undefined> | undefined;
 const store = "shots";
 let generation = 0;
+const changes = new Set<() => void>();
+
+export function onShotHistoryChange(listener: () => void): () => void {
+  changes.add(listener);
+  return () => {
+    changes.delete(listener);
+  };
+}
 
 /** Identifies new writes within this tab for cached rating announcements. */
 export const historyGeneration = (): number => generation;
@@ -35,19 +43,23 @@ function open(): Promise<IDBDatabase | undefined> {
 
 /** Store the unchanged local snapshot, keyed by the accepted shot's original ID. */
 export async function appendShot(key: string, payload: string): Promise<void> {
-  generation += 1;
-  const db = await open();
-  if (!db) return; // Storage-disabled browsers can still play.
-  await new Promise<void>((resolve) => {
-    const tx = db.transaction(store, "readwrite");
-    tx.oncomplete = () => {
-      resolve();
-    };
-    tx.onabort = () => {
-      resolve();
-    }; // The legacy copy may still be available.
-    tx.objectStore(store).put(payload, key);
-  });
+  try {
+    const db = await open();
+    if (!db) return; // Storage-disabled browsers can still play.
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(store, "readwrite");
+      tx.oncomplete = () => {
+        resolve();
+      };
+      tx.onabort = () => {
+        resolve();
+      }; // The legacy copy may still be available.
+      tx.objectStore(store).put(payload, key);
+    });
+  } finally {
+    generation += 1;
+    for (const listener of changes) listener();
+  }
 }
 
 function readLegacy(rows: Map<string, string>): void {

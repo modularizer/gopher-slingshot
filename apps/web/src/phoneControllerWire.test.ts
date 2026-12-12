@@ -18,6 +18,29 @@ const input = {
 };
 
 describe("private phone controller channel", () => {
+  it("authenticates the paired launch privacy choice and remains compatible with older phones", async () => {
+    const { key } = await controllerKeys(newControllerToken());
+    const wrong = await controllerKeys(newControllerToken());
+    const name = controllerName("phone", id);
+    const origin = { kind: "origin" as const, originId: "geo:gps:44.06000:-121.31000:1110.0" };
+    const verify = async (choice: typeof origin) => {
+      const packet = await signControllerMessage(key, "phone", id, 5, choice);
+      await expect(
+        verifyControllerMessage(wrong.key, "phone", packet, name),
+      ).resolves.toBeUndefined();
+      return verifyControllerMessage(key, "phone", packet, name);
+    };
+    await expect(verify(origin)).resolves.toEqual({ id, n: 5, message: origin });
+    for (const launchPrivacy of ["nearby", "different-city"] as const) {
+      const message = { ...origin, launchPrivacy };
+      await expect(verify(message)).resolves.toEqual({ id, n: 5, message });
+    }
+    for (const launchPrivacy of ["exact", null, { id: "nearby" }]) {
+      const message = { ...origin, launchPrivacy };
+      await expect(verify(message)).resolves.toBeUndefined();
+    }
+  });
+
   it("derives a separate hashed topic and validates authentic input", async () => {
     const token = newControllerToken();
     const { key, topic } = await controllerKeys(token);

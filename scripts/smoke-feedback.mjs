@@ -50,6 +50,7 @@ async function settings(disconnect = false) {
   const page = await ctx.newPage();
   await page.goto(origin + "/cities/world/5/easy/QA-FEEDBACK?solo=1");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Feedback", exact: true }).click();
   return { ctx, page };
 }
 
@@ -65,16 +66,61 @@ try {
   }
   assert(started, "Vite did not start");
   const offline = await settings(true);
-  await offline.page.getByRole("link", { name: "Public GitHub issues" }).waitFor();
+  await offline.page.getByRole("link", { name: "Report an issue on GitHub" }).waitFor();
   assert.equal(
-    await offline.page.getByRole("button", { name: "Feedback", exact: true }).count(),
+    await offline.page.getByRole("button", { name: "Give feedback", exact: true }).count(),
     0,
   );
   await offline.ctx.close();
 
   const { ctx, page } = await settings();
-  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  await page.getByRole("button", { name: "Give feedback", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Private feedback" });
+  const recorded = [];
+  page.on("request", (request) => {
+    if (request.url() === receiver + "/reports" && request.method() === "POST")
+      recorded.push(request.postDataJSON());
+  });
+  const send = form.getByRole("button", { name: "Send private feedback" });
+  assert.equal(await send.isDisabled(), true);
+  await form.getByRole("radio", { name: "Artwork: 4 out of 5" }).check();
+  await form.getByRole("radio", { name: "Voice chat: 3 out of 5" }).check();
+  await form.getByRole("radio", { name: "Skip Voice chat" }).check();
+  await form.getByRole("radio", { name: "App performance: 2 out of 5" }).check();
+  await form.getByRole("radio", { name: "Bugginess: 5 out of 5" }).check();
+  await form.getByLabel("Comments (optional)").fill("Quick to join; globe worked well.");
+  assert.deepEqual(recorded, []);
+  if (process.env.SCREENSHOTS) {
+    await page.screenshot({ path: join(process.env.SCREENSHOTS, "settings-feedback-survey.png") });
+  }
+  await send.click();
+  await form.getByText("Saved.", { exact: true }).waitFor();
+  const surveyId = await form.locator("code").textContent();
+  const surveyStore = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    assert.deepEqual(
+      {
+        ...surveyStore
+          .prepare(
+            "SELECT category, summary, description, diagnostics, screenshot_jpeg FROM feedback_reports WHERE id = ?",
+          )
+          .get(surveyId),
+      },
+      {
+        category: "other",
+        summary: "Game feedback",
+        description:
+          "Artwork: 4/5\nApp performance: 2/5\nBugginess: 5/5\n\nQuick to join; globe worked well.",
+        diagnostics: "{}",
+        screenshot_jpeg: null,
+      },
+    );
+  } finally {
+    surveyStore.close();
+  }
+  await form.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Give feedback", exact: true }).click();
+  await form.getByRole("button", { name: "Report an issue" }).click();
   await form.getByLabel("Category").selectOption("idea");
   await form.getByLabel("Summary").fill("Synthetic feedback test");
   await form.getByLabel("Details (optional)").fill("A test report, never opened publicly.");
@@ -118,13 +164,13 @@ try {
     assert.equal(row?.summary, "Synthetic feedback test");
     assert(JSON.parse(row?.diagnostics ?? "{}").screen);
     assert(row?.screenshot_bytes > 0);
-    assert.equal(stored.prepare("SELECT count(*) AS n FROM feedback_reports").get().n, 1);
+    assert.equal(stored.prepare("SELECT count(*) AS n FROM feedback_reports").get().n, 2);
   } finally {
     stored.close();
   }
   await ctx.close();
   console.log(
-    "PASS: hidden when offline; real SQLite receipt with screenshot and redacted diagnostics; byte-identical retry.",
+    "PASS: optional Settings survey saved only on submit, skipped areas omitted; legacy issue report with screenshot, redacted diagnostics, and byte-identical retry.",
   );
 } finally {
   await browser.close();

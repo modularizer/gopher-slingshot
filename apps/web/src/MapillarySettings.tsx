@@ -1,7 +1,9 @@
 /** Private photo lookup, named launch presets, and explicit offline saves. */
+import { offlineOnly } from "./offlinePlay";
 import { useEffect, useState } from "react";
 import type { GeoPoint } from "@gopher/engine";
 import { GoogleArrivalSettings } from "./GoogleArrivalSettings";
+import { LaunchPrivacyChoices } from "./LaunchPrivacySettings";
 import { readDeviceOrigin } from "./deviceOrigin";
 import {
   hasDefaultMapillaryToken,
@@ -13,7 +15,21 @@ import {
   useMapillaryAccess,
   type ScenePhoto,
 } from "./mapillaryPhotos";
+import { SettingsWell } from "./SettingsWell";
 import "./mapillaryPhotos.css";
+
+function canEnableLiveMapillary(): boolean {
+  return hasDefaultMapillaryToken && !offlineOnly();
+}
+
+function GoogleComparison(): React.JSX.Element | null {
+  if (offlineOnly()) return null;
+  return (
+    <SettingsWell title="Compare with Google" icon="lab">
+      <GoogleArrivalSettings />
+    </SettingsWell>
+  );
+}
 
 function Credit({ photo }: { photo: ScenePhoto }): React.JSX.Element {
   return (
@@ -69,14 +85,13 @@ export function MapillarySettings({
   onLaunchFrom?: ((photo: ScenePhoto) => void) | undefined;
 }): React.JSX.Element {
   const access = useMapillaryAccess();
-  const [open, setOpen] = useState(false);
   const [featured, setFeatured] = useState<ScenePhoto[]>([]);
   const [favorites, setFavorites] = useState<ScenePhoto[]>([]);
   const [match, setMatch] = useState<ScenePhoto | null>(null);
+  const [launchStatus, setLaunchStatus] = useState("");
   const [status, setStatus] = useState("");
   const [pending, setPending] = useState(false);
   useEffect(() => {
-    if (!open) return;
     let current = true;
     void panoramaApi()
       .then(async (service) => {
@@ -93,7 +108,7 @@ export function MapillarySettings({
     return () => {
       current = false;
     };
-  }, [open, access.generation]);
+  }, [access.generation]);
   async function nearMe(): Promise<void> {
     setPending(true);
     setStatus("Getting your location…");
@@ -139,18 +154,10 @@ export function MapillarySettings({
     }
   }
   return (
-    <details
-      className="photo-settings"
-      open={open}
-      onToggle={(event) => {
-        setOpen(event.currentTarget.open);
-      }}
-    >
-      <summary>Location photos</summary>
-      {onLaunchFrom && featured.length > 0 && (
-        <div className="photo-featured">
-          <strong>Featured launch locations</strong>
-          <div className="controls">
+    <>
+      <SettingsWell title="Launch locations" icon="pin">
+        {onLaunchFrom && featured.length > 0 && (
+          <div className="settings-photo-locations" aria-label="Featured launch locations">
             {featured.map((photo) => (
               <button
                 key={photo.id}
@@ -158,70 +165,79 @@ export function MapillarySettings({
                 className="secondary"
                 onClick={() => {
                   onLaunchFrom(photo);
-                  setStatus("Launch location: " + photo.label);
+                  setLaunchStatus("Launch location: " + photo.label);
                 }}
               >
                 {photo.label}
               </button>
             ))}
           </div>
-        </div>
-      )}
-      <p>
-        Mapillary can look up photos near launch and landing points. Search coordinates go to
-        Mapillary, not other players.
-      </p>
-      {access.enabled ? (
-        <div className="controls">
+        )}
+        <SavedPhotos photos={favorites} onLaunchFrom={onLaunchFrom} onRemove={remove} />
+        {launchStatus && <p role="status">{launchStatus}</p>}
+        {!featured.length && !favorites.length && (
+          <p className="settings-summary">No featured or saved locations on this device.</p>
+        )}
+      </SettingsWell>
+      <SettingsWell title="Mapillary photos" icon="photo">
+        <p className="settings-summary">
+          Find 360° views near launch and landing points. Search coordinates go to Mapillary and are
+          not affected by your public launch settings.
+        </p>
+        {access.enabled ? (
+          <>
+            <LaunchPrivacyChoices />
+            <div className="controls">
+              <button
+                type="button"
+                className="secondary"
+                disabled={pending}
+                onClick={() => void nearMe()}
+              >
+                Use my location
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                disabled={pending}
+                onClick={() => {
+                  setMapillaryLive(false);
+                  setMatch(null);
+                  setStatus("Live Mapillary lookup off.");
+                }}
+              >
+                Turn off live lookup
+              </button>
+            </div>
+          </>
+        ) : canEnableLiveMapillary() ? (
           <button
             type="button"
             className="secondary"
-            disabled={pending}
-            onClick={() => void nearMe()}
-          >
-            Use my location
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            disabled={pending}
             onClick={() => {
-              setMapillaryLive(false);
-              setMatch(null);
-              setStatus("Live Mapillary lookup off.");
+              setMapillaryLive(true);
+              setStatus("Live Mapillary lookup on.");
             }}
           >
-            Turn off live lookup
+            Turn on live lookup
           </button>
-        </div>
-      ) : hasDefaultMapillaryToken ? (
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => {
-            setMapillaryLive(true);
-            setStatus("Live Mapillary lookup on.");
-          }}
-        >
-          Turn on live lookup
-        </button>
-      ) : (
-        <small>
-          Live lookup isn’t available in this build. Featured and saved photos still work.
-        </small>
-      )}
-      {status && <p role="status">{status}</p>}
-      {match && (
-        <p>
-          <Credit photo={match} />{" "}
-          <button type="button" className="secondary" onClick={() => void save(match)}>
-            Save to favorites
-          </button>
-        </p>
-      )}
-      <GoogleArrivalSettings />
-      <SavedPhotos photos={favorites} onLaunchFrom={onLaunchFrom} onRemove={remove} />
-    </details>
+        ) : (
+          <small>
+            Live lookup isn’t available right now. Featured and saved photos still work.
+          </small>
+        )}
+        {status && <p role="status">{status}</p>}
+        {match && (
+          <p>
+            <Credit photo={match} />{" "}
+            <button type="button" className="secondary" onClick={() => void save(match)}>
+              Save to favorites
+            </button>
+          </p>
+        )}
+      </SettingsWell>
+      <GoogleComparison />
+    </>
   );
 }
 
@@ -236,7 +252,7 @@ function SavedPhotos({
 }): React.JSX.Element | null {
   if (photos.length === 0) return null;
   return (
-    <ul aria-label="Saved offline panoramas">
+    <ul className="settings-saved-photos" aria-label="Saved offline panoramas">
       {photos.map((photo) => (
         <li key={photo.id}>
           <strong>

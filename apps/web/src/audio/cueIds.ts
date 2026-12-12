@@ -1,5 +1,8 @@
 /** Stable identifiers for the shipped, compressed audio cue bank. */
+import type { BuiltInCostume } from "../gopher/costumes";
+
 export type CueId =
+  | `select_${BuiltInCostume}`
   | "air_rush"
   | "barrel"
   | "bird_pass"
@@ -32,6 +35,7 @@ export type CueId =
   | "jingle_ready"
   | "jingle_score"
   | "launch_cry"
+  | "lobby_stampede"
   | "loop_air"
   | "loop_draw"
   | "loop_lobby"

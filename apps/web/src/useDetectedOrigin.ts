@@ -3,15 +3,20 @@ import { useEffect, useRef, useState } from "react";
 import { startTelemetryTiming } from "./telemetry/elapsedTelemetry";
 import { notePrivateFailure } from "./telemetry/privateHistory";
 import { resolvePrivateInstallArea } from "./telemetry/installArea";
+import type { PermissionIssue } from "./devicePermissionRecovery";
 import { readDeviceOrigin } from "./deviceOrigin";
 
-function locationTelemetry(error: unknown): "denied" | "timeout" | "unsupported" | "unavailable" {
-  const message = error instanceof Error ? error.message : "";
+function locationTelemetry(message: string): "denied" | "timeout" | "unsupported" | "unavailable" {
   if (message.startsWith("Location permission denied")) return "denied";
   if (message.startsWith("Location didn’t come through") || message.startsWith("No location fix"))
     return "timeout";
   if (message.startsWith("This browser cannot")) return "unsupported";
   return "unavailable";
+}
+
+function locationIssue(failure: ReturnType<typeof locationTelemetry>): PermissionIssue {
+  if (failure === "denied" || failure === "unsupported") return failure;
+  return "no-reading";
 }
 
 export function useDetectedOrigin(choose: (originId: string) => void, enabled = true) {
@@ -44,8 +49,8 @@ export function useDetectedOrigin(choose: (originId: string) => void, enabled = 
     pending.current = undefined;
     if (!attempt.signal.aborted) setLocating(false);
   }
-  async function locate(): Promise<void> {
-    if (!mayRequest()) return;
+  async function locate(): Promise<"allowed" | PermissionIssue> {
+    if (!mayRequest()) return "no-response";
     const attempt = new AbortController();
     pending.current = attempt;
     notePrivateFailure("permission.location.requested");
@@ -62,7 +67,7 @@ export function useDetectedOrigin(choose: (originId: string) => void, enabled = 
       });
       if (!requestLive(attempt)) {
         timing?.finish("cancelled");
-        return;
+        return "no-response";
       }
       timing?.finish("granted");
       notePrivateFailure("permission.location.granted");
@@ -75,16 +80,19 @@ export function useDetectedOrigin(choose: (originId: string) => void, enabled = 
       choose(result.place.id);
       setLocated(true);
       setStatus("");
+      return "allowed";
     } catch (error) {
       if (!requestLive(attempt)) {
         timing?.finish("cancelled");
-        return;
+        return "no-response";
       }
-      const failure = locationTelemetry(error);
+      const message = error instanceof Error ? error.message : "Location unavailable.";
+      const failure = locationTelemetry(message);
       timing?.finish(failure);
       notePrivateFailure(`permission.location.${failure}`);
       setFailed(true);
-      setStatus(error instanceof Error ? error.message : "Location unavailable.");
+      setStatus(message);
+      return locationIssue(failure);
     } finally {
       finishAttempt(attempt);
     }

@@ -3,6 +3,7 @@
  * Tiles load from an online imagery service only while this map is open; nothing else in the
  * game depends on it, and the position never leaves this device.
  */
+import { useOfflinePlay } from "./offlinePlay";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import {
   fromViewport,
@@ -62,6 +63,7 @@ export function CalibrationMap({
   /** Called as the "You" dot is dragged. */
   onMoveYou: (point: LatLon) => void;
 }): React.JSX.Element {
+  const { offline } = useOfflinePlay();
   const frame = useRef<HTMLDivElement>(null);
   const { width, height } = useBox(frame);
   const [view, setView] = useState<View>({ center: start, zoom: startZoom });
@@ -173,16 +175,17 @@ export function CalibrationMap({
           press.current = undefined;
         }}
       >
-        {visibleTiles(center, zoom, width, height).map((tile) => (
-          <img
-            key={`${zoom.toString()}/${tile.x.toString()}/${tile.y.toString()}/${tile.left.toString()}`}
-            src={satelliteTileUrl(zoom, tile.x, tile.y)}
-            referrerPolicy="no-referrer"
-            alt=""
-            draggable={false}
-            style={{ left: tile.left, top: tile.top }}
-          />
-        ))}
+        {!offline &&
+          visibleTiles(center, zoom, width, height).map((tile) => (
+            <img
+              key={`${zoom.toString()}/${tile.x.toString()}/${tile.y.toString()}/${tile.left.toString()}`}
+              src={satelliteTileUrl(zoom, tile.x, tile.y)}
+              referrerPolicy="no-referrer"
+              alt=""
+              draggable={false}
+              style={{ left: tile.left, top: tile.top }}
+            />
+          ))}
         {markers.map((marker) => {
           const at = toViewport(marker.point, center, zoom, width, height);
           return (
@@ -238,7 +241,9 @@ export function CalibrationMap({
           −
         </button>
       </div>
-      <small className="calibration-map-credit">{satelliteAttribution}</small>
+      <small className="calibration-map-credit">
+        {offline ? "Satellite imagery is off in Offline only mode." : satelliteAttribution}
+      </small>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { defaultGame, gamePath, parseGame, withDefaults, type Game } from "./gam
 import { validControllerToken } from "./phoneControllerWire";
 import { parsePublicRoom } from "./publicLobby";
 import { readRoomRules, writeRoomRules, type RoomRuleDraft } from "./roomRuleQuery";
+import { decodeChallenge, type ShotChallenge } from "./challenge/shotChallenge";
 import { decodeRecap, type Recap } from "./recapLink";
 
 export type AppRoute =
@@ -25,6 +26,7 @@ export type AppRoute =
     }
   | { screen: "controller"; code: string; token: string; originSet?: string }
   | { screen: "recap"; recap: Recap }
+  | { screen: "challenge"; challenge: ShotChallenge | undefined }
   | { screen: "home" | "studio" | "public" | "invalid" | "guide" | "telemetry" };
 
 const roomIdPattern = /^[A-Z0-9][A-Z0-9-]{0,39}$/;
@@ -197,6 +199,11 @@ function recapRoute(segment: string, searchParams: URLSearchParams): AppRoute | 
 
 const dailyPattern = /^daily(?:-(\d+))?$/i;
 
+function challengeRoute(segment: string, url: URL): AppRoute | undefined {
+  if (segment.replace(/\/$/u, "").toLowerCase() !== "challenge") return undefined;
+  return { screen: "challenge", challenge: decodeChallenge(url.searchParams, url.hash) };
+}
+
 /** `/daily` is `/daily-1`; `?date=YYYY-MM-DD` opens another UTC day's challenge. */
 function dailyRoute(
   segment: string,
@@ -238,6 +245,7 @@ export function readRoute(
   const { pathname } = url;
   const segment = pathname.startsWith(base) ? pathname.slice(base.length) : pathname.slice(1);
   const route =
+    challengeRoute(segment, url) ??
     recapRoute(segment, url.searchParams) ??
     dailyRoute(segment, url.searchParams, makeCode, now) ??
     gameRoute(segment, makeCode, url) ??

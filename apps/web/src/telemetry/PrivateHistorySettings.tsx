@@ -31,8 +31,9 @@ function PinnedHistoryStatus({ reporting }: { reporting: boolean }): React.JSX.E
       <h3>Private gameplay statistics</h3>
       <p>
         Gameplay events and diagnostics go only to the game’s collector. If you use device location
-        to play, it may share a U.S. county or state, never precise coordinates. No names or room
-        links. Turn off Gameplay statistics above to stop sharing.
+        to play, it may share a U.S. county or state based on a point shifted at least 20 miles on
+        your device. That area does not update when you travel. No coordinates, names, or room
+        links. Turn off Share basic telemetry to stop sharing.
       </p>
       <p role="status">
         {!reporting

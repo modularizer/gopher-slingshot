@@ -1,4 +1,4 @@
-/** Silly tabletop rubber stamp and a purely visual squash / paper / spring-back cycle. */
+/** Silly tabletop rubber stamp and a synchronized squash / paper / spring-back cycle. */
 import {
   CylinderGeometry,
   Euler,
@@ -15,6 +15,9 @@ import {
 } from "three";
 import type { GopherModel } from "../../../gopher/gopherModel";
 import { disposeTurntableArt } from "../../../gopher/disposeTurntableArt";
+
+import { audioPrefs, entranceCue, warmAudio } from "../../../audio/gameAudio";
+import { setCaption } from "../../../audio/gameAudioCaptions";
 
 const ease = MathUtils.smoothstep;
 export const stampSeconds = 9.0;
@@ -93,6 +96,36 @@ function prepare(root: Object3D, index: number, total: number, model?: GopherMod
   };
 }
 
+function stampAudio() {
+  warmAudio(["lobby_stampede"]);
+  let stopSound: (() => void) | undefined;
+  let previousTime = 0;
+  let captioned = false;
+  return {
+    draw(t: number): void {
+      if (previousTime < 1.58 && t >= 1.58 && t < 2.9)
+        stopSound = entranceCue("lobby_stampede", 0.59, t - 1.58);
+      if (audioPrefs().subtitles) {
+        const caption =
+          previousTime < 4.33 && t >= 4.33
+            ? "Help me, I’m flat!"
+            : previousTime < 2.75 && t >= 2.75
+              ? "Oh no, oh no!"
+              : undefined;
+        if (caption) {
+          setCaption(caption);
+          captioned = true;
+        }
+      }
+      previousTime = t;
+    },
+    dispose(): void {
+      stopSound?.();
+      if (captioned) setCaption("");
+    },
+  };
+}
+
 export function lobbyStampAct(
   stage: Object3D,
   models: readonly GopherModel[],
@@ -115,8 +148,10 @@ export function lobbyStampAct(
   ripple.rotation.x = -Math.PI / 2;
   ripple.position.y = 0.22;
   stage.add(stamp, ripple);
+  const sound = stampAudio();
   return {
     draw(t: number): void {
+      sound.draw(t);
       const approach = ease(t, 0.65, 1.88),
         hit = ease(t, 1.96, 2.23);
       const lift = ease(t, 2.36, 3.02),
@@ -135,6 +170,7 @@ export function lobbyStampAct(
       for (const actor of actors) actor.draw(t);
     },
     dispose(): void {
+      sound.dispose();
       for (const actor of actors) actor.restore();
       stage.remove(stamp, ripple);
       ripple.geometry.dispose();

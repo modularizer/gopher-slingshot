@@ -195,15 +195,20 @@ or archived in game histories.
 
 When a player uses the device-location feature for gameplay and statistics are
 enabled, the app can report a U.S. county or county-equivalent. It reads the
-same bundled boundary file for everyone and resolves the GPS fix on-device.
-Only an approved Census GEOID is included inside the encrypted owner report.
-It never asks for location solely for telemetry or sends the precise fix, IP
-location, or a location-bearing lookup URL. Ambiguous counties within one state
-report the state; other unresolved and non-U.S. fixes use the player's manually
-selected country, if any. The dashboard labels this as the last reported
-approximate location (not live position). Older collectors ignore the new field.
-Older installs are not backfilled; the county appears after the updated game
-sends a new gameplay-derived location report.
+same bundled boundary file for everyone. Before the lookup, the app moves
+the measured GPS point at least 20 miles using a secret offset saved only on
+that browser. This offset is independent of the multiplayer display location
+and is reused rather than redrawn. The app keeps the first resolved area for
+that browser install, so repeat fixes and trips cannot produce new location
+samples. Only that Census county or state code is included inside the encrypted
+owner report. Neither point, the offset, nor coordinate-bearing lookup requests
+are sent. If the browser cannot safely save the area across tabs, or if the
+displaced lookup is ambiguous beyond one state, the app leaves out the area. The existing fallback is a country the
+player chose manually, if any. It never asks for location solely for telemetry.
+The dashboard labels this as an approximate location, not live position. The
+app does not use IP geolocation for this field, but the network services used
+to connect may still see IP addresses. Older reports are not rewritten by
+this change.
 
 The bundled data comes from the U.S. Census Bureau's
 [2025 1:500,000 County Cartographic Boundary Files](https://www2.census.gov/geo/tiger/GENZ2025/shp/cb_2025_us_county_500k.zip),

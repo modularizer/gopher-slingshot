@@ -86,3 +86,7 @@ apps/web/public/characters/aurora-sage.webp -filter -diff -merge -text
 apps/web/public/characters/ember-ace.webp -filter -diff -merge -text
 apps/web/public/characters/frost-scout.webp -filter -diff -merge -text
 apps/web/public/asset-packs/**/*.glb -filter -diff -merge -text
+
+# Small runtime assets for the restyled plumber. Keep deploys independent of LFS for these files.
+apps/web/public/characters/11-plumber.png -filter -diff -merge -text
+apps/web/public/gopher/11-plumber.glb -filter -diff -merge -text

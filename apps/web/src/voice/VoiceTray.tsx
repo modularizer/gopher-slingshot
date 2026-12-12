@@ -358,7 +358,7 @@ function VoiceMembership({
   );
 }
 
-function VoiceInvite({
+export function VoiceInvite({
   inviteFrom,
   onJoin,
   onJoinUnmuted,

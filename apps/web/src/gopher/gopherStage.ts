@@ -272,8 +272,13 @@ export function mountStage(
     const splice = shot?.cinematic ? spliceSeconds(cue, shot) : Infinity;
     if (shot && time >= splice) drawJourney(gopher, opts, shot, splice, duration);
     else renderCloseup(gopher, opts, time, splice, duration);
+    opts.onReplayFrame?.(canvas);
   }
   const frameBudget = initial.presentation || view ? 16 : 32;
+  function playbackStep(recording: boolean): number | undefined {
+    // Export skips late frames on slow hardware instead of baking slow motion into the file.
+    return recording ? 0.24 : journey?.clockStep;
+  }
   function updateClock(gopher: GopherModel, opts: StageInput, now: number): void {
     if (currentShot !== opts.presentation) {
       if (arrival.sync(opts)) showArrival(undefined, opts.onArrivalPhoto);
@@ -291,8 +296,9 @@ export function mountStage(
       elapsed = 0;
     } else if (Number.isFinite(last)) {
       const delta = (now - last) / 1000;
+      const step = playbackStep(Boolean(opts.onReplayFrame));
       elapsed = currentShot
-        ? advanceReplay(elapsed, delta, view?.speed?.() ?? 1, journey?.clockStep)
+        ? advanceReplay(elapsed, delta, view?.speed?.() ?? 1, step)
         : elapsed + delta;
     }
   }

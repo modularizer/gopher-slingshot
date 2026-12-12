@@ -21,7 +21,7 @@ export function HomeGopher({ active = true }: { active?: boolean }): React.JSX.E
   const pointer = useRef<{ id: number; x: number; y: number } | undefined>(undefined);
   const swallowClick = useRef(0);
   const costume = costumes[actor] ?? costumes[0];
-  const name = costume?.name ?? "Jerry";
+  const name = costume.name;
   const portrait = costumePortrait(ready, actor);
 
   function browse(by: CostumeDirection): void {

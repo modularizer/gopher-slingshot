@@ -1,0 +1,66 @@
+.offline-play-settings {
+  display: grid;
+  gap: 0.5rem;
+  border: 1px solid #3f6559;
+  border-radius: 0.75rem;
+  background: #1b342b;
+  padding: 0.2rem 0.65rem 0.55rem;
+}
+.offline-setting + .offline-setting {
+  border-top: 1px solid #3f6559;
+  padding-top: 0.15rem;
+}
+button.offline-setting-button {
+  min-height: 2.75rem;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.25rem;
+  color: #e8f5e9;
+  background: transparent;
+  border: 0;
+}
+.offline-switch-track {
+  display: inline-grid;
+  align-items: center;
+  box-sizing: border-box;
+  width: 2.45rem;
+  height: 1.4rem;
+  padding: 0.16rem;
+  border-radius: 1rem;
+  border: 1px solid #638d7d;
+  background: #263f36;
+}
+.offline-switch-track::after {
+  content: "";
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 50%;
+  background: #a8c0b4;
+}
+[aria-checked="true"] > .offline-switch-track {
+  border-color: #b3e889;
+  background: #b3e889;
+  justify-items: end;
+}
+[aria-checked="true"] > .offline-switch-track::after {
+  background: #163a2b;
+}
+.offline-setting-detail,
+.offline-switch-confirm p {
+  display: block;
+  margin: -0.15rem 0.25rem 0;
+  color: #bdd2c6;
+  font-size: 0.85rem;
+}
+.offline-switch-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  padding: 0.25rem 0 0;
+}
+.offline-switch-confirm p {
+  width: 100%;
+}

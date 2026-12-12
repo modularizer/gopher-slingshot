@@ -9,8 +9,7 @@ export function AimCalibration({
   onCalibrate: () => void;
 }): React.JSX.Element {
   return (
-    <details className="aim-calibration">
-      <summary>Calibrate direction</summary>
+    <div className="aim-calibration">
       <p className="muted">
         Point the physical top end of your phone in a direction you know. North is 0°, east 90°.
       </p>
@@ -30,6 +29,6 @@ export function AimCalibration({
       <button type="button" className="secondary" onClick={onCalibrate}>
         Set reference direction
       </button>
-    </details>
+    </div>
   );
 }

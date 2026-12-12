@@ -2,6 +2,12 @@
 import { showUpdateReturnNotice } from "./updateReturnNotice";
 import { createUpdateNotice } from "./gameWorkerNotice";
 import { combinedAbort } from "./combinedAbort";
+import {
+  afterUpdatePreferenceWrite,
+  gameUpdatesAllowed,
+  subscribeOfflinePlay,
+  syncUpdatePreference,
+} from "./offlinePlay";
 import { keepStarterGagsWarm } from "./gagWorkerWarmup";
 import { deferUpdates, outsideGameplay, watchUpdateSafety } from "./updateSafety";
 
@@ -20,7 +26,11 @@ function loadedBuild(): string | undefined {
 
 function canCheck(stop?: AbortSignal): boolean {
   return (
-    !stop?.aborted && document.visibilityState === "visible" && navigator.onLine && !deferUpdates()
+    gameUpdatesAllowed() &&
+    !stop?.aborted &&
+    document.visibilityState === "visible" &&
+    navigator.onLine &&
+    !deferUpdates()
   );
 }
 
@@ -106,22 +116,26 @@ function keepBuildFresh(
   const wake = (): void => {
     void check();
   };
-  watchUpdateSafety((blocked) => {
-    if (blocked) {
+  const policyChanged = (blocked: boolean): void => {
+    if (blocked || !gameUpdatesAllowed()) {
       checking?.abort();
       if (retry !== undefined) window.clearTimeout(retry);
       retry = undefined;
     } else {
       previousCheck = -Infinity;
-      wake();
+      afterUpdatePreferenceWrite(wake);
     }
+  };
+  watchUpdateSafety(policyChanged);
+  subscribeOfflinePlay(() => {
+    policyChanged(deferUpdates());
   });
   document.addEventListener("visibilitychange", wake);
   window.addEventListener("focus", wake);
   window.addEventListener("pageshow", wake);
   window.addEventListener("online", wake);
   window.setInterval(wake, updateCheckMs);
-  wake();
+  afterUpdatePreferenceWrite(wake);
   return retrySoon;
 }
 
@@ -223,7 +237,7 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
 
   const notice = createUpdateNotice(
     () => {
-      if (deferUpdates()) return;
+      if (deferUpdates() || !gameUpdatesAllowed()) return;
       const update = indicatedUpdate();
       if (update && update === pendingReload) reload();
       else if (update?.state === "installed") {
@@ -244,6 +258,7 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
     if (
       !update ||
       dismissed.has(update) ||
+      !gameUpdatesAllowed() ||
       deferUpdates() ||
       document.visibilityState === "hidden"
     ) {
@@ -256,6 +271,10 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
 
   function applyWhenSafe(): void {
     if (reloading) return;
+    if (!gameUpdatesAllowed()) {
+      notice();
+      return;
+    }
     if (pendingReload) {
       if (deferUpdates() || document.visibilityState !== "visible") observeUntilSafe();
       else {
@@ -292,6 +311,7 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
   }
   document.addEventListener("visibilitychange", applyWhenSafe);
   window.addEventListener("focus", applyWhenSafe);
+  subscribeOfflinePlay(applyWhenSafe);
 
   let pendingNotice: number | undefined;
   function watchCandidate(candidate?: ServiceWorker): void {
@@ -315,6 +335,7 @@ function refreshAfterActivation(worker: ServiceWorkerContainer) {
 export function registerGameWorker(base: string): void {
   showUpdateReturnNotice();
   if (!("serviceWorker" in navigator)) return;
+  syncUpdatePreference();
   const worker = navigator.serviceWorker;
   keepStarterGagsWarm(worker);
   const controlled = worker.controller !== null;
@@ -327,7 +348,9 @@ export function registerGameWorker(base: string): void {
     }, 3_000);
   }
   function register(): void {
+    if (!gameUpdatesAllowed()) return;
     outsideGameplay(() => {
+      if (!gameUpdatesAllowed()) return;
       void worker
         .register(base + "sw.js", { updateViaCache: "none" })
         .then(connect)
@@ -341,7 +364,15 @@ export function registerGameWorker(base: string): void {
   if (typeof worker.getRegistration === "function") {
     void worker.getRegistration(base).then((existing) => {
       if (existing) connect(existing);
-      else window.setTimeout(register, 1_200);
+      else {
+        const stop = subscribeOfflinePlay(() => {
+          if (gameUpdatesAllowed()) afterUpdatePreferenceWrite(register);
+        });
+        window.setTimeout(() => {
+          afterUpdatePreferenceWrite(register);
+        }, 1_200);
+        worker.addEventListener("controllerchange", stop, { once: true });
+      }
     }, register);
     return;
   }

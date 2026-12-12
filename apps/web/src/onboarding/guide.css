@@ -216,6 +216,53 @@ button.guide-skip {
   }
 }
 
+/* Guides opened on purpose are ordinary centered dialogs. Only onboarding holds
+   its fixed Skip position while initial content loads and swaps between steps. */
+.guide-dialog[data-manual][open] {
+  --guide-edge: max(0.85rem, env(safe-area-inset-top), env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  inset-block: var(--guide-edge);
+  margin-block: auto;
+  height: fit-content;
+  max-height: min(82dvh, 44rem, calc(100dvh - 2 * var(--guide-edge)));
+  padding-block-end: 0.82rem;
+  overflow: hidden;
+}
+
+.guide-dialog[data-manual] .guide-banner {
+  flex: 0 0 auto;
+}
+
+.guide-dialog[data-manual] .guide-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+
+.guide-dialog[data-manual] .build-version-action {
+  display: inline-block;
+}
+
+.guide-dialog[data-manual] button.guide-skip {
+  position: static;
+  flex: 0 0 auto;
+}
+
+.guide-dismiss {
+  flex: 0 0 auto;
+  margin-block-start: 0.62rem;
+}
+
+.guide-dismiss button.guide-skip {
+  width: 100%;
+  min-height: 48px;
+}
+
 .guide-sr-only {
   position: absolute;
   width: 1px;
@@ -310,6 +357,10 @@ button.guide-skip {
 .guide-choice button {
   min-width: 0;
   padding-inline: 0.42rem;
+}
+
+.guide-choice .advance-countdown > span:first-child {
+  white-space: nowrap;
 }
 
 .guide-walkthrough {

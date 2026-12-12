@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import type { Place } from "./locations";
 import { gamePhoto, photoPoint, stagePhotoBytes, type ScenePhoto } from "./mapillaryPhotos";
+import { useOfflinePlay } from "./offlinePlay";
 import { satelliteTileUrl, visibleTiles, type VisibleTile } from "./slippyMap";
 
 const aerialZoom = 16;
@@ -132,12 +133,14 @@ function Aerial({
 }
 
 export function DestinationView({ target }: { target: Place }): React.JSX.Element {
+  const { offline } = useOfflinePlay();
   const found = useDestinationView(target);
   const [aerialFailed, setAerialFailed] = useState(false);
   useEffect(() => {
     setAerialFailed(false);
   }, [target]);
-  const view: View = found.kind === "aerial" && aerialFailed ? { kind: "none" } : found;
+  const view: View =
+    found.kind === "aerial" && (aerialFailed || offline) ? { kind: "none" } : found;
   return (
     <div className="dest-view" data-kind={view.kind}>
       {view.kind === "loading" && <p role="status">Finding a view of the destination…</p>}

@@ -22,6 +22,12 @@ const GAG_WARM = ${JSON.stringify(warmGags)};
 ${renderGagCache()}
 const requestFor = (file, options = {}) =>
   new Request(new URL(file, self.registration.scope), options);
+async function gameUpdatesPaused() {
+  const policy = await caches.match(requestFor("./__game-update-preference"), {
+    cacheName: "gopherslingshot-preferences-v1",
+  });
+  return policy ? (await policy.text()) === "pause" : false;
+}
 async function cacheCore(cache, file) {
   const request = requestFor(file, { cache: "reload" });
   const response = await fetch(request);
@@ -103,12 +109,14 @@ function warmStarterGags(extras) {
 }
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
+    if (await gameUpdatesPaused()) throw new Error("Game updates are paused");
     const cache = await caches.open(CACHE);
     try {
       await installCore(cache);
       // On an update, a slow optional texture or video must not keep the old app running.
       // The new foreground client warms these after activation, once its own scene has started.
       if (!self.registration.active) await warmOnce(cache);
+      if (await gameUpdatesPaused()) throw new Error("Game updates are paused");
       await self.skipWaiting();
     } catch (error) {
       await caches.delete(CACHE);
@@ -137,7 +145,8 @@ self.addEventListener("activate", (event) => {
     .then(() => self.clients.claim()));
 });
 self.addEventListener("message", (event) => {
-  if (event.data === "GOPHER_ACTIVATE_UPDATE") event.waitUntil(self.skipWaiting());
+  if (event.data === "GOPHER_ACTIVATE_UPDATE")
+    event.waitUntil(gameUpdatesPaused().then((paused) => paused ? undefined : self.skipWaiting()));
   if (event.data === "GOPHER_WARM_OFFLINE") event.waitUntil(caches.open(CACHE).then(warmOnce));
   if (event.data?.type === "GOPHER_WARM_STARTER_GAGS")
     event.waitUntil(warmStarterGags(event.data.extras === true));
@@ -179,7 +188,7 @@ self.addEventListener("fetch", (event) => {
   event.respondWith((async () => {
     const lookup = request.mode === "navigate" ? pageForNavigation(url) : request;
     // Older workers need this network-first flag for guide and pack links.
-    if (request.mode === "navigate" && url.searchParams.get("guide") === "1") {
+    if (request.mode === "navigate" && url.searchParams.get("guide") === "1" && !(await gameUpdatesPaused())) {
       try {
         const fresh = await fetch(request, { cache: "no-cache" });
         if (fresh.ok) return fresh;

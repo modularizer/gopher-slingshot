@@ -108,6 +108,26 @@ function ShareDestination({
   );
 }
 
+/** Render both real share destinations directly in the opened settings section. */
+export function GameShareOptions({
+  base,
+  roomUrl,
+}: {
+  base: string;
+  roomUrl?: string | undefined;
+}): React.JSX.Element {
+  return (
+    <div className="settings-share">
+      {roomUrl && <ShareDestination kind="room" url={roomUrl} onShared={() => undefined} />}
+      <ShareDestination
+        kind="game"
+        url={gameShareUrl(base, window.location.origin)}
+        onShared={() => undefined}
+      />
+    </div>
+  );
+}
+
 export function GameShare({
   base,
   roomUrl,

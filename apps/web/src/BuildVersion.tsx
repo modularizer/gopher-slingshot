@@ -1,5 +1,6 @@
 /** The built bundle carries its own source version, including when served from an offline cache. */
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
+import { useOfflinePlay } from "./offlinePlay";
 import { deferUpdates } from "./updateSafety";
 import "./buildVersion.css";
 
@@ -35,48 +36,98 @@ const detail = build.revision
   ? `Source commit ${build.revision} · ${build.updatedAt}`
   : `Built ${build.updatedAt} (source revision unavailable)`;
 
+function buildLabel(short: boolean): string {
+  return build.revision ? (short ? "Updated" : "Code updated") : "Built";
+}
+
+function VersionText({ label }: { label: string }): React.JSX.Element {
+  return (
+    <>
+      <span>{label}</span> <time dateTime={build.updatedAt}>{displayDate}</time>
+    </>
+  );
+}
+
+function VersionAction({
+  label,
+  paused,
+  settingsAction,
+  check,
+}: {
+  label: string;
+  paused: boolean;
+  settingsAction: boolean | undefined;
+  check: (event: MouseEvent<HTMLAnchorElement>) => void;
+}): React.JSX.Element {
+  if (paused)
+    return (
+      <span className="settings-version-info">
+        {settingsAction ? (
+          "Updates are paused in Offline only mode."
+        ) : (
+          <VersionText label={label} />
+        )}
+      </span>
+    );
+  return (
+    <a
+      className={
+        settingsAction ? "settings-update-button secondary link-button" : "build-version-action"
+      }
+      href={updateCheckUrl}
+      aria-label={`Check for updates. ${label} ${displayDate}`}
+      title="Check for updates"
+      onClick={check}
+    >
+      <svg
+        aria-hidden="true"
+        className="build-update-icon"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M13.3 6A5.5 5.5 0 1 0 13 10.6M13.5 2.9v3.5H10" />
+      </svg>
+      {settingsAction ? "Check for updates" : <VersionText label={label} />}
+    </a>
+  );
+}
+
 export function BuildVersion({
-  compact = false,
-  entry = false,
+  compact,
+  entry,
+  settingsAction,
 }: {
   compact?: boolean;
   entry?: boolean;
+  settingsAction?: boolean;
 }): React.JSX.Element {
   const [offline, setOffline] = useState(false);
-  const shortLabel = compact || entry;
-  const label = build.revision ? (shortLabel ? "Updated" : "Code updated") : "Built";
+  const { offline: solo, allowUpdates } = useOfflinePlay();
+  const paused = solo && !allowUpdates;
+  const shortLabel = Boolean(compact || entry);
+  const label = buildLabel(shortLabel);
+  function check(event: MouseEvent<HTMLAnchorElement>): void {
+    if (deferUpdates()) {
+      event.preventDefault();
+      return;
+    }
+    const unavailable = !navigator.onLine;
+    setOffline(unavailable);
+    if (unavailable) event.preventDefault();
+    else rememberUpdateReturn();
+  }
   return (
     <small className={compact ? "desktop-build-date" : "settings-build-date"} title={detail}>
-      <a
-        className="build-version-action"
-        href={updateCheckUrl}
-        aria-label={`Check for updates. ${label} ${displayDate}`}
-        title="Check for updates"
-        onClick={(event) => {
-          if (deferUpdates()) {
-            event.preventDefault();
-            return;
-          }
-          const unavailable = !navigator.onLine;
-          setOffline(unavailable);
-          if (unavailable) event.preventDefault();
-          else rememberUpdateReturn();
-        }}
-      >
-        <svg
-          aria-hidden="true"
-          className="build-update-icon"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.45"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M13.3 6A5.5 5.5 0 1 0 13 10.6M13.5 2.9v3.5H10" />
-        </svg>
-        <span>{label}</span> <time dateTime={build.updatedAt}>{displayDate}</time>
-      </a>
+      <VersionAction label={label} paused={paused} settingsAction={settingsAction} check={check} />
+      {settingsAction && (
+        <span className="settings-version-info">
+          <VersionText label={label} />
+        </span>
+      )}
       {offline && <span role="status"> · Go online to check.</span>}
       {!shortLabel && build.revision && <span> · {build.revision.slice(0, 7)}</span>}
     </small>

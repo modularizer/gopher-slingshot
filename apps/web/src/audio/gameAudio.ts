@@ -1,6 +1,7 @@
 /** User-gesture audio unlock, bounded decode cache, and scoped game playback. */
 import { audioResumer, installedPlayback, onAudioGesture } from "./audioActivation";
 import { load } from "./audioBuffers";
+import { createEntranceCue } from "./entranceCue";
 import { triviaClipPlayer } from "./triviaClipPlayer";
 import { createSceneBed } from "./sceneBed";
 import { setCaption } from "./gameAudioCaptions";
@@ -108,6 +109,7 @@ async function beginCue(
   options: { gain?: number; profile?: number; text?: string },
   maxDelay: number,
   isCurrent = () => true,
+  offset = 0,
 ): Promise<AudioBufferSourceNode | undefined> {
   const start = performance.now();
   const current = active();
@@ -132,7 +134,7 @@ async function beginCue(
       src.connect(gain).connect(audioOutput(ctx));
       playing.add(src);
       src.onended = () => playing.delete(src);
-      src.start();
+      src.start(0, offset);
       return src;
     })
     .catch(() => undefined);
@@ -231,29 +233,12 @@ function stopEffects(): void {
   for (const release of soundscape) release();
 }
 
-/** An optional entrance cue waits for a real audio unlock, at most once per mount. */
-export function entranceCue(id: CueId, gain: number): () => void {
-  let cancelled = false;
-  let source: AudioBufferSourceNode | undefined;
-  function speak(): void {
-    audioReady.delete(speak);
-    if (prefs.effects)
-      void beginCue(id, { gain }, 750, () => !cancelled).then((voice) => {
-        if (cancelled && voice) stop(voice);
-        else source = voice;
-      });
-  }
-  if (active()) speak();
-  else if (!masterMuted()) {
-    audioReady.add(speak);
-    reportAudioStatus();
-  }
-  return () => {
-    cancelled = true;
-    if (source) stop(source);
-    if (audioReady.delete(speak)) reportAudioStatus();
-  };
-}
+export const entranceCue = createEntranceCue({
+  canPlay: () => Boolean(active()),
+  enabled: () => prefs.effects,
+  waiting: audioReady,
+  start: (id, gain, wait, current, offset) => beginCue(id, { gain }, wait, current, offset),
+});
 
 export const playTriviaNarration = triviaClipPlayer(active, narrationReady);
 

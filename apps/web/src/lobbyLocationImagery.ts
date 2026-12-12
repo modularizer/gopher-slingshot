@@ -1,4 +1,5 @@
 /** Warm only the first calibration viewport and the approved nearby launch photo. */
+import { offlineOnly } from "./offlinePlay";
 import { photoPoint, warmNearbyStagePhoto } from "./mapillaryPhotos";
 import { resolveOrigin, resolveCoordinateOrigin } from "./launchOrigins";
 import { sharedLocationId } from "./roomEach";
@@ -18,6 +19,7 @@ function distance(tile: { left: number; top: number }): number {
 
 const warmed = new Set<string>();
 export function warmLobbyLocation(id: string): void {
+  if (offlineOnly()) return;
   const fix = resolveCoordinateOrigin(id);
   if (!fix || !id.startsWith("geo:gps:") || warmed.has(id)) return;
   if (warmed.size >= 3) warmed.clear();

@@ -1,6 +1,6 @@
 /** Prepare the inputs a room uses before the player joins or starts a match. */
 import { useEffect, useRef, useState } from "react";
-import { insecureMotionMessage, motionAccess } from "./controls";
+import { insecureMotionMessage, motionAccess, requestOrientation } from "./controls";
 import { listenPhoneMotion } from "./phoneMotionStream";
 import { cameraSetupWindow, mobileCameraDevice, needsLobbySetup } from "./lobbyDevicePolicy";
 import { useMotionReadTiming, useSetupTiming } from "./telemetry/useSetupTiming";
@@ -58,6 +58,7 @@ export function useLobbyDevices(options: Options) {
       motion: motion.row,
       camera: cameraRow(camera, cameraPermission, cameraEligible, active),
     },
+    permissions: permissionActions(options, location),
     requiredReady,
     motionReady: !motion.needed,
     locationReady: location.located,
@@ -69,6 +70,15 @@ export function useLobbyDevices(options: Options) {
     locationHelp: location.issue,
     motionHelp: motionIssue(motion.message),
     cameraHelp: cameraHelp(camera, cameraPermission, active && cameraEligible),
+  };
+}
+
+function permissionActions(options: Options, location: ReturnType<typeof useLocationSetup>) {
+  return {
+    location: options.usesLocation ? location.request : undefined,
+    locationReady: location.located,
+    motion: () => (options.usesMotion ? options.aim.enable() : requestOrientation()),
+    motionReady: options.aim.tracking,
   };
 }
 
@@ -150,6 +160,7 @@ function useLocationSetup(options: Options, active: boolean, mobile: boolean) {
   const failed = needed && location.failed;
   const denied = permission === "denied";
   return {
+    request: location.locate,
     needed,
     failed,
     located: location.located,

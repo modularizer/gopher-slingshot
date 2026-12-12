@@ -65,7 +65,7 @@ export const standardCostumes = [
   {
     id: "plumber",
     label: "Plumber",
-    name: "Mario",
+    name: "Pipkin",
     src: "characters/11-plumber.png",
   },
   {
@@ -122,8 +122,11 @@ export const standardCostumes = [
     name: "Jesse",
     src: "characters/20-athlete.png",
   },
-];
+] as const;
 export const classic = "classic";
+
+export type BuiltInCostume =
+  (typeof standardCostumes)[number]["id"] | (typeof specialCharacters)[number]["id"];
 
 export const costumes = [
   ...standardCostumes,

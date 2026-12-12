@@ -23,6 +23,7 @@ export function LaunchPreview({
   roundLabel,
   onCameo,
   actions,
+  fullPlayback,
 }: {
   shot: LaunchPresentation;
   origin?: GeoPoint | undefined;
@@ -32,6 +33,7 @@ export function LaunchPreview({
   roundLabel?: React.ReactNode;
   onCameo?: ((id: ReplayCameo, lane: ReplayCameoLane) => void) | undefined;
   actions?: React.ReactNode;
+  fullPlayback?: boolean;
 }): React.JSX.Element {
   const preferredCostume = useCostume();
   const costume = costumeId ?? preferredCostume;
@@ -120,7 +122,7 @@ export function LaunchPreview({
           >
             Watch replay
           </button>
-        ) : (
+        ) : !fullPlayback ? (
           <AdvanceCountdownButton
             className="secondary"
             label="Skip to results"
@@ -131,7 +133,7 @@ export function LaunchPreview({
               onResult();
             }}
           />
-        )}
+        ) : null}
         {actions}
       </figcaption>
     </figure>

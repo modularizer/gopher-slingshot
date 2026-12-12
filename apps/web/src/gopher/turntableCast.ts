@@ -186,14 +186,15 @@ export function castTurntable(
     if (!actor) return;
     actor.act = { kind, start: now };
     const id = {
-      celebrate: "spotlight_in",
       sulk: "spotlight_out",
       jump: "trick_jump",
       twist: "trick_twist",
       roll: "trick_roll",
     } as const;
-    if (hasFocused || (kind !== "celebrate" && kind !== "sulk"))
-      playCue(id[kind], { profile: index, gain: 0.38 });
+    if (kind === "celebrate") {
+      const costume = costumes[index];
+      if (hasFocused && costume) playCue(`select_${costume.id}`, { gain: 0.43 });
+    } else if (hasFocused || kind !== "sulk") playCue(id[kind], { profile: index, gain: 0.38 });
   }
 
   function updateFocus(front: number, settled: boolean, now: number, reduced: boolean): void {

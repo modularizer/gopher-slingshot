@@ -1,5 +1,6 @@
 /** Round result reveal, score breakdown and physical trajectory. */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { exactLocalLaunch } from "./privateLaunchResult";
 import { useRoundPrank } from "./useRoundPrank";
 import { RoomReplayTheater } from "./SabotagedReplay";
 import { ShotAimReplay } from "./DigAimReplay";
@@ -19,6 +20,8 @@ import { isTriviaAnswerRound, TriviaAnswerReveal } from "./TriviaAnswerReveal";
 import { roundBullseyeGag, type BullseyeGag } from "./bullseyeGag";
 import { warmAudio } from "./audio/gameAudio";
 import { allowOptionalGag } from "./sponsors/gagBudget";
+import { challengeForReview } from "./challenge/shotChallenge";
+import { replayRequest } from "./replayExport/replayExportPort";
 import { reconstructRoomShot } from "./roomShotReplay";
 
 export interface RoomReviewProps extends RoomRoundProps {
@@ -31,7 +34,7 @@ const RoundGlobeReveal = lazy(() => import("./RoundGlobeReveal"));
 /** Render the revealed round and reconstruct the local shot only for that review. */
 export default function RoomResults(props: Omit<RoomReviewProps, "revealed">): React.JSX.Element {
   const { state, me, origin, target } = props;
-  const launch = state.results.find(({ playerId }) => playerId === me?.id)?.launch;
+  const launch = exactLocalLaunch(state, me?.id);
   const revealed = useMemo(
     () =>
       launch
@@ -192,6 +195,8 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
               label={roundLabel}
               canReplay={Boolean(film)}
               onReplay={flow.replayAgain}
+              exportReplay={replayRequest(props, film)}
+              challenge={challengeForReview(props)}
             />
           }
           onDone={flow.completeGlobe}
@@ -321,7 +326,7 @@ function RoundAimComparison({
   onExpanded: (expanded: boolean) => void;
 }): React.JSX.Element | null {
   if (!revealed || revealed.raw.status === "no-shot") return null;
-  const launch = state.results.find(({ playerId }) => playerId === me?.id)?.launch;
+  const launch = exactLocalLaunch(state, me?.id);
   if (!launch) return null;
   return (
     <ShotAimReplay
@@ -343,6 +348,13 @@ function isMissingShot(state: RoomRoundProps["state"], me: RoomRoundProps["me"])
   return state.phase === "reveal" && me?.spectator === false;
 }
 
+function localLandingMiss(
+  revealed: RoomReviewProps["revealed"],
+  shot: RoomRoundProps["state"]["results"][number] | undefined,
+) {
+  return revealed ? revealed.adjusted.missMeters : shot?.missMeters;
+}
+
 function personalScore(
   revealed: RoomReviewProps["revealed"],
   shot: RoomRoundProps["state"]["results"][number] | undefined,
@@ -351,7 +363,7 @@ function personalScore(
   return {
     score: shot?.score ?? 0,
     status: status ?? shot?.status ?? "no-shot",
-    missMeters: shot?.missMeters,
+    missMeters: localLandingMiss(revealed, shot),
     aimError,
     missPercent: landingMissPercent,
     longRouteBonus: shot?.longRouteBonus,

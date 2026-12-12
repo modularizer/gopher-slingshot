@@ -1,4 +1,4 @@
-/** QR, copy and native sharing all use the same selected destination. */
+/** Choose the game homepage or the current room’s canonical invitation. */
 import { gameShareUrl } from "./gameShareUrl";
 
 export function qrShareTarget(

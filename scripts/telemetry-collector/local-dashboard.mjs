@@ -24,6 +24,7 @@ import {
   readReportAttachment,
   readTimingDashboard,
 } from "./history-store.mjs";
+import { commsCards, readCommsDashboard } from "./comms-dashboard.mjs";
 import { readRatingArchive } from "./rating-archive.mjs";
 import { knownEvents } from "./store.mjs";
 
@@ -358,15 +359,16 @@ export async function startDashboard({
       let content;
       switch (view) {
         case "overview":
-          content = renderData(
-            (url.searchParams.get("source") !== "archive"
-              ? readPlaytestReport(feedbackDb, range, at, zone)
-              : undefined) ?? report.read(range, at, zone),
-            range,
-            zone,
-            readHistoryDashboard(feedbackDb, at),
-            readFailureDashboard(feedbackDb, start, at),
-          );
+          content =
+            renderData(
+              (url.searchParams.get("source") !== "archive"
+                ? readPlaytestReport(feedbackDb, range, at, zone)
+                : undefined) ?? report.read(range, at, zone),
+              range,
+              zone,
+              readHistoryDashboard(feedbackDb, at),
+              readFailureDashboard(feedbackDb, start, at),
+            ) + commsCards(readCommsDashboard(feedbackDb, start, at));
           break;
         case "devices":
           content = historyView(feedbackDb, scope);

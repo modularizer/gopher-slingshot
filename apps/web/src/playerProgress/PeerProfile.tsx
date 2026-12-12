@@ -1,6 +1,6 @@
 /** Public room profile plus the viewer’s locally recorded head-to-head matches. */
 import { useState } from "react";
-import { useRoomRatings } from "./roomRatings";
+import { displayedPeerRating, useRoomRatings } from "./roomRatings";
 import type { RoomPlayer, RoomState } from "../room";
 import { gearCatalog } from "./rewards";
 import { ratingSections, type RatingSection, type SharedCategory } from "./ratingCategories";
@@ -91,9 +91,7 @@ export default function PeerProfile({
 }) {
   const { profiles, peers } = useRoomRatings(code, undefined, phase);
   const profile = profiles.get(player.id);
-  const legacy = peers.get(player.id);
-  const rating = profile?.rating ?? legacy?.rating;
-  const shots = profile?.shots ?? legacy?.shots ?? 0;
+  const rating = displayedPeerRating(profiles, peers, player.id);
   const collection = gearCatalog.filter(({ id }) => profile?.achievements.includes(id));
   return (
     <div className="peer-profile">
@@ -102,7 +100,7 @@ export default function PeerProfile({
         {rating === undefined ? (
           <small>Not shared yet</small>
         ) : (
-          <PlayerRatingIcon rating={rating} shots={shots} />
+          <PlayerRatingIcon rating={rating.rating} shots={rating.shots} />
         )}
       </div>
       {profile && <CategoryRatings categories={profile.categories} />}

@@ -112,6 +112,7 @@ function shotTrack(shot: MatchGlobeShot, group: Group, color: Color): GlobeTrack
   const path = shot.trajectory?.map(({ position }) => ecef(position));
   if (!path || path.length < 2) return;
   const underground = isUnderground(shot);
+  const dashed = underground || shot.approximate === true;
   const style = globeBeamStyle(shot.local === true, underground);
   const geometry = new LineGeometry().setPositions(path.flatMap((point) => point.toArray()));
   const material = new LineMaterial({
@@ -120,7 +121,7 @@ function shotTrack(shot: MatchGlobeShot, group: Group, color: Color): GlobeTrack
     alphaToCoverage: true,
     transparent: true,
     opacity: style.opacity,
-    dashed: underground,
+    dashed,
     dashSize: 0.028,
     gapSize: 0.024,
     depthTest: !underground,
@@ -128,7 +129,7 @@ function shotTrack(shot: MatchGlobeShot, group: Group, color: Color): GlobeTrack
   });
   const track = new Line2(geometry, material);
   track.renderOrder = style.renderOrder;
-  if (underground) track.computeLineDistances();
+  if (dashed) track.computeLineDistances();
   group.add(track);
   const ending = path.at(-1);
   const beginning = path[0];
@@ -148,7 +149,7 @@ function shotTrack(shot: MatchGlobeShot, group: Group, color: Color): GlobeTrack
     cursor,
     landing,
     partial: -1,
-    distances: originalDistances(geometry, path.length - 1, underground),
+    distances: originalDistances(geometry, path.length - 1, dashed),
   };
 }
 export function addShot(shot: MatchGlobeShot, root: Group, shared = false): ShotArt {

@@ -2,6 +2,7 @@
  * Room sync with no host. Every browser keeps the same ordered log of events, shares it with the
  * others, and rebuilds the room from it, so any player can start, configure or leave at any time.
  */
+import { maskPublicMatchCode, publicRoomCourseOrigin } from "./publicLaunchPrivacy";
 import { aimScoringRule } from "@gopher/engine";
 import type { RoomPackBus } from "./creatorPacks/roomPackBus";
 import type { SabotageCommand } from "./roomSabotage";
@@ -304,7 +305,9 @@ export class RoomConnection {
     return lobbyStartDeadline(state, this.options.launch, this.startedAt);
   }
   private lobbyRules(room: RoomState): void {
-    const next = lobbyAutomation(room, this.options.launch, Date.now() - this.startedAt, newCode);
+    const next = lobbyAutomation(room, this.options.launch, Date.now() - this.startedAt, () =>
+      maskPublicMatchCode(newCode()),
+    );
     if (next === room || !this.due("lobby", 3000)) return;
     if (next.handoff && !room.handoff) this.say({ kind: "handoff", code: next.handoff.code });
     else if (next.phase !== room.phase && next.matchSeed !== undefined)
@@ -340,7 +343,8 @@ export class RoomConnection {
   /** Apply lobby settings as the settings screen now wants them. */
   settings(next: RoomState): void {
     if (!this.room) return;
-    for (const body of settingsEvents(this.room, next)) this.say(body);
+    const originId = publicRoomCourseOrigin(this.room.code, next.originId);
+    for (const body of settingsEvents(this.room, { ...next, originId })) this.say(body);
   }
   currentState(): RoomState | undefined {
     return this.room;
@@ -351,7 +355,7 @@ export class RoomConnection {
     if (room?.phase !== "lobby") return;
     this.say(
       publicLobby
-        ? { kind: "handoff", code: newCode() }
+        ? { kind: "handoff", code: maskPublicMatchCode(newCode()) }
         : {
             kind: "start",
             seed: roomGameSeed(room, seed),

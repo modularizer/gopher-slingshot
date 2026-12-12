@@ -10,6 +10,7 @@ import type { AppealCommand } from "./roomAppeals";
 import type { RoomState } from "./room";
 import type { RoomView } from "./roomView";
 import { AimCalibration } from "./AimCalibration";
+import { SettingsWell } from "./SettingsWell";
 import { LaunchOriginPicker } from "./LaunchOriginPicker";
 import { findMode, places } from "./locations";
 import { ownsLocation } from "./roomEach";
@@ -20,6 +21,7 @@ import { LobbyPackControls } from "./creatorPacks/RoomPackControls";
 import { RoomLobby, type LobbyPlayOptions } from "./RoomLobby";
 import { LobbyPermissionPrompt } from "./LobbyPermissionPrompt";
 import { RoomLobbySettings } from "./RoomLobbySettings";
+import { maskedPublicRoom } from "./publicLaunchPrivacy";
 import { motionAccess } from "./controls";
 import { gameOf } from "./games";
 import { LobbyCameraContext } from "./useCameraFeed";
@@ -60,7 +62,6 @@ interface Props {
   onSettings: (state: RoomState) => void;
   onObserve: (observing: boolean) => void;
   onCostume: (id: string) => void;
-  onPreviewCostume: (preferences: string[]) => void;
   onStart: () => void;
   lobbyStartDeadline: () => number | undefined;
   onLauncher: (launcherId: string) => void;
@@ -93,7 +94,8 @@ function PersonalOrigin(props: Props): React.JSX.Element | null {
     <LaunchOriginPicker
       id={props.personalOrigin ?? props.view.origin.id}
       available={places.filter(({ id }) => ids.includes(id))}
-      sharing="shot"
+      sharing={maskedPublicRoom(props.state.code) ? undefined : "shot"}
+      inlinePresets
       allowDeviceLocation={false}
       onChange={props.onPersonalOrigin}
     />
@@ -101,20 +103,32 @@ function PersonalOrigin(props: Props): React.JSX.Element | null {
 }
 function LobbyAimSettings(props: Props): React.JSX.Element {
   const phoneAiming = Boolean(props.onMotion) && motionAccess() !== "none";
+  const personal = usesDeviceOrigin(gameOf(props.state).origins);
   return (
     <>
-      {phoneAiming && <p className="muted">{props.motionMessage}</p>}
-      {props.motionEnabled && (
-        <AimCalibration
-          bearing={props.reference}
-          onBearing={props.onReference}
-          onCalibrate={props.onCalibrate}
-        />
-      )}
-      <PersonalOrigin {...props} />
-      {!phoneAiming && !usesDeviceOrigin(gameOf(props.state).origins) && (
-        <p className="muted">This course supplies the launch location.</p>
-      )}
+      <SettingsWell title="Aiming on this device" icon="aim">
+        <p className="settings-summary">
+          {phoneAiming ? props.motionMessage : "Drag the scene to aim."}
+        </p>
+        {props.motionEnabled && (
+          <AimCalibration
+            bearing={props.reference}
+            onBearing={props.onReference}
+            onCalibrate={props.onCalibrate}
+          />
+        )}
+      </SettingsWell>
+      <SettingsWell title="Your launch location" icon="pin">
+        {personal && props.view.origin ? (
+          <PersonalOrigin {...props} />
+        ) : (
+          <p className="settings-summary">
+            {personal
+              ? "Your launch location isn’t set yet."
+              : "This course supplies the launch location."}
+          </p>
+        )}
+      </SettingsWell>
     </>
   );
 }
@@ -152,7 +166,11 @@ function LobbySection(props: Props): React.JSX.Element {
   const { state, view, waitingForHost = false } = props;
   const personalCamera = Boolean(props.lobbyDevices.camera.stream);
   const settings = !waitingForHost && (
-    <RoomLobbySettings state={state} onSettings={props.onSettings}>
+    <RoomLobbySettings
+      state={state}
+      onSettings={props.onSettings}
+      permissions={props.lobbyDevices.permissions}
+    >
       <LobbyAimSettings {...props} />
     </RoomLobbySettings>
   );
@@ -179,7 +197,6 @@ function LobbySection(props: Props): React.JSX.Element {
         me={view.me}
         onSettings={props.onSettings}
         onCostume={props.onCostume}
-        onPreviewCostume={props.onPreviewCostume}
         onObserve={props.onObserve}
         onStart={props.onStart}
         startDeadline={props.lobbyStartDeadline()}

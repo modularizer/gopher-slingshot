@@ -19,16 +19,18 @@ export function WardrobeName({ label }: { label: string | undefined }): React.JS
   return <p>{label}</p>;
 }
 
-export function WardrobeCheckmark({
+export function WardrobeConfirmation({
+  modal,
   label,
   available,
   onChoose,
 }: {
+  modal: boolean;
   label: string | undefined;
   available: boolean;
   onChoose: () => void;
 }): React.JSX.Element | null {
-  if (!available) return null;
+  if (!modal || !available) return null;
   return (
     <button
       type="button"
@@ -49,5 +51,20 @@ export function WardrobeCheckmark({
         <path d="m5 12 4 4L19 6" />
       </svg>
     </button>
+  );
+}
+
+/** Accessible camera, carousel and selection help for both wardrobe presentations. */
+export function WardrobeKeyboardHelp({ id, modal }: { id: string; modal: boolean }) {
+  return (
+    <p id={id} className="wardrobe-sr-only">
+      Drag or use the arrow keys to spin. Tap a figure to bring it forward. Scroll, pinch, or press
+      plus and minus to zoom; shift-drag or drag with two fingers to pan; double-click or press 0 to
+      reset the view.{" "}
+      {modal
+        ? "The checkmark chooses the highlighted costume."
+        : "The centered costume is selected automatically."}{" "}
+      Use Space for a trick or R to pull the spin lever.
+    </p>
   );
 }

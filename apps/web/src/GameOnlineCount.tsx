@@ -19,7 +19,6 @@ import { publicDirectoryPath, type MatchPresence } from "./publicActivityWire";
 
 const Count = createContext<{ summary: OnlineSummary | undefined } | null>(null);
 let pageId: string | undefined;
-let regionId: string | undefined;
 let matchId: string | undefined;
 
 function activeView(): { phase: "b" | "g" | "l"; publicRoom?: string; match?: MatchPresence } {
@@ -80,11 +79,9 @@ export function OnlinePresence({
       if (signal.aborted) return;
       const storage = storedPreference();
       pageId ??= presenceId(storage, Date.now());
-      regionId ??= presenceId(storage, Date.now(), "gopher-country-presence-v1");
       matchId ??= presenceId(storage, Date.now(), "gopher-match-presence-v1");
       await connectOnlinePresence(
         pageId,
-        regionId,
         matchId,
         signal,
         setSummary,

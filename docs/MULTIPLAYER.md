@@ -113,3 +113,57 @@ stall the room. Mixed releases retain their legacy timing.
 A cookie exhibit wins one official round and match point; a glitch claim is denied and pays
 nothing. Cookie appeals have no 5,000-point cap and never change the measured shot or accuracy. The room sync uses the existing RTChat event
 log; viewing or replaying an animation does not send a verdict or award points.
+
+## Room text chat
+
+The chat bubble beside voice opens room chat. On phones it fills the usable viewport and keeps the
+composer above the keyboard. Own messages sit on the right; other messages sit on the left. Each
+message has a round roster portrait and a relative age based on the local send or receipt time, not
+a delivery receipt. The headset button
+opens the same opt-in room voice flow from the chat header. Chat works in the lobby, live game and
+results; phase changes close it and keep the draft. Unread messages stay in the dock, with no pop-ups
+or sounds. Mute hides a person's text and suppresses their unread badge on your device.
+
+Versioned plain-text frames go only to connected members of the standard RTChat room over its
+existing WebRTC chat channel. They are not game events, go to neither MQTT nor telemetry, and are
+not stored or replayed for late arrivals. The receiver validates the frame's size and attributes
+it to the direct connection, not a name or ID inside the payload. Each client keeps at most 80
+messages and accepts one message per sender per 900 ms. This is session-local moderation, not a
+reporting or identity-verification service. Experimental score-only mesh rooms and offline/solo
+play don't offer chat.
+
+JPEG and PNG photos are shown as small previews before sending. The sender's browser scales them to
+no more than 640 pixels on either side and re-encodes them as JPEG, excluding the original file's
+name and metadata. The payload is capped at 48 KB of JPEG bytes and paced across the active room's
+WebRTC links. There is no remote image URL or storage, and late joiners don't receive earlier photos.
+The room keeps a bounded recent transcript with at most 12 photos. Reactions are limited to the
+three built-in choices and refer only to messages participants have already received.
+
+The private telemetry overview reports counts of outgoing messages, photos, voice invites and voice
+joins, plus time spent with other voice participants and observed peak group sizes. A group visit is
+per reporting browser, not a globally unique call. No message, caption, filename, image, reaction
+choice, or audio is sent to telemetry.
+
+## One-shot challenges
+
+**Challenge a friend** after a shot makes a static URL that opens directly in the real aiming
+scene, without creating a room. It offers a short inline guide and requests motion permission
+only when the visitor chooses phone aiming. Drag aiming needs no permissions. The visitor gets
+one shot under the shared scoring rule, its replay, a comparison against the shared benchmark,
+and a link to create a fresh lobby. The challenge needs neither an account nor signaling.
+
+The URL contains only public catalog place IDs, the display name, a bounded reference score,
+scoring rules and shot mode. It contains no GPS coordinates, private targets, bearings, or
+player IDs. Private places are replaced with public locations and the comparison discloses
+the substitution. Shared scores are casual benchmarks, not signed or ranked results.
+
+A shared challenge can also carry a built-in trivia clue without naming its answer in the URL.
+It gives the usual answer reveal only after the replay. A fixed-start challenge reuses its
+public start; a “From here” link instead offers a local permission request or a public
+starting point. Neither choice puts a precise position in the shared link.
+
+**Share result** appends the latest name, score, and character to the link's history, which
+keeps every earlier result in that branch. There is no server to merge two separately shared
+branches. Links carry up to 256 scores; the app never silently evicts a result. The intro
+randomly picks a character not already in the branch when one is available and lets the
+player open the wardrobe to change it before starting.

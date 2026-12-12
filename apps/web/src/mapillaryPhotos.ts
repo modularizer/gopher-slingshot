@@ -1,4 +1,5 @@
 /** Tab-local Mapillary opt-in and lazy access to licensed offline panoramas. */
+import { offlineOnly, subscribeOfflinePlay } from "./offlinePlay";
 import { useSyncExternalStore } from "react";
 import type { GeoPoint } from "@gopher/engine";
 import { featuredOrigin } from "./featuredOrigins";
@@ -50,7 +51,7 @@ export function panoramaApi(): Promise<PhotoApi> {
 /** Public client token (safe in browser code), injected at build time. */
 const defaultToken = (import.meta.env.VITE_MAPILLARY_TOKEN ?? "").trim();
 let token = defaultToken;
-let state = { enabled: Boolean(token), generation: 0 };
+let state = { enabled: !offlineOnly() && Boolean(token), generation: 0 };
 const listeners = new Set<() => void>();
 const recent = new Map<string, Promise<ScenePhoto | null>>();
 function subscribe(listener: () => void): () => void {
@@ -68,11 +69,13 @@ export function useMapillaryAccess() {
 function changed(): void {
   recent.clear();
   nearby = undefined;
-  state = { enabled: Boolean(token), generation: state.generation + 1 };
+  state = { enabled: !offlineOnly() && Boolean(token), generation: state.generation + 1 };
   listeners.forEach((listener) => {
     listener();
   });
 }
+subscribeOfflinePlay(changed);
+
 /** Turn live lookup off, or back on with the bundled default token. */
 export function setMapillaryLive(on: boolean): void {
   token = on ? defaultToken : "";
@@ -86,9 +89,11 @@ export function photoPoint(point: GeoPoint): PhotoPoint {
   return { latitude: point.latitudeDeg, longitude: point.longitudeDeg };
 }
 export async function lookupMapillary(point: PhotoPoint, signal?: AbortSignal, radius = 50) {
-  if (!token) throw new Error("Mapillary lookup is off or no token was bundled in this build.");
-  const active = token;
-  return (await panoramaApi()).findMapillaryPhoto(point, active, signal, radius);
+  if (!token || offlineOnly())
+    throw new Error("Mapillary lookup is off or no token was bundled in this build.");
+  const api = await panoramaApi();
+  if (offlineOnly()) return null;
+  return api.findMapillaryPhoto(point, token, signal, radius);
 }
 async function findGamePhoto(
   point: PhotoPoint,
@@ -105,7 +110,12 @@ async function findGamePhoto(
     ? known.filter((photo) => photoNorthU(photo) !== undefined)
     : known;
   const local = service.nearestPhoto(candidates, point, radius);
-  if (!token || (local && (!compareLive || service.separation(local, point) < 0.5))) return local;
+  if (
+    offlineOnly() ||
+    !token ||
+    (local && (!compareLive || service.separation(local, point) < 0.5))
+  )
+    return local;
   const live = await lookupMapillary(point, AbortSignal.timeout(6400), radius).catch(() => null);
   return service.nearestPhoto([...(local ? [local] : []), ...(live ? [live] : [])], point, radius);
 }
@@ -156,8 +166,10 @@ const stageBytes = new Map<string, Promise<Blob>>();
 export async function stagePhotoBytes(photo: ScenePhoto, signal?: AbortSignal): Promise<Blob> {
   if (photo.blob) return photo.blob;
   const api = await panoramaApi();
-  if (!photo.src || new URL(photo.src, location.href).origin !== location.origin)
+  if (!photo.src || new URL(photo.src, location.href).origin !== location.origin) {
+    if (offlineOnly()) throw new Error("Live imagery is off in Offline only mode.");
     return api.photoBytes(photo, signal);
+  }
   const key = photo.src;
   const cached = stageBytes.get(key);
   if (cached) {

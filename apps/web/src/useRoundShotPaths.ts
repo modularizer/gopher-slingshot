@@ -12,7 +12,7 @@ import type { RoomState } from "./room";
 import type { Place } from "./locations";
 
 export function useRoundShotPaths(state: RoomState, target: Place, localId: string | undefined) {
-  const [inputs] = useState(() => roundGlobeInputs(state, target));
+  const [inputs] = useState(() => roundGlobeInputs(state, target, localId));
   const overview = usesLandingOverview(
     inputs.filter(({ launch }) => launch !== undefined).map(({ playerId }) => playerId),
   );

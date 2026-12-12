@@ -5,6 +5,7 @@ import { decodeRoomMessage, encodeRoomMessage, type RoomMessage } from "./roomEv
 import { validRoomCode } from "./roomRouting";
 import { roomTopic } from "./roomTopic";
 import { buildSignaling, type SignalingConfig } from "./signalingConfig";
+import { attachTextChat } from "./textChat/textTransport";
 import { roomVoicePort } from "./voice/voicePort";
 import { decodeVoice, encodeVoice, voicePeerId } from "./voice/voiceWire";
 import { RatingExchange } from "./playerProgress/ratingExchange";
@@ -33,12 +34,15 @@ function broadcastChat(client: Client, message: string): void {
   for (const peer of client.connectedUsers) sendToPeer(client, message, peer);
 }
 
-function sendToPeer(client: Client, message: string, peer: string): void {
-  if (client.isConnectedToUser && !client.isConnectedToUser(peer)) return;
+function sendToPeer(client: Client, message: string, peer: string): boolean {
+  if (!client.sendOverRTC || (client.isConnectedToUser && !client.isConnectedToUser(peer)))
+    return false;
   try {
-    client.sendOverRTC?.("chat", message, peer);
+    client.sendOverRTC("chat", message, peer);
+    return true;
   } catch {
-    // The channel can close during a send. The room digest repairs omitted events.
+    // The channel can close during a send. The room digest repairs omitted game events.
+    return false;
   }
 }
 export type DiscoverySignal = "online" | "connecting" | "peer" | "lost";
@@ -83,6 +87,7 @@ export class PeerRoom {
   private constructor(
     private readonly client: Client,
     private readonly detachVoice: () => void,
+    private readonly detachText: () => void,
     private readonly ratings: RatingExchange,
     private readonly packs: ReturnType<typeof roomPackPort>,
   ) {}
@@ -93,6 +98,7 @@ export class PeerRoom {
     this.ratings.close();
     this.packs.close();
     this.detachVoice();
+    this.detachText();
     this.client.disconnect();
   }
   static async connect(
@@ -124,6 +130,10 @@ export class PeerRoom {
     const voice = roomVoicePort(code, id);
     const detachVoice = voice.bind((peer, signal) => {
       sendToPeer(client, encodeVoice(signal), "GS" + peer);
+    });
+    const text = attachTextChat(code, id, room ?? (() => undefined), {
+      peers: () => client.connectedUsers ?? [],
+      send: (frame, sender) => sendToPeer(client, frame, sender),
     });
     const ratings = new RatingExchange(id, room ?? (() => undefined), {
       request: (message) => {
@@ -158,7 +168,7 @@ export class PeerRoom {
       onConnection("lost", typeof peer === "string" ? peer : undefined);
     });
     client.on("chat", (message, sender) => {
-      if (typeof sender !== "string") return;
+      if (typeof sender !== "string" || text.receive(message, sender)) return;
       if (isPackFrame(message)) {
         packs.receive(message, sender);
         return;
@@ -173,6 +183,6 @@ export class PeerRoom {
       const parsed = decodeRoomMessage(message);
       if (parsed) onMessage(parsed, sender);
     });
-    return new PeerRoom(client, detachVoice, ratings, packs);
+    return new PeerRoom(client, detachVoice, text.close, ratings, packs);
   }
 }

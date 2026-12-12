@@ -1,4 +1,5 @@
 /** Derived room presentation data without requiring shot physics. */
+import { exactLocalLaunch } from "./privateLaunchResult";
 import { resolveOrigin } from "./launchOrigins";
 import { roomShotOrigin } from "./roomOrigins";
 import type { Place } from "./locations";
@@ -23,7 +24,7 @@ export function roomView(
 ): RoomView {
   const me = state.players.find((player) => player.id === id);
   const target = roundTarget(state);
-  const booked = state.results.find(({ playerId }) => playerId === id)?.launch;
+  const booked = exactLocalLaunch(state, id);
   const origin = resolveOrigin(roomShotOrigin(state, booked, currentOrigin));
   return {
     me,

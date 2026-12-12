@@ -1,5 +1,6 @@
 /** Authenticated one-to-one phone controller messages over a separate RTChat topic. */
 import { resolveCoordinateOrigin } from "./launchOrigins";
+import type { PublicLaunchPrivacy } from "./publicLaunchPrivacy";
 
 export interface ControllerAim {
   heading: number;
@@ -8,7 +9,8 @@ export interface ControllerAim {
   fire: boolean;
 }
 export type ControllerInput =
-  ({ kind: "aim" } & ControllerAim) | { kind: "origin"; originId: string };
+  | ({ kind: "aim" } & ControllerAim)
+  | { kind: "origin"; originId: string; launchPrivacy?: PublicLaunchPrivacy };
 export type ControllerMessage =
   { kind: "hello" } | { kind: "paired"; to: string } | ControllerInput;
 export type ControllerRole = "screen" | "phone";
@@ -76,14 +78,22 @@ function parseMessage(value: unknown): ControllerMessage | undefined {
     const to = value.to;
     return typeof to === "string" && idPattern.test(to) ? { kind: "paired", to } : undefined;
   }
-  if (value.kind === "origin") return parseOrigin(value.originId);
+  if (value.kind === "origin") return parseOrigin(value.originId, value.launchPrivacy);
   return value.kind === "aim" ? parseAim(value) : undefined;
 }
 
-function parseOrigin(value: unknown): ControllerMessage | undefined {
-  return typeof value === "string" && value.startsWith("geo:gps:") && resolveCoordinateOrigin(value)
-    ? { kind: "origin", originId: value }
-    : undefined;
+function parseOrigin(originId: unknown, launchPrivacy: unknown): ControllerMessage | undefined {
+  if (
+    typeof originId !== "string" ||
+    !originId.startsWith("geo:gps:") ||
+    !resolveCoordinateOrigin(originId)
+  )
+    return;
+  if (launchPrivacy === undefined) return { kind: "origin", originId };
+  if (launchPrivacy === "nearby" || launchPrivacy === "different-city") {
+    return { kind: "origin", originId, launchPrivacy };
+  }
+  return undefined;
 }
 
 function parseAim(value: Record<string, unknown>): ControllerMessage | undefined {

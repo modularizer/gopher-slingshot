@@ -1,4 +1,5 @@
 /** Rebuild a saved shot only when someone opens the final match globe. */
+import { approximateGlobePath } from "./approximateGlobePath";
 import type { PhysicalResult } from "@gopher/engine";
 import type { MatchGlobeShot } from "./MatchGlobe";
 import type { Place } from "./locations";
@@ -31,6 +32,16 @@ export function rebuildArchivedShot(entry: ArchivedShot): MatchGlobeShot | undef
   const origin = resolveOrigin(entry.originId);
   const target = resolveOrigin(entry.targetId);
   if (!origin || !target) return;
+  if (entry.publicShot) {
+    const { landing, originName } = entry.publicShot;
+    return {
+      ...globeShot(entry.round, origin, target, entry.score),
+      originName,
+      approximate: true,
+      landing,
+      trajectory: landing ? approximateGlobePath(origin.point, landing) : undefined,
+    };
+  }
   const simulated = entry.launch
     ? reconstructRoomShot(entry.launch, origin, target, entry.tolerance, entry.scoringRule)
     : null;

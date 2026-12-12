@@ -1,0 +1,45 @@
+.wardrobe-unlock {
+  position: absolute;
+  z-index: 4;
+  inset-block-start: clamp(49px, 16%, 72px);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  max-width: calc(100% - 20px);
+}
+button.wardrobe-unlock-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 11px;
+  border: 1px solid #a1bdac;
+  border-radius: 999px;
+  background: #132b27f5;
+  color: inherit;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+.wardrobe-unlock-details {
+  box-sizing: border-box;
+  width: min(220px, 76vw);
+  padding: 9px 12px;
+  border: 1px solid #698d7a;
+  border-radius: 12px;
+  background: #152e28fa;
+  box-shadow: 0 6px 14px #091611aa;
+  text-align: center;
+}
+.wardrobe-unlock-details p {
+  margin: 4px 0;
+  color: #e2f1e8;
+  font-size: 0.8rem;
+}
+.wardrobe-unlock-details button {
+  min-height: 44px;
+  margin-top: 3px;
+  padding: 0 12px;
+  font-size: 0.8rem;
+}

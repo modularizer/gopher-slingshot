@@ -11,13 +11,12 @@ counts use a separate short-lived heartbeat from the host: solo means one player
 group means more than one. They show online matches only. The heartbeat contains
 no room code or player identity, and isn't linked to country sharing.
 
-Country sharing is off until the user chooses a country and clicks Share country.
-It uses the user's selection, not location, time zone, or IP geolocation. Presence
-uses temporary, daily deduplication tokens; country contributions use a separate
-token and are not sent with a room or gameplay event. The panel hides country
-groups below five contributors. Globe markers use public Natural Earth label
-points for the entire country, never player coordinates. The broker topic itself is public, so the chosen
-country can be seen in a contribution by listeners even below that display threshold.
+Public waiting rooms appear directly in the Online activity popup, ahead of
+the standard public queues. Those queues are joinable even when no one is
+waiting. New builds no longer ask for or transmit a country for online presence,
+even if the browser saved a country in an earlier build. Anonymous country
+groups reported by older builds may briefly remain visible; the globe still
+requires at least five contributors before showing a country.
 
 Anonymous gameplay counts are a separate stream, on by default. Players can turn
 them off in Online activity, and the browser remembers that choice. A packet is exactly

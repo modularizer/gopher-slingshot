@@ -1,0 +1,36 @@
+.launch-privacy-choices {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.launch-privacy-choices .choice-strip legend {
+  font-size: 0.85rem;
+}
+
+.launch-privacy-choices .choice-strip span {
+  min-height: 2.75rem;
+  font-size: 0.85rem;
+}
+
+.launch-privacy-choices p {
+  margin: 0;
+  color: #c7ddd2;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+@media (max-width: 360px) {
+  .launch-privacy-choices .choice-strip > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .launch-privacy-choices .choice-strip span {
+    width: 100%;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    justify-content: center;
+    padding-inline: 0.3rem;
+    text-align: center;
+  }
+}

@@ -15,6 +15,7 @@ export type GopherSceneProps = Omit<
 > & {
   origin?: GeoPoint | undefined;
   cameraStream?: MediaStream | undefined;
+  animateForExport?: boolean | undefined;
   /** A camera feed is (or is about to be) the background: build no scenery behind it. */
   cameraBacked?: boolean | undefined;
 };
@@ -83,14 +84,14 @@ export default function GopherScene(props: GopherSceneProps): React.JSX.Element 
           onArrivalPhoto: setArrival,
           launchViewing: viewInput.current,
           cameraFeed: feedBehind(current.current, bare),
-          reducedMotion: media.matches,
+          reducedMotion: media.matches && !current.current.animateForExport,
         },
         () => ({
           ...current.current,
           onArrivalPhoto: setArrival,
           cameraFeed: feedBehind(current.current, bare),
           launchViewing: viewInput.current,
-          reducedMotion: media.matches,
+          reducedMotion: media.matches && !current.current.animateForExport,
         }),
         mark,
       );

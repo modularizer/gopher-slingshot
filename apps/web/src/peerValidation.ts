@@ -1,4 +1,5 @@
 /** Strict runtime validation of messages from untrusted peer-to-peer connections. */
+import { validPublicShot } from "./publicShotValidation";
 import { maximumLongRouteBonus } from "@gopher/engine";
 import { validTurnLimit, validTurnDeadline } from "./turnTiming";
 import { validResultDelays } from "./resultDelays";
@@ -205,6 +206,7 @@ export function validResult(value: unknown): boolean {
     isNumber(value.score) &&
     isNumber(value.rawScore) &&
     validLongRouteBonus(value.longRouteBonus) &&
+    validPublicShot(value.publicShot) &&
     validLaunch(value.launch) &&
     typeof value.status === "string"
   );

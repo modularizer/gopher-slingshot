@@ -159,8 +159,22 @@ function prioritizeReturn() {
   if (returnHadFocus) returnLink.focus({ preventScroll: true });
 }
 
+function updatePaused() {
+  try {
+    const preference = JSON.parse(localStorage.getItem("gopher.offline-play.v1"));
+    return preference?.offline === true && preference?.allowUpdates !== true;
+  } catch {
+    return false;
+  }
+}
+
 async function update() {
   if (check.disabled) return;
+  if (updatePaused()) {
+    show("Game updates are paused.", "Turn on Allow game updates in Settings to check.");
+    prioritizeReturn();
+    return;
+  }
   check.disabled = true;
   void import("./recovery-telemetry.mjs")
     .then(({ countRecoveryUse }) => countRecoveryUse("update-check"))

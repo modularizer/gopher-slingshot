@@ -1,5 +1,6 @@
 /** Warm optional byte caches only as safe, low-priority work after the shell is running. */
 import { canPrepareGag } from "./sponsors/gagBudget";
+import { offlineOnly, subscribeOfflinePlay } from "./offlinePlay";
 import { deferUpdates, watchUpdateSafety } from "./updateSafety";
 
 interface ConnectionBudget {
@@ -22,6 +23,7 @@ export function keepStarterGagsWarm(worker: ServiceWorkerContainer): void {
     const controller = worker.controller;
     if (!controller) return;
     if (
+      offlineOnly() ||
       !navigator.onLine ||
       deferUpdates() ||
       !canPrepareGag(client, motion.matches, document.hidden)
@@ -38,6 +40,7 @@ export function keepStarterGagsWarm(worker: ServiceWorkerContainer): void {
     }, 3_000);
   }
   watchUpdateSafety(schedule);
+  subscribeOfflinePlay(schedule);
   worker.addEventListener("controllerchange", schedule);
   window.addEventListener("online", schedule);
   document.addEventListener("visibilitychange", schedule);

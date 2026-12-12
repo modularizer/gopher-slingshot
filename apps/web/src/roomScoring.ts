@@ -1,6 +1,7 @@
 /** Validate and score one submitted shot for a casual room round. */
 import { normalizeRoomLaunch, roomShotOrigin } from "./roomOrigins";
 import { resolveShot, shotOutcome } from "./shotScoring";
+import { maskedScore, rememberPrivateLaunch, shouldMaskShot } from "./privateLaunchResult";
 import { recordLocalShot } from "./localShotHistory";
 import {
   submitScored,
@@ -61,7 +62,13 @@ export function sendScoredShot(
   if (!connection || !validSubmission(state, id, launch, state.round)) return false;
   const resolved = evaluateSubmission(state, id, launch);
   if (!resolved) return false;
-  const at = connection.submitLocalShot(resolved.scored, state);
+  const protectedLaunch = shouldMaskShot(state, resolved.origin);
+  const forRoom = protectedLaunch
+    ? maskedScore(resolved.scored, resolved.origin, resolved.target, resolved.simulation)
+    : resolved.scored;
+  if (!forRoom) return false;
+  if (protectedLaunch) rememberPrivateLaunch(state, resolved.scored);
+  const at = connection.submitLocalShot(forRoom, state);
   if (at === undefined) return false;
   recordLocalShot(state, resolved, at);
   return true;

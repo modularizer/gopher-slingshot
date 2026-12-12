@@ -3,6 +3,7 @@ import { Group } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GopherModel } from "./gopherModel";
 import { castTurntable } from "./turntableCast";
+import { costumes } from "./costumes";
 import { starterStageAsset } from "./stageAssets";
 
 const { loader, cue } = vi.hoisted(() => ({ loader: vi.fn(), cue: vi.fn() }));
@@ -68,6 +69,24 @@ describe("turntable cast", () => {
     frame(-0.3);
     frame(0);
     expect(cue.mock.calls).toEqual([["turntable_stop", { gain: 0.46 }]]);
+    cast.dispose();
+  });
+
+  it("uses a different selection cue for every built-in gopher (including unlocks)", async () => {
+    const slots = costumes.map(() => new Group());
+    loader.mockImplementation(() => Promise.resolve(model()));
+    const cast = castTurntable(slots, vi.fn(), () => true);
+    for (const index of costumes.keys()) {
+      cast.startStarters([index]);
+      await Promise.resolve();
+    }
+    cast.animate(0, 0, 0, 0.03, true, false, 0);
+    expect(cue).not.toHaveBeenCalled(); // Do not play on initial mount.
+    for (let count = 1; count <= costumes.length; count++)
+      cast.animate(count % costumes.length, count * 200, 0, 0.03, true, false, 0);
+    const cues = cue.mock.calls.map(([id]) => String(id)).filter((id) => id.startsWith("select_"));
+    expect(new Set(cues)).toEqual(new Set(costumes.map(({ id }) => `select_${id}`)));
+    expect(cues).toHaveLength(costumes.length);
     cast.dispose();
   });
 

@@ -1,0 +1,85 @@
+/** Meet the randomly assigned character before jumping into the one-shot round. */
+import { lazy, Suspense, useMemo, useState } from "react";
+import { costumes, standardCostumes } from "../gopher/costumes";
+import { challengeWardrobe } from "./challengeCharacters";
+import { PersonalChallengeStart } from "./PersonalChallengeStart";
+import { challengeSender, type ShotChallenge } from "./shotChallenge";
+import type { Place } from "../locations";
+
+const Turntable = lazy(() => import("../gopher/CharacterTurntable"));
+
+export function ChallengeIntro({
+  challenge,
+  base,
+  origin,
+  target,
+  costume,
+  choose,
+  start,
+}: {
+  challenge: ShotChallenge;
+  base: string;
+  origin: Place;
+  target: Place;
+  costume: string;
+  choose: (id: string) => void;
+  start: (place: Place) => void;
+}): React.JSX.Element {
+  const [open, setOpen] = useState(false);
+  const wardrobe = useMemo(() => challengeWardrobe(challenge), [challenge]);
+  const character = costumes.find(({ id }) => id === costume) ?? standardCostumes[0];
+  return (
+    <main className="panel challenge-start">
+      <p className="challenge-eyebrow">{challengeSender(challenge).name}’s challenge</p>
+      <div className="challenge-character">
+        <img src={base + character.src} width="160" height="160" alt="" />
+        <div>
+          <h1>You’re {character.name}</h1>
+          <button
+            type="button"
+            className="secondary"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setOpen(true);
+            }}
+          >
+            Choose another character
+          </button>
+        </div>
+      </div>
+      <p className="challenge-intro-goal">
+        {challenge.trivia?.question ?? `One shot at ${target.name}`}
+      </p>
+      {challenge.originMode === "personal" ? (
+        <PersonalChallengeStart fallback={origin} start={start} />
+      ) : (
+        <div className="challenge-start-actions">
+          <p>From {origin.name}</p>
+          <button
+            type="button"
+            onClick={() => {
+              start(origin);
+            }}
+          >
+            Aim your shot
+          </button>
+        </div>
+      )}
+      {open && (
+        <Suspense fallback={<p role="status">Opening the wardrobe…</p>}>
+          <Turntable
+            value={costume}
+            occupied={wardrobe.occupied}
+            onChoose={(id) => {
+              if (wardrobe.allowed.some((character) => character.id === id)) choose(id);
+              setOpen(false);
+            }}
+            onClose={() => {
+              setOpen(false);
+            }}
+          />
+        </Suspense>
+      )}
+    </main>
+  );
+}

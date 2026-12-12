@@ -1,6 +1,5 @@
 /** Anonymous, best-effort presence over RTChat's MQTT broker, without creating a WebRTC mesh. */
 import { rtchatAssetUrl } from "./rtchatAsset";
-import { activityCountry, subscribeActivityCountry } from "./activityCountry";
 import {
   ActivityPeers,
   activeMatchPulse,
@@ -109,7 +108,6 @@ type ActivityState = {
 
 export async function connectOnlinePresence(
   id: string,
-  countryId: string,
   matchId: string,
   signal: AbortSignal,
   onCount: (summary: OnlineSummary | undefined) => void,
@@ -151,16 +149,6 @@ export async function connectOnlinePresence(
     conn.publish(topic, text, { qos: 0, retain: false });
   }
 
-  function announceCountry(): void {
-    if (!active || !allowed()) return;
-    const choice = activityCountry();
-    send("c" + countryId + (choice || "--"));
-  }
-  const countryChanged = subscribeActivityCountry(() => {
-    announceCountry();
-    if (active) report();
-  });
-
   function announceActivity(force = false): void {
     if (!active || !allowed()) return;
     const { phase, publicRoom, match } = current();
@@ -183,7 +171,6 @@ export async function connectOnlinePresence(
     peers.receive(body, Date.now());
     conn.publish(topic, body, { qos: 0, retain: false });
     announceActivity(true);
-    if (activityCountry()) announceCountry();
     report();
   }
 
@@ -251,7 +238,6 @@ export async function connectOnlinePresence(
     "abort",
     () => {
       active = false;
-      countryChanged();
       monitor.disconnect();
       window.clearTimeout(notice);
       window.clearInterval(heartbeat);

@@ -11,10 +11,11 @@ import { usePendingWardrobe } from "./usePendingWardrobe";
 import { MobileSetupScreen } from "./LobbyPermissionPrompt";
 import { RoomPanel } from "./RoomPanel";
 import { skipMeshVoice } from "./scoreMeshTopology";
-import { MatchVoice } from "./voice/RoomVoice";
+import { RoomComms } from "./textChat/RoomComms";
 import { canFireRoom } from "./roomAimEligibility";
 import { ConnectingLobby } from "./ConnectingLobby";
 import { useControllerReceiver } from "./PhoneControllerSession";
+import { setLaunchPrivacy } from "./publicLaunchPrivacy";
 import { RoomConnectionWarning } from "./RoomConnectionWarning";
 import { FinalResultsPending, RoomConnectionStatus, hasJoinedRoom } from "./RoomConnectionStatus";
 import { roomView } from "./roomView";
@@ -216,6 +217,7 @@ export function Multiplayer({
   useControllerReceiver((input) => {
     if (!mode.personal || view?.me?.spectator !== false) return;
     if (input.kind === "origin") {
+      if (input.launchPrivacy) setLaunchPrivacy(input.launchPrivacy);
       setPersonalOrigin(input.originId);
       return;
     }
@@ -243,12 +245,12 @@ export function Multiplayer({
       onReturnToLobby={finishedHomeAction(Boolean(finished), returnToLobby)}
     />
   );
-  const voice = <MatchVoice state={state} selfId={id} solo={skipMeshVoice(code, solo)} />;
+  const comms = <RoomComms state={state} selfId={id} disabled={skipMeshVoice(code, solo)} />;
   if (finished)
     return (
       <>
         {homeControl}
-        {voice}
+        {comms}
         <Suspense fallback={<FinalResultsPending />}>
           <FinishedRoomReview
             match={finished}
@@ -276,7 +278,7 @@ export function Multiplayer({
   return (
     <>
       {homeControl}
-      {voice}
+      {comms}
       <main
         data-optional-room-ready={hasJoinedRoom(view)}
         data-public-waiting={publicLobbyMarker(state, localPlaying(view))}
@@ -342,9 +344,6 @@ export function Multiplayer({
               name={name}
               onName={rename}
               onSettings={publish}
-              onPreviewCostume={(preferences) => {
-                connectionRef.current?.send({ kind: "preview", preferences });
-              }}
               onCostume={(costumeId) => {
                 connectionRef.current?.send({ kind: "costume", costumeId });
               }}

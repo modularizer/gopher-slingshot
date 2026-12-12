@@ -2,6 +2,7 @@
 import { featuredOrigin } from "./featuredOrigins";
 import { ChoiceStrip } from "./ChoiceStrip";
 import { lazy, Suspense, useState } from "react";
+import { LaunchPrivacyChoices } from "./LaunchPrivacySettings";
 import { readDeviceOrigin } from "./deviceOrigin";
 import { resolvePrivateInstallArea } from "./telemetry/installArea";
 import { notePrivateFailure } from "./telemetry/privateHistory";
@@ -18,6 +19,7 @@ interface Props {
   onChange: (id: string) => void;
   sharing?: "room" | "shot" | undefined;
   compactSummary?: boolean;
+  inlinePresets?: boolean;
   allowDeviceLocation?: boolean;
 }
 
@@ -157,6 +159,57 @@ function presetName(id: string, measured: Place | undefined, available: readonly
   );
 }
 
+function OriginPresets({
+  id,
+  available,
+  onChange,
+  originName,
+  inline,
+  compact,
+}: Pick<Props, "id" | "available" | "onChange"> & {
+  originName: string;
+  inline: boolean;
+  compact: boolean | undefined;
+}): React.JSX.Element {
+  const presetLabel = inline ? "Launch origin" : "Preset locations";
+  const chosen = available.some((place) => place.id === id);
+  const options =
+    available.length > maxPresetButtons ? (
+      <label className="room-destination">
+        <strong>{presetLabel}</strong>
+        <select
+          value={chosen ? id : ""}
+          onChange={(event) => {
+            onChange(event.target.value);
+          }}
+        >
+          <option value="" disabled>
+            {inline ? originName : "Choose a starting point"}
+          </option>
+          <PlaceOptions places={available} />
+        </select>
+      </label>
+    ) : (
+      <ChoiceStrip
+        label={presetLabel}
+        value={id}
+        options={available.map(({ id, name }) => ({ id, label: name }))}
+        onChange={onChange}
+      />
+    );
+  return inline ? (
+    <>
+      {options}
+      {!chosen && available.length <= maxPresetButtons && <small>Current: {originName}</small>}
+    </>
+  ) : (
+    <details className="launch-origin-presets">
+      <OriginPresetSummary name={originName} compact={compact} />
+      {options}
+    </details>
+  );
+}
+
 export function LaunchOriginPicker({
   id,
   available,
@@ -164,6 +217,7 @@ export function LaunchOriginPicker({
   sharing,
   compactSummary,
   allowDeviceLocation = true,
+  inlinePresets = false,
 }: Props): React.JSX.Element {
   const measured = resolveCoordinateOrigin(id);
   const [editing, setEditing] = useState(false);
@@ -195,32 +249,15 @@ export function LaunchOriginPicker({
   const originName = presetName(id, measured, available);
   return (
     <div className="launch-origin-picker">
-      <details className="launch-origin-presets">
-        <OriginPresetSummary name={originName} compact={compactSummary} />
-        {available.length > maxPresetButtons ? (
-          <label className="room-destination">
-            <strong>Preset locations</strong>
-            <select
-              value={available.some((place) => place.id === id) ? id : ""}
-              onChange={(event) => {
-                changeOrigin(event.target.value);
-              }}
-            >
-              <option value="" disabled>
-                Choose a starting point
-              </option>
-              <PlaceOptions places={available} />
-            </select>
-          </label>
-        ) : (
-          <ChoiceStrip
-            label="Preset locations"
-            value={id}
-            options={available.map(({ id, name }) => ({ id, label: name }))}
-            onChange={changeOrigin}
-          />
-        )}
-      </details>
+      <OriginPresets
+        id={id}
+        available={available}
+        onChange={changeOrigin}
+        originName={originName}
+        inline={inlinePresets}
+        compact={compactSummary}
+      />
+      {allowDeviceLocation && <LaunchPrivacyChoices />}
       <div className="controls">
         {allowDeviceLocation && (
           <button

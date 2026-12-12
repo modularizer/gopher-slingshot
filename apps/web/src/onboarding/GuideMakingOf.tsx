@@ -36,6 +36,11 @@ export function GuideMakingOf(): React.JSX.Element {
         <p className="guide-maker-credit">Torin, creator</p>
         <ol className="guide-making-process">
           <li>
+            <strong>I started with code I’d already written.</strong> Gopher builds on my pre-AI
+            projects, including RTChat and earlier repos that laid the groundwork for how the game
+            works.
+          </li>
+          <li>
             <strong>I gave technical directions by voice.</strong> I talked through how the game
             should work with agents including ChatGPT and Claude Code. The agents handled the code.
           </li>

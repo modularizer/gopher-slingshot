@@ -1,11 +1,12 @@
 /** The same opt-in voice tray follows players and observers from the lobby into aiming. */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { VoiceUsage } from "../telemetry/commsTelemetry";
 import type { RoomPlayer, RoomState } from "../room";
 import { VoiceInvitations, type VoiceInviteSnapshot } from "./voiceInvitations";
 import { inspectVoiceDevices, voiceDeviceApi } from "./voiceDevices";
 import { roomVoicePort } from "./voicePort";
 import { VoiceSession, type VoiceSnapshot } from "./voiceSession";
-import { VoiceTray } from "./VoiceTray";
+import { VoiceTray, type VoiceTrayProps } from "./VoiceTray";
 
 const empty = new Set<string>();
 const off: VoiceSnapshot = { mic: "muted", joined: empty, silenced: empty, speaking: empty };
@@ -14,6 +15,7 @@ interface Props {
   selfId: string;
   players: readonly RoomPlayer[];
   shotInProgress: boolean;
+  children?: ((voice: VoiceTrayProps) => React.ReactNode) | undefined;
 }
 
 export function voiceShotInProgress(state: RoomState, selfId: string): boolean {
@@ -26,10 +28,12 @@ export function MatchVoice({
   state,
   selfId,
   solo,
+  children,
 }: {
   state: RoomState | null;
   selfId: string;
   solo?: boolean | undefined;
+  children?: Props["children"];
 }): React.JSX.Element | null {
   if (solo || !state || state.players.length < 2 || !state.players.some(({ id }) => id === selfId))
     return null;
@@ -39,6 +43,7 @@ export function MatchVoice({
       selfId={selfId}
       players={state.players}
       shotInProgress={voiceShotInProgress(state, selfId)}
+      children={children}
     />
   );
 }
@@ -109,8 +114,10 @@ function JoinedRoomVoice({
   selfId,
   players,
   shotInProgress,
+  children,
 }: Props): React.JSX.Element | null {
   const instance = useRef<VoiceSession | null>(null);
+  const usage = useMemo(() => new VoiceUsage(), [code, selfId]);
   const { manager, call } = useCallInvites(code, selfId, players);
   const [snapshot, setSnapshot] = useState<VoiceSnapshot | null>(null);
   const [error, setError] = useState<string>();
@@ -124,6 +131,7 @@ function JoinedRoomVoice({
   }, [players]);
   useEffect(() => {
     function onLeavePage(): void {
+      usage.leave();
       instance.current?.close();
       instance.current = null;
       manager.current?.setJoined(false);
@@ -132,15 +140,20 @@ function JoinedRoomVoice({
     window.addEventListener("pagehide", onLeavePage);
     return () => {
       window.removeEventListener("pagehide", onLeavePage);
+      usage.leave();
       instance.current?.close();
       instance.current = null;
     };
-  }, [manager]);
+  }, [manager, usage]);
   function join(mic: boolean): void {
     if (instance.current) return;
     try {
       if (typeof RTCPeerConnection === "undefined") throw new Error("No WebRTC");
-      const session = new VoiceSession(roomVoicePort(code, selfId), selfId, setSnapshot);
+      const session = new VoiceSession(roomVoicePort(code, selfId), selfId, (next) => {
+        usage.observe(next.joined.size);
+        setSnapshot(next);
+      });
+      usage.join();
       instance.current = session;
       session.setQuiet(quiet);
       session.setRoster(players.map(({ id }) => id));
@@ -157,56 +170,63 @@ function JoinedRoomVoice({
     }
   }
   function leave(): void {
+    usage.leave();
     instance.current?.close();
     instance.current = null;
     manager.current?.setJoined(false);
     setSnapshot(null);
   }
   const visible = snapshot ?? off;
-  if (!snapshot && !call.canCall && !call.caller) return null;
-  return (
-    <VoiceTray
-      players={players}
-      selfId={selfId}
-      enabled={snapshot !== null}
-      mic={visible.mic}
-      joined={visible.joined}
-      silenced={visible.silenced}
-      speaking={visible.speaking}
-      error={visible.error ?? error}
-      quietShots={quietShots}
-      quiet={quiet}
-      onQuietShots={() => {
-        const next = !quietShots;
-        setQuietShots(next);
-        try {
-          localStorage.setItem(quietKey, next ? "yes" : "no");
-        } catch {
-          /* Applies for this visit. */
-        }
-      }}
-      callActive={call.active}
-      canSpeak={call.canSpeak}
-      inviteFrom={inviteName(call.caller, players, selfId)}
-      onInvite={() => {
+  const controls: VoiceTrayProps = {
+    players,
+    selfId,
+    enabled: snapshot !== null,
+    mic: visible.mic,
+    joined: visible.joined,
+    silenced: visible.silenced,
+    speaking: visible.speaking,
+    error: visible.error ?? error,
+    quietShots,
+    quiet,
+    onQuietShots() {
+      const next = !quietShots;
+      setQuietShots(next);
+      try {
+        localStorage.setItem(quietKey, next ? "yes" : "no");
+      } catch {
+        /* Applies for this visit. */
+      }
+    },
+    callActive: call.active,
+    canSpeak: call.canSpeak,
+    inviteFrom: inviteName(call.caller, players, selfId),
+    ...(call.canCall && {
+      onInvite: () => {
         manager.current?.open();
-      }}
-      onDismissInvite={() => {
-        manager.current?.dismiss();
-      }}
-      onJoin={() => {
-        join(false);
-      }}
-      onJoinUnmuted={() => {
-        join(true);
-      }}
-      onLeave={leave}
-      onMic={() => {
-        if (call.canSpeak) void instance.current?.toggleMic();
-      }}
-      onPeer={(id) => {
-        instance.current?.togglePeer(id);
-      }}
-    />
+        usage.invite();
+      },
+    }),
+    onDismissInvite() {
+      manager.current?.dismiss();
+    },
+    onJoin() {
+      join(false);
+    },
+    onJoinUnmuted() {
+      join(true);
+    },
+    onLeave: leave,
+    onMic() {
+      if (call.canSpeak) void instance.current?.toggleMic();
+    },
+    onPeer(id) {
+      instance.current?.togglePeer(id);
+    },
+  };
+  return (
+    <>
+      {(snapshot || call.canCall || call.caller) && <VoiceTray {...controls} />}
+      {children?.(controls)}
+    </>
   );
 }

@@ -279,7 +279,7 @@ function GuideNavigation({
     return (
       <div className="guide-actions guide-choice">
         <AdvanceCountdownButton
-          label="Watch the video"
+          label="Watch video"
           onClick={onVideo}
           deadline={videoDeadline}
           durationMs={videoDuration}

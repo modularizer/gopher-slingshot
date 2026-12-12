@@ -107,6 +107,35 @@ settings. The room’s Difficulty determines which compass options are available
 The ground readout displays the current aim only; it never gives away the
 destination bearing.
 
+The lobby turntable selects a playable costume when it centers; achievement-locked
+gophers can be brought into the spotlight to inspect their unlock requirement.
+Each built-in costume has a short, distinct selection cue. The occasional stamp
+gag plays Foley and a gopher voice along the same animation timeline; leaving
+or interrupting the gag stops playback. Both use the game's sound settings.
+
+The lobby’s Settings keeps the sound strip and section list on the first screen.
+Open **Game rules** to see course, round play and between-round pacing controls.
+**Aiming & location** separates device aiming from your launch point.
+**Location photos** puts saved launch locations, live lookup and optional
+provider tools in separate groups. **Sharing & multiplayer** shows room
+and homepage links directly, above pairing and public/private room actions.
+**How to play & FAQ** opens the existing guide or jumps to its illustrated FAQ
+without leaving the lobby; closing returns you to the Settings action you used.
+
+Offline only is off by default; game updates are on by default, including
+when first switching offline. The update pause is available only in Offline
+only mode. Returning online always allows updates again.
+
+The **Offline only** switch at the top of lobby Settings opens a local copy of the
+current course. In a room with other players, it asks before leaving. The switch
+stays on for this device until changed. Multiplayer, ratings exchange, telemetry
+and live map imagery stay off; installed or bundled assets and saved photos still
+work. **Allow game updates** lets the app check for and install builds without
+joining online play. Uncached game
+assets may still load from the game's own site when connected; Offline only does
+not turn off the browser’s connection. The browser can independently request the
+service-worker script, but the worker will not install the build while paused.
+
 In solo setup, use a preset launch location, request a one-time device location,
 or set virtual coordinates. The optional offline world map places a rough pin;
 edit the coordinates directly for precision. In a room, the host chooses a
@@ -114,6 +143,29 @@ shared origin or permits personal origins. Personal locations remain on the
 display until the player fires, then the host uses the committed location for
 physics and replay. A paired phone has a separate **Use this phone’s location**
 control; the display only uses that fix when the room permits personal origins.
+
+We use device location to judge **From here** shots. **City spots** works
+without it. People playing in the same public game receive only your selected
+shared view; the public game list doesn’t get shot locations.
+
+- **Within 20 miles** uses a stable offset for the player’s coarse area.
+- **Use San Francisco** always uses a public San Francisco landmark.
+
+Both options score the real shot privately. The shared landing preserves the
+direction from the target to the miss, and scales how far it misses by the ratio
+of public to real launch-to-target distance. That reproduces the same base
+landing score. Any long-route bonus from the real flight remains in the total;
+the public arc is illustrative, not a physical replay. If a projection would
+go beyond the antipode, the pin stops there and the original miss percentage
+and score remain visible. The true launch and landing stay on your device.
+These settings protect game data, not IP addresses exchanged
+by direct peer connections.
+
+The location grant and Settings → Permissions show these choices before requesting
+location. Settings also supports recovery for motion, camera and microphone without
+prompting until tapped. The site administrator can receive a coarse install area
+only with telemetry enabled; the lookup point is shifted at least 20 miles locally
+and neither coordinate is sent to the collector.
 
 Permission for motion is separate. Enable motion, point the phone’s physical top end
 along a known direction, and record the reference bearing. Manual controls
@@ -262,7 +314,10 @@ Use **Observer** in the bottom-left of the lobby stage to watch without a player
 costume or shot controls. The observer seat shows the gopher wearing 3D glasses. Switching
 back during a round puts you back in for the next round. Close the tab to leave.
 The room code can be copied, and the sharing QR opens the room for another
-player. The phone controller QR pairs a separate phone with this display rather
+player. **Copy a link** offers the room or the game homepage. **Share a link**
+sends the room invite straight to the device's share sheet; browsers without
+native sharing open the Copy chooser instead. The phone controller QR pairs a
+separate phone with this display rather
 than adding a player; keep the room open here while you aim and fire on the phone.
 
 ## 3D character picker
@@ -270,7 +325,7 @@ than adding a player; keep the room open here while you aim and fire on the phon
 The multiplayer room landing page shows the turntable and live player roster
 together, including a portrait for each claimed costume. The small portrait
 sheet is rendered from the game models in wardrobe order (five columns). Click the room code to
-copy it, or the link icon to copy the full invite. Spectators see everyone in
+copy it, or the link icon to choose what to copy. Spectators see everyone in
 the room and have a separate observing seat. In
 solo setup and Animation Studio, open **3D character picker**.
 
@@ -289,12 +344,13 @@ on a different available costume. With keyboard focus on the turntable, press
 **R** to pull the lever. Reduced motion chooses immediately without the full
 turn. Scroll, pinch, or press **+** / **-** to zoom the stage, pan with
 shift-drag, right-drag, or two fingers, and double-click or press **0** to
-reset the view. The checkmark locks the spotlighted costume. Without a lock, the
-room uses the last available costume you brought into the spotlight. If it is
-taken, the room uses your next available preference. Returning to the room
-restores your lock if available; new rooms prioritize your recently played
-costumes. If 3D is unavailable, use the dropdown or **Random character** to
-browse and the same checkmark to lock the choice.
+reset the view. In the lobby, the centered costume is selected automatically,
+and costumes reserved by other players are skipped. Locked special gophers can
+be centered without equipping them; **How to unlock** shows their achievement and
+opens My Gopher. Returning to a
+room restores the last available pick; new rooms prioritize recently played
+costumes. If 3D is unavailable, the arrow buttons and **Random character**
+still select a costume. The standalone picker keeps its confirmation button.
 
 Backlog: rare, playful interactions between adjacent gophers, such as pulling
 faces, squabbling, or tossing an acorn. Keep them idle-only and interruptible
@@ -384,3 +440,12 @@ Coins for players below the podium go into the wings. There is no cutaway scene.
 The receipt shows the actual transfer even with reduced motion or without WebGL.
 The gag uses the room’s recorded transfer; it does not change player scores or
 delay the ordinary round-advance countdown.
+
+## Replay video export
+
+**Download video** on a personal round's results opens a local recording job. It reuses the
+actual 3D renderer and the resolved shot's replay, including its scenery credits. No recorder
+runs during ordinary play, and preparing a clip does not change score or round readiness.
+The preview can be saved as MP4 or WebM, depending on the browser's encoder. It includes
+the 3D animation only, with no microphone, room voice, or screen capture. The phone's built-in
+screen recorder is the option for capturing the entire aiming and launch interface.

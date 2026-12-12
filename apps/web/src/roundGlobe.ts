@@ -1,11 +1,14 @@
 /** The shared reveal keeps the shot order and exact round scores. */
+import { approximateGlobePath } from "./approximateGlobePath";
+import type { PublicMiss } from "./privacyShotProjection";
+import { exactLocalLaunch } from "./privateLaunchResult";
 import { measureAim, type PhysicalResult } from "@gopher/engine";
 import type { MatchGlobeShot } from "./matchGlobeScene";
 import type { Place } from "./locations";
 import { resolveOrigin } from "./launchOrigins";
 import { defaultRoundGlobeMode, type RoundGlobeMode } from "./roundGlobeMode";
 import { defaultResultDelays, type ResultDelays } from "./resultDelays";
-import type { RoomState } from "./room";
+import type { RoundScore, RoomState } from "./room";
 import { roomPlayerColors } from "./roomMatchColors";
 import { roomShotOrigin } from "./roomOrigins";
 import { reconstructRoomShot } from "./roomShotReplay";
@@ -16,6 +19,7 @@ export interface RoundGlobeShot extends MatchGlobeShot {
   fired: boolean;
   missMeters?: number | null | undefined;
   headingErrorDeg?: number | undefined;
+  publicMiss?: PublicMiss | undefined;
 }
 
 /** Apply viewer-relative emphasis without altering shot order, names or identity colors. */
@@ -27,7 +31,17 @@ export function markLocalRoundShot(
   return shots.map((shot) => (shot.playerId === localId ? { ...shot, local: true } : shot));
 }
 
-export function roundGlobeInputs(state: RoomState, target: Place) {
+function globeLaunch(
+  state: RoomState,
+  shot: RoundScore | undefined,
+  id: string,
+  localId: string | undefined,
+) {
+  const local = id === localId ? exactLocalLaunch(state, id) : undefined;
+  return { launch: local ?? shot?.launch, publicShot: local ? undefined : shot?.publicShot };
+}
+
+export function roundGlobeInputs(state: RoomState, target: Place, localId?: string) {
   const colors = roomPlayerColors(state);
   const shots = new Map(state.results.map((shot) => [shot.playerId, shot]));
   // Reveal paced by submission order; unsubmitted active players go last.
@@ -39,14 +53,16 @@ export function roundGlobeInputs(state: RoomState, target: Place) {
   ];
   return ids.map((id, index) => {
     const shot = shots.get(id);
+    const { launch, publicShot } = globeLaunch(state, shot, id, localId);
     return {
       round: index + 1,
       playerId: id,
       color: colors.get(id),
       player: state.players.find((player) => player.id === id)?.name ?? "Player",
-      origin: resolveOrigin(roomShotOrigin(state, shot?.launch)) ?? target,
+      origin: resolveOrigin(roomShotOrigin(state, launch)) ?? target,
       target,
-      launch: shot?.launch,
+      launch,
+      publicShot,
       score: shot?.score ?? 0,
       missMeters: shot?.missMeters,
       tolerance: state.toleranceDegrees,
@@ -66,6 +82,7 @@ export function buildRoundLanding(input: RoundGlobeInput): RoundGlobeShot {
 }
 
 function buildRoundGlobeEntry(input: RoundGlobeInput, landingOnly: boolean): RoundGlobeShot {
+  if (input.publicShot) return approximateRoundGlobeEntry(input, input.publicShot, landingOnly);
   const result = input.launch
     ? reconstructRoomShot(
         input.launch,
@@ -92,6 +109,35 @@ function buildRoundGlobeEntry(input: RoundGlobeInput, landingOnly: boolean): Rou
     landing: result?.landing,
     trajectory: landingOnly || result?.status === "no-shot" ? undefined : result?.trajectory,
   };
+}
+
+function approximateRoundGlobeEntry(
+  input: RoundGlobeInput,
+  shot: NonNullable<RoundGlobeInput["publicShot"]>,
+  landingOnly: boolean,
+): RoundGlobeShot {
+  return {
+    round: input.round,
+    player: input.player,
+    playerId: input.playerId,
+    color: input.color,
+    fired: true,
+    origin: input.origin.point,
+    originName: shot.originName,
+    target: input.target.point,
+    targetName: input.target.name,
+    score: input.score,
+    missMeters: input.missMeters,
+    approximate: true,
+    landing: shot.landing,
+    publicMiss: shot.miss,
+    trajectory: !landingOnly ? projectedPath(input, shot) : undefined,
+  };
+}
+
+function projectedPath(input: RoundGlobeInput, shot: NonNullable<RoundGlobeInput["publicShot"]>) {
+  if (!shot.landing) return undefined;
+  return approximateGlobePath(input.origin.point, shot.landing);
 }
 
 function roundHeadingError(

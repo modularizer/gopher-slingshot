@@ -217,7 +217,9 @@ export function recapFromShots(input: {
     const { launcherId, azimuthDeg, elevationDeg, power } = launch;
     return { ...base, launch: { launcherId, azimuthDeg, elevationDeg, power } };
   });
-  const bundled = shots.every((s) => shareablePlace(s.targetId) && shareablePlace(s.originId));
+  const bundled = byRound.every(
+    (s) => !s.publicShot && shareablePlace(s.targetId) && shareablePlace(s.originId),
+  );
   if (!whole || !bundled || shots.length === 0 || shots.length > maxRounds) return undefined;
   return {
     name: cleanName(input.name),

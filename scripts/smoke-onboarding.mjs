@@ -55,6 +55,8 @@ const context = async (browser, cfg = {}, size = viewport(390, 844), mobile = tr
         watches: 0,
         cleared: 0,
         camera: 0,
+        microphone: 0,
+        stopped: 0,
         motion: 0,
         location: cfg.location ?? "ok",
         positionPermission: cfg.location === "denied" ? "denied" : "prompt",
@@ -97,7 +99,12 @@ const context = async (browser, cfg = {}, size = viewport(390, 844), mobile = tr
           configurable: true,
           value: {
             query: async ({ name }) => ({
-              state: name === "geolocation" ? test.positionPermission : test.cameraPermission,
+              state:
+                name === "geolocation"
+                  ? test.positionPermission
+                  : name === "camera"
+                    ? test.cameraPermission
+                    : "prompt",
               addEventListener() {},
               removeEventListener() {},
             }),
@@ -108,14 +115,17 @@ const context = async (browser, cfg = {}, size = viewport(390, 844), mobile = tr
         addEventListener() {},
         removeEventListener() {},
         enumerateDevices: async () => [],
-        getUserMedia: async () => {
-          test.camera++;
-          if (cfg.liveCamera) {
+        getUserMedia: async (constraints) => {
+          if (constraints.audio) test.microphone++;
+          if (constraints.video) test.camera++;
+          if (cfg.liveCamera || (constraints.audio && cfg.liveMicrophone)) {
             await new Promise((resolve) => setTimeout(resolve, 120));
             const track = Object.assign(new EventTarget(), {
               readyState: "live",
               enabled: true,
-              stop() {},
+              stop() {
+                test.stopped++;
+              },
             });
             return { getTracks: () => [track], getVideoTracks: () => [track] };
           }
@@ -295,7 +305,7 @@ record("Objective first in five skimmable guide steps at 320px", async (browser)
       if (index === 0) {
         await shown(modal.getByText(/Welcome to Gopher Slingshot/));
         assert.equal(await modal.locator('.guide-lesson[data-kind="welcome"] details').count(), 0);
-        await shown(modal.getByRole("button", { name: "Watch the video" }));
+        await shown(modal.getByRole("button", { name: "Watch video" }));
       } else {
         assert.equal(
           await bullets.getByRole("listitem").count(),
@@ -349,7 +359,7 @@ record("Objective first in five skimmable guide steps at 320px", async (browser)
     }
     await shown(modal.getByRole("heading", { name: "Ready to play?" }));
     await shown(modal.getByRole("button", { name: "FAQ", exact: true }));
-    await shown(modal.getByRole("button", { name: "Watch the video" }));
+    await shown(modal.getByRole("button", { name: "Watch video" }));
     const play = modal.getByRole("button", { name: "Continue to game" });
     const centered = await play.evaluate((element) => {
       const button = element.getBoundingClientRect();
@@ -452,7 +462,7 @@ record("Guide greets and offers an optional narrated video", async (browser) => 
       page.waitForRequest((request) => request.url().endsWith("/guide_greeting.mp3")),
       modal.getByRole("button", { name: "Enable game audio" }).click(),
     ]);
-    await modal.getByRole("button", { name: "Watch the video" }).click();
+    await modal.getByRole("button", { name: "Watch video" }).click();
     await shown(video);
     assert(await video.evaluate((element, before) => element === before, preloaded));
     await shown(modal.getByRole("heading", { name: "Watch a round" }));
@@ -498,7 +508,7 @@ record("Idle guide announces and autoplays muted when required", async (browser)
     });
     await page.goto(url());
     const modal = guide(page);
-    await shown(modal.getByRole("button", { name: "Watch the video" }));
+    await shown(modal.getByRole("button", { name: "Watch video" }));
     await shown(modal.getByText("Okay, here goes!", { exact: true }), 10_000);
     const movie = modal.getByLabel("Captioned Gopher Slingshot walkthrough");
     await shown(movie, 5_000);
@@ -539,7 +549,7 @@ record("Choosing the written guide cancels welcome autoplay", async (browser) =>
     const modal = guide(page);
     await modal.getByRole("button", { name: "Read the guide" }).click();
     await modal.getByRole("button", { name: "Back", exact: true }).click();
-    await shown(modal.getByRole("button", { name: "Watch the video" }));
+    await shown(modal.getByRole("button", { name: "Watch video" }));
     await pause(8_600);
     assert.equal(await modal.getByRole("region", { name: "Video tutorial" }).count(), 0);
     await shown(modal.getByRole("button", { name: "Read the guide" }));
@@ -564,12 +574,12 @@ record("Guide selects a smaller video before downloading on a slow link", async 
     });
     await page.goto(url());
     const modal = guide(page);
-    await shown(modal.getByRole("button", { name: "Watch the video" }));
+    await shown(modal.getByRole("button", { name: "Watch video" }));
     await page.waitForFunction(
       () => document.querySelector(".guide-dialog video")?.buffered.length > 0,
     );
     assert(videos.some((url) => /guide-tour-lite\.mp4/.test(url)));
-    await modal.getByRole("button", { name: "Watch the video" }).click();
+    await modal.getByRole("button", { name: "Watch video" }).click();
     const video = modal.locator("video");
     await shown(video);
     assert.match(await video.getAttribute("src"), /guide-tour-lite\.mp4/);
@@ -603,7 +613,7 @@ record(
       await guest.page.goto(address);
       const modal = guide(guest.page);
       await shown(modal.getByRole("heading", { name: "Meet Jerry", exact: true }));
-      const watch = modal.getByRole("button", { name: "Watch the video" });
+      const watch = modal.getByRole("button", { name: "Watch video" });
       assert.equal(await watch.getAttribute("class"), null);
       assert.equal(
         await modal.getByRole("button", { name: "Read the guide" }).getAttribute("class"),
@@ -738,11 +748,127 @@ record("Lobby role confirmation at 320px", async (browser) => {
   }
 });
 
+record("Paired phone GPS shares the selected public launch preference", async (browser) => {
+  const display = await context(browser, { motion: "ready" });
+  const phone = await context(browser, { motion: "ready" });
+  try {
+    await useOnboardingRelay([display.ctx, phone.ctx]);
+    await display.ctx.addInitScript(() => {
+      localStorage.setItem("gopher-guide-completed-v2", "yes");
+    });
+    await display.page.goto(url("me/world/5/easy/PM-QAPAIR"));
+    await display.page.getByRole("button", { name: "Allow location", exact: true }).click();
+    await shown(start(display.page));
+    await display.page.getByRole("button", { name: "Settings", exact: true }).click();
+    await display.page.getByRole("button", { name: "Sharing & multiplayer" }).click();
+    const pair = display.page.getByRole("button", { name: "Phone controller QR code" });
+    await pair.click();
+    const qr = display.page.getByRole("img", { name: "Phone controller QR code" });
+    await shown(qr);
+    const pixels = await qr.evaluate(async (img) => {
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      return {
+        data: Array.from(ctx.getImageData(0, 0, canvas.width, canvas.height).data),
+        width: canvas.width,
+        height: canvas.height,
+      };
+    });
+    const { default: decodeQr } = await import("../apps/web/node_modules/jsqr/dist/jsQR.js");
+    const decoded = decodeQr(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height);
+    assert(decoded);
+    await phone.page.goto(decoded.data);
+    await shown(phone.page.getByText("Paired with display.", { exact: true }));
+    await phone.page.getByText("Launch location", { exact: true }).click();
+    await phone.page.getByText("Use San Francisco", { exact: true }).click();
+    assert.equal((await read(phone.page)).geo, 0);
+    assert.equal(
+      await display.page.evaluate(() => localStorage.getItem("gopher.public-launch-privacy")),
+      null,
+    );
+    if (screenshotDir)
+      await phone.page
+        .locator("details[open]")
+        .screenshot({ path: pathJoin(screenshotDir, "paired-phone-privacy.png") });
+    await phone.page.getByRole("button", { name: "Use this phone’s location" }).click();
+    await shown(phone.page.getByText(/Location sent to your display/));
+    await display.page.waitForFunction(
+      () => localStorage.getItem("gopher.public-launch-privacy") === "different-city",
+    );
+    return "QR pairs actual app screens; the phone requests GPS and updates the display only on explicit send";
+  } finally {
+    await Promise.all([display.ctx.close(), phone.ctx.close()]);
+  }
+});
+
 async function checkSetupHelp(page) {
   await shown(page.locator(".room-setup-help"));
   assert.equal(await page.locator(".room-setup details").count(), 0);
 }
 
+record("Location handoff: public privacy before grant and retry", async (browser) => {
+  const { ctx, page } = await context(
+    browser,
+    { location: "denied", motion: "ready" },
+    viewport(320, 568),
+  );
+  try {
+    await page.goto(url(personal));
+    await shown(guide(page));
+    assert.equal((await read(page)).geo, 0);
+    await skipGuide(page);
+    assert.equal((await read(page)).geo, 0);
+    assert.equal((await read(page)).camera, 0);
+    const handoff = page.locator(".room-setup");
+    await shown(handoff.locator("picture"));
+    await shown(handoff.getByRole("heading", { name: "Device setup" }));
+    await shown(handoff.getByText(/judge shots from where you are/));
+    const publicLaunch = handoff.getByRole("group", { name: "Launch point shown in public games" });
+    await shown(publicLaunch);
+    assert(await publicLaunch.getByRole("radio", { name: "Within 20 miles" }).isChecked());
+    await publicLaunch.getByText("Use San Francisco", { exact: true }).click();
+    assert(await publicLaunch.getByRole("radio", { name: "Use San Francisco" }).isChecked());
+    assert.equal((await read(page)).geo, 0, "Choosing public privacy must not request location");
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem("gopher.public-launch-privacy")),
+      "different-city",
+    );
+    assert.equal(await handoff.locator("details").count(), 0);
+    assert.equal(
+      await handoff.locator(".room-setup-row button").count(),
+      1,
+      "Only the next required permission",
+    );
+    assert.equal(await page.getByRole("button", { name: "Enable camera", exact: true }).count(), 0);
+    await page.getByRole("button", { name: "Allow location", exact: true }).click();
+    await shown(page.getByRole("button", { name: "Try location again" }));
+    assert(await publicLaunch.getByRole("radio", { name: "Use San Francisco" }).isChecked());
+    assert.equal(await start(page).count(), 0, "Enrollment while GPS blocked");
+    await shown(page.getByText(/The browser denied location access/));
+    await checkSetupHelp(page);
+    await shown(page.getByText(/In Chrome, tap the site controls/));
+    await assertLayout(page, handoff.getByRole("button", { name: "Try location again" }));
+    if (screenshotDir)
+      await page.screenshot({ path: pathJoin(screenshotDir, "device-setup-320.png") });
+    await page.evaluate(() => {
+      window.__qa.location = "ok";
+      window.__qa.positionPermission = "granted";
+    });
+    await page.getByRole("button", { name: "Try location again" }).click();
+    await shown(start(page), 14000);
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem("gopher.public-launch-privacy")),
+      "different-city",
+    );
+    return "San Francisco selected before any geolocation call, retained after denied GPS and retry";
+  } finally {
+    await ctx.close();
+  }
+});
 record("Android: GPS denied then granted; camera denied", async (browser) => {
   const { ctx, page } = await context(
     browser,
@@ -759,7 +885,7 @@ record("Android: GPS denied then granted; camera denied", async (browser) => {
     const handoff = page.locator(".room-setup");
     await shown(handoff.locator("picture"));
     await shown(handoff.getByRole("heading", { name: "Device setup" }));
-    await shown(handoff.getByText(/Sets your launch spot/));
+    await shown(handoff.getByText(/judge shots from where you are/));
     assert.equal(await handoff.locator("details").count(), 0);
     assert.equal(
       await handoff.locator(".room-setup-row button").count(),
@@ -772,7 +898,7 @@ record("Android: GPS denied then granted; camera denied", async (browser) => {
     assert.equal(await start(page).count(), 0, "Enrollment while GPS blocked");
     await shown(page.getByText(/The browser denied location access/));
     await checkSetupHelp(page);
-    await shown(page.getByText(/In Chrome: menu/));
+    await shown(page.getByText(/In Chrome, tap the site controls/));
     await assertLayout(page, handoff.getByRole("button", { name: "Try location again" }));
     if (screenshotDir)
       await page.screenshot({ path: pathJoin(screenshotDir, "device-setup-320.png") });
@@ -1158,6 +1284,61 @@ for (const [brand, token, apple, help] of [
     }
   });
 }
+
+record("Settings permissions stay passive, then grant from taps at 320px", async (browser) => {
+  const { ctx, page } = await context(
+    browser,
+    { location: "denied", liveCamera: true, liveMicrophone: true },
+    viewport(320, 568),
+  );
+  try {
+    await page.goto(url(preset));
+    await skipGuide(page);
+    await shown(start(page));
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Settings", exact: true });
+    const toggle = dialog.getByRole("button", { name: "Permissions", exact: true });
+    await toggle.click();
+    const status = (title) => dialog.getByRole("status", { name: title, exact: true });
+    await shown(status("Location: Blocked"));
+    await shown(dialog.getByText(/Permissions → Location → Allow/));
+    assert.equal((await read(page)).geo, 0);
+    assert.equal((await read(page)).camera, 0);
+    assert.equal((await read(page)).microphone, 0);
+    if (screenshotDir) {
+      await page.screenshot({ path: pathJoin(screenshotDir, "settings-permissions-blocked.png") });
+    }
+    await page.evaluate(() => {
+      window.__qa.positionPermission = "prompt";
+      window.__qa.location = "ok";
+      window.__qa.cameraPermission = "prompt";
+      window.dispatchEvent(new Event("focus"));
+    });
+    await shown(status("Location: Not confirmed"));
+    const locationAction = dialog.getByRole("button", { name: "Allow location", exact: true });
+    await assertLayout(page, locationAction);
+    await locationAction.click();
+    await shown(status("Location: Allowed"));
+    await dialog.getByRole("button", { name: "Allow camera", exact: true }).click();
+    await shown(status("Camera: Allowed"));
+    const mic = dialog.getByRole("button", { name: "Allow microphone", exact: true });
+    await assertLayout(page, mic);
+    await mic.click();
+    await shown(status("Microphone: Allowed"));
+    assert.equal((await read(page)).stopped, 2, "temporary camera and mic tracks both stop");
+    assert.equal((await read(page)).geo, 1);
+    assert.equal((await read(page)).watches, 0, "preset course stays on its chosen origin");
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(
+      await page.evaluate(() => document.activeElement.getAttribute("aria-label")),
+      "Settings",
+    );
+    return "no automatic requests; blocked-location guidance; grant, cleanup and focus verified";
+  } finally {
+    await ctx.close();
+  }
+});
 
 record("iPhone standalone: location denied then recovered after Settings", async (browser) => {
   const { ctx, page } = await context(
@@ -2308,6 +2489,180 @@ record("telemetry: guide, rounds, restart, recovery and opt-out", async (browser
   }
 });
 
+record(
+  "Offline only settings switch makes a solo lobby and keeps updates independent",
+  async (browser) => {
+    const width = viewport(390, 844);
+    const host = await context(browser, {}, width);
+    const guest = await context(browser, {}, width);
+    try {
+      await useOnboardingRelay([host.ctx, guest.ctx]);
+      await Promise.all(
+        [host.ctx, guest.ctx].map((ctx) =>
+          ctx.addInitScript(() => {
+            localStorage.setItem("gopher-guide-completed-v2", "yes");
+          }),
+        ),
+      );
+      await host.page.goto(url("cities/world/3/easy/QAOFFLINE"));
+      await shown(start(host.page));
+      await guest.page.goto(url("cities/world/3/easy/QAOFFLINE"));
+      await shown(start(guest.page));
+      await shown(host.page.locator(".room-lobby-members li").nth(1));
+      await host.page.getByRole("button", { name: "Settings", exact: true }).click();
+      const settings = host.page.getByRole("dialog", { name: "Settings" });
+      const offline = settings.getByRole("switch", { name: "Offline only" });
+      const updates = settings.getByRole("switch", { name: "Allow game updates" });
+      assert.equal(await offline.getAttribute("aria-checked"), "false");
+      assert.equal(await updates.count(), 0, "Update opt-out is unavailable while online");
+      await settings.getByRole("button", { name: "Help & updates" }).click();
+      await shown(settings.getByRole("link", { name: /Check for updates/ }));
+      await offline.click();
+      assert.equal(await offline.getAttribute("aria-checked"), "false");
+      await settings.getByRole("button", { name: "Stay here" }).click();
+      await offline.click();
+      await settings.getByRole("button", { name: "Go offline" }).click();
+      await shown(settings);
+      await shown(offline);
+      assert.equal(await offline.getAttribute("aria-checked"), "true");
+      assert.equal(new URL(host.page.url()).searchParams.get("solo"), "1");
+      assert.match(host.page.url(), /\/cities\/world\/3\/easy\//);
+      assert.equal(new URL(guest.page.url()).searchParams.has("solo"), false);
+      assert.equal(await updates.getAttribute("aria-checked"), "true");
+      await settings.getByRole("button", { name: "Help & updates" }).click();
+      await shown(settings.getByRole("link", { name: /Check for updates/ }));
+      await updates.click();
+      await shown(settings.getByText("Updates are paused in Offline only mode.", { exact: true }));
+      assert.equal(await settings.getByRole("link", { name: /Check for updates/ }).count(), 0);
+      assert.equal(new URL(host.page.url()).searchParams.get("solo"), "1");
+      await host.page.reload();
+      await host.page.getByRole("button", { name: "Settings", exact: true }).click();
+      assert.equal(await offline.getAttribute("aria-checked"), "true");
+      assert.equal(await updates.getAttribute("aria-checked"), "false");
+      await offline.click();
+      await shown(settings);
+      assert.equal(await offline.getAttribute("aria-checked"), "false");
+      assert.equal(await updates.count(), 0);
+      await settings.getByRole("button", { name: "Help & updates" }).click();
+      await shown(settings.getByRole("link", { name: /Check for updates/ }));
+      await offline.click();
+      await shown(updates);
+      if (screenshotDir)
+        await host.page.screenshot({ path: pathJoin(screenshotDir, "settings-offline-only.png") });
+      await settings.getByRole("button", { name: "Close settings" }).click();
+      await start(host.page).click();
+      await shown(host.page.locator(".round-aim-target"));
+      return "real app lobby: cancel preserves the room; confirmed switch opens solo; update toggle persists and solo still starts";
+    } finally {
+      await Promise.all([host.ctx.close(), guest.ctx.close()]);
+    }
+  },
+);
+
+record("Settings interiors and illustrated help work at 320px", async (browser) => {
+  const { ctx, page } = await context(browser, {}, viewport(320, 650));
+  try {
+    await useOnboardingRelay([ctx]);
+    await ctx.addInitScript(() => localStorage.setItem("gopher-guide-completed-v2", "yes"));
+    await page.goto(url("cities/world/5/easy/QASETTINGS"));
+    const drag = page.getByRole("radio", { name: "Drag the screen", exact: true }).locator("..");
+    await Promise.race([shown(start(page)), shown(drag)]);
+    if (await drag.isVisible()) await drag.click();
+    await shown(start(page));
+    const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+
+    const sections = [
+      ["Game rules", "Course"],
+      ["Aiming & location", "Aiming on this device"],
+      ["Location photos", "Mapillary photos"],
+      ["Sharing & multiplayer", "Game homepage"],
+      ["Help & updates", "Game version"],
+      ["How to play & FAQ", "FAQ"],
+    ];
+    assert.equal(
+      await settings.locator(".settings-section-toggle[aria-expanded='true']").count(),
+      0,
+    );
+    for (const [name, content] of sections) {
+      const trigger = settings.getByRole("button", { name, exact: true });
+      await trigger.click();
+      const panelId = await trigger.getAttribute("aria-controls");
+      const panel = settings.locator(`[id="${panelId}"]`);
+      await shown(panel.getByText(content, { exact: true }));
+      assert.equal(
+        await settings.locator(".settings-section-toggle[aria-expanded='true']").count(),
+        1,
+      );
+      assert.equal(
+        await panel.evaluate((element) => element.scrollWidth === element.clientWidth),
+        true,
+      );
+    }
+
+    const centered = async () =>
+      guide(page).evaluate((dialog) => {
+        const rect = dialog.getBoundingClientRect();
+        const below = innerHeight - rect.bottom;
+        return rect.height <= innerHeight * 0.82 + 1 && Math.abs(rect.top - below) <= 1;
+      });
+
+    const before = page.url();
+    const faq = settings.getByRole("button", { name: /^FAQ/ });
+    await faq.click();
+    await shown(guide(page).locator(".guide-topic-list"));
+    assert(await centered(), "The FAQ leaves air above and below even when it needs to scroll.");
+    await page.keyboard.press("Escape");
+    await guide(page).waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.activeElement?.textContent?.trim().startsWith("FAQ"));
+    const instructions = settings.getByRole("button", { name: /^How to play(?! & FAQ)/ });
+    await instructions.click();
+    await shown(guide(page).locator(".guide-lesson:not([hidden])"));
+    assert(await centered(), "The guide fits and centers instead of pinning itself to the top.");
+    const watchLabel = guide(page)
+      .getByRole("button", { name: "Watch video", exact: true })
+      .locator("span")
+      .first();
+    assert(
+      await watchLabel.evaluate((label) => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        return range.getClientRects().length === 1;
+      }),
+      "The Watch video label fits on one line on the narrow guide.",
+    );
+    assert.equal(await guide(page).locator(".guide-topic-list").count(), 0);
+    const dismiss = guide(page).locator(".guide-dismiss button");
+    await shown(dismiss);
+    assert.equal(await guide(page).locator("time").count(), 1);
+    assert(
+      await guide(page)
+        .locator(".guide-dismiss time")
+        .evaluate(
+          (timestamp) =>
+            timestamp.getBoundingClientRect().top >=
+            (timestamp.closest("footer")?.querySelector("button")?.getBoundingClientRect().bottom ??
+              Infinity),
+        ),
+    );
+    assert(
+      await dismiss.evaluate((button) => {
+        const rect = button.getBoundingClientRect();
+        const body = button.closest("dialog")?.querySelector(".guide-body");
+        return rect.height >= 48 && body && rect.top >= body.getBoundingClientRect().bottom;
+      }),
+    );
+    await skipGuide(page);
+    await page.waitForFunction(() =>
+      document.activeElement?.textContent?.trim().startsWith("How to play"),
+    );
+    assert.equal(page.url(), before);
+    return "all six settings sections fit; guide and FAQ open directly and return focus in place";
+  } finally {
+    await ctx.close();
+  }
+});
+
 record("Share game uses the homepage and keeps room invites separate", async (browser) => {
   const sender = await context(browser, {}, viewport(320, 650));
   const guest = await context(browser, {}, viewport(390, 844));
@@ -2394,43 +2749,43 @@ record("Share game uses the homepage and keeps room invites separate", async (br
     assert(await lobbyCopy.evaluate((button) => document.activeElement === button));
 
     await lobbyShare.click();
-    const shareDialog = sender.page.getByRole("dialog", { name: "Share a link", exact: true });
-    assert.equal(await shareDialog.getByLabel("Selected link").inputValue(), roomLink);
-    assert.equal(await sender.page.evaluate(() => window.__shared), undefined);
-    const shareSelected = shareDialog.getByRole("button", { name: "Share link", exact: true });
-    await shareSelected.click();
-    await shareDialog.waitFor({ state: "hidden" });
-    assert.equal((await sender.page.evaluate(() => window.__shared)).url, roomLink);
+    assert.deepEqual(await sender.page.evaluate(() => window.__shared), {
+      title: "Join my Gopher Slingshot room",
+      url: roomLink,
+    });
+    assert.equal(await sender.page.locator("dialog[open]").count(), 0);
+    await sender.page.evaluate(() => {
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: () => Promise.reject(new DOMException("Dismissed", "AbortError")),
+      });
+    });
     await lobbyShare.click();
-    await shareDialog.getByRole("button", { name: "Game homepage" }).click();
-    await shareSelected.click();
-    await shareDialog.waitFor({ state: "hidden" });
-    assert.equal((await sender.page.evaluate(() => window.__shared)).url, newGame);
+    assert.equal(await sender.page.locator("dialog[open]").count(), 0);
     await sender.page.evaluate(() => {
       Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
     });
     await lobbyShare.click();
-    await shareDialog.getByRole("button", { name: "Game homepage" }).click();
-    const email = shareDialog.getByRole("link", { name: "Email link", exact: true });
-    assert.equal(new URL(await email.getAttribute("href")).searchParams.get("body"), newGame);
-    await shareDialog.getByRole("button", { name: "Copy link", exact: true }).click();
-    await shown(shareDialog.getByText("Link copied.", { exact: true }));
+    await shown(copyDialog);
+    assert.equal(await selectedLink.inputValue(), roomLink);
+    await shown(copyDialog.getByText("Sharing unavailable. Copy a link instead."));
+    await homeChoice.click();
+    await copySelected.click();
+    await shown(copyDialog.getByText("Link copied.", { exact: true }));
     assert.equal(await sender.page.evaluate(() => window.__copied), newGame);
-    await shareDialog.getByRole("button", { name: "Close", exact: true }).click();
-    await shareDialog.waitFor({ state: "hidden" });
+    await copyDialog.getByRole("button", { name: "Close", exact: true }).click();
+    await copyDialog.waitFor({ state: "hidden" });
+    assert(await lobbyShare.evaluate((button) => document.activeElement === button));
 
     await sender.page.getByRole("button", { name: "Settings", exact: true }).click();
-    await sender.page.getByRole("button", { name: "Sharing & multiplayer", exact: true }).click();
-    await sender.page.getByRole("button", { name: "Share game", exact: true }).click();
-    share = sender.page.getByRole("dialog", { name: "Share game", exact: true });
-    assert.equal(await share.getByLabel("Game homepage link").inputValue(), newGame);
-    await shown(share.getByRole("heading", { name: "Invite to this room" }));
-    const invite = await share.getByLabel("Current room link").inputValue();
+    const settings = sender.page.getByRole("dialog", { name: "Settings", exact: true });
+    await settings.getByRole("button", { name: "Sharing & multiplayer", exact: true }).click();
+    assert.equal(await settings.getByLabel("Game homepage link").inputValue(), newGame);
+    await shown(settings.getByRole("heading", { name: "Invite to this room" }));
+    const invite = await settings.getByLabel("Current room link").inputValue();
     assert.match(invite, /\/QASHARE$/);
-    await share.getByRole("button", { name: "Copy invite link", exact: true }).click();
+    await settings.getByRole("button", { name: "Copy invite link", exact: true }).click();
     assert.equal(await sender.page.evaluate(() => window.__copied), invite);
-    await share.getByRole("button", { name: "Close share sheet", exact: true }).click();
-    await shown(sender.page.getByRole("dialog", { name: "Settings", exact: true }));
 
     await guest.page.goto(newGame);
     assert.equal(guest.page.url(), url());
@@ -2445,6 +2800,611 @@ record("Share game uses the homepage and keeps room invites separate", async (br
     await Promise.all([sender.ctx.close(), guest.ctx.close()]);
   }
 });
+
+record("Lobby selects the centered character without a confirmation", async (browser) => {
+  const host = await context(browser);
+  const guest = await context(browser);
+  try {
+    await useOnboardingRelay([host.ctx, guest.ctx]);
+    for (const [client, name] of [
+      [host, "Juniper"],
+      [guest, "Spruce"],
+    ]) {
+      await client.ctx.addInitScript((name) => {
+        localStorage.setItem("gopher-guide-completed-v2", "yes");
+        localStorage.setItem("gopher-room-name", name);
+      }, name);
+    }
+    const address = url("cities/world/2/easy/QASPOTLIGHT");
+    await host.page.goto(address);
+    await shown(start(host.page));
+    await guest.page.goto(address);
+    await shown(start(guest.page));
+
+    const outfitOf = (page, name) =>
+      page
+        .locator(".room-lobby-members li")
+        .filter({ hasText: name })
+        .locator(".room-lobby-costume");
+    const hostOutfit = outfitOf(host.page, "Juniper");
+    const seenByGuest = outfitOf(guest.page, "Juniper");
+    const guestOutfit = outfitOf(host.page, "Spruce");
+    await shown(hostOutfit);
+    await shown(seenByGuest);
+    await shown(guestOutfit);
+    const previous = (await hostOutfit.innerText()).trim();
+    const reserved = (await guestOutfit.innerText()).trim();
+
+    await host.page.getByRole("button", { name: "Next character", exact: true }).click();
+    const centered = (await host.page.locator(".wardrobe-caption p").innerText()).trim();
+    assert.notEqual(centered, previous);
+    assert.notEqual(centered, reserved);
+    await shown(hostOutfit.filter({ hasText: centered }));
+    await shown(seenByGuest.filter({ hasText: centered }));
+    assert.equal(await host.page.locator(".wardrobe-inline .wardrobe-checkmark").count(), 0);
+
+    await start(host.page).click();
+    await shown(host.page.locator(".round-aim-target"));
+    await shown(guest.page.locator(".round-aim-target"));
+    return "centering updates both rosters and keeps the other player's reserved costume";
+  } finally {
+    await Promise.all([host.ctx.close(), guest.ctx.close()]);
+  }
+});
+
+record("Locked gophers can be previewed and tapping the mobile monkey spins", async (browser) => {
+  const { ctx, page } = await context(browser, {}, viewport(390, 800));
+  try {
+    await ctx.addInitScript(() => {
+      localStorage.setItem("gopher-guide-completed-v2", "yes");
+      localStorage.setItem("gopher-room-name", "Juniper");
+    });
+    await page.goto(url("cities/world/2/easy/QALOCKED?solo=1"));
+    await shown(start(page));
+    const canvas = page.locator(".wardrobe-inline canvas").first();
+    await shown(
+      page.locator('.wardrobe-inline .wardrobe-view[data-preview="ready"] canvas'),
+      25000,
+    );
+    const owned = page.locator(".room-lobby-members .room-lobby-costume").first();
+    await shown(owned);
+    const saved = (await owned.innerText()).trim();
+    await canvas.focus();
+    await page.keyboard.press("End");
+    const unlock = page.getByRole("button", { name: "How to unlock Ember Ace", exact: true });
+    await shown(unlock);
+    assert.equal((await owned.innerText()).trim(), saved);
+    await unlock.click();
+    await shown(page.locator(".wardrobe-unlock-details").getByText("Deadeye", { exact: true }));
+    if (screenshotDir)
+      await page.screenshot({ path: pathJoin(screenshotDir, "lobby-locked-gopher.png") });
+    const myGopher = page
+      .locator(".wardrobe-unlock-details")
+      .getByRole("button", { name: "My Gopher", exact: true });
+    await shown(myGopher);
+    await myGopher.click();
+    await shown(page.getByRole("dialog", { name: "My Gopher", exact: true }));
+    await page.keyboard.press("Escape");
+    await unlock.click();
+
+    const rect = await canvas.boundingBox();
+    assert(rect, "mobile canvas is visible");
+    // At this compact viewport the monkey's head lies just right of the outer seat.
+    await canvas.click({ position: { x: rect.width * 0.926, y: rect.height * 0.469 } });
+    await unlock.waitFor({ state: "hidden" });
+    const centered = (await page.locator(".wardrobe-caption p").innerText()).trim();
+    await shown(owned.filter({ hasText: centered }));
+    return "locked Ember Ace explains Deadeye without selecting it, and the compact monkey spins";
+  } finally {
+    await ctx.close();
+  }
+});
+
+record("Lobby stamp gag plays dialogue and stops when interrupted", async (browser) => {
+  const { ctx, page } = await context(browser, {}, viewport(390, 800));
+  try {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const sources = [];
+    page.on("request", (request) => {
+      if (/\/audio\/v1\/lobby_stampede\.mp3$/.test(new URL(request.url()).pathname))
+        sources.push(request.url());
+    });
+    await ctx.addInitScript(() => {
+      localStorage.setItem("gopher-guide-completed-v2", "yes");
+      localStorage.setItem("gopher.audio.v1", JSON.stringify({ music: false }));
+      const start = AudioBufferSourceNode.prototype.start;
+      const stop = AudioBufferSourceNode.prototype.stop;
+      window.__stampPlayback = [];
+      window.__stampDecoded = [];
+      const decode = AudioContext.prototype.decodeAudioData;
+      AudioContext.prototype.decodeAudioData = async function (...args) {
+        const buffer = await decode.apply(this, args);
+        window.__stampDecoded.push(buffer.duration);
+        return buffer;
+      };
+      let current;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        if (this.buffer?.duration > 5.8 && this.buffer.duration < 6) {
+          current = this;
+          window.__stampPlayback.push("start");
+        }
+        return start.apply(this, args);
+      };
+      AudioBufferSourceNode.prototype.stop = function (...args) {
+        if (current === this) window.__stampPlayback.push("stop");
+        return stop.apply(this, args);
+      };
+    });
+    await page.goto(url("cities/world/2/easy/QASTAMPAUDIO?solo=1"));
+    await shown(start(page));
+    const canvas = page.locator('.wardrobe-inline .wardrobe-view[data-preview="ready"] canvas');
+    await shown(canvas, 25000);
+    await page.locator(".wardrobe-caption").click();
+    await canvas.evaluate((node) => node.focus());
+    await shown(canvas.and(page.locator('[data-lobby-cameo="lobby-stampede"]')), 34000);
+    await shown(page.locator(".gopher-caption").getByText("Oh no, oh no!"));
+    await shown(page.locator(".gopher-caption").getByText("Help me, I’m flat!"));
+    assert.equal(sources.length, 1);
+    assert.deepEqual(
+      await page.evaluate(() => window.__stampPlayback),
+      ["start"],
+      JSON.stringify(await page.evaluate(() => window.__stampDecoded)),
+    );
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => window.__stampPlayback.join(",") === "start,stop");
+    return "real lobby loads the dub once, captions both lines, and stops the clip when interrupted";
+  } finally {
+    await ctx.close();
+  }
+});
+
+record("Lobby costume hops use different character sounds", async (browser) => {
+  const { ctx, page } = await context(browser, {}, viewport(390, 800));
+  try {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await ctx.addInitScript(() => {
+      localStorage.setItem("gopher-guide-completed-v2", "yes");
+      localStorage.setItem("gopher.audio.v1", JSON.stringify({ music: false }));
+    });
+    const clips = [];
+    page.on("response", (response) => {
+      const clip = new URL(response.url()).pathname.split("/").at(-1);
+      if (clip?.startsWith("select_") && response.ok()) clips.push(clip);
+    });
+    await page.goto(url("cities/world/2/easy/QACASTAUDIO?solo=1"));
+    await shown(start(page));
+    await shown(
+      page.locator('.wardrobe-inline .wardrobe-view[data-preview="ready"] canvas'),
+      25000,
+    );
+    const next = page.getByRole("button", { name: "Next character" });
+    for (const count of [1, 2]) {
+      const response = page.waitForResponse(
+        (res) => res.url().includes("/audio/v1/select_") && res.ok(),
+      );
+      await next.click();
+      await response;
+      assert.equal(clips.length, count);
+    }
+    assert.equal(new Set(clips).size, 2);
+    return clips.join(", ");
+  } finally {
+    await ctx.close();
+  }
+});
+
+record("Public launch privacy shows both choices and remembers the setting", async (browser) => {
+  const { ctx, page } = await context(browser, {}, viewport(390, 844));
+  try {
+    await ctx.addInitScript(() => localStorage.setItem("gopher-guide-completed-v2", "yes"));
+    await page.goto(url("cities/world/2/easy/PM-QAMASK?solo=1"));
+    await shown(start(page));
+    const open = async () => {
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+      await settings.getByRole("button", { name: "Aiming & location", exact: true }).click();
+      return settings;
+    };
+    const settings = await open();
+    const nearby = settings.getByRole("radio", { name: "Within 20 miles", exact: true });
+    const city = settings.getByRole("radio", { name: "Use San Francisco", exact: true });
+    assert.equal(await nearby.isChecked(), true);
+    await city.check();
+    assert.equal(await city.isChecked(), true);
+    if (screenshotDir)
+      await page.screenshot({ path: pathJoin(screenshotDir, "public-launch-privacy.png") });
+    await page.reload();
+    await shown(start(page));
+    await open();
+    assert.equal(await city.isChecked(), true);
+    return "both privacy options visible in actual lobby Settings; choice persists on reload";
+  } finally {
+    await ctx.close();
+  }
+});
+
+record("Two browsers exchange nearby and San Francisco public shots", async (browser) => {
+  const host = await context(browser, { apple: true, motion: "ready" });
+  const guest = await context(browser, {
+    apple: true,
+    motion: "ready",
+    coords: { latitude: 45.13171, longitude: -121.89122, accuracy: 8 },
+  });
+  try {
+    const players = [host, guest];
+    await useOnboardingRelay(players.map(({ ctx }) => ctx));
+    await Promise.all(
+      players.map(({ ctx }, index) =>
+        ctx.addInitScript(
+          (mode) => {
+            localStorage.setItem("gopher-guide-completed-v2", "yes");
+            localStorage.setItem("gopher.public-launch-privacy", mode);
+          },
+          index === 0 ? "nearby" : "different-city",
+        ),
+      ),
+    );
+    for (const { page } of players) {
+      await page.goto(url("me/world/1/easy/PM-QALANDING"));
+      const allow = page.getByRole("button", { name: "Allow location", exact: true });
+      const manual = page
+        .getByRole("radio", { name: "Drag the screen", exact: true })
+        .locator("..");
+      const controls = start(page).or(allow).or(manual).first();
+      await shown(controls, 14000);
+      if (await allow.isVisible()) await allow.click();
+      await Promise.race([shown(start(page), 14000), shown(manual, 14000)]);
+      if (await manual.isVisible()) await manual.click();
+      await shown(start(page), 14000);
+    }
+    await shown(host.page.locator(".room-lobby-members li").nth(1));
+    await start(host.page).click();
+    for (const { page } of players) {
+      const scene = page.locator(".aim-scene");
+      await shown(scene, 18000);
+      const fire = page.getByRole("button", { name: /^(Launch|Dig)( |$)/i }).first();
+      for (let i = 0; i < 30 && !(await fire.isVisible()); i++) {
+        await scene.press("ArrowUp");
+        await page.waitForTimeout(150);
+      }
+      await fire.click();
+    }
+    const getRoomShots = async (page) =>
+      page.evaluate(() => {
+        const key = Object.keys(sessionStorage).find((key) =>
+          key.includes("room-log-v1:PM-QALANDING:"),
+        );
+        if (!key) return [];
+        return JSON.parse(sessionStorage.getItem(key)).filter(
+          (event) => event.body?.kind === "shot",
+        );
+      });
+    const recorded = [];
+    for (const { page } of players) {
+      await page.waitForFunction(
+        () => {
+          const key = Object.keys(sessionStorage).find((key) =>
+            key.includes("room-log-v1:PM-QALANDING:"),
+          );
+          if (!key) return false;
+          return (
+            JSON.parse(sessionStorage.getItem(key)).filter((event) => event.body?.kind === "shot")
+              .length === 2
+          );
+        },
+        undefined,
+        { timeout: 20000 },
+      );
+      const events = await getRoomShots(page);
+      assert.equal(events.length, 2);
+      assert(!JSON.stringify(events).includes("geo:gps:"), "No GPS origin in peer room events");
+      const own = await page.evaluate(() => {
+        const key = Object.keys(localStorage).find((key) => {
+          const item = localStorage.getItem(key);
+          return key.startsWith("gopher-local-shot-v1:") && item?.includes("PM-QALANDING");
+        });
+        return key ? JSON.parse(localStorage.getItem(key)) : null;
+      });
+      assert(own?.origin?.id.startsWith("geo:gps:"), "This player keeps their true origin locally");
+      assert(own?.scored?.landing, "The real shot has a landing");
+      recorded.push(own.scored);
+    }
+    const shared = (await getRoomShots(guest.page)).map(({ body }) => body.scored);
+    const nearby = shared.find((score) => score.launch.originId.startsWith("geo:virtual:"));
+    const sf = shared.find((score) => score.launch.originId === "sf");
+    assert.notDeepEqual(nearby.publicShot.landing, recorded[0].landing);
+    assert.equal(nearby.score, recorded[0].score);
+    assert.notDeepEqual(sf.publicShot.landing, recorded[1].landing);
+    assert.equal(sf.score, recorded[1].score);
+    for (const shot of [nearby, sf]) {
+      assert(Number.isFinite(shot.publicShot.miss.bearingDeg));
+      assert(Number.isFinite(shot.publicShot.miss.percent));
+    }
+    return "actual app profiles exchanged both modes; both preserved the true score and shared a translated landing";
+  } finally {
+    await Promise.all([host.ctx.close(), guest.ctx.close()]);
+  }
+});
+
+record("Download a video of an actual fired replay", async (browser) => {
+  const { ctx, page } = await context(browser);
+  try {
+    await page.goto(url("cities/world/3/easy/QAVIDEO?solo=1"));
+    await skipGuide(page);
+    await shown(start(page), 14000);
+    await start(page).click();
+    const scene = page.locator(".aim-scene");
+    await shown(scene, 20000);
+    const fire = page.getByRole("button", { name: /^(Launch|Dig)( |$)/i }).first();
+    for (let i = 0; i < 30 && !(await fire.isVisible()); i++) {
+      await scene.press("ArrowUp");
+      await pause(150);
+    }
+    await fire.click();
+    const download = page.getByRole("button", { name: "Download video", exact: true });
+    const skip = page.getByRole("button", { name: "Skip to results", exact: true });
+    await shown(download.or(skip).first(), 25000);
+    if (await skip.isVisible()) await skip.click().catch(() => undefined);
+    await shown(download, 18000);
+    await download.click();
+    const dialog = page.getByRole("dialog", { name: "Replay video" });
+    await shown(dialog);
+    const save = dialog.getByRole("link", { name: "Save video" });
+    await shown(save, 50000).catch(async (error) => {
+      throw new Error(String(error) + "\n" + (await dialog.innerText()));
+    });
+    await page.waitForFunction(() => {
+      const video = document.querySelector(".replay-export video");
+      return video?.readyState >= 2 && video.videoWidth === 854 && video.videoHeight === 480;
+    });
+    assert.match(await dialog.locator("video").getAttribute("src"), /^blob:/);
+    const [file] = await Promise.all([page.waitForEvent("download"), save.click()]);
+    assert.match(file.suggestedFilename(), /^gopher-round-1\.(mp4|webm)$/);
+    if (screenshotDir) {
+      await file.saveAs(pathJoin(screenshotDir, file.suggestedFilename()));
+      await page.screenshot({ path: pathJoin(screenshotDir, "gopher-replay-download.png") });
+    }
+    assert.equal(await file.failure(), null);
+    await dialog.getByRole("button", { name: "Close video export" }).click();
+    await dialog.waitFor({ state: "hidden" });
+    return "real scored shot replay recorded on demand and downloaded as an 854×480 video";
+  } finally {
+    await ctx.close();
+  }
+});
+
+record("Open a friend's one-shot challenge and reach the lobby", async (browser) => {
+  async function fire(page) {
+    const scene = page.locator(".aim-scene");
+    await shown(scene, 22000);
+    const fireButton = page.getByRole("button", { name: /^(Launch|Dig)( |$)/i }).first();
+    for (let i = 0; i < 30 && !(await fireButton.isVisible()); i++) {
+      await scene.press("ArrowUp");
+      await pause(160);
+    }
+    await fireButton.click();
+  }
+  const sender = await context(browser);
+  let link;
+  try {
+    await sender.page.addInitScript(() => {
+      localStorage.setItem("gopher-room-name", "Scout");
+      Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (value) => {
+            window.testChallengeLink = value;
+          },
+        },
+        configurable: true,
+      });
+    });
+    await sender.page.goto(url("cities/world/3/easy/QA-CHALLENGE?solo=1"));
+    await skipGuide(sender.page);
+    await shown(start(sender.page), 15000);
+    await start(sender.page).click();
+    await fire(sender.page);
+    const share = sender.page.getByRole("button", { name: "Challenge a friend" });
+    const skip = sender.page.getByRole("button", { name: "Skip to results", exact: true });
+    await shown(share.or(skip).first(), 25000);
+    if (await skip.isVisible()) await skip.click().catch(() => undefined);
+    await shown(share, 20000);
+    await share.click();
+    await sender.page.waitForFunction(() => Boolean(window.testChallengeLink));
+    link = new URL(await sender.page.evaluate(() => window.testChallengeLink));
+    assert.match(link.pathname, /\/challenge$/);
+    assert.equal(link.searchParams.get("n"), "Scout");
+    assert.match(link.searchParams.get("s"), /^\d+$/);
+    assert(!link.href.includes("geo%3A"));
+  } finally {
+    await sender.ctx.close();
+  }
+  const guest = await context(browser, { apple: true, motion: "ready" });
+  await useOnboardingRelay([guest.ctx]);
+  try {
+    const { page } = guest;
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (value) => {
+            window.forwardedChallenge = value;
+          },
+        },
+        configurable: true,
+      });
+    });
+    await page.goto(link.href);
+    await shown(page.getByRole("heading", { name: /You’re/ }), 20000);
+    const assignedImage = await page.locator(".challenge-character img").getAttribute("src");
+    const sourceCostume = link.searchParams.get("k");
+    assert(sourceCostume);
+    assert(!assignedImage.includes("-" + sourceCostume + "."));
+    if (screenshotDir)
+      await page.screenshot({ path: pathJoin(screenshotDir, "challenge-intro.png") });
+    await page.getByRole("button", { name: "Choose another character" }).click();
+    const wardrobe = page.getByRole("dialog", { name: "Choose your character" });
+    await shown(wardrobe, 15000);
+    await wardrobe.getByRole("button", { name: "Next character" }).click();
+    await wardrobe.getByRole("button", { name: /Lock in/ }).click();
+    await wardrobe.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "Aim your shot" }).click();
+    await shown(page.getByRole("complementary", { name: "Challenge aiming tutorial" }), 22000);
+    await shown(page.getByText("Scout’s challenge"));
+    assert.equal(await start(page).count(), 0);
+    assert.equal(await page.evaluate(() => window.__qa.geo), 0);
+    if (screenshotDir) {
+      await page.screenshot({ path: pathJoin(screenshotDir, "challenge-aim.png") });
+    }
+    const motion = page.getByRole("button", { name: "Allow motion to aim by phone" });
+    await motion.click();
+    await page.waitForFunction(() => window.__qa.motion === 1);
+    assert.equal(await page.evaluate(() => window.__qa.geo), 0);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await fire(page);
+    await shown(page.getByRole("group", { name: /3D .* animation/ }), 25000);
+    assert.equal(await page.getByRole("button", { name: "Skip to results" }).count(), 0);
+    const scores = page.getByLabel("Score comparison", { exact: true });
+    await shown(scores, 75000);
+    assert.match(await scores.innerText(), /Scout/);
+    assert.match(
+      await scores.innerText(),
+      new RegExp(Number(link.searchParams.get("s")).toLocaleString("en-US")),
+    );
+    assert.equal(await page.locator(".aim-scene").count(), 0);
+    await shown(page.locator(".challenge-globe canvas"), 12000);
+    if (screenshotDir) {
+      await pause(600);
+      await page.screenshot({ path: pathJoin(screenshotDir, "challenge-results.png") });
+    }
+    await page.getByLabel("Name on your shared result").fill("Moxie");
+    await page.getByRole("button", { name: "Share result", exact: true }).click();
+    await page.waitForFunction(() => Boolean(window.forwardedChallenge));
+    const forwarded = new URL(await page.evaluate(() => window.forwardedChallenge));
+    assert.equal(forwarded.searchParams.get("n"), link.searchParams.get("n"));
+    assert.equal(forwarded.searchParams.get("s"), link.searchParams.get("s"));
+    const later = JSON.parse(Buffer.from(forwarded.hash.slice(8), "base64url").toString("utf8"));
+    assert.equal(later[0][0], "Moxie");
+    assert(Number.isSafeInteger(later[0][1]));
+    assert.notEqual(later[0][3], sourceCostume);
+    await page.getByRole("link", { name: "Go to the lobby" }).click();
+    await shown(start(page), 25000);
+    return "a real sender shared, a fresh browser took one shot, replayed, compared both scores, and entered the lobby";
+  } finally {
+    await guest.ctx.close();
+  }
+});
+
+record("Share a trivia challenge without revealing its answer", async (browser) => {
+  async function fire(page) {
+    const scene = page.locator(".aim-scene");
+    await shown(scene, 22000);
+    const button = page.getByRole("button", { name: /^(Launch|Dig)( |$)/i }).first();
+    for (let i = 0; i < 30 && !(await button.isVisible()); i++) {
+      await scene.press("ArrowUp");
+      await pause(160);
+    }
+    await button.click();
+  }
+  const author = await context(browser);
+  let urlToOpen;
+  let clue;
+  let answer;
+  try {
+    const { page } = author;
+    await page.addInitScript(() => {
+      localStorage.setItem("gopher-room-name", "Quiz Scout");
+      Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (value) => {
+            window.triviaChallengeLink = value;
+          },
+        },
+        configurable: true,
+      });
+    });
+    await page.goto(url("cities/trivia-mixed/3/easy/QA-TRIVIA-CHALLENGE?solo=1"));
+    await skipGuide(page);
+    await shown(start(page), 15000);
+    await start(page).click();
+    const question = page.getByRole("region", { name: "Trivia question", exact: true });
+    await shown(question, 20000);
+    clue = await question.getByRole("heading", { level: 2 }).innerText();
+    const skip = question.getByRole("button", { name: "Skip narration" });
+    if (await skip.isVisible()) await skip.click();
+    await question.waitFor({ state: "hidden", timeout: 20000 });
+    await fire(page);
+    const reveal = page.getByRole("region", { name: "Trivia answer", exact: true });
+    await shown(reveal, 28000);
+    answer = await reveal.getByRole("heading", { level: 2 }).innerText();
+    await reveal.getByRole("button", { name: "Show shot results" }).click();
+    const share = page.getByRole("button", { name: "Challenge a friend" });
+    await shown(share, 20000);
+    await share.click();
+    await page.waitForFunction(() => Boolean(window.triviaChallengeLink));
+    urlToOpen = new URL(await page.evaluate(() => window.triviaChallengeLink));
+    assert(urlToOpen.searchParams.has("q"));
+    assert.equal(urlToOpen.searchParams.has("t"), false);
+  } finally {
+    await author.ctx.close();
+  }
+  const recipient = await context(browser);
+  try {
+    const { page } = recipient;
+    await page.goto(urlToOpen.href);
+    await page.getByRole("button", { name: "Aim your shot" }).click();
+    await shown(page.getByRole("heading", { name: clue, exact: true }), 20000);
+    assert.equal(await page.getByRole("heading", { name: answer, exact: true }).count(), 0);
+    if (screenshotDir)
+      await page.screenshot({ path: pathJoin(screenshotDir, "trivia-challenge-question.png") });
+    await fire(page);
+    const reveal = page.getByRole("region", { name: "Trivia answer", exact: true });
+    await shown(reveal.getByRole("heading", { name: answer, exact: true }), 30000);
+    await reveal.getByRole("button", { name: "Show shot results" }).click();
+    await shown(page.getByLabel("Score comparison", { exact: true }), 18000);
+    assert.match(
+      await page.getByLabel("Score comparison", { exact: true }).innerText(),
+      /Quiz Scout/,
+    );
+    return "the actual clue carried from a scored trivia round, answer absent during aim, then answer and comparison after firing";
+  } finally {
+    await recipient.ctx.close();
+  }
+});
+
+record(
+  "A From here challenge offers a local fix or public city with no GPS prompt",
+  async (browser) => {
+    const route = "challenge?v=1&n=Scout&o=sf&t=dc&s=900&a=0&r=4&m=launch&c=0&p=1";
+    const guest = await context(browser, { location: "ok", motion: "ready" }, viewport(320, 650));
+    try {
+      const { page } = guest;
+      await page.goto(url(route));
+      const location = page.getByRole("button", { name: "Use my location", exact: true });
+      await shown(location, 18000);
+      assert.deepEqual(await page.evaluate(() => [window.__qa.geo, window.__qa.watches]), [0, 0]);
+      if (screenshotDir)
+        await page.screenshot({ path: pathJoin(screenshotDir, "challenge-from-here.png") });
+      await page.getByRole("button", { name: "Start from Golden Gate Bridge instead" }).click();
+      await shown(page.locator(".aim-scene"), 18000);
+      assert.deepEqual(await page.evaluate(() => [window.__qa.geo, window.__qa.watches]), [0, 0]);
+      assert.match(await page.locator(".round-aim-target").innerText(), /From Golden Gate Bridge/);
+      await page.reload();
+      await location.click();
+      await shown(page.locator(".aim-scene"), 22000);
+      assert.match(await page.locator(".round-aim-target").innerText(), /From Current location/);
+      assert.deepEqual(
+        await page.evaluate(() => [window.__qa.geo, window.__qa.watches, window.__qa.cleared]),
+        [1, 1, 1],
+      );
+      assert(!page.url().includes("geo%3A"));
+      return "no location request until tapped; city alternative stays permission-free and local motion starts from a real resolved device fix";
+    } finally {
+      await guest.ctx.close();
+    }
+  },
+);
 
 const configs = { chromium, firefox, webkit };
 for (const name of (process.env.ENGINES ?? "chromium,firefox,webkit").split(",")) {

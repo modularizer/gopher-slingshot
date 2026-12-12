@@ -4,6 +4,7 @@
  * open a fresh room there or copy the link.
  */
 import { useId, useRef, useState } from "react";
+import { useRoomVisibility, type Visibility } from "./roomBuilderVisibility";
 import { ChoiceStrip } from "./ChoiceStrip";
 import { places } from "./locations";
 import { PlaceOptions } from "./PlaceOptions";
@@ -120,13 +121,6 @@ function NumberField({
   );
 }
 
-/** Private rooms get a random code; public ones are the shared lobby for their player limits. */
-const visibilityChoices = [
-  { id: "private", label: "Private (random code)", shortLabel: "Private" },
-  { id: "public", label: "Public" },
-  { id: "solo", label: "Just me (offline)", shortLabel: "Just me" },
-] as const;
-type Visibility = (typeof visibilityChoices)[number]["id"];
 const defaultPlayers: PublicRules = { min: 1, max: 5 };
 
 function PlayerLimits({
@@ -193,7 +187,7 @@ function RoomBuilderFields({
   const [start] = useState(() => builderStart(guess));
   const [game, setGame] = useState<Game>(start.game);
   const [code, setCode] = useState(newCode);
-  const [visibility, setVisibility] = useState<Visibility>(start.visibility);
+  const { visibility, options, setVisibility } = useRoomVisibility(start.visibility);
   const [players, setPlayers] = useState(start.players);
   const [copied, setCopied] = useState(false);
   const [seedText, setSeedText] = useState(start.seed);
@@ -241,7 +235,7 @@ function RoomBuilderFields({
       <ChoiceStrip
         label="Who can join"
         value={visibility}
-        options={visibilityChoices}
+        options={options}
         onChange={(next) => {
           setVisibility(next);
           setCopied(false);

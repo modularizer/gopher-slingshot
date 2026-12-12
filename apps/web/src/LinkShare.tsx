@@ -1,4 +1,4 @@
-/** Choose a lobby or homepage address before copying or sharing it. */
+/** Choose what to copy, or send the current room directly to the native share sheet. */
 import { useId, useRef, useState } from "react";
 import { ShareIcon } from "./ShareIcon";
 import { ShareDestinationToggle } from "./ShareDestinationToggle";
@@ -8,7 +8,6 @@ import { SceneAudioToggle } from "./audio/SceneAudioToggle";
 import { nativeShare } from "./shareLinks";
 import "./linkShare.css";
 
-type Mode = "copy" | "share";
 const chain =
   "M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2m2 6a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2";
 
@@ -17,20 +16,14 @@ export function LinkShare({ url }: { url: string }): React.JSX.Element {
   const opener = useRef<HTMLButtonElement>(null);
   const address = useRef<HTMLInputElement>(null);
   const title = useId();
-  const [mode, setMode] = useState<Mode>("copy");
   const [homepage, setHomepage] = useState(false);
   const [status, setStatus] = useState("");
-  const [shareFailed, setShareFailed] = useState(false);
   const selected = qrShareTarget(url, homepage, import.meta.env.BASE_URL, location.origin);
-  const canShare = typeof navigator.share === "function" && !shareFailed;
-  const email = `mailto:?subject=${encodeURIComponent(selected.title)}&body=${encodeURIComponent(selected.url)}`;
 
-  function show(nextMode: Mode, button: HTMLButtonElement): void {
+  function showCopy(button: HTMLButtonElement, message = ""): void {
     opener.current = button;
-    setMode(nextMode);
     setHomepage(false);
-    setStatus("");
-    setShareFailed(false);
+    setStatus(message);
     dialog.current?.showModal();
   }
 
@@ -46,13 +39,10 @@ export function LinkShare({ url }: { url: string }): React.JSX.Element {
     }
   }
 
-  async function share(): Promise<void> {
-    const result = await nativeShare({ title: selected.title, url: selected.url });
-    if (result === "shared") dialog.current?.close();
-    if (result === "unavailable") {
-      setShareFailed(true);
-      setStatus("Sharing unavailable. Copy or email the link.");
-    }
+  async function share(button: HTMLButtonElement): Promise<void> {
+    const room = qrShareTarget(url, false, import.meta.env.BASE_URL, location.origin);
+    const result = await nativeShare({ title: room.title, url: room.url });
+    if (result === "unavailable") showCopy(button, "Sharing unavailable. Copy a link instead.");
   }
 
   return (
@@ -64,7 +54,7 @@ export function LinkShare({ url }: { url: string }): React.JSX.Element {
         title="Copy a link"
         aria-haspopup="dialog"
         onClick={(event) => {
-          show("copy", event.currentTarget);
+          showCopy(event.currentTarget);
         }}
       >
         <svg
@@ -82,9 +72,8 @@ export function LinkShare({ url }: { url: string }): React.JSX.Element {
         type="button"
         aria-label="Share a link"
         title="Share a link"
-        aria-haspopup="dialog"
         onClick={(event) => {
-          show("share", event.currentTarget);
+          void share(event.currentTarget);
         }}
       >
         <ShareIcon icon="share" />
@@ -100,7 +89,7 @@ export function LinkShare({ url }: { url: string }): React.JSX.Element {
       >
         <header>
           <SceneAudioToggle className="share-audio-toggle" />
-          <h3 id={title}>{mode === "copy" ? "Copy a link" : "Share a link"}</h3>
+          <h3 id={title}>Copy a link</h3>
           <button
             className="secondary"
             type="button"
@@ -128,20 +117,9 @@ export function LinkShare({ url }: { url: string }): React.JSX.Element {
           />
         </div>
         <div className="room-share-actions">
-          {mode === "share" && canShare ? (
-            <button className="primary" type="button" onClick={() => void share()}>
-              Share link
-            </button>
-          ) : (
-            <button className="primary" type="button" onClick={() => void copy()}>
-              Copy link
-            </button>
-          )}
-          {mode === "share" && !canShare && (
-            <a className="link-button secondary" href={email}>
-              Email link
-            </a>
-          )}
+          <button className="primary" type="button" onClick={() => void copy()}>
+            Copy link
+          </button>
         </div>
         {status && <p role="status">{status}</p>}
       </dialog>

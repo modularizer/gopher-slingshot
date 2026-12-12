@@ -1,4 +1,5 @@
 /** Optional private-room rules carried by links to a not-yet-created room. */
+import { publicRoomCourseOrigin } from "./publicLaunchPrivacy";
 import type { RoomControls } from "./roomControls";
 import { defaultGame, settingsFor, type Game } from "./games";
 import { allowedRoomOrigin, validOriginId } from "./launchOrigins";
@@ -115,7 +116,7 @@ export function roomWithDraft(
   const { originId, ...rest } = rules;
   const origin =
     originId !== undefined && allowedRoomOrigin(originId, findMode(next.modeId)?.ids ?? [])
-      ? originId
+      ? publicRoomCourseOrigin(state.code, originId)
       : next.originId;
   const configured = configureRoom(
     state,

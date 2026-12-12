@@ -16,7 +16,15 @@ import { markGuideComplete, needsFirstRunGuide } from "./guideProgress";
 import "./guide.css";
 
 const GuideSteps = lazy(() => import("./GuideSteps"));
-const OpenGuide = createContext<((trigger: HTMLElement) => void) | null>(null);
+type GuideResource = "guide" | "faq" | "reopen";
+const OpenGuide = createContext<((trigger: HTMLElement, resource?: GuideResource) => void) | null>(
+  null,
+);
+
+/** Open the existing guide or FAQ without leaving the current room. */
+export function useOpenGuide() {
+  return useContext(OpenGuide);
+}
 
 const GuideIsOpen = createContext(false);
 
@@ -50,7 +58,7 @@ export function GuideEntry(): React.JSX.Element | null {
         type="button"
         aria-haspopup="dialog"
         onClick={(event) => {
-          openGuide(event.currentTarget);
+          openGuide(event.currentTarget, "reopen");
         }}
       >
         <span className="guide-trigger-icon" aria-hidden="true">
@@ -73,6 +81,8 @@ export function GuideHost({
   const trigger = useRef<HTMLElement>(null);
   const id = useId();
   const [open, setOpen] = useState(() => autoOpen && firstRun());
+  const [resource, setResource] = useState<GuideResource>();
+  const bottomAction = resource === "guide" || resource === "reopen";
 
   useEffect(() => {
     const element = dialog.current;
@@ -84,7 +94,8 @@ export function GuideHost({
     dialog.current?.close();
   }
 
-  function openFrom(button: HTMLElement): void {
+  function openFrom(button: HTMLElement, help?: GuideResource): void {
+    setResource(help);
     trigger.current = button;
     unlockAudio();
     setOpen(true);
@@ -92,10 +103,13 @@ export function GuideHost({
 
   return (
     <OpenGuide.Provider value={openFrom}>
-      <GuideIsOpen.Provider value={open}>{children}</GuideIsOpen.Provider>
+      <GuideIsOpen.Provider value={open && (!resource || resource === "reopen")}>
+        {children}
+      </GuideIsOpen.Provider>
       <dialog
         ref={dialog}
         className="guide-dialog"
+        data-manual={resource ? "" : undefined}
         aria-labelledby={id}
         onClose={() => {
           rememberGuide();
@@ -106,18 +120,32 @@ export function GuideHost({
       >
         <header className="guide-banner">
           <h2 id={id}>How to play</h2>
-          <button type="button" className="secondary guide-skip" onClick={close}>
-            I’ve got it
-          </button>
+          {!bottomAction && (
+            <button type="button" className="secondary guide-skip" onClick={close}>
+              I’ve got it
+            </button>
+          )}
         </header>
         <div className="guide-body">
           {open && (
             <Suspense fallback={<p role="status">Opening the guide…</p>}>
-              <GuideSteps doneLabel="Continue to game" onDone={close} />
+              <GuideSteps
+                doneLabel="Continue to game"
+                initialHelp={resource === "faq" ? resource : undefined}
+                onDone={close}
+              />
             </Suspense>
           )}
-          <BuildVersion entry />
+          {!bottomAction && <BuildVersion entry />}
         </div>
+        {bottomAction && (
+          <footer className="guide-dismiss">
+            <button type="button" className="secondary guide-skip" onClick={close} autoFocus>
+              I’ve got it
+            </button>
+            <BuildVersion entry />
+          </footer>
+        )}
       </dialog>
     </OpenGuide.Provider>
   );

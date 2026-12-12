@@ -25,7 +25,7 @@ export function embeddedLocationApp(ua: string): string | undefined {
   return embeddedApps.find(([pattern]) => pattern.test(ua))?.[1];
 }
 
-export type Capability = "location" | "motion" | "camera";
+export type Capability = "location" | "motion" | "camera" | "microphone";
 export type PermissionIssue =
   "denied" | "no-reading" | "no-response" | "unsupported" | "https" | "busy" | "no-camera";
 export interface Recovery {
@@ -54,7 +54,7 @@ function desktop(name: string, key: Capability, label: string): Recovery {
         "Remove this site's block, then retry and choose Allow.",
       ],
     };
-  const setting = key === "location" ? "location" : key === "camera" ? "camera" : "sensors";
+  const setting = key === "motion" ? "sensors" : key;
   const address = name === "Chrome" ? `chrome://settings/content/${setting}` : undefined;
   return {
     steps: [
@@ -89,7 +89,7 @@ function appleMobile(
   const appStep =
     key === "location"
       ? `Open ${device} Settings → Privacy & Security → Location Services → ${app}. Select While Using the App (or While Using the App or Widgets if shown).`
-      : `Open ${device} Settings → Privacy & Security → Camera. Enable ${app} if listed.`;
+      : `Open ${device} Settings → Privacy & Security → ${label}. Enable ${app} if listed.`;
   if (installed)
     return {
       steps: [
@@ -150,7 +150,12 @@ function noReading(key: Capability, ua: string): Recovery {
   };
 }
 
-const permissionLabel = { location: "Location", camera: "Camera", motion: "Motion sensors" };
+const permissionLabel = {
+  location: "Location",
+  camera: "Camera",
+  motion: "Motion sensors",
+  microphone: "Microphone",
+};
 
 function embeddedRecovery(label: string, context: BrowserContext): Recovery | undefined {
   if (context.installed) return undefined;
@@ -185,9 +190,13 @@ export function permissionRecovery(
     case "https":
       return { steps: ["Open the HTTPS version of this same room, then retry."] };
     case "busy":
-      return { steps: ["Close any other app or tab using the camera, then retry."] };
+      return {
+        steps: [`Close any other app or tab using the ${label.toLowerCase()}, then retry.`],
+      };
     case "no-camera":
-      return { steps: ["Make sure a camera is connected and enabled, then retry."] };
+      return {
+        steps: [`Make sure a ${label.toLowerCase()} is connected and enabled, then retry.`],
+      };
     case "no-reading":
       return noReading(key, context.ua);
     default:

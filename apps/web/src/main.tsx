@@ -1,4 +1,5 @@
 /** React entry point: room-first URLs, and Animation Studio. */
+import { ReplayExportHost } from "./replayExport/ReplayExportHost";
 import { tabStorage } from "./tabStorage";
 import { safeErrorClass } from "./diagnostics/diagnosticErrors";
 import { AudioUi } from "./audio/AudioUi";
@@ -13,6 +14,8 @@ import { formatSeed, seedParam } from "./courseSeed";
 import { readRoute, roomAddress, type AppRoute } from "./roomRouting";
 import { writeRoomRules } from "./roomRuleQuery";
 import { DailyContext } from "./dailyContext";
+import { offlineOnly, useOfflinePlay } from "./offlinePlay";
+import { localRoomRoute } from "./offlineRoom";
 import { SoloContext } from "./soloContext";
 import { defaultGame, withDefaults, type Game } from "./games";
 import { parsePublicRoom, publicRoomId } from "./publicLobby";
@@ -37,6 +40,7 @@ import { urlCostume } from "./gopher/costumeUrl";
 
 const PhoneController = lazy(() => import("./PhoneController"));
 const AnimationStudio = lazy(() => import("./animation/AnimationStudio"));
+const ChallengePage = lazy(() => import("./challenge/ChallengePage"));
 const RecapPage = lazy(() => import("./RecapPage"));
 const TelemetryPage = lazy(async () => ({
   default: (await import("./telemetry/TelemetryPage")).TelemetryPage,
@@ -47,7 +51,8 @@ const legacyTelemetryFixture =
   import.meta.env.DEV && import.meta.env.VITE_TEST_LEGACY_TELEMETRY === "1";
 function identifyScreen(): Screen {
   const initialURL = new URL(location.href);
-  const route = readRoute(initialURL, base, newCode);
+  const parsed = readRoute(initialURL, base, newCode);
+  const route = offlineOnly() ? localRoomRoute(parsed, newCode) : parsed;
   const guess = route.screen === "invalid" ? guessRoom(initialURL, base) : undefined;
   const launch =
     route.screen === "room"
@@ -127,6 +132,34 @@ function SessionProvider({
   return solo ? <>{children}</> : <PhoneControllerProvider>{children}</PhoneControllerProvider>;
 }
 
+function LinkedGameScreen(route: AppRoute): React.JSX.Element | undefined {
+  if (route.screen === "challenge")
+    return (
+      <Suspense
+        fallback={
+          <main>
+            <p role="status">Opening challenge…</p>
+          </main>
+        }
+      >
+        <ChallengePage challenge={route.challenge} base={base} />
+      </Suspense>
+    );
+  if (route.screen === "recap")
+    return (
+      <Suspense
+        fallback={
+          <main>
+            <p role="status">Scoring the recap…</p>
+          </main>
+        }
+      >
+        <RecapPage recap={route.recap} />
+      </Suspense>
+    );
+  return undefined;
+}
+
 function AppScreen({ route, guess, launch, watchOnly }: Screen): React.JSX.Element {
   if (route.screen === "room")
     return (
@@ -165,18 +198,8 @@ function AppScreen({ route, guess, launch, watchOnly }: Screen): React.JSX.Eleme
         />
       </Suspense>
     );
-  if (route.screen === "recap")
-    return (
-      <Suspense
-        fallback={
-          <main>
-            <p role="status">Scoring the recap…</p>
-          </main>
-        }
-      >
-        <RecapPage recap={route.recap} />
-      </Suspense>
-    );
+  const linked = LinkedGameScreen(route);
+  if (linked) return linked;
   if (route.screen === "home") return <RoomEntrance base={base} />;
   if (route.screen === "studio") return <StudioPage />;
   if (route.screen === "guide") return <GuidePage home={base} />;
@@ -200,15 +223,31 @@ function canUseRatingGrid(route: AppRoute): boolean {
   return route.screen === "home" || route.screen === "public";
 }
 
+function useConnectivity(route: AppRoute): {
+  broadcast: boolean;
+  ratings: boolean;
+  telemetry: boolean;
+  history: boolean;
+} {
+  const { offline } = useOfflinePlay();
+  if (offline) return { broadcast: false, ratings: false, telemetry: false, history: false };
+  const entry = route.screen === "home" || route.screen === "room";
+  const telemetryScreen = entry || route.screen === "guide" || route.screen === "controller";
+  return {
+    broadcast: entry,
+    ratings: canUseRatingGrid(route),
+    telemetry:
+      legacyTelemetryFixture && telemetryScreen && !(route.screen === "room" && route.solo),
+    history: entry,
+  };
+}
+
 /** The room chooser and lobby share one document so warmed assets stay in memory. */
 function App(): React.JSX.Element {
   const [screen, setScreen] = useState(initialScreen);
   const current = screen.route.screen;
+  const connectivity = useConnectivity(screen.route);
   const gameEntry = current === "home" || current === "room";
-  const reportGameplay =
-    legacyTelemetryFixture &&
-    (gameEntry || current === "guide" || current === "controller") &&
-    !(screen.route.screen === "room" && screen.route.solo);
   useEntryWarmup(current);
   useEffect(() => {
     if (import.meta.env.PROD) registerGameWorker(base);
@@ -230,13 +269,14 @@ function App(): React.JSX.Element {
   return (
     <RoomNavigation.Provider value={navigate}>
       {gameEntry && <AudioUi />}
-      <PrivateHistoryInvite />
-      <TelemetryObserver enabled={reportGameplay} privateEnabled={gameEntry} />
+      <ReplayExportHost />
+      {connectivity.history && <PrivateHistoryInvite />}
+      <TelemetryObserver enabled={connectivity.telemetry} privateEnabled={connectivity.history} />
       {current !== "controller" && <DesktopCorners home={base} />}
       <GuideHost autoOpen={gameEntry}>
         <OnlinePresence
-          enabled={gameEntry}
-          ratingEnabled={canUseRatingGrid(screen.route)}
+          enabled={connectivity.broadcast}
+          ratingEnabled={connectivity.ratings}
           waitForRoom={current === "room"}
         >
           {current === "telemetry" ? (

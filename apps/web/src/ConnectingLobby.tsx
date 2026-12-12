@@ -42,7 +42,6 @@ export function ConnectingLobby({
           select(id);
           onCostume(id);
         }}
-        onPreviewCostume={noop}
         onStart={noop}
       />
     </div>

@@ -2,8 +2,8 @@
 import { useEffect, useSyncExternalStore, useState } from "react";
 import type { RoomPeerProfile } from "./roomPeerProfiles";
 import type { RatingSample } from "./peerRatings";
-import { canRunSupplemental, onSupplementalBudget } from "../supplementalBudget";
-import { readRatingSummary } from "./ratingSummary";
+import { onShotHistoryChange } from "./historyDb";
+import { readOwnRating, type PlayerRating } from "./ratingSummary";
 
 type RoomRatings = ReadonlyMap<string, RatingSample>;
 const empty: RoomRatings = new Map();
@@ -60,6 +60,17 @@ export function forgetRoomRatings(code: string): void {
   if (removed || rooms.has(code)) update(code, empty);
 }
 
+/** Use the same entry for a peer's badge and profile. The detail packet can arrive first. */
+export function displayedPeerRating(
+  profiles: RoomProfiles,
+  peers: RoomRatings,
+  id: string,
+): PlayerRating | undefined {
+  const profile = profiles.get(id);
+  if (profile && profile.rating !== null) return { rating: profile.rating, shots: profile.shots };
+  return peers.get(id);
+}
+
 export function useRoomRatings(code: string, localId: string | undefined, phase: string) {
   const peers = useSyncExternalStore(
     subscribe,
@@ -71,19 +82,22 @@ export function useRoomRatings(code: string, localId: string | undefined, phase:
     () => profiles.get(code) ?? emptyProfiles,
     () => emptyProfiles,
   );
-  const [own, setOwn] = useState<{ rating: number; shots: number }>();
+  const [own, setOwn] = useState<PlayerRating | null>();
   useEffect(() => {
     if (!localId || phase !== "lobby") return;
-    let live = true;
-    const unsubscribe = onSupplementalBudget((ready) => {
-      if (!ready) return;
-      void readRatingSummary().then((value) => {
-        if (live && value && canRunSupplemental())
-          setOwn(value.rating === null ? undefined : { rating: value.rating, shots: value.shots });
-      });
-    });
+    let revision = 0;
+    const refresh = () => {
+      const current = ++revision;
+      void readOwnRating()
+        .then((value) => {
+          if (current === revision) setOwn(value);
+        })
+        .catch(() => undefined);
+    };
+    const unsubscribe = onShotHistoryChange(refresh);
+    refresh();
     return () => {
-      live = false;
+      ++revision;
       unsubscribe();
     };
   }, [code, localId, phase]);

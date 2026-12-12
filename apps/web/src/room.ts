@@ -1,6 +1,6 @@
 /** room game code and checks. */
+import type { ApproximatePublicShot } from "./privateLaunchResult";
 import { roomMayStart, type CourseRequirement } from "./roomPackRequirement";
-/** Pure casual room state; transport and React independent. */
 import type { CompassRules } from "./compassPolicy";
 import {
   defaultDifficulty,
@@ -94,6 +94,7 @@ export interface RoundScore {
   missMeters: number | null;
   status: string;
   launch: ShotCommand;
+  publicShot?: ApproximatePublicShot;
 }
 export interface RoomState extends RoomResultSettings {
   protocol: 1;

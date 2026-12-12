@@ -38,7 +38,7 @@ export type {
   TolerantResult,
 } from "./physics";
 
-export { landingScoringRule } from "./landingScoring";
+export { landingScoringRule, scoreLanding } from "./landingScoring";
 export { longRouteScoringRule, maximumLongRouteBonus } from "./longRouteScoring";
 export { groundTrackMeters } from "./groundTrack";
 

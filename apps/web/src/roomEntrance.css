@@ -29,6 +29,11 @@ body:has(.room-setup[data-intro="true"]) :is(.navigation-music-credit, .gopher-c
   display: none;
 }
 
+/* Keep music attribution away from the permission choices and disclosure. */
+body:has(.room-setup) .navigation-music-credit {
+  inset-block: max(0.3rem, env(safe-area-inset-top, 0px)) auto;
+}
+
 .room-setup p {
   margin: 0;
 }
@@ -60,6 +65,17 @@ body:has(.room-setup[data-intro="true"]) :is(.navigation-music-credit, .gopher-c
   grid-template-columns: 1.8rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.45rem;
+}
+.room-setup-location > div:nth-child(2) {
+  grid-column: 2 / -1;
+}
+.room-setup-location .launch-privacy-choices {
+  grid-column: 1 / -1;
+}
+.room-setup-location > button {
+  grid-column: 1 / -1;
+  max-width: none;
+  justify-self: stretch;
 }
 .room-setup-icon {
   display: grid;
@@ -104,7 +120,7 @@ body:has(.room-setup[data-intro="true"]) :is(.navigation-music-credit, .gopher-c
   align-items: center;
 }
 @media (max-width: 340px) {
-  .room-setup-row > button {
+  .room-setup-row:not(.room-setup-location) > button {
     max-width: 7.25rem;
   }
 }

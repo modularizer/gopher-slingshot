@@ -12,7 +12,12 @@ import {
 import { canUseCharacter, specialCharacter, specialCharacters } from "./specialCharacters";
 import { costumes } from "./costumes";
 import { writeUrlCostume } from "./costumeUrl";
-import { WardrobeCheckmark, WardrobeName, WardrobeOwner } from "./WardrobeCaption";
+import {
+  WardrobeConfirmation,
+  WardrobeKeyboardHelp,
+  WardrobeName,
+  WardrobeOwner,
+} from "./WardrobeCaption";
 import { randomStop } from "./turntableMotion";
 import type { TurntableView } from "./turntableScene";
 import { zoomKeyFactor } from "./turntableView";
@@ -20,6 +25,7 @@ import { useWardrobeStage } from "./useWardrobeStage";
 import { findSpotlight, focusableCostume, wardrobeSpotlight } from "./wardrobeSpotlight";
 import { WardrobeStageFrame } from "./WardrobeStageFrame";
 import { WardrobeIcon, WardrobeShuffle } from "./WardrobeNavIcons";
+import { WardrobeUnlock } from "./WardrobeUnlock";
 
 interface Props {
   value: string | undefined;
@@ -28,7 +34,6 @@ interface Props {
   stageEnabled?: boolean | undefined;
   phoneMotion?: boolean | undefined;
   preferred?: readonly string[] | undefined;
-  onPreview?: ((id: string) => void) | undefined;
   claims?: ReadonlyMap<string, string>;
   assigned?: string | undefined;
   occupied?: ReadonlySet<string> | undefined;
@@ -73,21 +78,22 @@ function selectionState(
   value: string | undefined,
   occupied: ReadonlySet<string> | undefined,
   modal: boolean,
-): "selected" | "taken" | "available" {
-  if (modal && !occupied?.has(id ?? "")) return "available";
-  if (id === value) return "selected";
-  return id && occupied?.has(id) ? "taken" : "available";
+): "selected" | "taken" | "available" | "locked" {
+  if (!id) return "available";
+  if (!canUseCharacter(id)) return "locked";
+  if (occupied?.has(id)) return "taken";
+  return !modal && id === value ? "selected" : "available";
 }
 
 /** Keep `c=<character>` in the address while the lobby turntable is browsing. */
 function useUrlSpotlight(index: number | undefined, enabled: boolean): void {
   useEffect(() => {
     const id = index === undefined ? undefined : costumes[index]?.id;
-    if (enabled && id) writeUrlCostume(id);
+    if (enabled && id && canUseCharacter(id)) writeUrlCostume(id);
   }, [index, enabled]);
 }
 
-function useSpotlightPreview(
+function useSpotlightSelection(
   id: string | undefined,
   available: boolean,
   publish?: (id: string) => void,
@@ -147,8 +153,12 @@ function useWardrobeSpotlight({
   };
 }
 
-function publishableSpotlight(stageEnabled: boolean | undefined, selection: string): boolean {
-  return stageEnabled !== false && selection === "available";
+function publishableSpotlight(
+  stageEnabled: boolean | undefined,
+  selection: string,
+  close: (() => void) | undefined,
+): boolean {
+  return !close && stageEnabled !== false && selection === "available";
 }
 
 function unavailableCostumes(reserved?: ReadonlySet<string>): ReadonlySet<string> {
@@ -158,8 +168,14 @@ function unavailableCostumes(reserved?: ReadonlySet<string>): ReadonlySet<string
   ]);
 }
 
-function SpecialTag({ id }: { id?: string | undefined }) {
-  return specialCharacter(id) ? <small className="wardrobe-special">★ Special</small> : null;
+function SpecialTag({ id, locked }: { id?: string | undefined; locked: boolean }) {
+  if (!specialCharacter(id)) return null;
+  return <small className="wardrobe-special">{locked ? "Locked" : "★ Special"}</small>;
+}
+
+function LockedCostume({ id, locked }: { id: string | undefined; locked: boolean }) {
+  const character = locked ? specialCharacter(id) : undefined;
+  return character ? <WardrobeUnlock key={character.id} character={character} /> : null;
 }
 
 // UI entry point composes the transport, input handlers, and responsive stage.
@@ -170,7 +186,6 @@ export default function CharacterTurntable({
   stageEnabled,
   phoneMotion,
   preferred,
-  onPreview,
   claims,
   assigned,
   occupied: reserved,
@@ -178,7 +193,7 @@ export default function CharacterTurntable({
   onClose,
   onSettled,
 }: Props): React.JSX.Element {
-  const occupied = unavailableCostumes(reserved);
+  const occupied = reserved;
   const { index, setIndex, step, option, live, stageIndex } = useWardrobeSpotlight({
     value,
     assigned,
@@ -228,7 +243,11 @@ export default function CharacterTurntable({
     view.current?.setClaims(claims);
   }, [claims]);
 
-  useSpotlightPreview(option?.id, publishableSpotlight(stageEnabled, selection), onPreview);
+  useSpotlightSelection(
+    option?.id,
+    publishableSpotlight(stageEnabled, selection, onClose),
+    onChoose,
+  );
 
   function apply(): void {
     if (selection !== "available" || !option) return;
@@ -258,7 +277,7 @@ export default function CharacterTurntable({
 
   function shuffle(): void {
     if (index === undefined) return;
-    const next = shuffleIndex(index, occupied);
+    const next = shuffleIndex(index, unavailableCostumes(occupied));
     if (next === index) return;
     view.current?.spinTo(next);
     setIndex(next);
@@ -296,7 +315,7 @@ export default function CharacterTurntable({
           </button>
           <div className="wardrobe-caption" aria-live="polite" aria-atomic="true">
             <WardrobeName label={option?.label} />
-            <SpecialTag id={option?.id} />
+            <SpecialTag id={option?.id} locked={selection === "locked"} />
             <WardrobeOwner name={owner} taken={selection === "taken"} />
           </div>
           <button
@@ -325,12 +344,7 @@ export default function CharacterTurntable({
       <h2 id={title} className="wardrobe-sr-only">
         Choose your character
       </h2>
-      <p id={help} className="wardrobe-sr-only">
-        Drag or use the arrow keys to spin. Tap a figure to bring it forward. Scroll, pinch, or
-        press plus and minus to zoom; shift-drag or drag with two fingers to pan; double-click or
-        press 0 to reset the view. The checkmark locks your highlighted costume. Use Space for a
-        trick or R to pull the spin lever.
-      </p>
+      <WardrobeKeyboardHelp id={help} modal={Boolean(onClose)} />
       <WardrobeStageFrame
         preview={stagePreview()}
         stageControl={stageControl}
@@ -339,6 +353,7 @@ export default function CharacterTurntable({
         claims={claims}
       >
         {canvasHost()}
+        <LockedCostume id={option?.id} locked={selection === "locked"} />
         {onClose && (
           <button
             type="button"
@@ -349,7 +364,8 @@ export default function CharacterTurntable({
             ×
           </button>
         )}
-        <WardrobeCheckmark
+        <WardrobeConfirmation
+          modal={Boolean(onClose)}
           label={option?.label}
           available={selection === "available"}
           onChoose={apply}

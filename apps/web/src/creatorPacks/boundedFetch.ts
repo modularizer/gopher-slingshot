@@ -1,4 +1,5 @@
 /** Bounded public-file GET: never use a page navigation, proxy or credentialed request. */
+import { offlineOnly } from "../offlinePlay";
 import { downloadTimeout } from "./downloadPolicy";
 
 export async function boundedPublicGet(
@@ -7,6 +8,7 @@ export async function boundedPublicGet(
   signal?: AbortSignal,
   progress?: (loaded: number, total?: number) => void,
 ): Promise<ArrayBuffer> {
+  if (offlineOnly()) throw Error("Pack downloads are off in Offline only mode.");
   const timeout = AbortSignal.timeout(downloadTimeout);
   const response = await fetch(url, {
     credentials: "omit",

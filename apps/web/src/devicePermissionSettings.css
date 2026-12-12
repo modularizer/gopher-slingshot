@@ -1,0 +1,42 @@
+.device-permission-list {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.device-permission-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+}
+
+.device-permission-status [role="status"] {
+  color: #c4d9cf;
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.device-permission-status [data-granted="true"] {
+  color: #c5f49a;
+}
+
+.device-permission-status button,
+.device-permission-entry {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.device-permission-entry {
+  align-self: flex-start;
+}
+
+.settings-section[data-settings-section="permissions"] {
+  scroll-margin-top: 14px;
+}
+
+@media (max-width: 500px) {
+  .settings-section[data-settings-section="permissions"] {
+    scroll-margin-top: 58px;
+  }
+}

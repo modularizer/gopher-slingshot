@@ -33,6 +33,7 @@ export interface MatchGlobeShot {
   originName: string;
   target: GeoPoint;
   targetName: string;
+  approximate?: boolean | undefined;
   trajectory?: readonly TrajectorySample[] | undefined;
   landing?: GeoPoint | null | undefined;
   score: number;

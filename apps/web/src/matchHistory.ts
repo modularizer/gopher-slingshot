@@ -12,10 +12,12 @@ import {
 import type { RoomState, ShotCommand } from "./room";
 import { validOriginId } from "./launchOrigins";
 import { validLaunch } from "./peerValidation";
+import { validPublicShot } from "./publicShotValidation";
 import { roomCapacity } from "./roomCostumes";
 import { hasFinishedMultiplayer, markPlayedMilestone } from "./playerProgress/playedMilestones";
 import { rememberMatch } from "./playerProgress/matchLedger";
 import { archivedCourtScore } from "./roomAppeals";
+import { exactLocalLaunch, type ApproximatePublicShot } from "./privateLaunchResult";
 import { roomShotOrigin } from "./roomOrigins";
 
 export interface ArchivedShot {
@@ -29,6 +31,7 @@ export interface ArchivedShot {
   score: number;
   appealBonus?: number | undefined;
   launch?: ShotCommand | undefined;
+  publicShot?: ApproximatePublicShot | undefined;
 }
 
 function asRecord(value: unknown): value is Record<string, unknown> {
@@ -61,7 +64,8 @@ function validArchivedShot(value: unknown): value is ArchivedShot {
     validOriginId(value.originId) &&
     validOriginId(value.targetId) &&
     (value.playerId === undefined || typeof value.playerId === "string") &&
-    (value.launch === undefined || validLaunch(value.launch))
+    (value.launch === undefined || validLaunch(value.launch)) &&
+    validPublicShot(value.publicShot)
   );
 }
 
@@ -87,6 +91,15 @@ function archiveBonus(result: RoomState["results"][number] | undefined) {
   return result?.appealBonus ? { appealBonus: result.appealBonus } : {};
 }
 
+function archivedLaunch(
+  state: RoomState,
+  id: string,
+  result: RoomState["results"][number] | undefined,
+) {
+  const local = exactLocalLaunch(state, id);
+  return { launch: local ?? result?.launch, publicShot: local ? undefined : result?.publicShot };
+}
+
 function archiveRound(
   state: RoomState,
   id: string,
@@ -95,18 +108,20 @@ function archiveRound(
   if (state.phase !== "reveal" && state.phase !== "complete") return;
   const targetId = state.targetIds[state.round];
   const result = state.results.find(({ playerId }) => playerId === id);
+  const { launch, publicShot } = archivedLaunch(state, id, result);
   const active = state.players.some((player) => player.id === id && !player.spectator);
   if (!targetId || (!result && !active)) return;
   return {
     playerId: id,
     round: state.round + 1,
-    originId: roomShotOrigin(state, result?.launch, draftOrigin),
+    originId: roomShotOrigin(state, launch, draftOrigin),
     targetId,
     tolerance: state.toleranceDegrees,
     scoringRule: state.scoringRule,
     score: result?.score ?? 0,
     ...archiveBonus(result),
-    launch: result?.launch,
+    launch,
+    publicShot,
   };
 }
 

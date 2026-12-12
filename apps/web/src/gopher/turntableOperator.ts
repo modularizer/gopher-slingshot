@@ -1,7 +1,6 @@
 /** The clockwork attendant is a separate world-fixed mascot, not a selectable costume. */
 import { playCue } from "../audio/gameAudio";
 import {
-  Box3,
   BoxGeometry,
   CanvasTexture,
   CylinderGeometry,
@@ -19,6 +18,7 @@ import {
   type Camera,
   type Material,
 } from "three";
+import { operatorHitTest } from "./turntableOperatorHit";
 import { leverDetentMs, leverPullAmount, leverReturnMs } from "./turntableOperatorMotion";
 
 const brass = new MeshStandardMaterial({
@@ -216,8 +216,7 @@ export function buildTurntableOperator(onSpin: () => void) {
   const { root, pose } = buildPuppet();
   const ray = new Raycaster();
   const pointer = new Vector2();
-  const hit = new Vector3();
-  const bounds = new Box3(new Vector3(4.08, -0.19, 0.22), new Vector3(5.19, 1.14, 1.09));
+  const hit = operatorHitTest(root);
   let start: number | undefined;
   let fired = false;
   return {
@@ -226,7 +225,7 @@ export function buildTurntableOperator(onSpin: () => void) {
       const rect = canvas.getBoundingClientRect();
       pointer.set(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2);
       ray.setFromCamera(pointer, camera);
-      return ray.ray.intersectBox(bounds, hit) !== null;
+      return hit(ray.ray);
     },
     pull(now: number, reduced: boolean): void {
       if (start !== undefined) return;

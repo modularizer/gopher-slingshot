@@ -41,6 +41,7 @@ export interface StageInput {
   inlineDigPreview?: boolean | undefined;
   onReplayCameo?: ((id: ReplayCameo, lane: ReplayCameoLane) => void) | undefined;
   onPlaybackTiming?: AdvanceClockListener | undefined;
+  onReplayFrame?: ((canvas: HTMLCanvasElement) => void) | undefined;
   onPlaybackEnd?: (() => void) | undefined;
 }
 

@@ -4,20 +4,27 @@ import { allowFullList } from "./matchAudience";
 import { StandingsDialog } from "./StandingsDialog";
 import { podiumAndViewer, type roomPodium } from "./podiumResults";
 import type { RoundGlobeShot } from "./roundGlobe";
+import { headingLabel } from "./shotFacts";
 import { displayRange } from "./rangeIntent";
 import "./compactMatchResults.css";
 
 type Entries = ReturnType<typeof roomPodium>["after"];
-type Shot = Pick<RoundGlobeShot, "fired" | "missMeters" | "headingErrorDeg">;
+type Shot = Pick<RoundGlobeShot, "fired" | "missMeters" | "headingErrorDeg" | "publicMiss">;
+
+function accuracyRange(shot: Shot): string {
+  if (shot.publicMiss) return `${shot.publicMiss.percent.toFixed(1)}% miss`;
+  return shot.missMeters == null ? "No landing" : `${displayRange(shot.missMeters)} away`;
+}
 
 function PlayerShotAccuracy({ shot }: { shot: Shot | undefined }) {
   if (!shot) return null;
   if (!shot.fired) return <span className="round-standing-accuracy">No shot</span>;
   return (
     <span className="round-standing-accuracy" aria-label="This round's shot accuracy">
-      <span>
-        {shot.missMeters == null ? "No landing" : `${displayRange(shot.missMeters)} away`}
-      </span>
+      <span>{accuracyRange(shot)}</span>
+      {shot.publicMiss?.bearingDeg !== undefined && (
+        <span>{headingLabel(shot.publicMiss.bearingDeg)} of target</span>
+      )}
       {shot.headingErrorDeg !== undefined && (
         <span>{shot.headingErrorDeg.toFixed(1)}° off heading</span>
       )}

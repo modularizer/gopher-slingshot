@@ -143,25 +143,8 @@ button.settings-section-toggle {
 .settings-section-toggle:hover {
   background: #2b503f;
 }
-.settings-section-content:not([hidden]) {
-  display: grid;
-  gap: 0.55rem;
-  border-top: 1px solid #527665;
-  padding: 0.55rem 0.7rem 0.7rem;
-}
-.settings-section-content :is(p, h4) {
-  margin-block: 0.25rem;
-}
-.settings-menu .settings-extras {
-  margin-top: 0;
-}
 .settings-menu .audio-settings input {
   accent-color: #b8ec84;
-}
-.settings-support-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
 }
 @media (max-width: 500px) {
   .settings-dialog[data-settings-menu] {

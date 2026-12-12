@@ -5,6 +5,7 @@ import { configureArrivalAccess, hasArrivalAccess, unlockArrivalAccess } from ".
 export function GoogleArrivalSettings(): React.JSX.Element {
   const direct = useRef<HTMLInputElement>(null);
   const phrase = useRef<HTMLInputElement>(null);
+  const [setup, setSetup] = useState(false);
   const [enabled, setEnabled] = useState(hasArrivalAccess);
   const [pending, setPending] = useState(false);
   const [note, setNote] = useState("");
@@ -28,11 +29,10 @@ export function GoogleArrivalSettings(): React.JSX.Element {
     }
   }
   return (
-    <details className="google-arrival-settings">
-      <summary>Optional Google comparison</summary>
-      <p>
-        For private testing. Use only where Google’s terms permit. Google gets the shot’s arrival
-        coordinates, and loads tiles only when substantially closer than Mapillary.
+    <div className="settings-google-form">
+      <p className="settings-summary">
+        For private testing where Google’s terms permit. Google receives the landing coordinates. No
+        images are saved.
       </p>
       {enabled ? (
         <button
@@ -46,7 +46,7 @@ export function GoogleArrivalSettings(): React.JSX.Element {
         >
           Turn off Google comparison
         </button>
-      ) : (
+      ) : setup ? (
         <>
           <form
             onSubmit={(event) => {
@@ -83,8 +83,18 @@ export function GoogleArrivalSettings(): React.JSX.Element {
             </button>
           </form>
         </>
+      ) : (
+        <button
+          type="button"
+          className="secondary settings-action"
+          onClick={() => {
+            setSetup(true);
+          }}
+        >
+          Set up Google comparison
+        </button>
       )}
       {note && <p role="status">{note}</p>}
-    </details>
+    </div>
   );
 }

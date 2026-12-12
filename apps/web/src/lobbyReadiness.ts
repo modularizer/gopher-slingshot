@@ -1,4 +1,5 @@
 /** Readiness comes from local setup and the replicated room state, not a separate player toggle. */
+import { maskedPublicRoom } from "./publicLaunchPrivacy";
 import { gameOf } from "./games";
 import { validOriginId } from "./launchOrigins";
 import { usesDeviceOrigin } from "./lobbyDevicePolicy";
@@ -15,6 +16,12 @@ function preparedOrigin(
   if (origins !== "each") return validOriginId(personalOrigin);
   // A reconnect may already have a shared position in the room log.
   const personal = personalOrigin ?? player.locationId;
+  if (maskedPublicRoom(state.code))
+    return (
+      validOriginId(personal) &&
+      validOriginId(player.locationId) &&
+      !player.locationId.startsWith("geo:gps:")
+    );
   return validOriginId(personal) && player.locationId === sharedLocationId(personal);
 }
 

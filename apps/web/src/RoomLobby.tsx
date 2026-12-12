@@ -45,7 +45,6 @@ interface Props {
   onSettings: (state: RoomState) => void;
   onObserve: (observing: boolean) => void;
   onCostume: (id: string) => void;
-  onPreviewCostume: (preferences: string[]) => void;
   onStart: () => void;
   startDeadline?: number | undefined;
   personalOrigin?: string | undefined;
@@ -185,8 +184,7 @@ function useLobbyWardrobeChoice(
 }
 
 function LobbyWardrobe(props: Props): React.JSX.Element {
-  const { state, me, onCostume, onObserve, onPreviewCostume, onWardrobeSettled, connecting } =
-    props;
+  const { state, me, onCostume, onObserve, onWardrobeSettled, connecting } = props;
   const { assigned, owners, occupied } = lobbyWardrobeAllocation(
     state.players,
     me?.id,
@@ -205,9 +203,6 @@ function LobbyWardrobe(props: Props): React.JSX.Element {
       stageSettings={props.stageSettings}
       stageControl={!connecting && <RoomObserverToggle player={me} onChange={onObserve} />}
       onChoose={onCostume}
-      onPreview={(id) => {
-        onPreviewCostume([...new Set([id, ...preferred])]);
-      }}
       claims={owners}
       occupied={occupied}
     />

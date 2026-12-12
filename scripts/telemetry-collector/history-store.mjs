@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { knownEvents } from "./store.mjs";
 import { historyToken } from "./feedback-wire.mjs";
+import { commsCodes, voiceDurationCode } from "./comms-dashboard.mjs";
 export { historyToken } from "./feedback-wire.mjs";
 
 export const historyRetentionDays = 90;
@@ -29,6 +30,7 @@ const browsers = new Set([
 const systems = new Set(["Android", "iOS", "Windows", "macOS", "Linux", "Other"]);
 const frameScenes = new Set(["home", "lobby", "aim", "replay", "results"]);
 const timingCodes = new Set([
+  voiceDurationCode,
   ...["model", "panorama", "image", "video", "audio", "script", "style", "font"].flatMap((kind) =>
     ["request", "download"].map((phase) => `duration.load.asset-${kind}.${phase}`),
   ),
@@ -72,6 +74,7 @@ const diagnosticCodes = [
   "runtime-other",
 ].map((key) => `diagnostic.${key}`);
 const eventCodes = new Set([
+  ...commsCodes,
   ...knownEvents,
   ...timingCodes,
   ...diagnosticCodes,
@@ -127,10 +130,11 @@ function profile(value, privateTransport) {
     ...(validArea ? { usArea } : {}),
   };
 }
-function cleanTiming(sample) {
+function cleanTiming(sample, key) {
   if (!object(sample)) return;
   const { elapsedMs, visibleMs } = sample;
-  const safe = (ms) => Number.isInteger(ms) && ms >= 0 && ms <= 1_800_000 && ms % 100 === 0;
+  const bound = key === voiceDurationCode ? 21_600_000 : 1_800_000;
+  const safe = (ms) => Number.isInteger(ms) && ms >= 0 && ms <= bound && ms % 100 === 0;
   if (safe(elapsedMs) && safe(visibleMs) && visibleMs <= elapsedMs) return { elapsedMs, visibleMs };
 }
 function cleanFrames(sample) {
@@ -149,7 +153,7 @@ function readEvent(event, privateTransport) {
     (!privateTransport || key !== "session.visible" || game !== undefined || !matches(uuid, lobby))
   )
     return;
-  const timing = timingCodes.has(key) ? cleanTiming(event.timing) : undefined;
+  const timing = timingCodes.has(key) ? cleanTiming(event.timing, key) : undefined;
   if (timingCodes.has(key) && !timing) return;
   const frames =
     key === "session.visible" && privateTransport ? cleanFrames(event.frames) : undefined;
@@ -584,11 +588,11 @@ export function readTimingDashboard(dbPath, start, end) {
       ROUND(AVG(t.elapsed_ms)) AS elapsed, ROUND(AVG(t.visible_ms)) AS visible,
       MAX(t.elapsed_ms) AS slowest
     FROM private_session_timings t INNER JOIN private_history h ON t.entry = h.entry
-    WHERE h.received BETWEEN ? AND ?
+    WHERE h.received BETWEEN ? AND ? AND h.code != ?
     GROUP BY h.code ORDER BY h.code
   `,
         )
-        .all(start, end),
+        .all(start, end, voiceDurationCode),
     [],
   );
 }

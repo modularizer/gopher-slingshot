@@ -1,7 +1,7 @@
 /** Inline room roster and live headcount for the lobby. */
 import { ProfileScore } from "./playerProgress/profileScore";
 import { PlayerRatingIcon } from "./playerProgress/PlayerRatingIcon";
-import { useRoomRatings } from "./playerProgress/roomRatings";
+import { displayedPeerRating, useRoomRatings } from "./playerProgress/roomRatings";
 import { effectiveCostume } from "./roomCostumes";
 import { costumes } from "./gopher/costumes";
 import { ObserverPortrait } from "./gopher/ObserverPortrait";
@@ -51,8 +51,9 @@ function PlayerProfileRating({
   rating,
 }: {
   player: RoomPlayer;
-  rating?: { rating: number; shots: number } | undefined;
+  rating?: { rating: number; shots: number } | null | undefined;
 }) {
+  const starting = rating === null;
   return (
     <ProfileScore
       id={player.id}
@@ -60,13 +61,15 @@ function PlayerProfileRating({
       label={
         rating
           ? `Skill rating ${String(rating.rating)}`
-          : `Starting skill rating ${lobbyStartingRating.toString()}`
+          : starting
+            ? `Starting skill rating ${lobbyStartingRating.toString()}`
+            : "Reading skill rating"
       }
     >
       <PlayerRatingIcon
-        rating={rating?.rating ?? lobbyStartingRating}
+        rating={starting ? lobbyStartingRating : (rating?.rating ?? null)}
         shots={rating?.shots ?? 0}
-        starting={!rating}
+        starting={starting}
       />
     </ProfileScore>
   );
@@ -81,7 +84,7 @@ function PlayerIdentity({
   player: RoomPlayer;
   localId: string | undefined;
   costumeId?: string | undefined;
-  rating?: { rating: number; shots: number } | undefined;
+  rating?: { rating: number; shots: number } | null | undefined;
 }): React.JSX.Element {
   const portrait = costumes.findIndex(({ id }) => id === costumeId);
   const outfit = costumes[portrait];
@@ -158,7 +161,11 @@ export function RoomRoster({
           <PlayerIdentity
             player={player}
             localId={localId}
-            rating={player.id === localId ? ratings.own : ratings.peers.get(player.id)}
+            rating={
+              player.id === localId
+                ? ratings.own
+                : (displayedPeerRating(ratings.profiles, ratings.peers, player.id) ?? null)
+            }
             costumeId={effectiveCostume(player, state.players, state.costumeSharing)}
           />
           <span className="room-lobby-role" data-ready={player.ready}>

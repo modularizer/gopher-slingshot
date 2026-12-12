@@ -1,4 +1,5 @@
 /** Choose replay-only effects without changing the scored shot. */
+import { exactLocalLaunch } from "./privateLaunchResult";
 import { useMemo } from "react";
 import type { TolerantResult } from "@gopher/engine";
 import type { RoomRoundProps } from "./RoomRound";
@@ -32,7 +33,7 @@ import {
 type ReplayProps = Pick<RoomRoundProps, "state" | "me"> & { revealed: TolerantResult | null };
 
 export function useRoomReplay({ state, me, revealed }: ReplayProps, item?: SabotageKind) {
-  const launch = state.results.find(({ playerId }) => playerId === me?.id)?.launch;
+  const launch = exactLocalLaunch(state, me?.id);
   const { code, hostId, round, rounds, matchSeed, matchSerial, targetIds } = state;
   const match = hashSeed(JSON.stringify([code, hostId, matchSerial, matchSeed, targetIds]));
   const replay = useMemo(() => {

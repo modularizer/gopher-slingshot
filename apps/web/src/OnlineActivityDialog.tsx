@@ -1,11 +1,6 @@
 /** An aggregate activity panel: no private-room directory or player identities. */
-import { useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import {
-  activityCountry,
-  countries,
-  setActivityCountry,
-  subscribeActivityCountry,
-} from "./activityCountry";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
+import { publicGameLinks } from "./publicGameLinks";
 import type { OnlineSummary } from "./onlinePresence";
 import {
   setTelemetryConsent,
@@ -14,53 +9,86 @@ import {
 } from "./telemetryConsent";
 import { OnlineActivityGlobe } from "./OnlineActivityGlobe";
 import { PrivateHistorySettings } from "./telemetry/PrivateHistorySettings";
+import { historyEndpoint } from "./telemetry/privateHistory";
 import { OnlineCrowd } from "./OnlineCrowd";
 import "./onlineActivity.css";
 
-const labels = new Intl.DisplayNames(undefined, { type: "region", fallback: "code" });
-const base = import.meta.env.BASE_URL;
-const roomName = (path: string): string => path.split("/").at(-1) ?? "Public room";
+function PublicGames({ counts }: { counts: OnlineSummary["activity"] | undefined }) {
+  const title = useId();
+  const rooms = publicGameLinks(import.meta.env.BASE_URL, counts?.rooms ?? []);
 
-function CountryChoice(): React.JSX.Element {
-  const selected = useSyncExternalStore(subscribeActivityCountry, activityCountry);
-  const [choice, setChoice] = useState(selected);
-  const options = useMemo(
-    () =>
-      [...countries]
-        .map((code) => ({ code, label: labels.of(code) ?? code }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
-    [],
-  );
   return (
-    <form
-      className="online-activity-country"
-      onSubmit={(event) => {
-        event.preventDefault();
-        setActivityCountry(choice);
-      }}
-    >
-      <label>
-        Your country (optional)
-        <select
-          value={choice}
+    <section aria-labelledby={title}>
+      <h3 id={title}>Public games</h3>
+      <ul className="online-activity-list">
+        {rooms.map((room) => (
+          <li key={room.href}>
+            <a href={room.href}>
+              <span>
+                {room.name}
+                <small>{room.details}</small>
+              </span>
+              <span className="online-activity-room-status" data-waiting={room.waiting > 0}>
+                {room.waiting > 0 ? room.waiting.toLocaleString() + " waiting" : "Join"}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function GameplayStats() {
+  const reporting = useSyncExternalStore(subscribeTelemetryConsent, telemetryEnabled);
+  const privacy = useRef<HTMLDialogElement>(null);
+  const info = useRef<HTMLButtonElement>(null);
+  const title = useId();
+  return (
+    <section className="online-activity-footer" aria-label="Telemetry settings">
+      <label className="online-activity-reporting">
+        <input
+          type="checkbox"
+          checked={reporting}
           onChange={(event) => {
-            setChoice(event.currentTarget.value);
+            setTelemetryConsent(event.currentTarget.checked);
           }}
-        >
-          <option value="">Don’t share</option>
-          {options.map(({ code, label }) => (
-            <option key={code} value={code}>
-              {label}
-            </option>
-          ))}
-        </select>
+        />
+        Share basic telemetry
       </label>
-      {choice !== selected && (
-        <button type="submit" className="secondary">
-          {choice ? "Share" : "Stop sharing"}
-        </button>
+      {historyEndpoint && (
+        <>
+          <button
+            className="secondary online-activity-privacy-info"
+            type="button"
+            ref={info}
+            aria-haspopup="dialog"
+            onClick={() => privacy.current?.showModal()}
+          >
+            Privacy
+          </button>
+          <dialog
+            className="online-activity-privacy"
+            aria-labelledby={title}
+            ref={privacy}
+            onClose={() => info.current?.focus()}
+          >
+            <header>
+              <h2 id={title}>Telemetry privacy</h2>
+              <button
+                className="secondary online-activity-close"
+                type="button"
+                aria-label="Close privacy"
+                onClick={() => privacy.current?.close()}
+              >
+                ×
+              </button>
+            </header>
+            <PrivateHistorySettings reporting={reporting} />
+          </dialog>
+        </>
       )}
-    </form>
+    </section>
   );
 }
 
@@ -69,7 +97,6 @@ export function OnlineActivityDialog({ summary }: { summary: OnlineSummary | und
   const trigger = useRef<HTMLButtonElement>(null);
   const title = useId();
   const [opened, setOpened] = useState(false);
-  const reporting = useSyncExternalStore(subscribeTelemetryConsent, telemetryEnabled);
   const counts = summary?.activity;
   return (
     <>
@@ -89,7 +116,8 @@ export function OnlineActivityDialog({ summary }: { summary: OnlineSummary | und
         ref={dialog}
         className="online-activity"
         aria-labelledby={title}
-        onClose={() => {
+        onClose={(event) => {
+          if (event.target !== event.currentTarget) return;
           setOpened(false);
           trigger.current?.focus();
         }}
@@ -120,46 +148,8 @@ export function OnlineActivityDialog({ summary }: { summary: OnlineSummary | und
                 </span>
               </p>
             )}
-            <section>
-              <h3>Public waiting rooms</h3>
-              {counts?.rooms.length ? (
-                <ul className="online-activity-list">
-                  {counts.rooms.map(({ path, count }) => (
-                    <li key={path}>
-                      <a href={base + path}>
-                        {roomName(path)} <small>{path.split("/").slice(0, 2).join(" / ")}</small>
-                      </a>
-                      <span>{count.toLocaleString()} waiting</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>No occupied public rooms reported.</p>
-              )}
-              <a href={base + "public"}>Browse public rooms</a>
-            </section>
-            <section aria-label="Country sharing">
-              <CountryChoice />
-              <p>No GPS. The map only shows countries shared by 5 or more people.</p>
-            </section>
-            <section>
-              <h3>Gameplay statistics</h3>
-              <label className="online-activity-reporting">
-                <input
-                  type="checkbox"
-                  checked={reporting}
-                  onChange={(event) => {
-                    setTelemetryConsent(event.currentTarget.checked);
-                  }}
-                />
-                Share private playtest diagnostics when enrolled
-              </label>
-              <p>
-                Screen, round, character, feature and error codes go only to the pinned collector
-                after enrollment. Online player counts are separate.
-              </p>
-            </section>
-            <PrivateHistorySettings reporting={reporting} />
+            <PublicGames counts={counts} />
+            <GameplayStats />
           </>
         )}
       </dialog>

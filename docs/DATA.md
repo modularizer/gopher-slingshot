@@ -46,7 +46,10 @@ it or prevent a write. It does not backfill old games.
 Lobby → **your rating** → **Shotbook** reads the immutable shot journal on this browser. New shots are
 also written to IndexedDB; legacy localStorage entries still count, and the same journal key
 from both stores counts once. Previous events missing the course ID remain in “Older shots”
-rather than being incorrectly assigned to a game.
+rather than being incorrectly assigned to a game. The local lobby badge uses the same earned
+rating as Shotbook even when offline or while background rating exchange is paused. The lobby
+shows the provisional starting value of 700 only once it has found no local rating (or has
+not received a peer rating).
 
 V1 accuracy is a 0–1,000 unassisted rating, averaged over accepted shots, with a no-landing
 shot receiving zero. Its credits use 45% landing miss, 30% angle control, and 25% range control.
@@ -124,7 +127,7 @@ not imported from other players.
 #### Cross-room mesh and optional archive
 
 Each healthy online game entry automatically joins its deployment’s rating grid. Room
-ratings, the cross-room grid, and the app-wide activity counter are supplemental:
+rating exchange, the cross-room grid, and the app-wide activity counter are supplemental:
 they wait for a joined lobby, finished 3D startup, and three quiet seconds rather
 than racing connection or asset downloads. They stop during aiming/replay, data saver,
 slow or high-latency connections, hidden/offline tabs, or sustained rendering/main-thread

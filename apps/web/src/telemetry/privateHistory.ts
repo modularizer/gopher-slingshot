@@ -9,6 +9,7 @@ import { ownerKey, pinnedOwnerConfigured } from "../feedback/ownerEnvelope";
 import { askOwner } from "../feedback/ownerRelay";
 import { feedbackEndpoint, parseFeedbackPrefix } from "../feedback/feedbackReceiver";
 import { deviceKey, privateHistoryProfile, privateInstallId } from "./historyIdentity";
+import type { CommsEvent } from "./commsTelemetry";
 import type { TelemetryKey } from "./telemetryEvents";
 
 export type PrivateDiagnostic =
@@ -28,7 +29,7 @@ const devHistoryEndpoint = pinnedOwnerConfigured
 export const historyEndpoint = pinnedOwnerConfigured ? "private-owner-rtc" : devHistoryEndpoint;
 const secretKey = "gopher-private-history-enrollment-v1";
 const listeners = new Set<() => void>();
-type PrivateEvent = TelemetryKey | PrivateFailure | TimingKey;
+type PrivateEvent = TelemetryKey | PrivateFailure | TimingKey | CommsEvent;
 type PrivateSample = { timing?: TimingSample; frames?: FrameSample & { scene: ReadyScene } };
 let publish: ((key: PrivateEvent, sample?: PrivateSample) => void) | undefined;
 function publishSafely(sender: typeof publish, key: PrivateEvent, sample?: PrivateSample): void {
@@ -391,6 +392,6 @@ export function startPrivateHistory(outer: AbortSignal): (() => void) | undefine
   return flush;
 }
 
-export function sendPrivateHistoryEvent(key: TelemetryKey): void {
+export function sendPrivateHistoryEvent(key: TelemetryKey | CommsEvent): void {
   publishSafely(publish, key);
 }

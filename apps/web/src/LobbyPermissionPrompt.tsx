@@ -8,6 +8,8 @@ import { useGuideIsOpen } from "./onboarding/GuideEntry";
 import type { Capability, PermissionIssue } from "./devicePermissionRecovery";
 import { PermissionRecovery } from "./PermissionRecovery";
 import { RoomNavigationLink } from "./roomNavigation";
+import { DevicePermissionEntry } from "./DevicePermissionSettings";
+import { LaunchPrivacyChoices } from "./LaunchPrivacySettings";
 import type { useLobbyDevices } from "./useLobbyDevices";
 import "./roomEntrance.css";
 
@@ -18,7 +20,7 @@ type LobbyDevices = ReturnType<typeof useLobbyDevices>;
 const permissionCopy = {
   location: {
     name: "Location",
-    purpose: "Sets your launch spot on courses that use your location.",
+    purpose: "We use your location to judge shots from where you are. City spots don’t need it.",
     icon: "M20 10c0 5-8 10-8 10S4 15 4 10a8 8 0 1 1 16 0ZM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
   },
   motion: {
@@ -45,8 +47,9 @@ function SetupRow({
   onAction: () => void;
 }) {
   const copy = permissionCopy[id];
+  const locationChoice = id === "location" && Boolean(row.action) && actionable;
   return (
-    <li className="room-setup-row">
+    <li className={locationChoice ? "room-setup-row room-setup-location" : "room-setup-row"}>
       <span className="room-setup-icon" aria-hidden="true">
         <svg
           viewBox="0 0 24 24"
@@ -65,6 +68,7 @@ function SetupRow({
         <strong>{copy.name}</strong>
         <p>{copy.purpose}</p>
       </div>
+      {locationChoice && <LaunchPrivacyChoices />}
       {row.action && actionable ? (
         <button
           type="button"
@@ -200,13 +204,16 @@ function DeviceSetupCard({
       </ul>
       {message && <p role="status">{message}</p>}
       {showHelp && (
-        <SetupHelp
-          message={message}
-          issue={issue}
-          capability={capability}
-          entrance={entrance}
-          useManualAim={manualAim}
-        />
+        <>
+          <SetupHelp
+            message={message}
+            issue={issue}
+            capability={capability}
+            entrance={entrance}
+            useManualAim={manualAim}
+          />
+          <DevicePermissionEntry devices={devices.permissions} />
+        </>
       )}
     </section>
   );

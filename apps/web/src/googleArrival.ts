@@ -1,4 +1,5 @@
 /** Optional live Google comparison for the arrival shot only. Never uses the offline cache. */
+import { offlineOnly } from "./offlinePlay";
 import { combinedAbort } from "./combinedAbort";
 import { gamePhoto, panoramaApi, type PhotoPoint, type ScenePhoto } from "./mapillaryPhotos";
 import { googleIsWorthSwitching } from "./photoProviderChoice.mjs";
@@ -29,7 +30,7 @@ export function configureArrivalAccess(credential: string): void {
   value = credential.trim();
 }
 export function hasArrivalAccess(): boolean {
-  return Boolean(value);
+  return !offlineOnly() && Boolean(value);
 }
 function assetUrl(file: string): string {
   return new URL(import.meta.env.BASE_URL + "street-view-lab/" + file, location.href).href;
@@ -52,7 +53,7 @@ async function googleCandidate(
   radius: number,
   signal: AbortSignal,
 ): Promise<Candidate | null> {
-  if (!value) return null;
+  if (!hasArrivalAccess()) return null;
   const apiKey = value;
   const provider = await (import(/* @vite-ignore */ assetUrl("provider.mjs")) as Promise<{
     probePanorama(
@@ -63,7 +64,7 @@ async function googleCandidate(
       },
     ): Promise<Candidate | null>;
   }>);
-  if (signal.aborted || apiKey !== value) return null;
+  if (signal.aborted || apiKey !== value || offlineOnly()) return null;
   return provider.probePanorama({ ...point, apiKey, signal, radius });
 }
 async function loadGoogle(
@@ -73,6 +74,7 @@ async function loadGoogle(
 ): Promise<ArrivalAsset | null> {
   try {
     signal.throwIfAborted();
+    if (offlineOnly()) return null;
     const loaded = await candidate.load(signal);
     signal.throwIfAborted();
     if (value !== access) return null;

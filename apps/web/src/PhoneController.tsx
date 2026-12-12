@@ -4,6 +4,8 @@ import { launchElevationFromTilt } from "./rangeIntent";
 import { AimCompass } from "./AimCompass";
 import { PhonePullPad } from "./PhonePullPad";
 import { useDeviceAim } from "./useDeviceAim";
+import { LaunchPrivacyChoices } from "./LaunchPrivacySettings";
+import { launchPrivacy } from "./publicLaunchPrivacy";
 import { readDeviceOrigin } from "./deviceOrigin";
 import { connectPhoneController, type PhoneControllerPeer } from "./phoneControllerPeer";
 import { newControllerId, type ControllerAim } from "./phoneControllerWire";
@@ -70,7 +72,8 @@ function useController(token: string) {
       if (status === "paired") peer.current?.send({ kind: "aim", ...input });
     },
     sendOrigin: (originId: string): void => {
-      if (status === "paired") peer.current?.send({ kind: "origin", originId });
+      if (status === "paired")
+        peer.current?.send({ kind: "origin", originId, launchPrivacy: launchPrivacy() });
     },
   };
 }
@@ -95,6 +98,11 @@ function PhoneLocation({ sendOrigin }: { sendOrigin: (id: string) => void }): Re
   }
   return (
     <>
+      <p>
+        Your paired display receives this phone’s location to judge shots. This also sets what other
+        players see in public games on that display.
+      </p>
+      <LaunchPrivacyChoices />
       <button type="button" className="secondary" disabled={pending} onClick={() => void send()}>
         {pending ? "Getting location…" : "Use this phone’s location"}
       </button>

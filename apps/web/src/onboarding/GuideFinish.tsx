@@ -30,7 +30,7 @@ export function GuideFinish({
           FAQ
         </button>
         <button type="button" className="secondary" onClick={onOther}>
-          {finished === "video" ? "Read the guide" : "Watch the video"}
+          {finished === "video" ? "Read the guide" : "Watch video"}
         </button>
       </div>
       <button className="guide-finish-play" type="button" onClick={onDone}>

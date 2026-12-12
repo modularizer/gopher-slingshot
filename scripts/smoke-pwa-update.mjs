@@ -12,7 +12,10 @@ const modulePath = process.env.PLAYWRIGHT_MODULE;
 const engines = await import(modulePath ? pathToFileURL(modulePath).href : "playwright");
 const selected = (process.env.PWA_ENGINES ?? "chromium").split(",");
 const cases = new Set(
-  (process.env.PWA_CASES ?? "launch,round,optional,cache-fault,cache-stall,repair").split(","),
+  (
+    process.env.PWA_CASES ??
+    "launch,round,optional,cache-fault,cache-stall,repair,offline-preference"
+  ).split(","),
 );
 const web = fileURLToPath(new URL("../apps/web/", import.meta.url));
 
@@ -24,12 +27,18 @@ let edition = "A";
 let stallOptional = false;
 let denyOrdinaryLaunch = false;
 let times = { worker: 0, version: 0 };
+let coreB = 0;
 
 const app = join(scratch, "app.ts");
 const config = join(scratch, "vite.config.mjs");
 await writeFile(
   app,
   `import { registerGameWorker } from ${JSON.stringify(join(web, "src", "gameWorker.ts"))};
+    import { afterUpdatePreferenceWrite, changeOfflinePlay } from ${JSON.stringify(join(web, "src", "offlinePlay.ts"))};
+    window.setOfflinePlay = (value) => {
+      changeOfflinePlay(value);
+      return new Promise((resolve) => afterUpdatePreferenceWrite(resolve));
+    };
     const root = document.getElementById("root");
     const phase = document.createElement("section");
     root.append(phase);
@@ -134,6 +143,7 @@ const server = createServer(async (request, response) => {
     return;
   }
   if (filename === "/sw.js" && edition === "B") times.worker++;
+  if (filename.includes("fixture-bbbbbbbb") && edition === "B") coreB++;
   if (filename === "/street-view-lab/current-build.json" && edition === "B") times.version++;
   try {
     const body = await readFile(join(scratch, current, filename));
@@ -159,6 +169,7 @@ try {
         stallOptional = false;
         denyOrdinaryLaunch = false;
         times = { worker: 0, version: 0 };
+        coreB = 0;
         const context = await browser.newContext();
         const page = await context.newPage();
         try {
@@ -218,6 +229,41 @@ try {
             await page.goto(url, { timeout: 12_000 });
             assert.equal(await label(page), "A", "the installed app relaunches over the network");
             console.log(`PASS ${name}: ${test}`);
+            continue;
+          }
+          if (test === "offline-preference") {
+            await page.evaluate(() =>
+              window.setOfflinePlay({ offline: true, allowUpdates: false }),
+            );
+            edition = "B";
+            await page.evaluate(() => {
+              for (const event of ["focus", "pageshow", "online"])
+                window.dispatchEvent(new Event(event));
+            });
+            await delay(500);
+            assert.deepEqual(times, { worker: 0, version: 0 }, "no explicit update traffic");
+            // Even a browser-initiated update of sw.js must not precache the new game.
+            await page.evaluate(async () => {
+              const worker = await navigator.serviceWorker.getRegistration();
+              await worker.update().catch(() => {});
+            });
+            await delay(500);
+            assert.ok(times.worker > 0);
+            assert.equal(coreB, 0, "the updated worker must reject before downloading the app");
+            assert.equal(await label(page), "A");
+            await page.evaluate(() => window.setOfflinePlay({ allowUpdates: true }));
+            await page.waitForFunction(
+              () => document.querySelector("#edition")?.textContent === "B",
+              undefined,
+              { timeout: 12000 },
+            );
+            assert.ok(times.version > 0);
+            assert.ok(coreB > 0);
+            assert.deepEqual(
+              await page.evaluate(() => JSON.parse(localStorage.getItem("gopher.offline-play.v1"))),
+              { offline: true, allowUpdates: true },
+            );
+            console.log(`PASS ${name}: updates are paused in solo mode and resume when allowed`);
             continue;
           }
           if (test === "round") {

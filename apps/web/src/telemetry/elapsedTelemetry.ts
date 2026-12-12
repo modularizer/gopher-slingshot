@@ -25,7 +25,8 @@ export type TimingOutcome =
   | "no-response"
   | "https"
   | "pending";
-export type TimingKey = `duration.${TimingScope}.${TimingOutcome}` | LoadKey;
+export type TimingKey =
+  `duration.${TimingScope}.${TimingOutcome}` | LoadKey | "duration.comms.voice";
 export type TimingSample = { elapsedMs: number; visibleMs: number };
 const unit = 100;
 const cap = 30 * 60 * 1000;

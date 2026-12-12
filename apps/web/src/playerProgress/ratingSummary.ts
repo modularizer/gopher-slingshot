@@ -13,8 +13,9 @@ interface RatingSummary {
 let latest: { generation: number; read: Promise<RatingSummary | null> } | undefined;
 const rowsPerIdle = 24;
 
-function measure(): Promise<RatingSummary | null> {
-  if (!canRunSupplemental() || typeof Worker !== "function") return Promise.resolve(null);
+function measure(supplemental = true): Promise<RatingSummary | null> {
+  const allowed = supplemental ? canRunSupplemental : () => true;
+  if (!allowed() || typeof Worker !== "function") return Promise.resolve(null);
   return new Promise((resolve) => {
     let worker: Worker | undefined;
     let cancelIdle: (() => void) | undefined;
@@ -56,7 +57,7 @@ function measure(): Promise<RatingSummary | null> {
           if (row) rows.set(key, row);
         }
         if (index < localStorage.length) {
-          cancelIdle = supplementalIdle(copy);
+          cancelIdle = supplementalIdle(copy, allowed);
           return;
         }
       } catch {
@@ -64,11 +65,12 @@ function measure(): Promise<RatingSummary | null> {
       }
       dispatch();
     }
-    cleanup.unsubscribe = onSupplementalBudget((ready) => {
-      if (!ready) finish(null);
-    });
-    if (canRunSupplemental()) cancelIdle = supplementalIdle(copy);
-    else cleanup.unsubscribe();
+    if (supplemental)
+      cleanup.unsubscribe = onSupplementalBudget((ready) => {
+        if (!ready) finish(null);
+      });
+    if (allowed()) cancelIdle = supplementalIdle(copy, allowed);
+    else finish(null);
   });
 }
 
@@ -80,6 +82,27 @@ export function readRatingSummary(): Promise<RatingSummary | null> {
   latest = { generation, read };
   void read.then((value) => {
     if (!value && latest?.read === read) latest = undefined;
+  });
+  return read;
+}
+
+export type PlayerRating = { rating: number; shots: number };
+let ownLatest: { generation: number; read: Promise<PlayerRating | null> } | undefined;
+
+/** The visible rating is local UI, not a background network feature. */
+export function readOwnRating(): Promise<PlayerRating | null> {
+  const generation = historyGeneration();
+  if (ownLatest?.generation === generation) return ownLatest.read;
+  const read = measure(false).then(async (summary) => {
+    if (summary)
+      return summary.rating === null ? null : { rating: summary.rating, shots: summary.shots };
+    const { loadProgress } = await import("./progressSource");
+    const progress = await loadProgress();
+    return progress.rating === null ? null : { rating: progress.rating, shots: progress.all.shots };
+  });
+  ownLatest = { generation, read };
+  void read.catch(() => {
+    if (ownLatest?.read === read) ownLatest = undefined;
   });
   return read;
 }
