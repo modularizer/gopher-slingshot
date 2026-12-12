@@ -42,13 +42,12 @@ export function sharedCourtEnabled(state: RoomState): boolean {
   return state.players.every((p) => p.spectator || p.supportsSharedCourt === true);
 }
 
-/** Negotiate shared courtroom behavior through the existing room hello. */
+/** Negotiate through hello without consuming the fresh lobby’s initial settings revision. */
 export function markSharedCourt(state: RoomState, who: string, supported?: true): RoomState {
   const player = state.players.find((p) => p.id === who);
   if (!supported || state.phase !== "lobby" || !player || player.supportsSharedCourt) return state;
   return {
     ...state,
-    revision: state.revision + 1,
     players: state.players.map((p) => (p === player ? { ...p, supportsSharedCourt: true } : p)),
   };
 }

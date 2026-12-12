@@ -43,6 +43,25 @@ const send = (state: RoomState, action: AppealCommand["action"], ticket: string,
   applyRoomAppeal(state, id, 0, at, { action, ticket, match });
 
 describe("gopher small claims court", () => {
+  it("keeps a capable host's first lobby revision free for invite settings", () => {
+    const hello = nextEvent(
+      [],
+      id,
+      {
+        kind: "hello",
+        name: "Torin",
+        spectator: false,
+        scoreAppeals: true,
+        sharedCourt: true,
+      },
+      1000,
+    );
+    expect(foldRoom("COURT", [hello])).toMatchObject({
+      phase: "lobby",
+      revision: 0,
+      players: [{ id, supportsSharedCourt: true }],
+    });
+  });
   it("pays each intentional slow appeal, not each retry, while preserving accuracy", () => {
     const start = room();
     const file = send(start, "file", first, 500);
