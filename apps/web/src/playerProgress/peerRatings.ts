@@ -235,13 +235,15 @@ export function peerCategoryComparisons(
   scores: CategoryScores,
   now = Date.now(),
 ): Record<string, PeerCategoryComparison> {
+  return readPeerCategoryComparisons(now)(section, scores);
+}
+
+/** Reuse one peer snapshot across all categories shown together. */
+export function readPeerCategoryComparisons(now = Date.now()) {
   const rows = storedPeerRatings(now);
-  if (section === "overall" && scores.Overall) {
-    const established = rows
-      .filter(({ shots }) => shots >= establishedShots)
-      .map(({ rating }) => rating);
-    return { Overall: comparisonFor(established, scores.Overall, minimumSample, establishedShots) };
-  }
+  const established = rows
+    .filter(({ shots }) => shots >= establishedShots)
+    .map(({ rating }) => rating);
   const samples = new Map<string, number[]>();
   for (const row of rows) {
     for (const [key, rating] of row.details?.categories ?? []) {
@@ -250,18 +252,25 @@ export function peerCategoryComparisons(
       samples.set(key, values);
     }
   }
-  return Object.fromEntries(
-    Object.entries(scores).map(([label, score]) => {
-      const key = ratingCategoryKey(section, label);
-      return [
-        label,
-        comparisonFor(
-          key ? (samples.get(key) ?? []) : [],
-          score,
-          categoryPeerMinimum,
-          categoryShotMinimum,
-        ),
-      ];
-    }),
-  );
+  return (section: string, scores: CategoryScores): Record<string, PeerCategoryComparison> => {
+    if (section === "overall" && scores.Overall) {
+      return {
+        Overall: comparisonFor(established, scores.Overall, minimumSample, establishedShots),
+      };
+    }
+    return Object.fromEntries(
+      Object.entries(scores).map(([label, score]) => {
+        const key = ratingCategoryKey(section, label);
+        return [
+          label,
+          comparisonFor(
+            key ? (samples.get(key) ?? []) : [],
+            score,
+            categoryPeerMinimum,
+            categoryShotMinimum,
+          ),
+        ];
+      }),
+    );
+  };
 }

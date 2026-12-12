@@ -44,7 +44,7 @@ export interface MatchGlobeShot {
   mode?: "flight" | "tunnel" | undefined;
 }
 
-function makeEarth(scene: Scene): CanvasTexture {
+function makeEarth(scene: Scene, portrait: boolean | undefined): CanvasTexture {
   const texture = earthTexture();
   texture.colorSpace = SRGBColorSpace;
   texture.needsUpdate = true;
@@ -53,11 +53,20 @@ function makeEarth(scene: Scene): CanvasTexture {
     new MeshStandardMaterial({ map: texture, roughness: 1 }),
   );
   earth.scale.y = 0.99665;
-  scene.add(earth, new AmbientLight("#bddcf5", 1.35));
+  scene.add(earth, new AmbientLight(portrait ? "#d5ede9" : "#bddcf5", portrait ? 1.95 : 1.35));
   const sun = new DirectionalLight("#fff2cb", 2.0);
   sun.position.set(4, 5, 3);
   scene.add(sun);
   return texture;
+}
+
+function globeDistance(portrait: boolean | undefined): number {
+  return portrait ? 3.17 : 3.6;
+}
+
+function globeZoom(aspect: number, compactResults: boolean, portrait: boolean | undefined): number {
+  const compact = compactResults && matchMedia("(max-width: 720px)").matches;
+  return Math.min(1, aspect / (portrait ? 1 : 1.18)) * (compact ? 1.14 : 1);
 }
 
 export function mountMatchGlobe(
@@ -69,23 +78,25 @@ export function mountMatchGlobe(
     sharedArchive = false,
     landingOverview = false,
     landingCloseup = false,
+    portrait,
   }: {
     animated?: boolean;
     compactResults?: boolean;
     sharedArchive?: boolean;
     landingOverview?: boolean;
     landingCloseup?: boolean;
+    portrait?: boolean;
   } = {},
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: !isCompactCanvas(canvas), alpha: true });
   const scene = new Scene();
-  const texture = makeEarth(scene);
+  const texture = makeEarth(scene, portrait);
   const camera = new PerspectiveCamera(40, 1, 0.025, 55);
   const first = shots.find((shot) => shot.local && (shot.trajectory?.length ?? 0) >= 2) ?? shots[0];
   const orientation = first
     ? surface(first.origin).add(surface(first.target).multiplyScalar(0.48))
     : new Vector3(1, 0.4, 0);
-  camera.position.copy(orientation.normalize().multiplyScalar(3.6));
+  camera.position.copy(orientation.normalize().multiplyScalar(globeDistance(portrait)));
   const orbit = new OrbitControls(camera, canvas);
   orbit.enablePan = false;
   orbit.minDistance = 1.42;
@@ -107,8 +118,7 @@ export function mountMatchGlobe(
     const width = Math.max(1, canvas.clientWidth);
     const height = Math.max(1, canvas.clientHeight);
     camera.aspect = width / height;
-    const compact = compactResults && matchMedia("(max-width: 720px)").matches;
-    camera.zoom = Math.min(1, camera.aspect / 1.18) * (compact ? 1.14 : 1);
+    camera.zoom = globeZoom(camera.aspect, compactResults, portrait);
     camera.updateProjectionMatrix();
     fitRenderBuffer(renderer, canvas);
     dots?.resize(renderer.getDrawingBufferSize(new Vector2()).x / width);

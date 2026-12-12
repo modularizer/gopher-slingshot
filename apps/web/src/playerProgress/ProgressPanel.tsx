@@ -1,10 +1,9 @@
 /** A field journal from the local shot history. Peer samples never affect personal scores. */
 import { FreePointsPrank } from "./FreePointsPrank";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useState } from "react";
 import { placeById } from "../places/catalog";
-import { paintTriviaGlobe } from "../triviaGlobeProjection";
 import type { MeasuredShot } from "./measure";
-import { peerCategoryComparisons, peerRatingsChanged } from "./peerRatings";
+import { peerRatingsChanged, readPeerCategoryComparisons } from "./peerRatings";
 import { loadProgress } from "./progressSource";
 import { shotQuality, type playerProgress } from "./summarize";
 import "./progressPanel.css";
@@ -25,28 +24,14 @@ function distance(meters: number | null): string {
     ? number.format(meters / 0.9144) + " yd"
     : decimal.format(meters / 1609.344) + " mi";
 }
-function ShotGlobe({ shot }: { shot: MeasuredShot }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    if (canvas.current)
-      paintTriviaGlobe(canvas.current, {
-        latitudeDeg: shot.latitudeDeg,
-        longitudeDeg: shot.longitudeDeg,
-      });
-  }, [shot]);
-  return (
-    <div className="shotbook-globe" aria-hidden="true">
-      <i />
-      <canvas width={144} height={144} ref={canvas} />
-      <span />
-    </div>
-  );
-}
+const ShotGlobe = lazy(() => import("./ShotbookGlobe"));
 function ShotFeature({ shot }: { shot: MeasuredShot }) {
-  const target = placeById(shot.targetId)?.name ?? "Custom target";
+  const target = shot.replay?.target.name ?? placeById(shot.targetId)?.name ?? "Custom target";
   return (
     <article className="shotbook-feature" aria-label="Best shot">
-      <ShotGlobe shot={shot} />
+      <Suspense fallback={<div className="shotbook-globe" aria-hidden="true" />}>
+        <ShotGlobe shot={shot} />
+      </Suspense>
       <div className="shotbook-feature-copy">
         <small>
           <span aria-hidden="true">★</span> Best shot
@@ -225,7 +210,7 @@ function toScores(groups: Progress[Section]): Record<string, Score> {
   );
 }
 
-function useComparisons(progress: Progress, section: Section) {
+function useComparisons(progress: Progress) {
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     const refresh = () => {
@@ -240,37 +225,24 @@ function useComparisons(progress: Progress, section: Section) {
   }, []);
   return useMemo(() => {
     const overall = { rating: progress.rating, shots: progress.all.shots };
-    const scores = toScores(progress[section]);
+    const compare = readPeerCategoryComparisons();
+    const groups = sections.map(([id, label]) => {
+      const scores = toScores(progress[id]);
+      return { id, label, scores, peers: compare(id, scores) };
+    });
     return {
       overall,
-      scores,
-      overallPeers: peerCategoryComparisons("overall", { Overall: overall }).Overall,
-      peers: peerCategoryComparisons(section, scores),
+      overallPeers: compare("overall", { Overall: overall }).Overall,
+      groups,
       revision,
     };
-  }, [progress, section, revision]);
+  }, [progress, revision]);
 }
 
 function Breakdown({ progress, solo }: { progress: Progress; solo: boolean }) {
-  const [section, setSection] = useState<Section>("game");
-  const { overall, scores, overallPeers, peers } = useComparisons(progress, section);
+  const { overall, overallPeers, groups } = useComparisons(progress);
   return (
     <section className="shotbook-breakdown" aria-label="Compare ratings">
-      <div className="progress-tabs" role="group" aria-label="Break down by">
-        {sections.map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className="secondary"
-            aria-pressed={section === id}
-            onClick={() => {
-              setSection(id);
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
       <div className="shotbook-rating-table" role="table" aria-label="Skill and peer ratings">
         <div role="row" className="shotbook-rating-row shotbook-rating-head">
           <span role="columnheader">Rating</span>
@@ -279,9 +251,18 @@ function Breakdown({ progress, solo }: { progress: Progress; solo: boolean }) {
           <span role="columnheader">Percentile</span>
         </div>
         <RatingRow label="Overall" score={overall} peer={overallPeers} overall />
-        <div className="progress-groups" role="rowgroup" key={section} tabIndex={0}>
-          {Object.entries(scores).map(([label, score]) => (
-            <RatingRow key={label} label={label} score={score} peer={peers[label]} />
+        <div className="shotbook-rating-scroll" tabIndex={0} aria-label="Rating categories">
+          {groups.map(({ id, label, scores, peers }) => (
+            <div className="shotbook-rating-group" role="rowgroup" key={id}>
+              <div className="shotbook-group-heading" role="row">
+                <span role="rowheader" aria-colspan={4}>
+                  {label}
+                </span>
+              </div>
+              {Object.entries(scores).map(([name, score]) => (
+                <RatingRow key={name} label={name} score={score} peer={peers[name]} />
+              ))}
+            </div>
           ))}
         </div>
       </div>
@@ -330,7 +311,9 @@ export function ProgressPanel({ solo }: { solo: boolean }) {
     <div className="player-progress">
       {progress.all.bestShot && <ShotFeature shot={progress.all.bestShot} />}
       <ShotStats progress={progress} />
-      <ShotTimeline shots={progress.shots} trend={recentTrend(progress)} />
+      {progress.shots.length > 1 && (
+        <ShotTimeline shots={progress.shots} trend={recentTrend(progress)} />
+      )}
       <Breakdown progress={progress} solo={solo} />
     </div>
   );

@@ -3,6 +3,10 @@ import { aimAt, launchDirection, measureRouteAim, surfaceDistanceMeters } from "
 import type { GeoPoint } from "@gopher/engine";
 import type { MetricSnapshot } from "./readSnapshot";
 
+export type ShotbookReplay = Pick<MetricSnapshot, "origin" | "target" | "replayLaunch"> & {
+  landing: GeoPoint | null;
+};
+
 export interface MeasuredShot {
   at: number;
   mode: "flight" | "tunnel";
@@ -17,6 +21,7 @@ export interface MeasuredShot {
   firedMeters: number | null;
   angleErrorDeg: number | null;
   missMeters: number | null;
+  replay?: ShotbookReplay;
 }
 
 function digError(
@@ -48,6 +53,12 @@ export function measureShot(snapshot: MetricSnapshot): MeasuredShot {
     firedMeters: raw.landing ? raw.distanceMeters : null,
     angleErrorDeg,
     missMeters: raw.landing ? raw.missMeters : null,
+    replay: {
+      origin,
+      target,
+      landing: raw.landing,
+      ...(snapshot.replayLaunch && { replayLaunch: snapshot.replayLaunch }),
+    },
   };
 }
 

@@ -88,9 +88,3 @@ button.free-points-close:hover {
   color: #d1e4be;
   font-size: 0.69rem;
 }
-@media (max-height: 635px) {
-  /* Keep the original short-screen page fit; only the non-overall ratings scroll. */
-  .shotbook-breakdown .progress-groups {
-    max-height: 3.8rem;
-  }
-}

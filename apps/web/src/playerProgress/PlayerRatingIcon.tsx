@@ -2,12 +2,24 @@
 import { establishedShots } from "./summarize";
 import "./playerRatingIcon.css";
 
-export function PlayerRatingIcon({ rating, shots }: { rating: number | null; shots: number }) {
+export function PlayerRatingIcon({
+  rating,
+  shots,
+  starting = false,
+}: {
+  rating: number | null;
+  shots: number;
+  starting?: boolean;
+}) {
   const provisional = shots < establishedShots;
   const title =
     rating === null
       ? "No skill rating yet"
-      : (provisional ? "Provisional skill rating " : "Skill rating ") +
+      : (starting
+          ? "Starting skill rating "
+          : provisional
+            ? "Provisional skill rating "
+            : "Skill rating ") +
         String(rating) +
         " out of 1000";
   const finish =

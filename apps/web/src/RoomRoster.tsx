@@ -44,6 +44,8 @@ export function CostumePortrait({
   );
 }
 
+const lobbyStartingRating = 700;
+
 function PlayerProfileRating({
   player,
   rating,
@@ -55,9 +57,17 @@ function PlayerProfileRating({
     <ProfileScore
       id={player.id}
       name={player.name}
-      label={rating ? `Skill rating ${String(rating.rating)}` : "No skill rating yet"}
+      label={
+        rating
+          ? `Skill rating ${String(rating.rating)}`
+          : `Starting skill rating ${lobbyStartingRating.toString()}`
+      }
     >
-      <PlayerRatingIcon rating={rating?.rating ?? null} shots={rating?.shots ?? 0} />
+      <PlayerRatingIcon
+        rating={rating?.rating ?? lobbyStartingRating}
+        shots={rating?.shots ?? 0}
+        starting={!rating}
+      />
     </ProfileScore>
   );
 }

@@ -1,5 +1,6 @@
 /** Decode the historical local shot format without trusting storage or re-running trajectories. */
 import type { GeoPoint } from "@gopher/engine";
+import type { ShotCommand } from "../room";
 
 const object = (value: unknown): Record<string, unknown> | undefined =>
   value && typeof value === "object" && !Array.isArray(value)
@@ -27,19 +28,30 @@ export interface MetricSnapshot {
   modeId?: string;
   matchKey?: string;
   daily?: true;
-  origin: { point: GeoPoint };
-  target: { id: string; point: GeoPoint };
+  origin: { point: GeoPoint; name?: string };
+  target: { id: string; point: GeoPoint; name?: string };
+  replayLaunch?: ShotCommand;
   shot: { mode: "flight" | "tunnel"; azimuthDeg: number; elevationDeg: number };
   raw: { landing: GeoPoint | null; distanceMeters: number; missMeters: number | null };
 }
 
 function locationFields(s: Record<string, unknown>) {
-  const originPoint = point(object(s.origin)?.point);
+  const origin = object(s.origin);
+  const originPoint = point(origin?.point);
   const target = object(s.target);
   const targetPoint = point(target?.point);
   return originPoint && targetPoint && typeof target?.id === "string" && target.id.length <= 4200
-    ? { origin: { point: originPoint }, target: { id: target.id, point: targetPoint } }
+    ? {
+        origin: { point: originPoint, ...placeName(origin?.name) },
+        target: { id: target.id, point: targetPoint, ...placeName(target.name) },
+      }
     : undefined;
+}
+
+function placeName(value: unknown): { name?: string } {
+  return typeof value === "string" && value.trim().length > 0 && value.length <= 140
+    ? { name: value }
+    : {};
 }
 
 function rawFields(value: unknown): MetricSnapshot["raw"] | undefined {
@@ -59,7 +71,9 @@ export function readSnapshot(value: unknown): MetricSnapshot | undefined {
   const raw = rawFields(s.raw);
   const shot = shotFields(s.shot);
   const game = gameFields(s.game);
-  return places && raw && shot ? { at: s.at, ...places, raw, shot, ...game } : undefined;
+  if (!places || !raw || !shot) return undefined;
+  const replayLaunch = replayFields(s.shot, shot);
+  return { at: s.at, ...places, raw, shot, ...game, ...(replayLaunch && { replayLaunch }) };
 }
 
 function gameFields(value: unknown): Pick<MetricSnapshot, "modeId" | "matchKey" | "daily"> {
@@ -86,4 +100,21 @@ function shotFields(value: unknown): MetricSnapshot["shot"] | undefined {
   if (mode !== "flight" && mode !== "ballistic" && mode !== "tunnel") return undefined;
   if (!bounded(azimuthDeg, -360, 360) || !bounded(elevationDeg, -90, 90)) return undefined;
   return { mode: mode === "tunnel" ? "tunnel" : "flight", azimuthDeg, elevationDeg };
+}
+
+function replayFields(value: unknown, angles: MetricSnapshot["shot"]): ShotCommand | undefined {
+  const launch = object(value);
+  const id = launch?.launcherId;
+  if (
+    typeof id !== "string" ||
+    !/^[a-z][a-z0-9-]{0,31}$/u.test(id) ||
+    !bounded(launch?.power, 0, 1)
+  )
+    return undefined;
+  return {
+    launcherId: id,
+    power: launch.power,
+    azimuthDeg: angles.azimuthDeg,
+    elevationDeg: angles.elevationDeg,
+  };
 }
