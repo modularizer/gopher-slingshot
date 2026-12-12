@@ -17,9 +17,30 @@ interface Client {
   sendRTCChat(value: string): void;
   sendOverRTC?(channel: string, value: string, peer: string): void;
   acceptCallFromUser?: (sender: string, media: unknown) => Promise<boolean>;
+  readonly connectedUsers?: string[];
+  isConnectedToUser?(peer: string): boolean;
   disconnect(): void;
+  on(event: "connectionrequest", handler: (peer: unknown) => Promise<boolean>): void;
   on(event: string, handler: (data: unknown, sender: unknown) => void): void;
 }
+/** RTChat includes negotiating peers in connectedUsers. One unopened channel must not block the others. */
+function broadcastChat(client: Client, message: string): void {
+  if (!client.connectedUsers || !client.sendOverRTC) {
+    client.sendRTCChat(message);
+    return;
+  }
+  for (const peer of client.connectedUsers) sendToPeer(client, message, peer);
+}
+
+function sendToPeer(client: Client, message: string, peer: string): void {
+  if (client.isConnectedToUser && !client.isConnectedToUser(peer)) return;
+  try {
+    client.sendOverRTC?.("chat", message, peer);
+  } catch {
+    // The channel can close during a send. The room digest repairs omitted events.
+  }
+}
+export type DiscoverySignal = "online" | "connecting" | "peer" | "lost";
 interface Constructor {
   new (
     config: {
@@ -65,7 +86,7 @@ export class PeerRoom {
     private readonly packs: ReturnType<typeof roomPackPort>,
   ) {}
   send(message: RoomMessage): void {
-    this.client.sendRTCChat(encodeRoomMessage(message));
+    broadcastChat(this.client, encodeRoomMessage(message));
   }
   close(): void {
     this.ratings.close();
@@ -77,7 +98,7 @@ export class PeerRoom {
     code: string,
     id: string,
     onMessage: (message: RoomMessage, sender: string) => void,
-    onConnection: (event: "online" | "peer" | "lost") => void,
+    onConnection: (event: DiscoverySignal, peer?: string) => void,
     room?: () => RoomState | undefined,
     packBus?: RoomPackBus,
   ): Promise<PeerRoom> {
@@ -104,34 +125,39 @@ export class PeerRoom {
     client.acceptCallFromUser = () => Promise.resolve(false);
     const voice = roomVoicePort(code, id);
     const detachVoice = voice.bind((peer, signal) => {
-      client.sendOverRTC?.("chat", encodeVoice(signal), "GS" + peer);
+      sendToPeer(client, encodeVoice(signal), "GS" + peer);
     });
     const ratings = new RatingExchange(id, room ?? (() => undefined), {
       request: (message) => {
-        client.sendRTCChat(message);
+        broadcastChat(client, message);
       },
       reply: (message, sender) => {
-        client.sendOverRTC?.("chat", message, sender);
+        sendToPeer(client, message, sender);
       },
     });
     const packs = roomPackPort(
       id,
       room ?? (() => undefined),
       (message, peer) => {
-        client.sendOverRTC?.("chat", message, peer);
+        sendToPeer(client, message, peer);
       },
       packBus,
     );
     client.on("mqttconnected", () => {
       onConnection("online");
     });
-    client.on("connectedtopeer", () => {
-      onConnection("peer");
+    client.on("connectionrequest", (peer) => {
+      if (typeof peer === "string" && peer.startsWith("GS") && !client.isConnectedToUser?.(peer))
+        onConnection("connecting", peer);
+      return Promise.resolve(true);
+    });
+    client.on("connectedtopeer", (peer) => {
+      onConnection("peer", typeof peer === "string" ? peer : undefined);
       ratings.request();
       packs.start();
     });
-    client.on("disconnectedfrompeer", () => {
-      onConnection("lost");
+    client.on("disconnectedfrompeer", (peer) => {
+      onConnection("lost", typeof peer === "string" ? peer : undefined);
     });
     client.on("chat", (message, sender) => {
       if (typeof sender !== "string") return;

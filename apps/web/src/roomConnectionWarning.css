@@ -1,0 +1,68 @@
+.room-connection-warning {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  align-self: center;
+  flex: none;
+  inline-size: 44px;
+  color: #ffda85;
+  z-index: 3;
+}
+.room-connection-warning > summary {
+  display: grid;
+  place-items: center;
+  min-block-size: 44px;
+  border-radius: 0.62rem;
+  border: 1px solid #97754a;
+  background: #483b29;
+  cursor: pointer;
+  list-style: none;
+}
+.room-connection-warning > summary::-webkit-details-marker {
+  display: none;
+}
+.room-connection-warning[open] > summary,
+.room-connection-warning > summary:hover {
+  background: #635035;
+}
+.room-connection-warning svg {
+  inline-size: 19px;
+  block-size: 19px;
+}
+.room-connection-warning-card {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + 0.35rem);
+  box-sizing: border-box;
+  inline-size: min(16.5rem, calc(100vw - 2.5rem));
+  padding: 0.75rem;
+  border: 1px solid #97754a;
+  border-radius: 0.75rem;
+  background: #202f26;
+  box-shadow: 0 7px 24px #061711b8;
+}
+.room-connection-warning-card p {
+  margin: 0.3rem 0 0.6rem;
+  color: #e3ede2;
+  font-size: 0.83rem;
+  line-height: 1.35;
+}
+.room-connection-warning-card button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-block-size: 44px;
+}
+.room-connection-warning-card button svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+.room-lobby-identity:has(.room-connection-warning) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.room-connection-warning-detached {
+  display: flex;
+  justify-content: flex-end;
+}

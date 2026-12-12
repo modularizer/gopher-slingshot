@@ -36,6 +36,7 @@ interface Props {
   state: RoomState;
   waitingForHost?: boolean;
   name: string;
+  connectionWarning?: React.ReactNode;
   onName: (name: string) => void;
   view: RoomView;
   launcherId: string;
@@ -170,6 +171,7 @@ function LobbySection(props: Props): React.JSX.Element {
       )}
       {waitingForHost && <p role="status">Waiting for the host to reopen the lobby.</p>}
       <RoomLobby
+        connectionWarning={props.connectionWarning}
         state={state}
         connecting={waitingForHost}
         name={props.name}

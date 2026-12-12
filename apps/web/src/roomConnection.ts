@@ -7,7 +7,7 @@ import type { RoomPackBus } from "./creatorPacks/roomPackBus";
 import type { SabotageCommand } from "./roomSabotage";
 import { lobbyAutomation, lobbyStartDeadline } from "./roomLobbyAutomation";
 import { roomGameSeed } from "./roomGameSeed";
-import { newCode, PeerRoom, senderMatches, type RoomMessage } from "./peer";
+import { newCode, PeerRoom, senderMatches, type DiscoverySignal, type RoomMessage } from "./peer";
 import { maxEventsPerMessage } from "./roomEventWire";
 import { canSkipPodium } from "./roomReview";
 import { foldRoom, mergeEvents, nextEvent, type RoomEvent, type RoomEventBody } from "./roomLog";
@@ -23,6 +23,7 @@ import {
 } from "./room";
 import type { ScoreMeshRoom } from "./scoreMeshRoom";
 import { isScoreMeshRoom } from "./scoreMeshTopology";
+import { RoomDiscovery } from "./roomDiscovery";
 import { RoomClockSync } from "./roomClockSync";
 import { projectRoomAimClock } from "./roomTriviaReplay";
 import { readingBlocksLocalShot } from "./triviaIntroState";
@@ -30,7 +31,6 @@ type RoomStatus = (message: string, retry?: boolean) => void;
 const pulseMs = 650;
 /** Share what we hold every few pulses, so a missed message is repaired within seconds. */
 const digestEveryPulses = 3;
-const retryMs = 15000;
 /** A due timer event is re-sent this often until the room has moved on. */
 const dueRetryMs = 2000;
 /** Spacing between players who might each report the same expired timer. */
@@ -66,12 +66,12 @@ function needsCapabilityRefresh(player: RoomPlayer): boolean {
   );
 }
 export class RoomConnection {
-  private transport?: PeerRoom | ScoreMeshRoom;
+  private transport: PeerRoom | ScoreMeshRoom | undefined;
   private log: RoomEvent[];
   private room: RoomState | undefined;
   private closed = false;
-  private online = false;
-  private failed = false;
+  private readonly discovery: RoomDiscovery;
+  private transportAttempt = 0;
   private pulses = 0;
   private helloSent = false;
   private readonly clocks = new RoomClockSync();
@@ -82,6 +82,7 @@ export class RoomConnection {
   }, pulseMs);
   private name: string;
   constructor(private readonly options: RoomConnectOptions) {
+    this.discovery = new RoomDiscovery(options.onStatus);
     this.name = options.name;
     this.log = loadRoomLog(options.code, options.id);
     this.refresh();
@@ -89,6 +90,8 @@ export class RoomConnection {
     if (!options.solo) void this.connect();
   }
   private async connect(): Promise<void> {
+    const attempt = ++this.transportAttempt;
+    const current = () => !this.closed && attempt === this.transportAttempt;
     try {
       const transport = isScoreMeshRoom(this.options.code)
         ? (await import("./scoreMeshRoom")).ScoreMeshRoom
@@ -97,49 +100,55 @@ export class RoomConnection {
         this.options.code,
         this.options.id,
         (message, sender) => {
-          this.receive(message, sender);
+          if (current()) this.receive(message, sender);
         },
-        (event) => {
-          this.presence(event);
+        (event, sender) => {
+          if (current()) this.presence(event, sender);
         },
         () => this.room,
         this.options.packBus,
       );
-      if (this.closed) peer.close();
+      if (!current()) peer.close();
       else {
         this.transport = peer;
         this.sendDigest();
       }
     } catch {
-      if (this.closed) return;
-      this.failed = true;
-      this.options.onStatus("Couldn’t connect to room discovery.", true);
+      if (current()) this.discovery.fail("broker");
     }
   }
-  private presence(kind: "online" | "peer" | "lost"): void {
-    if (this.closed) return;
-    if (kind === "online") {
-      this.online = true;
-      if (!this.room) this.options.onStatus("Finding this room…");
-    }
-    if (kind !== "lost") this.sendDigest();
+  private presence(kind: DiscoverySignal, sender?: string): void {
+    this.discovery.presence(kind, sender);
+    if (kind === "online" && !this.room && !this.discovery.warning)
+      this.options.onStatus("Finding this room…");
+    if (kind === "online" || kind === "peer") this.sendDigest();
   }
-  /** Rebuild the room from the log and tell the screen. */
+  retryDiscovery(manual = true): void {
+    if (this.options.solo || this.closed) return;
+    if (manual) {
+      this.discovery.resetBudget();
+      this.discovery.begin();
+    }
+    this.options.onStatus("Trying the room connection again…", true);
+    this.transportAttempt += 1;
+    this.transport?.close();
+    this.transport = undefined;
+    void this.connect();
+  }
   private refresh(): void {
     this.room = foldRoom(this.options.code, this.log);
     saveRoomLog(this.options.code, this.options.id, this.log);
     if (!this.room) {
-      if (this.options.watchOnly) {
+      if (this.options.watchOnly && !this.discovery.warning) {
         this.options.onStatus(
           "Waiting for a player to open this room. Spectators cannot start one.",
         );
       }
       return;
     }
-    if (!this.failed) this.options.onStatus("");
+    if (!this.discovery.warning) this.options.onStatus("");
     this.options.onState(this.display(this.room));
   }
-  /** Hide blind scores, and express deadlines on this device's clock. */
   private display(room: RoomState): RoomState {
     const shown = publicRoom(room);
     if (shown.phase === "aim")
@@ -172,7 +181,6 @@ export class RoomConnection {
     if (this.transport && "sendTo" in this.transport)
       this.transport.send({ kind: "events", events: fresh }, sender);
   }
-  /** The highest unbroken run of events we hold from each player. */
   private digest(): Record<string, number> {
     const have: Record<string, number> = {};
     for (const event of this.log) {
@@ -194,7 +202,6 @@ export class RoomConnection {
       else this.transport?.send(message);
     }
   }
-  /** True at most once per `ms` for a key, so repeated checks do not flood the room. */
   private due(key: string, ms: number): boolean {
     const now = Date.now();
     if (now - (this.sentAt.get(key) ?? 0) < ms) return false;
@@ -207,16 +214,9 @@ export class RoomConnection {
     this.ensureJoined();
     if (this.pulses % digestEveryPulses === 0) this.sendDigest();
     this.automate();
-    if (
-      !this.options.solo &&
-      !this.online &&
-      !this.failed &&
-      Date.now() - this.startedAt > retryMs
-    ) {
-      this.options.onStatus("Room discovery is offline. Retry the connection.", true);
-    }
+    if (!this.options.solo && this.discovery.tick(!this.room || this.room.phase === "lobby"))
+      this.retryDiscovery(false);
   }
-  /** A resumed older lobby can adopt the new rule between matches. */
   private refreshScoringCapability(): void {
     if (this.room?.phase === "lobby" && this.due("hello", 5000)) this.sayHello();
   }
@@ -228,7 +228,6 @@ export class RoomConnection {
       return;
     }
     if (this.options.mayJoin?.(this.room) === false) return;
-    // Spectators cannot open a room, so they say hello again once somebody has.
     if ((this.room || !this.helloSent) && this.due("hello", 5000)) {
       this.helloSent = true;
       this.sayHello();
@@ -254,13 +253,11 @@ export class RoomConnection {
       ...(tutorial && { tutorial: true }),
     });
   }
-  /** Players take turns being first to report an expired timer, so it is rarely sent twice. */
   private stagger(room: RoomState): number {
     const ids = room.players.filter((player) => !player.spectator).map((player) => player.id);
     const rank = ids.sort().indexOf(this.options.id);
     return (rank < 0 ? ids.length : Math.min(rank, 6)) * staggerMs;
   }
-  /** Anyone may report that a deadline has passed; the rules ignore every report after the first. */
   private automate(): void {
     const room = this.room;
     if (!room?.players.some((player) => player.id === this.options.id)) return;
@@ -291,7 +288,6 @@ export class RoomConnection {
   lobbyStartDeadline(state: RoomState): number | undefined {
     return lobbyStartDeadline(state, this.options.launch, this.startedAt);
   }
-  /** Full public lobbies hand off to a private room; a handed-off match starts when all arrive. */
   private lobbyRules(room: RoomState): void {
     const next = lobbyAutomation(room, this.options.launch, Date.now() - this.startedAt, newCode);
     if (next === room || !this.due("lobby", 3000)) return;
@@ -307,7 +303,6 @@ export class RoomConnection {
         sharedAim: true,
       });
   }
-  /** Send an event for this player: ready, costume, shot and so on. */
   send(body: RoomEventBody): void {
     const room = this.room;
     if (body.kind === "early" && room?.aimClock)
@@ -317,7 +312,6 @@ export class RoomConnection {
   sendSabotage(command: SabotageCommand): void {
     this.send({ kind: "ready", ready: false, gagInvite: command });
   }
-  /** Reject a finished planner request if the live room has moved on while it ran. */
   submitLocalShot(shot: RoundScore, expected: RoomState): number | undefined {
     const room = this.room;
     if (this.closed || !room || !sameShotRound(room, expected)) return;

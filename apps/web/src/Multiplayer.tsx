@@ -1,4 +1,3 @@
-/** Multiplayer game code and checks. */
 import { useCallback, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { HomeButton } from "./HomeButton";
 import { canReopenFinishedLobby, finishedHomeAction, showDeviceSetup } from "./finishedRoomLobby";
@@ -15,6 +14,7 @@ import { MatchVoice } from "./voice/RoomVoice";
 import { canFireRoom } from "./roomAimEligibility";
 import { ConnectingLobby } from "./ConnectingLobby";
 import { useControllerReceiver } from "./PhoneControllerSession";
+import { RoomConnectionWarning } from "./RoomConnectionWarning";
 import { FinalResultsPending, RoomConnectionStatus, hasJoinedRoom } from "./RoomConnectionStatus";
 import { roomView } from "./roomView";
 import { launchers } from "./locations";
@@ -156,9 +156,7 @@ export function Multiplayer({
     connectionRef.current?.send(body);
   }, []);
   function retryRoom(): void {
-    setConnection("Connecting to room…");
-    setCanRetry(false);
-    setAttempt((value) => value + 1);
+    connectionRef.current?.retryDiscovery();
   }
   function rename(next: string): void {
     setName(next);
@@ -311,6 +309,13 @@ export function Multiplayer({
         {state && view && (
           <RoomAux bus={packBus} id={id} send={sendRoom} solo={solo}>
             <RoomPanel
+              connectionWarning={
+                <RoomConnectionWarning
+                  visible={canRetry}
+                  message={connection}
+                  onRetry={retryRoom}
+                />
+              }
               state={state}
               waitingForHost={waitingForHost}
               view={view}

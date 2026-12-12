@@ -1,11 +1,14 @@
 /** A solo room never opens MQTT or WebRTC, and a seeded start plays the same course every time. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RoomState } from "./room";
+import type { PeerRoom } from "./peer";
 import { RoomConnection } from "./roomConnection";
 import { matchPlan } from "./roomCoursePlan";
 import { roomGameSeed } from "./roomGameSeed";
 
-const connect = vi.hoisted(() => vi.fn(() => new Promise<never>(() => undefined)));
+const connect = vi.hoisted(() =>
+  vi.fn<typeof PeerRoom.connect>(() => new Promise<never>(() => undefined)),
+);
 vi.mock("./peer", async () => {
   const actual: Record<string, unknown> = await vi.importActual("./peer");
   return { ...actual, PeerRoom: { connect } };
@@ -151,4 +154,35 @@ describe("seeded starts", () => {
     memory.clear();
     expect(course("COURSETHREE", undefined).matchSeed).toBeTypeOf("number");
   });
+});
+
+it("reports discovery failure even when the local lobby already exists", () => {
+  vi.useFakeTimers();
+  const onStatus = vi.fn();
+  let presence: Parameters<typeof PeerRoom.connect>[3] | undefined;
+  connect.mockImplementationOnce((...args: Parameters<typeof PeerRoom.connect>) => {
+    presence = args[3];
+    return new Promise<never>(() => undefined);
+  });
+  const room = new RoomConnection({
+    code: "DISCO",
+    id: "player000001",
+    name: "Gopher",
+    watchOnly: false,
+    onState: () => undefined,
+    onStatus,
+  });
+  try {
+    presence?.("online");
+    presence?.("connecting", "GSplayer000002");
+    vi.advanceTimersByTime(15_600);
+    expect(onStatus).toHaveBeenLastCalledWith(expect.stringContaining("Found a player"), true);
+    room.rename("Still here");
+    expect(onStatus).toHaveBeenLastCalledWith(expect.stringContaining("Found a player"), true);
+    presence?.("peer", "GSplayer000002");
+    expect(onStatus).toHaveBeenLastCalledWith("");
+  } finally {
+    room.close();
+    vi.useRealTimers();
+  }
 });

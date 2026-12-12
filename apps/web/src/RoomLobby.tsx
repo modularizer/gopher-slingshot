@@ -53,6 +53,7 @@ interface Props {
   deviceSetup?: React.ReactNode;
   playOptions?: LobbyPlayOptions | undefined;
   stageSettings?: React.ReactNode;
+  connectionWarning?: React.ReactNode;
   phoneMotion?: boolean | undefined;
   compactDeviceSetup?: boolean | undefined;
   setupBlocked?: boolean;
@@ -248,6 +249,7 @@ function LobbyIdentity(props: Props): React.JSX.Element {
     <div className="room-lobby-identity">
       <RoomNameEditor name={props.name} current={shownName(me)} onSave={props.onName} />
       {!props.connecting && <RoomHeadcount state={state} />}
+      {props.connectionWarning}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 /** Room connection feedback and the useful pre-connection lobby shell. */
 import { RoomInvite } from "./RoomInvite";
+import { RoomConnectionWarning } from "./RoomConnectionWarning";
 import { RoomNameEditor } from "./RoomNameEditor";
 
 /** Progress chatter stays available to screen readers but is not shown. */
@@ -34,16 +35,17 @@ export function RoomConnectionStatus({
       {connection}
     </p>
   ) : null;
-  if (active) return status;
+  if (active) return canRetry ? null : status;
   return (
     <section className="panel">
       <RoomInvite code={code} />
       {watchOnly ? <RoomNameEditor name={name} current={current} onSave={onName} /> : lobby}
-      {status}
-      {canRetry && (
-        <button type="button" onClick={onRetry}>
-          Retry connection
-        </button>
+      {canRetry ? (
+        <div className="room-connection-warning-detached">
+          <RoomConnectionWarning message={connection} onRetry={onRetry} />
+        </div>
+      ) : (
+        status
       )}
     </section>
   );
