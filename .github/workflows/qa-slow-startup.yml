@@ -1,0 +1,35 @@
+name: Recover two public lobby joins after delayed broker startup
+on:
+  push:
+    branches: ["qa/slow-startup-*"]
+permissions:
+  contents: read
+jobs:
+  same-lan:
+    name: Two separate KVM guests on one local network
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/qa-same-lan.sh
+            scripts/qa-live-vm.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Boot separate Linux VMs and play the public game
+        env:
+          QA_REVISION: f54feea68cbb282cdf65d8f801df344c4189cd76
+        run: bash scripts/qa-same-lan.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: same-lan-browser-logs
+          path: |
+            qa-lan-output/host-apt.log
+            qa-lan-output/setup-*.log
+            qa-lan-output/play-*.log
+          if-no-files-found: ignore
+          retention-days: 3
