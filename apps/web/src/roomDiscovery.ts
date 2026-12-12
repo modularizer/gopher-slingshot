@@ -81,10 +81,11 @@ export class RoomDiscovery {
     return undefined;
   }
 
-  tick(idleLobby: boolean, now = Date.now()): boolean {
+  tick(idleLobby: boolean, now = Date.now(), checking = false): boolean {
     const failure = this.failureAt(now);
     if (failure) this.fail(failure, now);
-    if (!idleLobby || this.linked.size || !this.scheduled || now < this.scheduled.at) return false;
+    if (!idleLobby || checking || this.linked.size || !this.scheduled || now < this.scheduled.at)
+      return false;
     this.retries += 1;
     this.begin();
     return true;

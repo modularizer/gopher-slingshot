@@ -17,6 +17,10 @@ interface Client {
   sendRTCChat(value: string): void;
   sendOverRTC?(channel: string, value: string, peer: string): void;
   acceptCallFromUser?: (sender: string, media: unknown) => Promise<boolean>;
+  readonly rtcConnections?: Record<
+    string,
+    { peerConnection: RTCPeerConnection; createdAt: number }
+  >;
   readonly connectedUsers?: string[];
   isConnectedToUser?(peer: string): boolean;
   disconnect(): void;
@@ -85,6 +89,16 @@ export class PeerRoom {
     private readonly ratings: RatingExchange,
     private readonly packs: ReturnType<typeof roomPackPort>,
   ) {}
+  /** Leave a live ICE check intact; restarting MQTT destroys the peer connection too. */
+  hasActiveIceCheck(now: number): boolean {
+    const maxNegotiationMs = 45_000;
+    return Object.values(this.client.rtcConnections ?? {}).some(
+      ({ peerConnection, createdAt }) =>
+        (peerConnection.iceConnectionState === "checking" ||
+          peerConnection.connectionState === "connecting") &&
+        now - createdAt < maxNegotiationMs,
+    );
+  }
   send(message: RoomMessage): void {
     broadcastChat(this.client, encodeRoomMessage(message));
   }

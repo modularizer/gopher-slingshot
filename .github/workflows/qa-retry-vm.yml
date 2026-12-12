@@ -1,0 +1,92 @@
+name: Verify lobby retry on separate VMs
+on:
+  push:
+    branches: ["qa/live-retry-ice-*"]
+permissions:
+  contents: read
+jobs:
+  player:
+    name: ${{ matrix.player }} on its own VM
+    strategy:
+      fail-fast: false
+      matrix:
+        player: [Juniper, Spruce]
+    runs-on: ubuntu-latest
+    timeout-minutes: 11
+    env:
+      QA_PLAYER: ${{ matrix.player }}
+      QA_GATE_TIME: ${{ github.event.head_commit.timestamp }}
+      QA_JOIN_ONLY: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: pnpm/action-setup@v4
+      - name: Build the candidate and prepare the browser
+        run: |
+          set -e
+          deps="$RUNNER_TEMP/live-vm-browser"
+          npm install --prefix "$deps" --no-audit --no-fund playwright@1.65.2 &
+          deps_job=$!
+          pnpm install --frozen-lockfile && pnpm build
+          wait "$deps_job"
+      - name: Join the deployed game and the candidate over real WebRTC
+        run: |
+          set -euo pipefail
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/live-vm-browser/node_modules/playwright/index.mjs"
+          export CHROME_BIN="$(command -v google-chrome)"
+          start="$(( $(date -d "$QA_GATE_TIME" '+%s') + 180 ))"
+          (cd apps/web; exec ./node_modules/.bin/vite preview --host 127.0.0.1 --port 4191 --strictPort) &
+          server=$!
+          cleanup() {
+            sudo iptables -D OUTPUT -p udp -j GOPHER_QA_RETRY 2>/dev/null || true
+            sudo iptables -F GOPHER_QA_RETRY 2>/dev/null || true
+            sudo iptables -X GOPHER_QA_RETRY 2>/dev/null || true
+            kill "$server" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          sudo iptables -N GOPHER_QA_RETRY
+          # Keep DNS and Google's STUN alive. Only block UDP on the test VMs during this window.
+          sudo iptables -A GOPHER_QA_RETRY -p udp -m multiport --dports 53,19302 -j RETURN
+          sudo iptables -A GOPHER_QA_RETRY -j DROP
+          fails=0
+          for index in 1 2; do
+            begin="$((start+(index-1)*105))"
+            now="$(date '+%s')"
+            if (( begin < now )); then echo "Missed synchronized start"; exit 2; fi
+            sleep "$((begin-now))"
+            if [[ "$index" == "1" ]]; then
+              export QA_EXPECT="restarted"
+              export QA_BASE="https://modularizer.github.io/gopher-slingshot/"
+              export QA_REVISION="20641819a503053618c061fef214d0d98c0ea288"
+            else
+              export QA_EXPECT="preserved"
+              export QA_BASE="http://127.0.0.1:4191/"
+              export QA_REVISION="$GITHUB_SHA"
+            fi
+            export QA_ROOM="QA${GITHUB_RUN_ID}R${GITHUB_RUN_ATTEMPT}T${index}"
+            export QA_UNBLOCK_MS="$(( (begin + 27) * 1000 ))"
+            sudo iptables -I OUTPUT 1 -p udp -j GOPHER_QA_RETRY
+            (
+              delay="$((begin + 27 - $(date '+%s')))"
+              if (( delay > 0 )); then sleep "$delay"; fi
+              sudo iptables -D OUTPUT -p udp -j GOPHER_QA_RETRY
+            ) &
+            gate=$!
+            node scripts/qa-retry-vm.mjs || fails=$((fails+1))
+            wait "$gate"
+            mkdir -p "retry-output/${index}"
+            cp -r qa-live-output/. "retry-output/${index}/" || true
+            rm -rf qa-live-output
+          done
+          (( fails == 0 ))
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: retry-${{ matrix.player }}
+          path: retry-output/
+          if-no-files-found: ignore
+          retention-days: 3

@@ -214,7 +214,10 @@ export class RoomConnection {
     this.ensureJoined();
     if (this.pulses % digestEveryPulses === 0) this.sendDigest();
     this.automate();
-    if (!this.options.solo && this.discovery.tick(!this.room || this.room.phase === "lobby"))
+    const now = Date.now();
+    const idleLobby = !this.room || this.room.phase === "lobby";
+    const checking = this.transport instanceof PeerRoom && this.transport.hasActiveIceCheck(now);
+    if (!this.options.solo && this.discovery.tick(idleLobby, now, checking))
       this.retryDiscovery(false);
   }
   private refreshScoringCapability(): void {
