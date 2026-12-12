@@ -10,7 +10,7 @@ const name = process.env.QA_PLAYER;
 const code = process.env.QA_ROOM;
 const desired = process.env.QA_REVISION;
 assert.ok(name === "Juniper" || name === "Spruce");
-assert.match(code, /^QA[0-9]+R[0-9]+$/);
+assert.match(code, /^QA[0-9]+R[0-9]+T[0-9]+$/);
 assert.match(desired, /^[0-9a-f]{40}$/);
 const vm = createHash("sha256")
   .update(await readFile("/proc/sys/kernel/random/boot_id"))
@@ -227,7 +227,7 @@ try {
   await page.mouse.move(pull.x, pull.y + 90, { steps: 12 });
   await page.mouse.up();
   await page
-    .getByRole("button", { name: "Launch", exact: true })
+    .getByRole("button", { name: /^Launch/ })
     .click({ timeout: 40000 });
   console.log(name, "fired from the actual slingshot controls");
   const skip = page.getByRole("button", { name: /Skip to results/ });
