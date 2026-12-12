@@ -63,10 +63,88 @@ await ctx.addInitScript(
     // Observe native WebRTC state; pass the original ICE configuration through unchanged.
     const Native = window.RTCPeerConnection;
     window.qaConnections = [];
+    window.qaRtcTimeline = [];
+    const record = (id, event, state) => {
+      if (window.qaRtcTimeline.length < 500)
+        window.qaRtcTimeline.push({
+          id,
+          ms: Math.round(performance.now()),
+          event,
+          state,
+        });
+    };
     window.RTCPeerConnection = class extends Native {
       constructor(...args) {
         super(...args);
-        window.qaConnections.push(this);
+        const id = window.qaConnections.push(this) - 1;
+        this.qaNumber = id;
+        record(
+          id,
+          "created",
+          (this.getConfiguration().iceServers ?? []).map((server) =>
+            [server.urls].flat().map((url) => url.split(":")[0]),
+          ),
+        );
+        for (const event of [
+          "connectionstatechange",
+          "iceconnectionstatechange",
+          "icegatheringstatechange",
+          "signalingstatechange",
+        ]) {
+          this.addEventListener(event, () =>
+            record(id, event, [
+              this.connectionState,
+              this.iceConnectionState,
+              this.iceGatheringState,
+              this.signalingState,
+            ]),
+          );
+        }
+        this.addEventListener("icecandidate", ({ candidate }) =>
+          record(id, "local-candidate", candidate?.type ?? "complete"),
+        );
+        this.addEventListener("icecandidateerror", ({ errorCode }) =>
+          record(id, "candidate-error", errorCode),
+        );
+        this.addEventListener("datachannel", ({ channel }) =>
+          this.qaChannel(channel),
+        );
+      }
+      async setRemoteDescription(description) {
+        try {
+          await super.setRemoteDescription(description);
+          record(this.qaNumber, "remote-description", description.type);
+        } catch (error) {
+          record(this.qaNumber, "remote-description-error", error.name);
+          throw error;
+        }
+      }
+      async addIceCandidate(candidate) {
+        try {
+          await super.addIceCandidate(candidate);
+          record(
+            this.qaNumber,
+            "remote-candidate",
+            candidate?.type ?? "complete",
+          );
+        } catch (error) {
+          record(this.qaNumber, "remote-candidate-error", error.name);
+          throw error;
+        }
+      }
+      createDataChannel(...args) {
+        const channel = super.createDataChannel(...args);
+        this.qaChannel(channel);
+        return channel;
+      }
+      qaChannel(channel) {
+        record(this.qaNumber, "channel-created", channel.label);
+        channel.addEventListener("open", () =>
+          record(this.qaNumber, "channel-open", channel.label),
+        );
+        channel.addEventListener("close", () =>
+          record(this.qaNumber, "channel-close", channel.label),
+        );
       }
     };
   },
@@ -74,6 +152,15 @@ await ctx.addInitScript(
 );
 const page = await ctx.newPage();
 const sockets = [];
+const signaling = [];
+page.on("console", (message) => {
+  const note = message.text();
+  if (signaling.length >= 100 || !note.includes(code)) return;
+  const kind = note.match(
+    /subtopic (connect|RTCOffer|RTCAnswer|RTCIceCandidate)\b/,
+  )?.[1];
+  if (kind) signaling.push({ at: Date.now(), kind });
+});
 page.on("websocket", (ws) => {
   const url = new URL(ws.url());
   const socket = {
@@ -219,5 +306,22 @@ try {
     "Native WebRTC observations:",
     JSON.stringify({ vm, name, sockets, pairs }),
   );
+  console.log(
+    "Outbound room signaling:",
+    JSON.stringify({ vm, name, signaling }),
+  );
+  const timeline = await page
+    .evaluate(() => window.qaRtcTimeline ?? [])
+    .catch(() => []);
+  for (const id of [...new Set(timeline.map((event) => event.id))])
+    console.log(
+      "RTC trace:",
+      JSON.stringify({
+        vm,
+        name,
+        id,
+        events: timeline.filter((event) => event.id === id),
+      }),
+    );
   await browser.close();
 }
