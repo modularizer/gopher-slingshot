@@ -158,6 +158,14 @@ async function readCached(request, url, lookup) {
   const installed = current ?? (request.mode === "navigate" ? undefined : await previousAsset(request, url));
   return { cache, installed };
 }
+function pageForNavigation(url) {
+  const scope = self.registration.scope;
+  for (const file of ["./viewer.html", "./creator-packs.html"]) {
+    const page = new URL(file, scope);
+    if (url.pathname === page.pathname) return page;
+  }
+  return new URL("./index.html", scope);
+}
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
@@ -167,14 +175,8 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith(lab.pathname)) return;
   if (optionalGagRequest(event, url)) return;
   event.respondWith((async () => {
-    const viewer = new URL("./viewer.html", self.registration.scope);
-    const lookup = request.mode !== "navigate"
-      ? request
-      : new URL(request.url).pathname === viewer.pathname
-        ? viewer
-        : new URL("./index.html", self.registration.scope);
-    // New README links already bypass the worker. Older guide links need the latest app
-    // shell before a cached build without the guide can interpret them as a room.
+    const lookup = request.mode === "navigate" ? pageForNavigation(url) : request;
+    // Older workers need this network-first flag for guide and pack links.
     if (request.mode === "navigate" && url.searchParams.get("guide") === "1") {
       try {
         const fresh = await fetch(request, { cache: "no-cache" });

@@ -111,7 +111,10 @@ for (const name of assets.sort()) {
 }
 const version = "gopher-" + hash.digest("hex").slice(0, 16);
 // Losing a poster or map tile must not hold the installed app on an older build.
-const essential = (name) => name === "./index.html" || /^\.\/assets\/.*\.(js|css)$/.test(name);
+const essential = (name) =>
+  name === "./index.html" ||
+  name === "./creator-packs.html" ||
+  /^\.\/assets\/.*\.(js|css)$/.test(name);
 const coreFiles = files.filter(essential);
 const optionalFiles = files.filter((name) => !essential(name));
 const indexHTML = await readFile(join(output, "index.html"), "utf8");

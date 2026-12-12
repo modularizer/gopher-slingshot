@@ -28,7 +28,8 @@ function setup(options = {}) {
     const entries = stores.get(name);
     return {
       keys: async () => [...entries.keys()].map((URL) => new Request(URL)),
-      match: async (request) => entries.get(request.url)?.clone(),
+      match: async (request) =>
+        entries.get(request instanceof URL ? request.href : request.url)?.clone(),
       delete: async (request) => entries.delete(request.url),
       add: async (request) => entries.set(request.url, await network(request)),
       put: async (request, response) => {
@@ -43,6 +44,10 @@ function setup(options = {}) {
     loads.push(file);
     if (file === "index.html")
       return new Response(html, { headers: { "content-type": "text/html" } });
+    if (file === "creator-packs.html")
+      return new Response("<title>Creator Packs</title>", {
+        headers: { "content-type": "text/html" },
+      });
     if (file.endsWith(".js")) {
       return new Response("export default 1", { headers: { "content-type": "text/javascript" } });
     }
@@ -96,8 +101,9 @@ function setup(options = {}) {
       });
       await background;
     },
-    async get(path, init) {
+    async get(path, init, navigation = false) {
       const request = new Request(new URL(path, base), init);
+      if (navigation) Object.defineProperty(request, "mode", { value: "navigate" });
       let response, background;
       listeners.fetch({
         request,
@@ -200,3 +206,17 @@ test("warms two lobby, two flight and two tunnel chunks once the base install is
 
 assert.equal(isGagResource("gag-models/dinosaurs/pteranodon.glb"), true);
 assert.equal(isGagResource("gag-models/dinosaurs/SOURCES.md"), false);
+
+test("installed navigation uses the pack importer, not the room shell", async () => {
+  const worker = setup({ coreFiles: [...builder.coreFiles, "./creator-packs.html"] });
+  await worker.lifecycle("install");
+  worker.offline();
+  const pack = await worker.get(
+    "creator-packs.html#pack=https%3A%2F%2Fexample.test%2Ftrail.gopherpack",
+    undefined,
+    true,
+  );
+  assert.match(await pack.text(), /Creator Packs/);
+  const room = await worker.get("room-code", undefined, true);
+  assert.equal(await room.text(), html);
+});
