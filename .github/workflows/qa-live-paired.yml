@@ -1,0 +1,88 @@
+name: Repeat direct joins on the same two independent VMs
+on:
+  push:
+    branches: ["qa/live-paired-*"]
+permissions:
+  contents: read
+jobs:
+  player:
+    name: ${{ matrix.player }} on its own VM
+    strategy:
+      fail-fast: false
+      matrix:
+        player: [Juniper, Spruce]
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    env:
+      QA_PLAYER: ${{ matrix.player }}
+      QA_BASE: http://127.0.0.1:4191/
+      QA_FIRST: 20641819a503053618c061fef214d0d98c0ea288
+      QA_SECOND: c8a02a5ed5479ba34819e2e9393b8b3b81eea9f1
+      QA_GATE_TIME: ${{ github.event.head_commit.timestamp }}
+      QA_JOIN_ONLY: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/qa-live-vm.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.QA_FIRST }}
+          path: current
+          lfs: true
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.QA_SECOND }}
+          path: room-first
+          lfs: true
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: current/package.json
+      - name: Build exact revisions and prepare identical browsers
+        run: |
+          set -e
+          deps="$RUNNER_TEMP/live-vm-browser"
+          npm install --prefix "$deps" --no-audit --no-fund playwright@1.65.2 &
+          deps_job=$!
+          (cd current; pnpm install --frozen-lockfile && pnpm build)
+          (cd room-first; pnpm install --frozen-lockfile && pnpm build)
+          wait "$deps_job"
+      - name: Alternate exact builds on the same real network
+        run: |
+          set -u
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/live-vm-browser/node_modules/playwright/index.mjs"
+          export CHROME_BIN="$(command -v google-chrome)"
+          start="$(date -d "$QA_GATE_TIME" '+%s')"
+          if [[ -z "$start" ]]; then exit 2; fi
+          start="$((start+165))"
+          fails=0
+          index=0
+          for build in current room-first room-first current; do
+            index=$((index+1))
+            begin="$((start+(index-1)*61))"
+            now="$(date '+%s')"
+            if (( begin > now )); then sleep "$((begin-now))"; fi
+            export QA_ROOM="QA${GITHUB_RUN_ID}R${GITHUB_RUN_ATTEMPT}T${index}"
+            if [[ "$build" == current ]]; then export QA_REVISION="$QA_FIRST"; else export QA_REVISION="$QA_SECOND"; fi
+            printf '\n=== trial %s %s %s ===\n' "$index" "$build" "$QA_ROOM"
+            (cd "$build/apps/web"; exec ./node_modules/.bin/vite preview --host 127.0.0.1 --port 4191 --strictPort) &
+            server=$!
+            node scripts/qa-live-vm.mjs || fails=$((fails+1))
+            mkdir -p "paired-output/$index-$build"
+            cp -r qa-live-output/. "paired-output/$index-$build/" || true
+            rm -rf qa-live-output
+            kill "$server" 2>/dev/null || true
+            wait "$server" 2>/dev/null || true
+          done
+          printf 'Player %s had %s failed rounds\n' "$QA_PLAYER" "$fails"
+          (( fails == 0 ))
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pair-${{ matrix.player }}
+          path: paired-output/
+          if-no-files-found: ignore
+          retention-days: 3
