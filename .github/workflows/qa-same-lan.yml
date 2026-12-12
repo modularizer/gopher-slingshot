@@ -1,4 +1,4 @@
-name: Verify the public game on the same virtual LAN
+name: Reconnect a warm WebKit lobby on the same LAN
 on:
   push:
     branches: ["qa/same-lan-*"]
@@ -27,6 +27,9 @@ jobs:
         if: always()
         with:
           name: same-lan-browser-logs
-          path: qa-lan-output/
+          path: |
+            qa-lan-output/host-apt.log
+            qa-lan-output/setup-*.log
+            qa-lan-output/play-*.log
           if-no-files-found: ignore
           retention-days: 3

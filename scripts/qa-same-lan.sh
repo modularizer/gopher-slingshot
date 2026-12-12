@@ -15,7 +15,7 @@ cd gopher-lan
 
 cleanup() {
   for i in 11 12; do
-    if [[ -e vm$i.pid ]]; then sudo kill "$(cat "vm$i.pid")" 2>/dev/null || true; fi
+    if [[ -e vm$i.pid ]]; then sudo kill "$(sudo cat "vm$i.pid")" 2>/dev/null || true; fi
   done
 }
 trap cleanup EXIT
@@ -95,6 +95,9 @@ for i in 11 12; do
     ssh "${opts[@]}" "$dest" 'mkdir qa'
     scp "${opts[@]}" -p "$(command -v node)" "$source_script" "$dest:qa/"
     tar czf - -C pw node_modules | ssh "${opts[@]}" "$dest" 'tar xzf - -C qa'
+    if [[ "$i" == 12 ]]; then
+      ssh "${opts[@]}" "$dest" 'cd qa && PATH="$PWD:$PATH" ./node node_modules/playwright/cli.js install --with-deps webkit'
+    fi
   ) > "$out/setup-$i.log" 2>&1 &
   if [[ "$i" == 11 ]]; then first=$!; else second=$!; fi
 done
@@ -104,9 +107,9 @@ wait "$second"
 room="QA${GITHUB_RUN_ID}R${GITHUB_RUN_ATTEMPT}T1"
 for i in 11 12; do
   (
-    if [[ "$i" == 11 ]]; then name=Juniper; else name=Spruce; fi
+    if [[ "$i" == 11 ]]; then name=Juniper; engine=chromium; else name=Spruce; engine=webkit; fi
     dest="tester@192.168.253.$i"
-    ssh "${opts[@]}" "$dest" "cd qa && QA_ENGINE=chromium QA_PLAYER=$name QA_ROOM=$room QA_REVISION=$QA_REVISION PLAYWRIGHT_MODULE=\$HOME/qa/node_modules/playwright/index.mjs CHROME_BIN=/usr/bin/chromium ./node qa-live-vm.mjs"
+    ssh "${opts[@]}" "$dest" "cd qa && QA_REJOIN=1 QA_ENGINE=$engine QA_PLAYER=$name QA_ROOM=$room QA_REVISION=$QA_REVISION PLAYWRIGHT_MODULE=\$HOME/qa/node_modules/playwright/index.mjs CHROME_BIN=/usr/bin/chromium ./node qa-live-vm.mjs"
   ) > "$out/play-$i.log" 2>&1 &
   if [[ "$i" == 11 ]]; then first=$!; else second=$!; fi
 done

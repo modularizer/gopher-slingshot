@@ -243,6 +243,18 @@ try {
   assert.ok(importedSdk.some(([url, code]) => url.endsWith("/rtchat-e9176fbb05d1d4b0.js") && code === 200),
     "The app must use the corrected deployment's content-addressed SDK");
   await sleep(4000);
+  if (process.env.QA_REJOIN === "1") {
+    if (name === "Spruce") {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.getByLabel("Your name", { exact: true }).fill("Spruce Rejoined");
+      await peers.filter({ hasText: "Juniper Verified" }).first().waitFor({ timeout: 75_000 });
+    } else {
+      await peers.filter({ hasText: "Spruce Rejoined" }).first().waitFor({ timeout: 75_000 });
+      await page.getByLabel("Your name", { exact: true }).fill("Juniper Verified");
+    }
+    console.log(name, "verified a fresh event after WebKit reloaded:", await peers.allTextContents());
+    await sleep(3000);
+  }
   await page.screenshot({ path: output + "/01-lobby.png", timeout: 5000 });
 
   if (process.env.QA_JOIN_ONLY) {
