@@ -12,12 +12,14 @@ export function wardrobeHalfTangent(compact: boolean, aspect: number): number {
   return Math.max(defaultHalfTangent, (compact ? 0.52 : 0.61) / aspect);
 }
 
-/** Undo fixed-raster SVG slice where the live mobile camera instead widens its FOV. */
+/** Match the live framing where possible, but never expose an inset around the poster. */
 export function compactPosterFraming(aspect: number): number {
   const rasterSlice = Math.max(1, aspect / compactPosterAspect);
-  return (
-    (wardrobeFraming(true) * defaultHalfTangent) / (wardrobeHalfTangent(true, aspect) * rasterSlice)
-  );
+  const match =
+    (wardrobeFraming(true) * defaultHalfTangent) /
+    (wardrobeHalfTangent(true, aspect) * rasterSlice);
+  // The poster's SVG already covers the card. Scaling the entire SVG below 1 reveals a frame.
+  return Math.max(1, match);
 }
 
 export interface TurntableViewState {

@@ -1,26 +1,26 @@
 /** Round result reveal, score breakdown and physical trajectory. */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useRoundPrank } from "./useRoundPrank";
+import { RoomReplayTheater } from "./SabotagedReplay";
 import { ShotAimReplay } from "./DigAimReplay";
-import { ReviewAdvance } from "./ReviewAdvance";
-import { RoundStandings } from "./RoundStandings";
+import { CourtRoundAdvance, ReviewActions } from "./CourtRoundAdvance";
+import { RoundStandingPanel } from "./RoundStandingPanel";
 import { reviewedLaunch, roundShotSummary } from "./RoundShotSummary";
-import type { RoundGlobeShot } from "./roundGlobe";
-import { ResultsPodium } from "./ResultsPodium";
-import { roomPodium } from "./podiumResults";
 import { ReviewRoundLabel, RoundDistance, RoundPoints, ShotScoreCard } from "./ShotScoreCard";
 import { nearbyLandingRadius } from "./gopher/wildLandingBackdrop";
 import { gamePhoto, photoPoint } from "./mapillaryPhotos";
 import { resultFacts } from "./shotFacts";
 import { useIdealLaunch, type IdealLaunch } from "./useIdealLaunch";
-import { LaunchPreview } from "./gopher/LaunchPreview";
 import type { AimSceneSnapshot, RoomRoundProps } from "./RoomRound";
 import type { TolerantResult } from "@gopher/engine";
-import { podiumPillowAllowed } from "./sponsors/podium/podiumPillowPolicy";
 import { useRoomReplay } from "./useRoomReplay";
 import { isTriviaAnswerRound, TriviaAnswerReveal } from "./TriviaAnswerReveal";
+import { roundBullseyeGag, type BullseyeGag } from "./bullseyeGag";
+import { warmAudio } from "./audio/gameAudio";
+import { allowOptionalGag } from "./sponsors/gagBudget";
 import { reconstructRoomShot } from "./roomShotReplay";
 
-interface RoomReviewProps extends RoomRoundProps {
+export interface RoomReviewProps extends RoomRoundProps {
   revealed: TolerantResult | null;
   aimScene?: AimSceneSnapshot | undefined;
 }
@@ -123,19 +123,35 @@ function useArrivalSearch(replay: ReturnType<typeof useRoomReplay>["replay"]): v
   }, [replay]);
 }
 
-function roomReplayOrigin(props: RoomReviewProps) {
-  return props.revealed?.adjusted.start ?? props.origin.point;
+function useWarmBullseye(gag: BullseyeGag | undefined): void {
+  useEffect(() => {
+    if (!gag || !allowOptionalGag(matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+    warmAudio(["bullseye_parade", "bullseye_cancel"]);
+  }, [gag]);
+}
+
+function useBullseyeCandidate({ state, me, revealed, origin, target }: RoomReviewProps) {
+  const id = me?.id;
+  const raw = revealed?.raw;
+  const bullseye = useMemo(
+    () => roundBullseyeGag(state, id, raw, origin.point, target.point),
+    [state, id, raw, origin.point, target.point],
+  );
+  useWarmBullseye(bullseye);
+  return bullseye;
 }
 
 function RoomReview(props: RoomReviewProps): React.JSX.Element {
   const { state } = props;
-  const { replay, rememberCameo } = useRoomReplay(props);
+  const pranked = useRoundPrank(state, props.me?.id)?.item;
+  const { replay, rememberCameo } = useRoomReplay(props, pranked);
+  const bullseye = useBullseyeCandidate(props);
   useArrivalSearch(replay);
   const trivia = isTriviaAnswerRound(state, props.target);
   const flow = useReviewFlow(props, Boolean(replay), trivia);
   const film = useMemo(
-    () => replayForReview(replay, flow.manualReplay),
-    [flow.manualReplay, replay],
+    () => replayForReview(replay, flow.manualReplay, pranked ? undefined : bullseye),
+    [flow.manualReplay, replay, bullseye, pranked],
   );
   const { phase, panel } = flow;
   const roundLabel = <ReviewRoundLabel round={state.round} count={state.rounds} />;
@@ -147,21 +163,15 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
       data-review-phase={phase}
     >
       {state.turnTimedOut && <p role="status">Time’s up. Unfired shots score zero.</p>}
-      {film ? (
-        <div hidden={phase !== "replay"}>
-          <LaunchPreview
-            key={flow.manualReplay}
-            costumeId={props.me?.costumeId}
-            shot={film}
-            origin={roomReplayOrigin(props)}
-            roundLabel={roundLabel}
-            onReplay={flow.replayAgain}
-            onCameo={rememberCameo}
-            onResult={flow.completeReplay}
-          />
-        </div>
-      ) : null}
-      {phase === "replay" && !trivia && <PersonalRoomScore {...props} />}
+      <RoomReplayTheater
+        props={props}
+        flow={flow}
+        film={film}
+        roundLabel={roundLabel}
+        goose={pranked === "goose-inspector"}
+        rememberCameo={rememberCameo}
+      />
+      {showReplayScore(phase, trivia, film?.bullseye) && <PersonalRoomScore {...props} />}
       {phase === "answer" && (
         <TriviaAnswerReveal
           target={props.target}
@@ -188,16 +198,28 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
   );
 }
 
-function replayForReview(replay: ReturnType<typeof useRoomReplay>["replay"], attempt: number) {
-  return attempt > 0 && replay
+function showReplayScore(phase: ReviewPhase, trivia: boolean, gag?: BullseyeGag): boolean {
+  return phase === "replay" && !trivia && !gag;
+}
+
+function replayForReview(
+  replay: ReturnType<typeof useRoomReplay>["replay"],
+  attempt: number,
+  bullseye: BullseyeGag | undefined,
+) {
+  if (!replay) return;
+  return attempt > 0
     ? {
         ...replay,
         cameo: undefined,
         fallbackCameo: undefined,
         builtInCameo: undefined,
         journeyCameo: undefined,
+        sabotage: replay.sabotage === "teddy-gift" ? replay.sabotage : undefined,
       }
-    : replay;
+    : bullseye
+      ? { ...replay, bullseye }
+      : replay;
 }
 
 type ReviewPhase = ReturnType<typeof reviewPhase>;
@@ -222,7 +244,7 @@ function RoundReveal({
   finished: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const { state, me, target, revealed, onNextRound } = props;
+  const { state, me, target, revealed } = props;
   const shot = state.results.find(({ playerId }) => playerId === me?.id);
   const score = personalScore(revealed, shot);
   const raw = revealed?.raw;
@@ -256,64 +278,25 @@ function RoundReveal({
           target.point,
           idealLaunch,
         )}
-        points={<RoundPoints score={score.score} longRouteBonus={score.longRouteBonus} />}
+        points={
+          <RoundPoints
+            score={score.score}
+            longRouteBonus={score.longRouteBonus}
+            appealBonus={shot?.appealBonus}
+          />
+        }
         standings={(shots) => (
-          <RoundStandingPanel state={state} me={me} onSettled={onSettled} shots={shots} />
+          <RoundStandingPanel
+            state={state}
+            me={me}
+            onSettled={onSettled}
+            shots={shots}
+            onSabotage={props.onSabotage}
+          />
         )}
-        advance={<ReviewAdvance state={state} me={me} onNextRound={onNextRound} />}
+        advance={<CourtRoundAdvance {...props} />}
       />
     </Suspense>
-  );
-}
-
-function ReviewActions({
-  label,
-  canReplay,
-  onReplay,
-}: {
-  label: React.ReactNode;
-  canReplay: boolean;
-  onReplay: () => void;
-}): React.JSX.Element {
-  return (
-    <div className="replay-actions">
-      {label}
-      {canReplay && (
-        <button type="button" className="secondary" onClick={onReplay}>
-          Watch replay
-        </button>
-      )}
-    </div>
-  );
-}
-
-function RoundStandingPanel({
-  state,
-  me,
-  onSettled,
-  shots,
-}: Pick<RoomReviewProps, "state" | "me"> & {
-  shots: readonly RoundGlobeShot[] | undefined;
-  onSettled: () => void;
-}): React.JSX.Element {
-  const podium = roomPodium(state);
-  return (
-    <div className="round-merged-standings">
-      <div className="round-scores-podium">
-        <ResultsPodium
-          {...podium}
-          hideRows
-          localId={me?.id}
-          onSettled={onSettled}
-          pillowFight={podiumPillowAllowed(
-            [state.code, state.matchSeed ?? 0, state.matchSerial ?? 0].join(":"),
-            state.round,
-            state.rounds,
-          )}
-        />
-      </div>
-      <RoundStandings entries={podium.after} localId={me?.id} shots={shots} />
-    </div>
   );
 }
 

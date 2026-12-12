@@ -1,5 +1,18 @@
 /** Shared online count and public activity panel, outside the aiming UI. */
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  canRunSupplemental,
+  monitorSupplementalBudget,
+  requireReadyRoom,
+  startOnSupplementalBudget,
+} from "./supplementalBudget";
 import { OnlineActivityDialog } from "./OnlineActivityDialog";
 import type { OnlineSummary } from "./onlinePresence";
 import { publicDirectoryPath, type MatchPresence } from "./publicActivityWire";
@@ -31,9 +44,13 @@ function storedPreference(): Pick<Storage, "getItem" | "setItem"> {
 
 export function OnlinePresence({
   enabled,
+  ratingEnabled = enabled,
+  waitForRoom = false,
   children,
 }: {
   enabled: boolean;
+  ratingEnabled?: boolean;
+  waitForRoom?: boolean;
   children: ReactNode;
 }): React.JSX.Element {
   const [summary, setSummary] = useState<OnlineSummary>();
@@ -49,36 +66,58 @@ export function OnlinePresence({
       window.removeEventListener("offline", update);
     };
   }, []);
+  useLayoutEffect(() => {
+    requireReadyRoom(waitForRoom);
+  }, [waitForRoom]);
+  useEffect(() => {
+    if (!enabled && !ratingEnabled) return;
+    return monitorSupplementalBudget();
+  }, [enabled, ratingEnabled]);
   useEffect(() => {
     if (!enabled || !online) return;
-    const control = new AbortController();
-    const start = window.setTimeout(() => {
-      void import("./onlinePresence")
-        .then(async ({ connectOnlinePresence, presenceId }) => {
-          if (control.signal.aborted) return;
-          const storage = storedPreference();
-          pageId ??= presenceId(storage, Date.now());
-          regionId ??= presenceId(storage, Date.now(), "gopher-country-presence-v1");
-          matchId ??= presenceId(storage, Date.now(), "gopher-match-presence-v1");
-          await connectOnlinePresence(
-            pageId,
-            regionId,
-            matchId,
-            control.signal,
-            setSummary,
-            activeView,
-          );
-        })
-        .catch(() => {
-          if (!control.signal.aborted) setSummary(undefined);
-        });
-    }, 1_000);
+    const release = startOnSupplementalBudget(async (signal) => {
+      const { connectOnlinePresence, presenceId } = await import("./onlinePresence");
+      if (signal.aborted) return;
+      const storage = storedPreference();
+      pageId ??= presenceId(storage, Date.now());
+      regionId ??= presenceId(storage, Date.now(), "gopher-country-presence-v1");
+      matchId ??= presenceId(storage, Date.now(), "gopher-match-presence-v1");
+      await connectOnlinePresence(
+        pageId,
+        regionId,
+        matchId,
+        signal,
+        setSummary,
+        activeView,
+        canRunSupplemental,
+      );
+    });
     return () => {
-      control.abort();
-      window.clearTimeout(start);
+      release();
       setSummary(undefined);
     };
   }, [enabled, online]);
+  useEffect(() => {
+    if (!ratingEnabled || !online) return;
+    return startOnSupplementalBudget(async (signal) => {
+      const [{ connectRatingGrid }, { presenceId }] = await Promise.all([
+        import("./playerProgress/ratingGrid"),
+        import("./onlinePresence"),
+      ]);
+      if (signal.aborted) return;
+      const id = presenceId(storedPreference(), Date.now(), "gopher-rating-grid-id-v1").slice(
+        0,
+        12,
+      );
+      await connectRatingGrid(
+        id,
+        signal,
+        () => activeView().phase !== "g",
+        undefined,
+        canRunSupplemental,
+      );
+    });
+  }, [ratingEnabled, online]);
   return <Count.Provider value={enabled && online ? { summary } : null}>{children}</Count.Provider>;
 }
 

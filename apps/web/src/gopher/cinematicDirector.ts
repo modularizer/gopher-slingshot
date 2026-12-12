@@ -37,17 +37,14 @@ import {
   digRescueContact,
   tunnelChapter,
 } from "./cinematicTunnel";
-import { tunnelPopSeconds, tunnelLandSeconds } from "./cinematicTunnelPath";
+import { tunnelLandSeconds } from "./cinematicTunnelPath";
 import { oceanDigBreachSeconds, oceanDigSurfaceSeconds } from "./oceanDigEmergence";
+import { flightPhotoContact, type LandingPhotoFrame } from "./landingPhotoFrame";
 import {
-  digLandingPhotoFrame,
-  flightPhotoContact,
-  flightPhotoFrame,
-  landingPhotoAnchor,
-  landingPhotoRotation,
-  tunnelPhotoFrame,
-  type LandingPhotoFrame,
-} from "./landingPhotoFrame";
+  journeyArrivalFrame,
+  routeParadeAnchor,
+  shouldStageRescue as rescueEnabled,
+} from "./journeyArrival";
 import { rescueChapter, rescueEpilogue } from "./terrainRescue";
 import { scoredFilmSeconds } from "./scoredCinematicRoute";
 import { closeupDuration } from "./gopherFlight";
@@ -68,12 +65,6 @@ function filmSeconds(
 ): number {
   if (mode === "tunnel") return cinematicTunnelSeconds;
   return film.track ? scoredFilmSeconds(film.track) : flightRuntime(film);
-}
-
-function rescueEnabled(shot: LaunchPresentation): boolean {
-  return Boolean(
-    shot.rescuePreview || (shot.mode === "tunnel" ? shot.arrival : shot.cinematic?.track),
-  );
 }
 
 function landingCutForShot(shot: LaunchPresentation) {
@@ -272,6 +263,14 @@ export function mountJourney(
   const cut = specialLanding(shot, flight, dug, gopher, camera);
   return {
     route: flight?.route,
+    paradeAnchor: routeParadeAnchor(
+      Boolean(cut),
+      replay.scene,
+      flight,
+      dug,
+      cameoSeconds(shot),
+      terrain,
+    ),
     get missedOptionalLanding(): boolean {
       return cut?.missed === true;
     },
@@ -356,41 +355,12 @@ function specialLanding(
   });
 }
 
-function digArrivalFrame(
-  shot: LaunchPresentation,
-  dug: ReturnType<typeof createCinematicTunnel> | undefined,
-) {
-  if (!dug || !rescueEnabled(shot) || !shot.arrivalTerrain)
-    return (seconds: number) => tunnelPhotoFrame(seconds, tunnelPopSeconds + 0.14);
-  const water = shot.arrivalTerrain === "ocean";
-  const anchor = {
-    point: dug.touchdown.clone().add(new Vector3(0, -0.19, 0)),
-    rotationY: landingPhotoRotation(shot.arrivalHeading ?? 0, new Vector3(0, 0, -1)),
-    ...(water ? {} : { hole: dug.exit }),
-  };
-  const start = water ? oceanDigSurfaceSeconds - 0.07 : tunnelPopSeconds;
-  return (seconds: number) => digLandingPhotoFrame(seconds, start, anchor, water);
-}
-
-function journeyArrivalFrame(
-  route: CinematicRoute | undefined,
-  shot: LaunchPresentation,
-  dug: ReturnType<typeof createCinematicTunnel> | undefined,
-) {
-  if (!route) return digArrivalFrame(shot, dug);
-  if (!shot.arrival && !shot.arrivalTerrain) return () => ({ amount: 0, mayBegin: false });
-  const approach = new Vector3();
-  route.sample(cinematicContactSeconds, new Vector3(), approach);
-  const anchor = landingPhotoAnchor(
-    route,
-    approach,
-    shot.cinematic?.track?.points.at(-1)?.surface?.azimuthDeg ?? 0,
-  );
-  const contact = flightPhotoContact(route);
-  return (seconds: number) => flightPhotoFrame(seconds, contact, anchor);
-}
-
 /** Wrapped externally to run the full replay at a slower rate or hold an inspection frame. */
-export function advanceReplay(elapsed: number, seconds: number, speed: number): number {
-  return elapsed + Math.max(0, Math.min(0.05, seconds)) * Math.max(0, Math.min(2, speed));
+export function advanceReplay(
+  elapsed: number,
+  seconds: number,
+  speed: number,
+  maxStep = 0.05,
+): number {
+  return elapsed + Math.max(0, Math.min(maxStep, seconds)) * Math.max(0, Math.min(2, speed));
 }

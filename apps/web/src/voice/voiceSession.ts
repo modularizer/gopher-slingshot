@@ -1,4 +1,5 @@
 /** A local opt-in session. The microphone is requested separately and off by default. */
+import { markPlayedMilestone, playedMilestone } from "../playerProgress/playedMilestones";
 import { VoiceLink } from "./voiceLink";
 import { VoicePlayback } from "./voicePlayback";
 import type { VoicePort } from "./voicePort";
@@ -28,6 +29,7 @@ export class VoiceSession {
   private closed = false;
   private quiet = false;
   private capture = 0;
+  private earnedVoice = playedMilestone("voice");
   private readonly announceInterval: number;
   private readonly meter: number;
 
@@ -62,9 +64,23 @@ export class VoiceSession {
   private sample(): void {
     if (this.quiet) return;
     const next = this.playback.speaking(Date.now());
+    this.checkVoiceMilestone(next);
     if (next.size === this.speaking.size && [...next].every((id) => this.speaking.has(id))) return;
     this.speaking = next;
     this.report();
+  }
+
+  private checkVoiceMilestone(active: Set<string>): void {
+    if (this.earnedVoice || this.context.state !== "running" || !active.size) return;
+    const speaking = active.has(this.self) && this.mic === "live";
+    const used = [...this.peers].some(
+      ([id, peer]) =>
+        peer.link?.pc.connectionState === "connected" &&
+        (speaking || (active.has(id) && !this.silenced.has(id))),
+    );
+    if (!used) return;
+    this.earnedVoice = true;
+    markPlayedMilestone("voice");
   }
 
   setRoster(ids: readonly string[]): void {

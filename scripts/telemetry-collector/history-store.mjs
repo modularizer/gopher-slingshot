@@ -336,7 +336,16 @@ export function readHistoryDashboard(dbPath, now, device, game, page = 1) {
       `,
           )
           .all(game, since);
-        return { players };
+        const rounds = db
+          .prepare(
+            `
+          SELECT device, session, code, COUNT(*) AS count FROM private_history
+          WHERE game = ? AND received >= ? AND code GLOB 'round.[0-9]*.*'
+          GROUP BY device, session, code
+        `,
+          )
+          .all(game, since);
+        return { players, rounds };
       }
       if (matches(uuid, device)) {
         const timeline = db
@@ -449,7 +458,22 @@ export function readHistoryDashboard(dbPath, now, device, game, page = 1) {
         )
         .all();
       const live = currentSessions(db, now);
-      return { devices, stats, cohorts, browsers, live };
+      const recentGames = db
+        .prepare(
+          `
+        SELECT game, MIN(received) AS first, MAX(received) AS last,
+          COUNT(DISTINCT device) AS players, MAX(mode = 'group') AS multiplayer,
+          MAX(code = 'match.completed') AS complete
+        FROM private_history
+        WHERE received >= ? AND game IS NOT NULL AND code != 'session.hidden'
+        GROUP BY game
+        HAVING SUM(code = 'game.started' OR code = 'round.fired' OR code = 'match.completed') > 0
+        ORDER BY last DESC, game
+        LIMIT 25
+      `,
+        )
+        .all(since);
+      return { devices, stats, cohorts, browsers, live, recentGames };
     },
     {},
   );
@@ -619,6 +643,34 @@ export function readFailureDashboard(dbPath, start, end) {
   );
 }
 
+/** Count games once, not once per reporting player. */
+export function readGameTrendRows(dbPath, start, end) {
+  return readPrivate(
+    dbPath,
+    (db) =>
+      db
+        .prepare(
+          `
+    WITH games AS (
+      SELECT game, MIN(CASE WHEN code = 'game.started' THEN received END) AS started,
+        MIN(CASE WHEN code = 'match.completed' THEN received END) AS completed,
+        MAX(mode = 'group') AS multiplayer
+      FROM private_history
+      WHERE game IS NOT NULL AND received <= ? AND code IN ('game.started', 'match.completed')
+      GROUP BY game
+    ), events AS (
+      SELECT 'game.started' AS event, started AS at FROM games WHERE started >= ?
+      UNION ALL SELECT 'match.completed', completed FROM games WHERE completed >= ?
+      UNION ALL SELECT 'game.multiplayer', started FROM games WHERE started >= ? AND multiplayer
+    )
+    SELECT event, at, COUNT(*) AS count FROM events GROUP BY event, at
+  `,
+        )
+        .all(end, start, start, start),
+    [],
+  );
+}
+
 /** Use the same allowlist for private dashboard rollups without exposing raw history. */
 export function readPrivateEventRows(dbPath, start, end) {
   return readPrivate(
@@ -629,14 +681,14 @@ export function readPrivateEventRows(dbPath, start, end) {
           `
     SELECT code AS event, received AS at, COUNT(*) AS count
     FROM private_history
-    WHERE received BETWEEN ? AND ? AND code NOT LIKE 'duration.%'
+    WHERE received BETWEEN ? AND ? AND (code NOT LIKE 'duration.%' OR code = 'duration.load.page.dom-ready')
       AND code NOT LIKE 'permission.%' AND code NOT LIKE 'diagnostic.%'
       AND code NOT LIKE 'session.%'
     GROUP BY code, received
   `,
         )
         .all(start, end)
-        .filter(({ event }) => knownEvents.has(event)),
+        .filter(({ event }) => knownEvents.has(event) || event === "duration.load.page.dom-ready"),
     [],
   );
 }

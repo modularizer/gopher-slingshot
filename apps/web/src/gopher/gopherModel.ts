@@ -15,7 +15,9 @@ import {
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { costumes } from "./costumes";
+import { priorityWork } from "../supplementalBudget";
+import { styleSpecialCharacter } from "./specialCharacterArt";
+import { standardCostumes } from "./costumes";
 import { headAim } from "./gopherHeadAim";
 import { gopherAssetPool } from "./gopherAssetPool";
 import { disposeGopherSkeletons, disposeGopherSource } from "./gopherModelResources";
@@ -29,7 +31,11 @@ import {
   type StageAsset,
 } from "./stageAssets";
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const assets = gopherAssetPool((url) => loader.loadAsync(url), disposeGopherSource, 8);
+const assets = gopherAssetPool(
+  (url) => priorityWork(() => loader.loadAsync(url)),
+  disposeGopherSource,
+  8,
+);
 function isSkinned(node: Object3D): node is SkinnedMesh {
   return node instanceof SkinnedMesh;
 }
@@ -106,6 +112,8 @@ export interface GopherModel {
   ): void;
   aimHeadAlong(direction: Vector3, weight: number): void;
   expressSulk(weight: number): void;
+  /** Resync a costume shell after a render-only post-pose reach. */
+  syncAccessoriesPose?: () => void;
   seatLift(center: Vector3, tilt: Quaternion): number;
   dispose(): void;
 }
@@ -216,6 +224,7 @@ function animationController(
       sulk.apply(weight);
       sync();
     },
+    syncAccessoriesPose: sync,
     seatLift(center, tilt) {
       measureSeat ??= createSeatSupport(root);
       return measureSeat(center, tilt);
@@ -226,12 +235,13 @@ function animationController(
     },
   };
 }
-function gopherAssets(costume: string, asset: StageAsset, keep: boolean) {
-  const item = costumes.find((entry) => entry.id === costume);
+function gopherAssets(costume: string, asset: StageAsset, keep: boolean, packOverlay?: string) {
+  const item = standardCostumes.find((entry) => entry.id === costume);
   const file = item?.src.split("/").at(-1)?.replace(".png", ".glb");
   const body = assets.acquire(asset("gopher/classic.glb"), keep);
-  const overlay =
-    costume !== "classic" && file ? assets.acquire(asset("gopher/" + file), keep) : undefined;
+  const overlayUrl =
+    packOverlay ?? (costume !== "classic" && file ? asset("gopher/" + file) : undefined);
+  const overlay = overlayUrl ? assets.acquire(overlayUrl, keep) : undefined;
   return {
     value: Promise.all([body.value, overlay?.value]),
     release(): void {
@@ -260,7 +270,12 @@ export function warmReplayGopher(costume: string): Promise<void> {
   return warmGopherAssets(costume, replayStageAsset);
 }
 
-function createGopher(source: GLTF, outfit: GLTF | undefined, release: () => void): GopherModel {
+function createGopher(
+  source: GLTF,
+  outfit: GLTF | undefined,
+  costume: string,
+  release: () => void,
+): GopherModel {
   const overlay = outfit && { scene: clone(outfit.scene) };
   const model = clone(source.scene);
   const body = skinPrimitives(model);
@@ -284,11 +299,13 @@ function createGopher(source: GLTF, outfit: GLTF | undefined, release: () => voi
       if (node instanceof Mesh && node.name.startsWith("Soft_stroke_fur")) node.visible = false;
     });
   }
+  const removeStyle = styleSpecialCharacter(model, costume);
   const view = animationController(source, model, root, sync);
   return {
     ...view,
     dispose(): void {
       view.dispose();
+      removeStyle();
       disposeGopherSkeletons(root);
       release();
     },
@@ -304,7 +321,7 @@ export async function loadGopher(
   const selection = gopherAssets(costume, asset, !transient);
   try {
     const [source, outfit] = await selection.value;
-    return createGopher(source, outfit, () => {
+    return createGopher(source, outfit, costume, () => {
       selection.release();
     });
   } catch (error) {
@@ -312,6 +329,31 @@ export async function loadGopher(
     throw error;
   }
 }
+/** Preview validated custom art on the same animated rig without adding a multiplayer costume ID. */
+export async function loadPackCostume(overlayUrl: string): Promise<GopherModel> {
+  const selection = gopherAssets("classic", replayStageAsset, false, overlayUrl);
+  try {
+    const [source, outfit] = await selection.value;
+    return createGopher(source, outfit, "classic", () => {
+      selection.release();
+    });
+  } catch (error) {
+    selection.release();
+    throw error;
+  }
+}
+
+export async function loadPackProp(url: string) {
+  const source = await loader.loadAsync(url);
+  return {
+    scene: source.scene,
+    dispose: () => {
+      source.scene.removeFromParent();
+      disposeGopherSource(source);
+    },
+  };
+}
+
 /** Keep cached full costumes when available; don't require a full download for offline play. */
 export async function loadStageGopher(
   costume: string,

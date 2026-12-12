@@ -1,0 +1,17 @@
+{
+  "formatVersion": 1,
+  "id": "gopher-starter-bundle",
+  "name": "Gopher Starter Bundle",
+  "version": "1.1.0",
+  "license": "LicenseRef-Gopher-Project",
+  "packs": [
+    {
+      "path": "packs/starter-wardrobe/gopher-pack.json",
+      "sha256": "de75826d27e8f28d2b16e12b82d1ac8136c5695c8134a13fba45c376a8bba2fa"
+    },
+    {
+      "path": "packs/starter-mischief/gopher-pack.json",
+      "sha256": "f9df4670b91730c21d89e55a057d158fe3187c67866f8fd5f98a47fbe3c4bac6"
+    }
+  ]
+}

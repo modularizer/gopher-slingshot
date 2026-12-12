@@ -31,10 +31,10 @@ test("shows persisted history and only selected-deployment aggregate data", asyn
       status: () => "connected",
     });
     const address = `http://127.0.0.1:${dashboard.port}`;
-    const triage = await (await fetch(address)).text();
+    const triage = await (await fetch(address + "/?view=triage")).text();
     assert.match(triage, /<h1>Bug triage<\/h1>/);
     assert.match(triage, /<h2>Recent failures and recoveries<\/h2>/);
-    const all = await fetch(address + "/?view=overview");
+    const all = await fetch(address + "/?view=overview&range=all");
     assert.equal(all.status, 200);
     assert.equal(all.headers.get("cache-control"), "no-store");
     assert.match(all.headers.get("content-security-policy"), /frame-ancestors 'none'/);

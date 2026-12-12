@@ -10,6 +10,8 @@ import type { ReplayCameo, ReplayCameoLane } from "../sponsors/cameoSchedule";
 import { AdvanceCountdownButton } from "../AdvanceCountdownButton";
 import { allowOptionalGag } from "../sponsors/gagBudget";
 
+import { equippedOutfit } from "../playerProgress/rewards";
+
 export const GopherScene = lazy(() => import("./GopherScene"));
 
 export function LaunchPreview({
@@ -42,6 +44,7 @@ export function LaunchPreview({
     () => ({
       ...shot,
       cameo: undefined,
+      bullseye: undefined,
       fallbackCameo: undefined,
       builtInCameo: undefined,
       journeyCameo: undefined,
@@ -86,6 +89,7 @@ export function LaunchPreview({
               launcher={shot.launcher}
               elevation={shot.elevation}
               costume={costume}
+              outfit={equippedOutfit()}
               power={shot.power}
               holding={false}
               presentation={replay === 0 ? shot : standardReplay}

@@ -1,0 +1,61 @@
+.global-standings {
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #56836c73;
+  border-radius: 0.7rem;
+  color: #fff8e4;
+  background: #172e2b;
+  font-size: 0.82rem;
+  min-width: 0;
+}
+.global-standings-meta,
+.global-standing-you,
+.global-standings li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.global-standings-meta > span {
+  color: #efce83;
+  white-space: nowrap;
+}
+.global-standings ol {
+  display: grid;
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+}
+.global-standings li {
+  padding: 0.28rem 0;
+  border-top: 1px solid #56836c50;
+}
+.global-standings li strong {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.global-standings li > span:last-child,
+.global-standing-you > span {
+  white-space: nowrap;
+}
+.global-standings [data-you="true"],
+.global-standing-you {
+  color: #ffe3a6;
+}
+.global-standing-you {
+  padding-block-start: 0.4rem;
+  margin-block-start: 0.3rem;
+  border-top: 1px solid #ebcf8050;
+  flex-wrap: wrap;
+}
+.global-standings p {
+  margin: 0.4rem 0 0;
+  color: #c0d6cd;
+}
+
+.standings-count-note {
+  color: #c0d6cd;
+  font-size: 0.82rem;
+}

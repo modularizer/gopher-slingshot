@@ -1,4 +1,5 @@
 /** Warm launch assets and the compact flight rig in reusable caches. */
+import { priorityWork } from "./supplementalBudget";
 import { combinedAbort } from "./combinedAbort";
 import { gameStageAsset } from "./gopher/stageAssets";
 import { resolveOrigin } from "./launchOrigins";
@@ -42,7 +43,16 @@ async function warmScene(
 const warmedScenes = new Set<string>();
 
 /** Fetch the current round first; don't decode extra costumes or start later rounds on aim. */
-export async function warmRoundAssets(
+export function warmRoundAssets(
+  steps: readonly RoundWarmStep[],
+  signal: AbortSignal,
+  primaryCostume?: string,
+  warmFilm = false,
+): Promise<void> {
+  return priorityWork(() => warmRound(steps, signal, primaryCostume, warmFilm));
+}
+
+async function warmRound(
   steps: readonly RoundWarmStep[],
   signal: AbortSignal,
   primaryCostume?: string,

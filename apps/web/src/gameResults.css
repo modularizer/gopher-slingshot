@@ -561,20 +561,18 @@ main:has(.round-scores-layout) > [role="status"] {
   font-size: 0.68rem;
 }
 
-.round-standings-dialog {
-  max-height: min(75dvh, 650px);
-  min-width: min(310px, 88vw);
-  overflow: auto;
-  color: #fff7e5;
-  background: #102421;
-  border: 1px solid #547a68;
-  border-radius: 0.75rem;
+.round-standings-dialog .round-standings-list {
+  font-size: 0.86rem;
 }
 
-.round-standings-dialog form {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 0.55rem;
+.round-standings-dialog .round-standings-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 0.42rem;
+}
+
+.round-standings-dialog .round-standing-accuracy {
+  grid-column: 1 / -1;
 }
 
 .round-scores-globe {
@@ -658,4 +656,27 @@ main:has(.round-scores-layout) > [role="status"] {
 
 body:has(.round-expandable[data-expanded="true"]) {
   overflow: hidden;
+}
+
+/* Name/rank still selects the shot path; the number now opens the player. */
+.podium-rows li:has(> .podium-split-row) {
+  display: block;
+  padding: 0;
+}
+.podium-split-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-inline-end: 0.34rem;
+}
+.podium-split-row .podium-row-button {
+  grid-template-columns: 2rem minmax(0, 1fr);
+}
+.podium-split-row .profile-score {
+  gap: 0.25rem;
+}
+@media (max-width: 720px) {
+  .compact-match-results .podium-split-row .podium-row-button {
+    grid-template-columns: 1.55rem minmax(0, 1fr);
+  }
 }

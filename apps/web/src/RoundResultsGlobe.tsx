@@ -17,7 +17,7 @@ export default function RoundResultsGlobe({
   target: Place;
   localId: string | undefined;
 }): React.JSX.Element {
-  const shots = useRoundShotPaths(state, target, localId);
+  const { shots, overview } = useRoundShotPaths(state, target, localId);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [unavailable, setUnavailable] = useState(false);
   useEffect(() => {
@@ -28,7 +28,7 @@ export default function RoundResultsGlobe({
       setUnavailable(true);
     };
     try {
-      globe = mountMatchGlobe(element, shots, { compactResults: true });
+      globe = mountMatchGlobe(element, shots, { compactResults: true, landingOverview: overview });
     } catch {
       fail();
     }
@@ -37,7 +37,7 @@ export default function RoundResultsGlobe({
       element.removeEventListener("webglcontextlost", fail);
       globe?.dispose();
     };
-  }, [shots]);
+  }, [shots, overview]);
   return (
     <div className="results-globe" aria-label="Where everyone's shots landed">
       <div

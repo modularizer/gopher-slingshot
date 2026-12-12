@@ -18,23 +18,23 @@ import { PermissionRecovery } from "./PermissionRecovery";
 import { AimCompass } from "./AimCompass";
 import { RoundStudyTools } from "./RoundStudyTools";
 import { Slingshot } from "./Slingshot";
-import { ShotFireButton } from "./ShotIntentControls";
+import { VacationPrank } from "./VacationPrompt";
 import { launchers, type Place } from "./locations";
 import { displayRange, requestedRange } from "./rangeIntent";
 import { roundScenery } from "./roundAimPlan";
 import { bestLauncherFor } from "./launcherSuggestion";
 import { surfaceDistanceMeters } from "@gopher/engine";
 import type { AimSceneSnapshot } from "./RoomRound";
+import type { SabotageKind } from "./roomSabotage";
 import type { ShotMode } from "./roomControls";
-
 export interface RoundAimProps {
   origin: Place;
   target: Place;
-  /** When present, this is the only destination information the player sees while aiming. */
+  sabotage?: SabotageKind | undefined;
+  gooseVisit?: string | undefined;
   triviaQuestion?: string | undefined;
   triviaReading?: boolean | undefined;
   round: number;
-  /** Prepared with the real next setup, but not visible or interactive yet. */
   preparing?: boolean | undefined;
   rounds: number;
   launcherId: string;
@@ -49,10 +49,8 @@ export interface RoundAimProps {
   planningMessage: string;
   motionEnabled: boolean;
   motionTracking: boolean;
-  /** Live camera yaw only; a committed phone shot retains its own bearing. */
   phoneCameraHeading?: number | undefined;
   onCommitPull?: ((power: number) => void) | undefined;
-  /** Preserve automatic loft when a phone or paired controller supplies the aim. */
   automaticLoft?: boolean | undefined;
   motionMessage: string;
   calibrator?: AimCalibrator | undefined;
@@ -66,10 +64,9 @@ export interface RoundAimProps {
   onMotionOff: () => void;
   /** The round starts from this player's own position. Anywhere else the scene is a panorama. */
   ownLocation: boolean;
-  /** How much of each place to show; everything when absent. */
+  vacation?: boolean | undefined;
   display?: PlaceDisplay | undefined;
 }
-
 const whileAiming = <T,>(reading: boolean | undefined, value: T): T | undefined =>
   reading ? undefined : value;
 function aimControls(props: RoundAimProps): RoundAimProps {
@@ -97,7 +94,9 @@ function RoundAimActions({
   return (
     <div className="round-aim-actions">
       <AimCompass heading={props.heading} elevation={props.elevation} compactMotion onAim={onAim} />
-      <ShotFireButton
+      <VacationPrank
+        eligible={props.vacation === true}
+        costumeId={props.costumeId}
         digging={digging}
         planning={props.planning}
         power={load.power}
@@ -308,6 +307,8 @@ export function RoundAim(props: RoundAimProps): React.JSX.Element {
         power={load.power}
         pullLabel={distance}
         aimArc={whileAiming(reading, aimArc)}
+        sabotage={whileAiming(reading, props.sabotage)}
+        gooseVisit={props.gooseVisit}
         digOnly={props.shotMode === "dig"}
         disabled={props.planning || controls.preparing === true}
         preparing={props.preparing}

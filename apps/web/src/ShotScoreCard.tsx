@@ -50,14 +50,19 @@ export function RoundDistance({
 export function RoundPoints({
   score,
   longRouteBonus,
+  appealBonus,
 }: {
   score: number;
   longRouteBonus?: number | undefined;
+  appealBonus?: number | undefined;
 }): React.JSX.Element {
   return (
     <div className="round-point-total" aria-label="Round points">
       <strong>{score.toLocaleString()}</strong>
-      <span>{longRouteBonus ? " pts" : ` / ${maximumShotScore.toLocaleString()}`}</span>
+      <span>
+        {longRouteBonus || appealBonus ? " pts" : ` / ${maximumShotScore.toLocaleString()}`}
+      </span>
+      {!!appealBonus && <small>+{appealBonus.toLocaleString()} court bonus</small>}
       {!!longRouteBonus && <small>+{longRouteBonus.toLocaleString()} long-way bonus</small>}
     </div>
   );

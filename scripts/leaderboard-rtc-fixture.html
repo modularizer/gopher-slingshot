@@ -1,0 +1,107 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Leaderboard RTChat relay test</title>
+<script src="/local-mqtt.js"></script>
+<script type="module">
+  import {
+    attachDirectedRtchatSignaling,
+    attachLeaderboardRtchat,
+    summarizeShard,
+  } from "/packages/rtchat-secure-mesh/src/index.ts";
+  const { MQTTRTCClient } = await import(
+    /* @vite-ignore */ new URL("/local-rtchat.mjs", location.origin).href
+  );
+  const nodes = [];
+  const permitted = new Set();
+  const edge = (a, b) => [a, b].sort().join("/");
+  window.permit = (edges) => edges.forEach(([a, b]) => permitted.add(edge(a, b)));
+  window.install = async ({ broker, topic, config, placements, turn }) => {
+    console.log = () => {};
+    console.warn = () => {};
+    const readyPeers = [];
+    for (const { name, placement } of placements) {
+      const peers = new Set(
+        [placement.parent, placement.left, placement.right, ...placement.viewers].filter(Boolean),
+      );
+      const client = new MQTTRTCClient({
+        name,
+        topic: { room: topic },
+        load: false,
+        assignToWindow: false,
+        tabs: { enabled: false },
+        compression: { enabled: false },
+        history: { maxLength: 2 },
+        mqtt: { broker, clientId: topic + "-" + name },
+        webrtc: {
+          iceServers: [{ urls: turn, username: "gopher", credential: "stress" }],
+          iceTransportPolicy: "relay",
+        },
+      });
+      client.shouldConnectToUser = (peer) =>
+        Promise.resolve(peers.has(peer) && permitted.has(edge(name, peer)));
+      client.acceptCallFromUser = () => Promise.resolve(false);
+      const ready = attachDirectedRtchatSignaling(client, (peer) => peers.has(peer)).ready;
+      const node = { name, client, peers, placement, config, snapshot: null };
+      node.board = attachLeaderboardRtchat({
+        config,
+        client,
+        peers,
+        placement: { ...placement, viewers: new Set(placement.viewers) },
+        onSnapshot: (summary) => (node.snapshot = summary),
+        onConflict: (sender) => {
+          throw Error("Conflicting snapshot from " + sender);
+        },
+        onError: (error) => {
+          throw error;
+        },
+      });
+      nodes.push(node);
+      await client.load();
+      readyPeers.push(ready);
+    }
+    await Promise.all(readyPeers);
+  };
+  window.dial = () => {
+    for (const node of nodes)
+      for (const peer of node.peers) {
+        if (node.name >= peer || !permitted.has(edge(node.name, peer))) continue;
+        const pending = node.client.rtcConnections[peer];
+        if (node.client.isConnectedToUser(peer)) continue;
+        if (
+          pending &&
+          (pending.peerConnection.connectionState === "failed" ||
+            Date.now() - pending.createdAt > 9000)
+        )
+          node.client.disconnectFromUser(peer);
+        node.client.connectToUser(peer);
+      }
+  };
+  window.publish = () => {
+    for (const node of nodes) {
+      const { placement: p, config } = node;
+      if (p.span !== 1 || p.viewer) continue;
+      const start = p.firstShard * config.shardSize;
+      const end = Math.min(start + config.shardSize, config.playerCount);
+      const scores = Array.from({ length: end - start }, (_, i) => {
+        const seat = start + i;
+        return { seat, score: (seat * 71) % 1001 };
+      });
+      if (!node.board.publishLocal(summarizeShard(config, p.firstShard, scores, true)))
+        throw Error("Rejected fixture shard");
+    }
+  };
+  window.repair = () => nodes.forEach(({ board }) => board.refresh());
+  window.stop = () => {
+    for (const { board, client } of nodes) {
+      board.close();
+      client.client?.end(true);
+    }
+  };
+  window.boardStatus = () =>
+    nodes.map(({ client, snapshot, peers }) => ({
+      snapshot,
+      expected: peers.size,
+      links: [...peers].filter((peer) => client.isConnectedToUser(peer)).length,
+      physical: Object.keys(client.rtcConnections).length,
+    }));
+</script>

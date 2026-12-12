@@ -1,5 +1,5 @@
 /** Lightweight roster navigation shared by the first-paint portrait and the live stage. */
-import { costumes } from "../gopher/costumes";
+import { standardCostumes as costumes } from "../gopher/costumes";
 
 export type CostumeDirection = -1 | 1;
 

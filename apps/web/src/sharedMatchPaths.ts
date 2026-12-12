@@ -2,6 +2,7 @@
 import type { TrajectorySample } from "@gopher/engine";
 import type { MatchGlobeShot } from "./matchGlobeScene";
 import type { ArchivedShot } from "./matchHistory";
+import { usesLandingOverview } from "./globeOverview";
 import { roomCapacity } from "./roomCostumes";
 
 export const maxMatchEntries = 10 * roomCapacity;
@@ -12,6 +13,7 @@ export interface SharedPathJob {
   playerId: string | undefined;
   color: string | undefined;
   local: boolean;
+  landingOnly?: true;
 }
 
 export interface SharedPathBatch {
@@ -60,4 +62,19 @@ export function simplifySharedPath(path: readonly TrajectorySample[]): readonly 
   return Array.from(chosen)
     .sort((a, b) => a - b)
     .flatMap((i) => path[i] ?? []);
+}
+
+export function sharedGlobePlan(jobs: readonly SharedPathJob[]) {
+  const dots = usesLandingOverview(jobs.map(({ playerId }) => playerId));
+  return {
+    dots,
+    overview: jobs.map((job) =>
+      dots && !job.local ? { ...job, landingOnly: true as const } : job,
+    ),
+  };
+}
+
+export function playerOverlayJobs(jobs: readonly SharedPathJob[], playerId: string | undefined) {
+  if (!playerId) return [];
+  return jobs.filter((job) => job.playerId === playerId && !job.local);
 }

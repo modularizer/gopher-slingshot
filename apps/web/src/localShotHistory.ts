@@ -4,7 +4,9 @@ import type { RoomState } from "./room";
 import type { resolveShot } from "./shotScoring";
 import type { RoundScore } from "./room";
 
-export const localShotKeyPrefix = "gopher-local-shot-v1:";
+import { appendShot, localShotKeyPrefix } from "./playerProgress/historyDb";
+
+export { localShotKeyPrefix } from "./playerProgress/historyDb";
 
 function pathEnd(result: PhysicalResult) {
   const end = result.landing ?? result.trajectory.at(-1)?.position ?? result.start;
@@ -32,6 +34,9 @@ export function localShotSnapshot(state: RoomState, details: ShotDetails, at = D
     game: {
       room: state.code,
       match: state.matchSerial,
+      id: state.matchId,
+      daily: state.dailyCourse !== undefined,
+      modeId: state.modeId,
       seed: state.matchSeed,
       round: state.round + 1,
     },
@@ -51,20 +56,24 @@ export function localShotSnapshot(state: RoomState, details: ShotDetails, at = D
 
 /** Never block a shot if site storage is full, missing, or disabled. */
 export function recordLocalShot(state: RoomState, details: ShotDetails, at: number): void {
+  const key =
+    localShotKeyPrefix +
+    JSON.stringify([
+      state.code,
+      state.hostId,
+      state.matchSerial ?? state.targetIds,
+      state.matchSeed,
+      details.scored.playerId,
+      state.round,
+      at,
+    ]);
+  const payload = JSON.stringify(localShotSnapshot(state, details, at));
+  void appendShot(key, payload).catch(() => {
+    // Legacy storage below is independent of IndexedDB.
+  });
   try {
-    const key =
-      localShotKeyPrefix +
-      JSON.stringify([
-        state.code,
-        state.hostId,
-        state.matchSerial ?? state.targetIds,
-        state.matchSeed,
-        details.scored.playerId,
-        state.round,
-        at,
-      ]);
-    globalThis.localStorage.setItem(key, JSON.stringify(localShotSnapshot(state, details, at)));
+    globalThis.localStorage.setItem(key, payload);
   } catch {
-    // Local storage is best-effort; the room and its current results are unaffected.
+    // The IndexedDB copy may still succeed; gameplay never depends on storage.
   }
 }

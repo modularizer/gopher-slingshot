@@ -179,6 +179,8 @@ function useStageInvalidation(
     inlineDigPreview,
     cameraStream,
     preparing,
+    sabotage,
+    gooseVisit,
   } = props;
   function invalidate(): void {
     canvas.current?.dispatchEvent(new Event(stageInvalidateEvent));
@@ -186,6 +188,8 @@ function useStageInvalidation(
   useEffect(invalidate, [
     power,
     preparing,
+    sabotage,
+    gooseVisit,
     elevation,
     holding,
     worldHeading,

@@ -57,3 +57,8 @@ export function FinalResultsPending(): React.JSX.Element {
     </p>
   );
 }
+
+/** True only after this player's seat (including a spectator seat) is present. */
+export function hasJoinedRoom(view: { me?: unknown } | null): boolean {
+  return Boolean(view?.me);
+}

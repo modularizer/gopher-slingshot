@@ -56,6 +56,15 @@ export function visibleFrames(
       return visible();
     },
     wake,
+    /** Rebind after the canvas moves from the offscreen parking element into the lobby. */
+    reobserve(): void {
+      if (stopped) return;
+      intersection.unobserve(canvas);
+      intersection.takeRecords();
+      intersecting = true;
+      intersection.observe(canvas);
+      visibility();
+    },
     dispose(): void {
       stopped = true;
       cancel();

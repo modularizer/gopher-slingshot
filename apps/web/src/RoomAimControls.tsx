@@ -1,4 +1,10 @@
 /** Keep a prepared launch canvas mounted when its round becomes active. */
+import { useContext } from "react";
+import { SoloContext } from "./soloContext";
+import { DailyContext } from "./dailyContext";
+import type { RoundPrank } from "./roundPrank";
+import { useRoundPrank } from "./useRoundPrank";
+import { vacationRound } from "./vacationPrank";
 import { placeDisplayOf } from "./placeDisplay";
 import { difficultyOf, difficultyRules } from "./roomDifficulty";
 import { backgroundAssetPolicy } from "./backgroundAssetPolicy";
@@ -69,6 +75,9 @@ function RoundLauncher({
   next: ReturnType<typeof nextRoundStage>;
 }): React.JSX.Element {
   const { state, me, personalOrigin } = props;
+  const solo = useContext(SoloContext);
+  const daily = useContext(DailyContext);
+  const prank = useRoundPrank(state, me?.id, round);
   const aids = roundAids(state);
   const question = getTriviaQuestion(state.modeId, (next?.target ?? props.target).id);
   const pose = next
@@ -83,6 +92,7 @@ function RoundLauncher({
       round={round}
       rounds={state.rounds}
       costumeId={me?.costumeId}
+      {...prankProps(props, prank, Boolean(next), solo && !daily)}
       ownLocation={next ? ownsLocation(next.origin.id, personalOrigin) : props.ownLocation}
       shotMode={state.shotMode}
       compassRules={aids.compass}
@@ -104,4 +114,17 @@ function WaitingForOthers(props: Props): React.JSX.Element | null {
       <ContinueEarly {...props} />
     </>
   );
+}
+
+function prankProps(
+  props: Props,
+  prank: RoundPrank | undefined,
+  preparing: boolean,
+  solo: boolean,
+) {
+  return {
+    vacation: !prank && vacationRound(props.state, solo, props.automaticLoft === true),
+    sabotage: preparing ? undefined : prank?.item,
+    gooseVisit: prank?.item === "goose-inspector" ? prank.key : undefined,
+  };
 }

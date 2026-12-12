@@ -1,6 +1,6 @@
 /** Share the finished match as a recap link, when its shots are all from bundled places. */
 import type { ScoringRule } from "@gopher/engine";
-import { useContext, useState } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import type { DailyCourseKey } from "./lobbyCourse";
 import { DailyContext } from "./dailyContext";
 import { playsDaily } from "./dailyCourse";
@@ -14,6 +14,7 @@ export function RecapShare({
   shots,
   selectedDaily,
   scoringRule,
+  buttonContent,
 }: {
   name: string;
   tolerance: number;
@@ -21,6 +22,7 @@ export function RecapShare({
   shots: readonly ArchivedShot[];
   selectedDaily?: DailyCourseKey | undefined;
   scoringRule?: ScoringRule | undefined;
+  buttonContent?: ReactNode;
 }): React.JSX.Element | null {
   const fromAddress = useContext(DailyContext);
   const claimed = selectedDaily ?? fromAddress;
@@ -40,10 +42,17 @@ export function RecapShare({
       setState("failed");
     }
   }
+  const label = daily ? "Copy daily recap link" : "Copy recap link";
   return (
     <>
-      <button type="button" className="secondary" onClick={() => void copy()}>
-        {daily ? "Copy daily recap link" : "Copy recap link"}
+      <button
+        type="button"
+        className="secondary"
+        aria-label={label}
+        title={label}
+        onClick={() => void copy()}
+      >
+        {buttonContent ?? label}
       </button>
       <span role="status" className="muted">
         {state === "copied" && "Recap link copied."}

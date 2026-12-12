@@ -82,6 +82,39 @@ describe("instant aim preview", () => {
     expect(beam.visible).toBe(false);
   });
 
+  it("wiggles real pasta only during the gesture and instantly restores the same shot guide", () => {
+    const stage = new Group();
+    const canvas: Pick<HTMLCanvasElement, "dataset"> = { dataset: {} };
+    const draw = createLaunchAimArc(stage, canvas);
+    const rider = new Vector3(1, 2, 3);
+    const direction = aimDirection(5, 38, false);
+    draw(direction, rider, false, 20, false);
+    const beam = stage.getObjectByName("Shot aiming guide");
+    if (!beam) throw new Error("Missing aiming guide");
+    expect(beam.children).toHaveLength(2);
+    const plain = beam.children[1];
+    const worldTip = beam.localToWorld(new Vector3(0, 0, -1));
+    draw(direction, rider, false, 20, false, 0.3);
+    const noodles = beam.getObjectByName("Beam Noodles");
+    if (!noodles) throw new Error("Missing noodle geometry");
+    expect(noodles.children).toHaveLength(4);
+    expect(plain?.visible).toBe(false);
+    expect(noodles.visible).toBe(true);
+    expect(canvas.dataset.aimGuideMaterial).toBe("noodles");
+    expect(beam.localToWorld(new Vector3(0, 0, -1))).toEqual(worldTip);
+    const strand = noodles.children[0] as Mesh<TubeGeometry, MeshBasicMaterial>;
+    const pos = strand.geometry.getAttribute("position");
+    const original = Array.from(pos.array);
+    draw(direction, rider, false, 20, false, 0.5);
+    expect(strand.geometry.getAttribute("position")).toBe(pos);
+    expect(Array.from(pos.array)).not.toEqual(original);
+    draw(direction, rider, true, 20, false);
+    expect(plain?.visible).toBe(true);
+    expect(noodles.visible).toBe(false);
+    expect(canvas.dataset.aimGuideMaterial).toBeUndefined();
+    expect(beam.localToWorld(new Vector3(0, 0, -1))).toEqual(worldTip);
+  });
+
   it("pins the dig origin and ground entry while the loaded model moves", () => {
     const stage = new Group();
     const draw = createLaunchAimArc(stage, { dataset: {} });

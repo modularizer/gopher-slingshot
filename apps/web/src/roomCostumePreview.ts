@@ -1,10 +1,15 @@
 /** Update one unlocked player's recent usable spotlight without claiming it. */
 import type { RoomPlayer, RoomState } from "./room";
+import { requiresChosenRoomName } from "./roomDisplayName";
 import { uniqueNames } from "./roomNames";
-import { validCostume } from "./roomCostumes";
+import { costumeSharingAtThreshold, validCostume } from "./roomCostumes";
 
 function isAvailable(state: RoomState, first: string): boolean {
-  return !state.players.some((p) => !p.spectator && p.costumeId === first);
+  return (
+    state.costumeSharing === true ||
+    costumeSharingAtThreshold(state.players) ||
+    !state.players.some((p) => !p.spectator && p.costumeId === first)
+  );
 }
 
 function canPreview(player: RoomPlayer | undefined): player is RoomPlayer {
@@ -27,6 +32,8 @@ export function previewRoomCostume(
   const players = uniqueNames(
     state.players.map((p) => (p.id === id ? { ...p, costumePreferences } : p)),
     id,
+    state.costumeSharing,
+    state.largeRoomNames || requiresChosenRoomName(state.players),
   );
   return { ...state, players, revision: state.revision + 1 };
 }

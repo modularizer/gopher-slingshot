@@ -1,0 +1,66 @@
+.badge-shelf {
+  display: grid;
+  gap: 0.55rem;
+  padding-block-start: 0.65rem;
+}
+.badge-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+.badge-strip button {
+  display: grid;
+  align-content: center;
+  gap: 0.1rem;
+  padding: 0.27rem 0.09rem;
+  line-height: 1.12;
+  min-height: 3.5rem;
+  font-size: clamp(0.68rem, 2.6vw, 0.86rem);
+}
+.badge-strip button span {
+  font-size: 1.15rem;
+}
+.badge-strip button[aria-pressed="true"] {
+  outline: 1px solid #f2cc7b;
+  color: #ffe7b1;
+  background: #3b5845;
+}
+.reward-preview {
+  min-height: 9rem;
+  height: min(38dvh, 19rem);
+  position: relative;
+  background: #112a24;
+  border: 1px solid #4e7969;
+  border-radius: 0.65rem;
+  overflow: hidden;
+}
+.reward-preview canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.reward-preview canvas:active {
+  cursor: grabbing;
+}
+.reward-preview small {
+  position: absolute;
+  inset-inline: 0.55rem;
+  inset-block-end: 0.35rem;
+  color: #c9e7d9;
+}
+.badge-description {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+}
+.badge-description p {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+  color: #c9e7d9;
+}
+.badge-description button {
+  white-space: nowrap;
+}

@@ -1,6 +1,6 @@
 /** The actual first-turntable frame with editable owner plaques over the raster backdrop. */
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { costumes } from "./costumes";
+import { costumes, standardCostumes } from "./costumes";
 import { gameStageAsset } from "./stageAssets";
 import { compactWardrobeQuery, wrapStop } from "./turntableMotion";
 import { compactPosterAspect, compactPosterFraming, wardrobeFraming } from "./turntableView";
@@ -81,6 +81,25 @@ export function WardrobePoster({
   const path = "wardrobe-posters/" + (compact ? "" : "desktop/");
   const costume = costumes[index];
   if (!costume) return null;
+  if ("unlock" in costume) {
+    return (
+      <svg
+        ref={poster}
+        className="wardrobe-poster"
+        viewBox={`0 0 ${String(width)} ${String(height)}`}
+        aria-hidden="true"
+      >
+        <image
+          href={gameStageAsset(costume.src)}
+          x={(width - height) / 2}
+          width={height}
+          height={height}
+          onLoad={onSettled}
+          onError={onSettled}
+        />
+      </svg>
+    );
+  }
   return (
     <svg
       ref={poster}
@@ -99,7 +118,9 @@ export function WardrobePoster({
       />
       {anchors.map(([x, y], slot) => {
         const neighbor =
-          costumes[wrapStop(index + slot - Math.floor(anchors.length / 2), costumes.length)];
+          standardCostumes[
+            wrapStop(index + slot - Math.floor(anchors.length / 2), standardCostumes.length)
+          ];
         const owner = neighbor && claims?.get(neighbor.id);
         if (!owner) return null;
         return (

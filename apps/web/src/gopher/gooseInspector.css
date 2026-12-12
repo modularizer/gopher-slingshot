@@ -1,0 +1,33 @@
+.goose-inspector-film {
+  margin-block: 0;
+}
+
+.goose-inspector-film .goose-inspector-frame {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 1.38;
+  min-height: 220px;
+  max-height: 370px;
+  background: #687248;
+  border: 1px solid #ffffff23;
+  border-radius: 0.75rem;
+}
+
+.goose-inspector-film .goose-inspector-frame > :is(canvas, img) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.goose-inspector-frame:not([data-playing]) canvas {
+  visibility: hidden;
+}
+
+.goose-inspector-film .replay-actions {
+  justify-content: flex-end;
+}

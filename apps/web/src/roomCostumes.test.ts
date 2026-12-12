@@ -2,8 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { decodePeerMessage } from "./peerValidation";
 import {
-  characterSeats,
-  hasOpenCharacterSeat,
+  exclusiveCostumeThreshold,
+  hasOpenPlayerSeat,
+  roomCapacity,
   effectiveCostume,
   lobbyWardrobeAllocation,
   roomClaims,
@@ -19,7 +20,7 @@ import {
   startRoom,
 } from "./room";
 
-import { setRoomObserver } from "./roomObserver";
+import { costumes } from "./gopher/costumes";
 
 const host = "host0000";
 const guest = "guest000";
@@ -48,38 +49,56 @@ describe("room costume claims", () => {
     expect(claimRoomCostume(started, host, "viking")).toBe(started);
   });
 
-  function fullLobby() {
-    let state = claimRoomCostume(room(), host, "classic");
-    for (let i = 0; i < characterSeats - 2; i++) {
+  function roomyLobby(count: number) {
+    let state = room();
+    for (let i = 0; i < count - 2; i++) {
       state = joinRoom(state, "member" + String(i), "Gopher " + String(i), false);
     }
     return state;
   }
 
-  it("never shares a costume; overflow can watch and play only when a seat opens", () => {
-    const full = fullLobby();
-    expect(hasOpenCharacterSeat(full.players)).toBe(false);
-    expect(claimRoomCostume(full, guest, "classic")).toBe(full);
-    const overflow = joinRoom(full, "overflow", "Gopher", false);
-    expect(overflow.players.at(-1)).toMatchObject({ spectator: true, watchOnly: true });
-    expect(setRoomObserver(overflow, "overflow", false)).toBe(overflow);
-    const available = leaveLobby(overflow, "member0");
-    const promoted = setRoomObserver(available, "overflow", false);
-    expect(promoted.players.at(-1)?.spectator).toBe(false);
-    const active = startRoom(promoted, 4).players.filter((player) => !player.spectator);
-    expect(new Set(active.map(({ costumeId }) => costumeId)).size).toBe(characterSeats);
+  it("holds exclusivity through nine distinct claims, then opens the wardrobe", () => {
+    let state = roomyLobby(12);
+    for (let i = 0; i < exclusiveCostumeThreshold - 1; i++) {
+      const player = state.players[i];
+      const costume = costumes[i];
+      if (player && costume) state = claimRoomCostume(state, player.id, costume.id);
+    }
+    expect(state.costumeSharing).toBeUndefined();
+    expect(claimRoomCostume(state, "member9", "classic")).toBe(state);
+    const tenth = state.players[9];
+    const outfit = costumes[9];
+    if (!tenth || !outfit) throw new Error("Missing tenth costume or player");
+    state = claimRoomCostume(state, tenth.id, outfit.id);
+    expect(state.costumeSharing).toBe(true);
+    state = claimRoomCostume(state, "member9", "classic");
+    expect(roomClaims(state.players).get("classic")).toContain("Gopher 9");
+    state = claimRoomCostume(state, tenth.id, "classic");
+    expect(lobbyWardrobeAllocation(state.players, guest, state.costumeSharing).occupied.size).toBe(
+      0,
+    );
+    expect(leaveLobby(state, "member0").costumeSharing).toBe(true);
+    const reset = resetRoom({ ...startRoom(state, 4), phase: "complete" });
+    expect(reset.costumeSharing).toBe(true);
+    expect(reset.players.filter((p) => p.costumeId === "classic")).toHaveLength(3);
   });
 
-  it("keeps existing players ahead of late players when all round seats are in use", () => {
-    const active = startRoom(fullLobby(), 4);
-    const late = joinRoom(active, "late-entry", "Gopher", false);
+  it("keeps players above the wardrobe size active without exceeding room capacity", () => {
+    const state = roomyLobby(roomCapacity);
+    expect(hasOpenPlayerSeat(state.players)).toBe(false);
+    expect(joinRoom(state, "overflow", "Fern", false)).toBe(state);
+    const match = startRoom(state, 4);
+    expect(match.players.filter((p) => !p.spectator && p.costumeId)).toHaveLength(roomCapacity);
+    expect(match.costumeSharing).toBe(true);
+  });
+
+  it("admits a late arrival at the next round without changing the current shooter list", () => {
+    const active = startRoom(roomyLobby(25), 4);
+    const late = joinRoom(active, "late-entry", "Gus", false);
+    expect(late.players.at(-1)).toMatchObject({ spectator: true, watchOnly: false });
     const next = advanceRoom({ ...late, phase: "reveal" }, 1000);
-    expect(next.players.at(-1)).toMatchObject({ spectator: true, watchOnly: false });
-    const opened = setRoomObserver(next, guest, true);
-    const promoted = advanceRoom({ ...opened, phase: "reveal" }, 2000);
-    expect(promoted.players.at(-1)?.spectator).toBe(false);
-    const outfits = promoted.players.filter((p) => !p.spectator).map((p) => p.costumeId);
-    expect(new Set(outfits).size).toBe(outfits.length);
+    expect(next.players.at(-1)).toMatchObject({ spectator: false, watchOnly: false });
+    expect(next.players.at(-1)?.costumeId).toBeDefined();
   });
 
   it("frees a claim when its player leaves before the round", () => {

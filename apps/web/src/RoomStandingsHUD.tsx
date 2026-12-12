@@ -3,6 +3,15 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { publicRoom, type RoomPlayer, type RoomState } from "./room";
 import { roomPlayerColors } from "./roomMatchColors";
 import "./roomStandingsHUD.css";
+import {
+  allowFullList,
+  matchesAudience,
+  useMatchAudience,
+  type MatchAudience,
+} from "./matchAudience";
+import { ProfileScore } from "./playerProgress/profileScore";
+import { GlobalStandings } from "./GlobalStandings";
+import { podiumAndViewer } from "./podiumResults";
 
 const wideScreen = "(min-width: 1120px)";
 
@@ -69,12 +78,14 @@ function StandingRows({
               </small>
             )}
           </span>
-          <span
+          <ProfileScore
             className="standings-hud-score"
-            aria-label={`${player.total.toLocaleString()} points`}
+            id={player.id}
+            name={player.name}
+            label={`${player.total.toLocaleString()} points`}
           >
             {player.total.toLocaleString()}
-          </span>
+          </ProfileScore>
         </li>
       ))}
     </ul>
@@ -99,6 +110,40 @@ function Crown(): React.JSX.Element {
   );
 }
 
+function HudContents({
+  audience,
+  state,
+  colors,
+  rows,
+  localId,
+}: {
+  audience: MatchAudience | undefined;
+  state: RoomState;
+  colors: ReadonlyMap<string, string>;
+  rows: Standing[];
+  localId: string | undefined;
+}) {
+  if (audience) {
+    const board = matchesAudience(audience, state.matchId) ? audience.live : undefined;
+    return <GlobalStandings count={audience.count} board={board} localId={localId} />;
+  }
+  const full = allowFullList(rows.length);
+  const scope = full
+    ? rows
+    : podiumAndViewer(
+        rows.map((row) => ({ ...row, id: row.player.id })),
+        localId,
+      );
+  return (
+    <>
+      <StandingRows colors={colors} standings={scope} localId={localId} showLaunch />
+      {!full && (
+        <footer className="standings-count-note">{rows.length.toLocaleString()} in room</footer>
+      )}
+    </>
+  );
+}
+
 export function RoomStandingsHUD({
   state,
   localId,
@@ -106,7 +151,11 @@ export function RoomStandingsHUD({
   state: RoomState;
   localId: string | undefined;
 }): React.JSX.Element {
-  const standings = useMemo(() => rankPlayers(publicRoom(state).players), [state]);
+  const audience = useMatchAudience(state.code);
+  const standings = useMemo(
+    () => (audience ? [] : rankPlayers(publicRoom(state).players)),
+    [state, audience],
+  );
   const colors = useMemo(() => roomPlayerColors(state), [state]);
   const place = standings.find(({ player }) => player.id === localId)?.place;
   const title = useId();
@@ -138,7 +187,13 @@ export function RoomStandingsHUD({
         <h3>
           <Crown /> Standings
         </h3>
-        <StandingRows colors={colors} standings={standings} localId={localId} showLaunch />
+        <HudContents
+          audience={audience}
+          state={state}
+          colors={colors}
+          rows={standings}
+          localId={localId}
+        />
       </aside>
       <button
         type="button"
@@ -182,7 +237,13 @@ export function RoomStandingsHUD({
               ×
             </button>
           </header>
-          <StandingRows colors={colors} standings={standings} localId={localId} showLaunch />
+          <HudContents
+            audience={audience}
+            state={state}
+            colors={colors}
+            rows={standings}
+            localId={localId}
+          />
         </section>
       </dialog>
     </div>

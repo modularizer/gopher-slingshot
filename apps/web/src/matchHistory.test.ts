@@ -77,4 +77,31 @@ describe("personal globe round history", () => {
     mine.record(first);
     expect(mine.all()).toHaveLength(2);
   });
+  it("awards completed multiplayer once, even when the same shots were saved at reveal", () => {
+    const browser = new Map<string, string>();
+    const write = vi.fn((key: string, value: string) => {
+      browser.set(key, value);
+    });
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => browser.get(key) ?? null,
+      setItem: write,
+    });
+    const lobby = joinRoom(createRoom("TEST", host, "Milo"), guest, "Hazel", false);
+    const game = startRoom({ ...lobby, rounds: 1 }, 0, origin);
+    const finishedShot = submitRoom(
+      submitRoom(game, host, launch, 0, origin + 500),
+      guest,
+      launch,
+      0,
+      origin + 700,
+    );
+    const archive = createRoomShotArchive("TEST", host, false);
+    archive.record(finishedShot);
+    expect(write).not.toHaveBeenCalled();
+    const completed = advanceRoom(finishedShot, origin + 2000);
+    expect(completed.phase).toBe("complete");
+    archive.record(completed);
+    archive.record(completed);
+    expect(write).toHaveBeenCalledExactlyOnceWith("gopher-played-v1:multiplayer", "yes");
+  });
 });

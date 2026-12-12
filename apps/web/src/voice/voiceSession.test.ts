@@ -3,12 +3,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { VoicePort } from "./voicePort";
 import { VoiceSession, type VoiceSnapshot } from "./voiceSession";
 
+const meter = vi.hoisted(() => ({ active: new Set<string>() }));
+
 vi.mock("./voicePlayback", () => ({
   VoicePlayback: class {
     add = vi.fn();
     remove = vi.fn();
     silence = vi.fn();
-    speaking = () => new Set<string>();
+    speaking = () => new Set(meter.active);
     close = vi.fn();
   },
 }));
@@ -18,6 +20,7 @@ const guest = "2323456789ab";
 const otherToken = "1".repeat(24);
 
 afterEach(() => {
+  meter.active.clear();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -28,6 +31,7 @@ function setup() {
   vi.stubGlobal(
     "AudioContext",
     class {
+      state = "running";
       resume = () => Promise.resolve();
       close = () => Promise.resolve();
     },
@@ -92,6 +96,46 @@ describe("voice consent and Quiet shots", () => {
     const { session, sent, port } = setup();
     port.receive(guest, { kind: "join", from: otherToken });
     expect(sent).not.toHaveBeenCalled();
+    session.close();
+  });
+  it("awards voice use only after a real peer link has audible activity", () => {
+    const { session, port } = setup();
+    const values = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        values.set(key, value);
+      },
+    });
+    const connection = { state: "connecting" };
+    vi.stubGlobal(
+      "RTCPeerConnection",
+      class {
+        get connectionState() {
+          return connection.state;
+        }
+        addTransceiver() {
+          return { sender: { replaceTrack: () => Promise.resolve() } };
+        }
+        createOffer() {
+          return Promise.resolve({ type: "offer" });
+        }
+        setLocalDescription() {
+          return Promise.resolve();
+        }
+        close() {}
+      },
+    );
+    session.setRoster([host, guest]);
+    port.receive(guest, { kind: "join", from: otherToken });
+    vi.advanceTimersByTime(100);
+    expect(values.size).toBe(0);
+    meter.active.add(guest);
+    vi.advanceTimersByTime(100);
+    expect(values.size).toBe(0);
+    connection.state = "connected";
+    vi.advanceTimersByTime(100);
+    expect(values.get("gopher-played-v1:voice")).toBe("yes");
     session.close();
   });
 });

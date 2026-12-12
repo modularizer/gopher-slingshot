@@ -14,6 +14,8 @@ export interface CustomPlace {
   country?: string;
   lat: number;
   lng: number;
+  clue?: string;
+  fact?: string;
 }
 
 /** Id prefixes: one custom place, a custom origin set, and a custom destination collection. */
@@ -78,7 +80,7 @@ function buildPlace(
 function validPlace(value: unknown): CustomPlace | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const read = (key: string): unknown => Reflect.get(value, key);
-  return buildPlace(
+  const place = buildPlace(
     text(read("name"), maxName, 1),
     detail(read("city")),
     detail(read("state")),
@@ -86,6 +88,21 @@ function validPlace(value: unknown): CustomPlace | undefined {
     coordinate(read("lat"), 90),
     coordinate(read("lng"), 180),
   );
+  if (!place) return undefined;
+  const clue = optionalTriviaText(read("clue"), 160);
+  const fact = optionalTriviaText(read("fact"), 120);
+  if (clue === null || fact === null || (fact && !clue)) return undefined;
+  return { ...place, ...(clue && { clue }), ...(fact && { fact }) };
+}
+
+function optionalTriviaText(value: unknown, cap: number): string | null | undefined {
+  if (value === undefined) return undefined;
+  return typeof value === "string" &&
+    value.trim().length > 0 &&
+    value.length <= cap &&
+    !/[\p{Cc}\p{Cf}]/u.test(value)
+    ? value
+    : null;
 }
 
 /** The URL segment for a list of places. */
@@ -113,8 +130,12 @@ export function decodeCustomPlaces(blob: string): CustomPlace[] | undefined {
 
 /** The id that stands for one custom place everywhere a place id travels. */
 export function customPlaceId(place: CustomPlace): string {
-  const { name, city = "", state = "", country = "", lat, lng } = place;
-  return customPlacePrefix + toBase64Url(JSON.stringify([name, city, state, country, lat, lng]));
+  const { name, city = "", state = "", country = "", lat, lng, clue, fact } = place;
+  const fields = [name, city, state, country, lat, lng];
+  return (
+    customPlacePrefix +
+    toBase64Url(JSON.stringify(clue ? [...fields, clue, ...(fact ? [fact] : [])] : fields))
+  );
 }
 
 /** JSON text as a list of unknown values, or undefined if it is not an array. */
@@ -129,8 +150,8 @@ function jsonList(text: string): unknown[] | undefined {
 
 /** A place from the six stored fields `[name, city, state, country, lat, lng]`. */
 function placeFromFields(id: string, fields: unknown[]): Place | undefined {
-  const [name, city, state, country, lat, lng] = fields;
-  const place = validPlace({ name, city, state, country, lat, lng });
+  const [name, city, state, country, lat, lng, clue, fact] = fields;
+  const place = validPlace({ name, city, state, country, lat, lng, clue, fact });
   if (!place) return undefined;
   const locale = [place.city, place.state, place.country].filter(Boolean).join(", ");
   return {
@@ -143,10 +164,25 @@ function placeFromFields(id: string, fields: unknown[]): Place | undefined {
 
 /** The place behind a `cp:` id, or undefined. */
 export function resolveCustomPlace(id: string): Place | undefined {
-  if (!id.startsWith(customPlacePrefix) || id.length > 400) return undefined;
+  if (!id.startsWith(customPlacePrefix) || id.length > 4000) return undefined;
   const text = fromBase64Url(id.slice(customPlacePrefix.length));
   const fields = text === undefined ? undefined : jsonList(text);
-  return fields?.length === 6 ? placeFromFields(id, fields) : undefined;
+  return fields && fields.length >= 6 && fields.length <= 8
+    ? placeFromFields(id, fields)
+    : undefined;
+}
+
+/** Read the optional clue from a validated, self-contained custom trivia ID. */
+export function resolveCustomTrivia(
+  id: string,
+): { clue: string; fact: string | undefined } | undefined {
+  if (!id.startsWith(customPlacePrefix) || id.length > 4000) return undefined;
+  const text = fromBase64Url(id.slice(customPlacePrefix.length));
+  const fields = text === undefined ? undefined : jsonList(text);
+  if (!fields || (fields.length !== 7 && fields.length !== 8)) return undefined;
+  const [name, city, state, country, lat, lng, clue, fact] = fields;
+  const place = validPlace({ name, city, state, country, lat, lng, clue, fact });
+  return place?.clue ? { clue: place.clue, fact: place.fact } : undefined;
 }
 
 /** The place ids of a custom list; empty when the blob is not valid. */

@@ -211,3 +211,13 @@ a U.S. federal public-domain dataset. Boundary geometry is simplified for web
 use and is not suitable for official boundary determinations. To regenerate:
 `python scripts/build-county-lookup.py cb_2025_us_county_500k.zip` with GDAL's
 `ogr2ogr` installed.
+
+### Ratings archive
+
+On a game build with the ratings grid, the collector browser joins as an ordinary
+peer. Open **Ratings** in the local dashboard for observed ratings, approximate
+shot counts, best accuracy and coarse mean miss/aim/range errors. The archive does
+not contain individual shots, names or coordinates. Each profile and rating version
+gets at most one snapshot per UTC day. On startup, the collector can re-offer recent
+summaries from its database, but the game and cross-room ratings never depend on it.
+This also works without the private feedback key.

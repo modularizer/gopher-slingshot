@@ -1,8 +1,11 @@
 /** Small round leaderboard with a full standings dialog for larger rooms. */
-import { useRef, type CSSProperties } from "react";
-import type { roomPodium } from "./podiumResults";
+import type { CSSProperties } from "react";
+import { allowFullList } from "./matchAudience";
+import { StandingsDialog } from "./StandingsDialog";
+import { podiumAndViewer, type roomPodium } from "./podiumResults";
 import type { RoundGlobeShot } from "./roundGlobe";
 import { displayRange } from "./rangeIntent";
+import "./compactMatchResults.css";
 
 type Entries = ReturnType<typeof roomPodium>["after"];
 type Shot = Pick<RoundGlobeShot, "fired" | "missMeters" | "headingErrorDeg">;
@@ -60,32 +63,24 @@ export function RoundStandings({
   localId: string | undefined;
   shots?: readonly RoundGlobeShot[] | undefined;
 }) {
-  const modal = useRef<HTMLDialogElement>(null);
   if (entries.length < 2) return null;
-  const local = entries.find(({ id }) => id === localId);
   const byId = new Map(shots?.map((shot) => [shot.playerId, shot]));
-  const leaders = entries.slice(0, 4);
-  if (local && !leaders.includes(local)) leaders[3] = local;
+  const leaders = podiumAndViewer(entries, localId);
   return (
     <div className="round-standings-strip">
       <StandingsList entries={leaders} localId={localId} byId={byId} />
-      {entries.length > 4 && (
-        <>
-          <button
-            className="secondary round-standings-open"
-            aria-label={`All standings (${entries.length.toString()})`}
-            type="button"
-            onClick={() => modal.current?.showModal()}
-          >
-            +{entries.length - leaders.length}
-          </button>
-          <dialog className="round-standings-dialog" aria-label="All standings" ref={modal}>
-            <form method="dialog">
-              <button type="submit">Close</button>
-            </form>
-            <StandingsList entries={entries} localId={localId} byId={byId} />
-          </dialog>
-        </>
+      {entries.length > leaders.length && allowFullList(entries.length) && (
+        <StandingsDialog
+          buttonClass="round-standings-open"
+          dialogClass="round-standings-dialog"
+          count={entries.length}
+          label={"+" + (entries.length - leaders.length).toString()}
+        >
+          {() => <StandingsList entries={entries} localId={localId} byId={byId} />}
+        </StandingsDialog>
+      )}
+      {!allowFullList(entries.length) && (
+        <span className="standings-count-note">{entries.length.toLocaleString()} players</span>
       )}
     </div>
   );

@@ -35,10 +35,17 @@ describe("phone lobby header", () => {
     );
   });
 
-  it("hides the redundant Players heading visually without removing it", () => {
-    // The selector has a base rule and a phone-width rule; it is the phone one that hides it.
-    const rules = declarationsFor(".room-lobby-roster > h3");
-    expect(rules.some((body) => /clip-path/.test(body))).toBe(true);
-    for (const body of rules) expect(body).not.toMatch(/display:\s*none/);
+  it("lets the stage give up space without hiding overflow on the page", () => {
+    const [stage] = declarationsFor(".room-lobby-landing .wardrobe-inline .wardrobe-view");
+    expect(stage).toMatch(/flex:\s*1 0 7rem/);
+    const main = declarationsFor('main:has(> [data-game-phase="lobby"] .room-lobby-landing)');
+    expect(main.some((body) => /100dvh/.test(body))).toBe(true);
+    for (const body of main) expect(body).not.toMatch(/overflow[^;]*:\s*hidden/);
+  });
+
+  it("confines scrolling for the full roster to its own list", () => {
+    const [members] = declarationsFor(".room-lobby-members");
+    expect(members).toMatch(/overflow-y:\s*auto/);
+    expect(members).toMatch(/overscroll-behavior:\s*contain/);
   });
 });

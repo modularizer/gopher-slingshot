@@ -1,0 +1,92 @@
+.shared-matches {
+  min-width: 0;
+  text-align: start;
+}
+.shared-matches h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+.shared-matches p {
+  margin: 0;
+  color: #e0e7cf;
+  font-size: 0.88rem;
+}
+.shared-matches__scroll {
+  max-height: min(15.75rem, 31dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.shared-matches__table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  color: #ecf1da;
+  font-size: 0.82rem;
+}
+.shared-matches__table :is(th, td) {
+  padding: 0.36rem 0.36rem;
+  text-align: end;
+  vertical-align: middle;
+}
+.shared-matches__table :is(th, td):first-child {
+  text-align: start;
+}
+.shared-matches__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-block-end: 1px solid #688568;
+  background: #203e32;
+  color: #d2e3c7;
+  font-size: 0.73rem;
+}
+.shared-matches__table thead th:first-child {
+  width: 55%;
+  border-start-start-radius: 0.36rem;
+  color: #f0f3d9;
+  font-size: 0.91rem;
+}
+.shared-matches__table thead th:last-child {
+  border-start-end-radius: 0.36rem;
+}
+.shared-matches__table thead small {
+  margin-inline-start: 0.21rem;
+  color: #bddb9b;
+  font-variant-numeric: tabular-nums;
+}
+.shared-matches__table tbody :is(th, td) {
+  border-block-end: 1px solid #b1dc7b31;
+}
+.shared-matches__course :is(b, time) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shared-matches__course time {
+  margin-block-start: 0.08rem;
+  color: #bbcdb6;
+  font-size: 0.69rem;
+  font-weight: 450;
+}
+.shared-matches__score {
+  color: #c6d4c4;
+  font-variant-numeric: tabular-nums;
+}
+.shared-matches__score b {
+  display: inline-block;
+  padding: 0.19rem 0.3rem;
+  white-space: nowrap;
+}
+.shared-matches__score[data-higher="true"] b {
+  border-radius: 0.37rem;
+  background: #b0d87726;
+  color: #effccf;
+}
+.shared-matches__scroll button {
+  margin-block: 0.4rem;
+}

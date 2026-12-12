@@ -43,7 +43,7 @@ export function musicEnvelope(
   const fadeIn = Math.min(0.28, duration * 0.3);
   const fadeOut = Math.min(0.42, duration * 0.3);
   // Turntable is deliberately gentler; a small lift compensates for the lower recording level.
-  const target = track === "music_turntable" ? 0.5 : 0.41;
+  const target = track === "music_profile" ? 0.28 : track === "music_turntable" ? 0.5 : 0.41;
   gain.gain.setValueAtTime(0, now);
   gain.gain.linearRampToValueAtTime(target, now + fadeIn);
   if (!looping) {

@@ -1,6 +1,6 @@
 /** Fixed public-counter vocabulary. No session metadata or payload fields are accepted. */
 import { maxRounds } from "../games";
-import { costumes } from "../gopher/costumes";
+import { standardCostumes as costumes } from "../gopher/costumes";
 
 const screens = [
   { name: "home", label: "Home" },

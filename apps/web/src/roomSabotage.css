@@ -1,0 +1,327 @@
+/* Floating podium control and native dialog; replay sender credit stays in flow. */
+.sabotage-item-icon {
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 2rem;
+}
+.sabotage-avatar {
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  flex: 0 0 2rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: #654f32;
+  text-transform: uppercase;
+}
+.sabotage-avatar img:not(.special-gopher-portrait) {
+  width: 500%;
+  height: 400%;
+  position: absolute;
+  max-width: none;
+}
+.sabotage-avatar img.special-gopher-portrait {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sabotage-credit {
+  border: 1px solid #ad8c444f;
+  border-radius: 0.75rem;
+  color: #fff4cb;
+  margin: 0.42rem 0;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.32rem 0.63rem;
+  font-size: 0.88rem;
+}
+.sabotage-credit {
+  background: #263c2b;
+}
+.sabotage-credit .sabotage-item-icon {
+  margin-left: auto;
+}
+
+/* The fixed Home control owns the right edge of the replay header. */
+.room-shot-review > .sabotage-credit {
+  margin-right: 3.45rem;
+  min-height: 2.55rem;
+}
+
+.sabotage-solo-credit .sabotage-item-icon {
+  margin-left: 0;
+}
+
+.round-merged-standings {
+  position: relative;
+}
+
+.gag-o-gram {
+  position: absolute;
+  z-index: 3;
+  inset: 0.32rem auto auto 0.36rem;
+}
+
+.gag-o-gram button {
+  box-sizing: border-box;
+}
+
+.gag-o-gram .gag-o-gram-trigger {
+  display: grid;
+  position: relative;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid #a69454;
+  border-radius: 0.8rem;
+  background: linear-gradient(150deg, #405d3b, #1c382a 75%);
+  color: #fce2a1;
+  box-shadow:
+    0 3px 9px #10201786,
+    inset 0 1px 0 #fce09d2e;
+}
+
+.gag-o-gram-trigger:hover,
+.gag-o-gram-trigger:focus-visible {
+  border-color: #f6d581;
+}
+
+.gag-o-gram-parcel {
+  display: block;
+  width: 1.9rem;
+  height: 1.9rem;
+}
+
+.gag-o-gram-tick {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 1em;
+  text-align: center;
+  border-radius: 50%;
+  background: #c8e398;
+  color: #203921;
+  line-height: 1.02;
+}
+
+.gag-o-gram-dialog {
+  color: #fff3d2;
+  box-sizing: border-box;
+  width: min(24rem, calc(100% - 18px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #9c8a57;
+  border-radius: 1rem;
+  background: radial-gradient(ellipse at 20% 0%, #3d5c37, #223c2e 62%, #1e3429);
+  box-shadow:
+    0 16px 45px #071810cc,
+    inset 0 1px 0 #eed6a428;
+}
+
+.gag-o-gram-dialog::backdrop {
+  background: #091813a8;
+}
+
+.gag-o-gram-content {
+  display: grid;
+  gap: 0.42rem;
+  padding: 0.62rem;
+}
+
+.gag-o-gram-content header {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  background: transparent;
+}
+
+.gag-o-gram-content h2 {
+  margin: 0;
+  font-size: 1.16rem;
+}
+
+.gag-o-gram .gag-o-gram-close {
+  margin-left: auto;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #e3e9ca;
+  font-size: 1.45rem;
+}
+
+.gag-o-gram-items {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.26rem;
+}
+
+.gag-o-gram-items button,
+.gag-o-gram-recipients button {
+  display: grid;
+  place-items: center;
+  color: #fff3d2;
+  border: 1px solid #9c8a5770;
+  border-radius: 0.65rem;
+  box-shadow: none;
+}
+
+.gag-o-gram-items button {
+  grid-template-rows: 1.9rem 2.05em;
+  gap: 0.14rem;
+  padding: 0.28rem 0.15rem;
+  background: #503c28;
+  font-size: clamp(0.63rem, 2.85vw, 0.76rem);
+  line-height: 1.03;
+  text-wrap: balance;
+}
+
+.gag-o-gram-items button[data-charm="true"] {
+  background: #304f37;
+  border-color: #a6a36c7a;
+}
+
+.gag-o-gram-items button[aria-pressed="true"],
+.gag-o-gram-recipients button[aria-pressed="true"] {
+  border-color: #ffe49b;
+  box-shadow: inset 0 0 0 1px #ffe49b;
+  background: #657744;
+}
+
+.gag-o-gram-hint,
+.gag-o-gram-to {
+  margin: 0;
+  color: #e3e8cd;
+  font-size: 0.79rem;
+}
+
+.gag-o-gram-hint {
+  min-height: 1.2em;
+}
+
+.gag-o-gram-to {
+  margin-top: 0.22rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gag-o-gram-recipients {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.28rem;
+  max-height: min(9rem, 31dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.gag-o-gram-recipients button {
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.38rem;
+  min-height: 44px;
+  padding: 0.2rem 0.38rem;
+  text-align: left;
+  background: #264634;
+}
+
+.gag-o-gram-recipients button > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gag-o-gram-recipients .sabotage-avatar {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.gag-o-gram .gag-o-gram-send {
+  min-height: 44px;
+  margin-top: 0.16rem;
+  padding: 0.3rem 0.6rem;
+}
+
+.gag-o-gram-search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.36rem 0.58rem;
+  border: 1px solid #9c8a578f;
+  border-radius: 0.6rem;
+  background: #172d24;
+  color: #fff3d2;
+  font: inherit;
+  font-size: 1rem;
+}
+
+.gag-o-gram-search::placeholder {
+  color: #cbd2b5;
+}
+
+.gag-o-gram-recipients small {
+  color: #dae3be;
+  font-size: 0.72em;
+}
+
+.gag-o-gram-empty {
+  grid-column: 1 / -1;
+  margin: 0.35rem 0;
+  color: #e3e8cd;
+  font-size: 0.85rem;
+}
+
+.gag-o-gram-pages {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  text-align: center;
+  color: #e3e8cd;
+  font-size: 0.79rem;
+}
+
+.gag-o-gram-pages button {
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid #9c8a578f;
+  border-radius: 0.65rem;
+  background: #264634;
+  color: #fff3d2;
+  font-size: 1.35rem;
+}
+.gag-o-gram-offer-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.gag-o-gram-offer-actions button {
+  min-height: 44px;
+}
+.gag-o-gram-custom {
+  display: flex;
+  gap: 0.26rem;
+  overflow-x: auto;
+}
+.gag-o-gram-custom button {
+  min-height: 36px;
+  flex: 0 0 auto;
+}
+.gag-o-gram-custom button[aria-pressed="true"] {
+  border-color: #ffe49b;
+  background: #657744;
+}
+.panel[data-game-phase="aim"] {
+  position: relative;
+}

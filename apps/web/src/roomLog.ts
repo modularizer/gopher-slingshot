@@ -31,6 +31,7 @@ import {
   type RoomState,
   type RoundScore,
 } from "./room";
+import { applyRoomAppeal, type AppealCommand } from "./roomAppeals";
 import { roundAimClock } from "./roomTriviaReplay";
 import { departRoomPlayer } from "./roomDeparture";
 import { setRoomObserver } from "./roomObserver";
@@ -41,6 +42,21 @@ import type { ShotMode } from "./roomControls";
 import type { Difficulty } from "./roomDifficulty";
 import { configurePlaceDisplay, type PlaceDisplay } from "./placeDisplay";
 import { configureRoundGlobe, type RoundGlobeMode } from "./roundGlobeMode";
+import {
+  applySabotage,
+  freezePrankGifts,
+  markSabotageSupport,
+  offerGag,
+  type SabotageCommand,
+} from "./roomSabotage";
+import {
+  noteCourseReceipt,
+  sealCourse,
+  setCourseRequirement,
+  type CourseReceipt,
+  type CourseRequirement,
+} from "./roomPackRequirement";
+import { raidRunawayLeader } from "./robinHoodRaid";
 import { replayRoomTrivia } from "./roomTriviaReplay";
 import type { TurnLimit } from "./turnTiming";
 
@@ -56,8 +72,24 @@ export type RoomEventBody =
       landingScoring?: true;
       longRouteScoring?: true;
       sharedAim?: true;
+      scoreAppeals?: true;
+      robinHood?: true;
+      sabotage?: true;
+      prankGifts?: true;
+      gagOGram?: true;
+      gagConsent?: true;
     }
-  | { kind: "ready"; ready: boolean; tutorial?: boolean }
+  | {
+      kind: "ready";
+      ready: boolean;
+      tutorial?: boolean;
+      sabotage?: SabotageCommand;
+      prankGift?: SabotageCommand;
+      gagInvite?: SabotageCommand;
+      coursePack?: CourseRequirement | null;
+      courseReceipt?: CourseReceipt;
+      sealCourse?: string;
+    }
   | { kind: "costume"; costumeId: string }
   | { kind: "location"; originId: string }
   | { kind: "preview"; preferences: string[] }
@@ -94,7 +126,7 @@ export type RoomEventBody =
   | { kind: "expire"; round: number }
   | { kind: "trivia-replay"; round: number; replay: number }
   | { kind: "early"; round: number; roundAt?: number }
-  | { kind: "review"; round: number; ready: boolean; skip?: boolean }
+  | { kind: "review"; round: number; ready: boolean; skip?: boolean; appeal?: AppealCommand }
   | { kind: "advance"; round: number; sharedAim?: true; aimAt?: number }
   | { kind: "depart" }
   | { kind: "reset" }
@@ -106,7 +138,7 @@ export interface RoomEvent {
   peer: string;
   /** Per-sender counter; with `peer` it identifies the event and drops duplicates. */
   seq: number;
-  /** Sender's wall-clock time, used only as the "now" for deadlines inside this event. */
+  /** Sender's wall-clock time, used only as the "now" for lobby epochs and deadlines. */
   at: number;
   body: RoomEventBody;
 }
@@ -189,8 +221,19 @@ const handlers: Handlers = {
       body.landingScoring,
       body.longRouteScoring,
       body.sharedAim,
+      body.scoreAppeals,
+      body.robinHood,
     ),
-  ready: (state, peer, _at, body) => readyRoom(state, peer, body.ready, body.tutorial),
+  ready: (state, peer, _at, body) => {
+    if (body.coursePack !== undefined) return setCourseRequirement(state, peer, body.coursePack);
+    if (body.courseReceipt) return noteCourseReceipt(state, peer, body.courseReceipt);
+    if (body.sealCourse) return sealCourse(state, peer, body.sealCourse);
+    if (body.gagInvite) return offerGag(state, peer, body.gagInvite);
+    const prank = body.sabotage ?? body.prankGift;
+    return prank
+      ? applySabotage(state, peer, prank)
+      : readyRoom(state, peer, body.ready, body.tutorial);
+  },
   costume: (state, peer, _at, body) => claimRoomCostume(state, peer, body.costumeId),
   location: (state, peer, _at, body) => shareRoomLocation(state, peer, body.originId),
   preview: (state, peer, _at, body) => previewRoomCostume(state, peer, body.preferences),
@@ -225,13 +268,15 @@ const handlers: Handlers = {
   "globe-mode": (state, _peer, _at, body) => configureRoundGlobe(state, body.mode),
   "place-display": (state, _peer, _at, body) => configurePlaceDisplay(state, body.display),
   start: (state, peer, at, body) =>
-    startRoom(
-      state,
-      dailySeed(state.dailyCourse) ?? body.seed,
-      at,
-      matchScoringRule(state, body),
-      roundAimClock(state, peer, at, body.sharedAim === true),
-    ),
+    state.courseRequirement && peer !== state.hostId
+      ? state
+      : startRoom(
+          state,
+          dailySeed(state.dailyCourse) ?? body.seed,
+          at,
+          matchScoringRule(state, body),
+          roundAimClock(state, peer, at, body.sharedAim === true),
+        ),
   // A shot only counts for its own sender, so one player cannot score for another.
   shot: (state, peer, at, body) => {
     if (body.scored.playerId !== peer) return state;
@@ -248,7 +293,9 @@ const handlers: Handlers = {
       ? revealRoom(state)
       : state,
   review: (state, peer, at, body) =>
-    setRoomReviewReady(state, body.round, body.ready, at, peer, body.skip),
+    body.appeal === undefined
+      ? setRoomReviewReady(state, body.round, body.ready, at, peer, body.skip)
+      : applyRoomAppeal(state, peer, body.round, at, body.appeal),
   advance: (state, peer, at, body) =>
     state.phase === "reveal" &&
     state.round === body.round &&
@@ -260,7 +307,7 @@ const handlers: Handlers = {
         )
       : state,
   depart: (state, peer) => departRoomPlayer(releaseFirstPlayer(state, peer), peer),
-  reset: (state) => resetRoom(state),
+  reset: (state, _peer, at) => resetRoom(state, at),
   handoff: (state, _peer, _at, body) => handOffLobby(state, body.code),
 };
 
@@ -273,21 +320,53 @@ function apply(
   if (!state) {
     // The first player to join, in the agreed order, starts the room; spectators cannot.
     return body.kind === "hello" && !body.spectator
-      ? createRoom(
-          code,
+      ? markSabotageSupport(
+          createRoom(
+            code,
+            peer,
+            body.name,
+            body.aimScoring,
+            body.routeScoring,
+            body.landingScoring,
+            body.longRouteScoring,
+            body.sharedAim,
+            at,
+            body.scoreAppeals,
+            body.robinHood,
+          ),
           peer,
-          body.name,
-          body.aimScoring,
-          body.routeScoring,
-          body.landingScoring,
-          body.longRouteScoring,
-          body.sharedAim,
+          body.sabotage,
+          body.prankGifts,
+          body.gagOGram,
+          body.gagConsent,
         )
       : undefined;
   }
   const handler = handlers[body.kind] as Handler<typeof body.kind>;
-  const next = handler(state, peer, at, body);
-  return refreshRoomReview(next, at);
+  const handled = handler(state, peer, at, body);
+  const next = updatePrankCapabilities(state, handled, body, peer);
+  const revealed = state.phase === "aim" && next.phase === "reveal";
+  return refreshRoomReview(revealed ? raidRunawayLeader(next) : next, at);
+}
+
+function updatePrankCapabilities(
+  before: RoomState,
+  handled: RoomState,
+  body: RoomEventBody,
+  peer: string,
+): RoomState {
+  if (body.kind === "hello")
+    return markSabotageSupport(
+      handled,
+      peer,
+      body.sabotage,
+      body.prankGifts,
+      body.gagOGram,
+      body.gagConsent,
+    );
+  return body.kind === "start" && before.phase === "lobby" && handled.phase === "aim"
+    ? freezePrankGifts(handled)
+    : handled;
 }
 
 /** Rebuild the room from every event; `undefined` until someone has joined. */

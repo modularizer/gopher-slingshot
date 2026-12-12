@@ -1,0 +1,37 @@
+.creator-geography {
+  margin: 0.75rem 0;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid #526952;
+  border-radius: 0.9rem;
+  background: #203a2c;
+}
+.creator-geography h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.2rem;
+}
+.creator-geography details {
+  margin-top: 0.4rem;
+}
+.creator-geography summary {
+  cursor: pointer;
+}
+.creator-geography ul {
+  margin: 0.35rem 0;
+  padding-left: 1.4rem;
+}
+.creator-geography .creator-course {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.25rem 0;
+}
+.creator-course strong,
+.creator-course small {
+  display: block;
+}
+.creator-course a {
+  flex-shrink: 0;
+  padding: 0.6rem 0;
+}

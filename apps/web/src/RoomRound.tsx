@@ -8,11 +8,14 @@ import { stageCues } from "./audio/replaySound";
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { AimCalibrator } from "./aimCalibrator";
 import type { Place } from "./locations";
+import type { SabotageCommand } from "./roomSabotage";
+import type { AppealCommand } from "./roomAppeals";
 import type { RoomPlayer, RoomState } from "./room";
 import { sharedAimStart } from "./roomTriviaReplay";
 import { TriviaRoundIntro, useTriviaReading } from "./TriviaRoundIntro";
 import { TurnCountdown } from "./TurnCountdown";
 import { useTurnExpired } from "./useTurnDeadline";
+import { LaunchGag } from "./creatorPacks/LaunchGag";
 import { RoomAimControls } from "./RoomAimControls";
 import { useAimReplayWarmup } from "./useRoundAssetWarmup";
 const RoomResults = lazy(() => import("./RoomResults"));
@@ -60,6 +63,9 @@ export interface RoomRoundProps {
   onNextRound: () => void;
   onTriviaReplay?: ((replay: number) => void) | undefined;
   onReviewReady: (ready: boolean) => void;
+  court?: ((round: number, command: AppealCommand) => boolean) | undefined;
+  courtSolo?: boolean | undefined;
+  onSabotage?: ((command: SabotageCommand) => void) | undefined;
 }
 function aimSceneOf(scene: AimSceneSnapshot | undefined, round: number) {
   return scene?.round === round ? scene : undefined;
@@ -90,6 +96,7 @@ export function RoomRound(props: RoomRoundProps): React.JSX.Element {
         reviewSettled={reviewedRound === state.round}
         onCaptureAimScene={setAimScene}
       />
+      <PossibleLaunchGag props={props} preparing={preparing} summary={showSummary} />
       {intro}
       {!aiming && props.showResults && (
         <Suspense fallback={<p role="status">Opening round results…</p>}>
@@ -106,6 +113,26 @@ export function RoomRound(props: RoomRoundProps): React.JSX.Element {
       )}
     </>
   );
+}
+
+function PossibleLaunchGag({
+  props,
+  preparing,
+  summary,
+}: {
+  props: RoomRoundProps;
+  preparing: boolean;
+  summary: boolean;
+}) {
+  if (
+    props.state.phase !== "aim" ||
+    preparing ||
+    summary ||
+    props.myShotSent ||
+    props.me?.spectator
+  )
+    return null;
+  return <LaunchGag state={props.state} />;
 }
 
 function useAimPreparation(state: RoomState, intro: React.JSX.Element | null): boolean {

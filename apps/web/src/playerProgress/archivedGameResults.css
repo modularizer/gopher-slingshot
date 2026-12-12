@@ -1,0 +1,157 @@
+.archived-game-results {
+  min-width: 0;
+}
+.archived-game-tools {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.22rem;
+  margin-block-end: 0.35rem;
+}
+.archived-game-tools h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding-inline: 0.12rem;
+  overflow: hidden;
+  color: #f0f3d9;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  line-height: 1.08;
+  font-size: clamp(0.94rem, 4.05vw, 1.2rem);
+}
+.archived-game-tools h2:focus {
+  outline: none;
+}
+.archived-game-tools > button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  color: #dfead2;
+  background: transparent;
+}
+.archived-game-tools > button:is(:hover, :focus-visible) {
+  color: #f4ffdb;
+  background: #365746;
+}
+.archived-game-tools > [role="status"] {
+  position: absolute;
+  z-index: 2;
+  inset: 100% 0 auto auto;
+  border-radius: 0.4rem;
+  background: #16352f;
+  padding: 0.3rem 0.45rem;
+}
+.archived-game-tools > [role="status"]:empty {
+  display: none;
+}
+.archived-game-tools > .room-copy-fallback {
+  position: absolute;
+  z-index: 2;
+  inset: 100% 0 auto;
+  overflow-wrap: anywhere;
+  background: #274f3f;
+  padding: 0.55rem;
+}
+.archived-game-results .match-results-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.37rem;
+}
+.archived-game-results
+  .match-results-layout
+  > .final-standings-content
+  > .results-podium
+  > .podium-visual,
+.archived-game-results .results-podium-loading {
+  height: clamp(104px, 20dvh, 200px);
+}
+.archived-game-results .match-results-layout .podium-rows {
+  max-height: none;
+  gap: 0.16rem;
+  margin: 0.19rem 0 0;
+}
+.archived-game-results .podium-row-button {
+  min-height: 32px;
+  padding: 0.14rem 0.46rem;
+}
+.archived-game-results .match-globe-viewport:not([data-match-globe="unavailable"]),
+.archived-game-results .shared-final-loading-placeholder {
+  height: clamp(131px, 27dvh, 270px);
+}
+.archived-game-results .shared-final-globe {
+  position: relative;
+}
+.archived-game-results .shared-final-globe header {
+  position: absolute;
+  z-index: 1;
+  inset: 0.25rem 0.3rem auto;
+  padding: 0 0.2rem;
+  pointer-events: none;
+}
+.archived-game-results .shared-final-globe header h3 {
+  font-size: 0.76rem;
+  padding: 0.16rem 0.26rem;
+  border-radius: 0.35rem;
+  background: #0f2922e8;
+}
+.archived-game-results .final-globe-reset {
+  pointer-events: auto;
+}
+@media (min-width: 540px) {
+  .archived-game-results .match-results-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+  .archived-game-results .match-globe-viewport:not([data-match-globe="unavailable"]),
+  .archived-game-results .shared-final-loading-placeholder {
+    height: clamp(240px, 44dvh, 390px);
+  }
+}
+
+/* At this depth only the course toolbar remains. Reuse My Gopher's close
+   control beside it instead of repeating the profile title and six tabs. */
+.settings-dialog[data-room-profile="own"]:has(.archived-game-results) > header {
+  position: absolute;
+  inset: 1rem 1.1rem auto auto;
+  z-index: 3;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+.settings-dialog[data-room-profile="own"]:has(.archived-game-results) > header h3 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.settings-dialog[data-room-profile="own"]:has(.archived-game-results) .journey-tabs {
+  display: none;
+}
+.settings-dialog[data-room-profile="own"]:has(.archived-game-results) .gopher-journey {
+  margin-top: 0;
+}
+.settings-dialog[data-room-profile="own"] .archived-game-tools {
+  padding-inline-end: 2.95rem;
+}
+.archived-game-results .results-podium {
+  margin: 0;
+}
+@media (max-width: 500px) {
+  .settings-dialog[data-room-profile="own"]:has(.archived-game-results) > header {
+    inset: 0.7rem 0.72rem auto auto;
+  }
+}
+@media (max-height: 640px) {
+  .archived-game-results .match-globe-viewport:not([data-match-globe="unavailable"]),
+  .archived-game-results .shared-final-loading-placeholder {
+    height: clamp(119px, 24dvh, 154px);
+  }
+}

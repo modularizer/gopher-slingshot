@@ -50,7 +50,6 @@ export interface TurntableActions {
   settled?: ((full: boolean) => void) | undefined;
   parked?: boolean;
 }
-/** Mount a rotating 20-stop stage; browsing never commits a player's character. */
 export function mountTurntable(
   canvas: HTMLCanvasElement,
   initial: number,
@@ -355,6 +354,7 @@ export function mountTurntable(
       handheld.sync(!contextLost && phoneMotion);
       settledReport = false;
       reported = undefined;
+      frames.reobserve();
       aim(index);
       snap = true;
       resizeTurntable();

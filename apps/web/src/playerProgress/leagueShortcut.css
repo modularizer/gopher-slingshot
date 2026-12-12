@@ -1,0 +1,33 @@
+.league-shortcut {
+  min-width: 0;
+}
+button.league-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.26rem;
+  padding-inline: 0.4rem;
+  min-height: 36px;
+  color: #ecedb9;
+  background: #3b5437;
+  border: 1px solid #8b9e61;
+  border-radius: 0.6rem;
+  white-space: nowrap;
+  font-size: 0.76rem;
+  line-height: 1;
+}
+button.league-trigger:hover,
+button.league-trigger:focus-visible {
+  border-color: #d6e795;
+  background: #4b6840;
+}
+.room-lobby-actions:has(> .league-shortcut) {
+  grid-template-columns: minmax(0, 1fr) auto 44px;
+}
+.room-lobby-actions > .league-shortcut button.league-trigger {
+  height: 100%;
+  min-height: 44px;
+}
+.compact-match-meta > .league-shortcut {
+  flex: 0 0 auto;
+}

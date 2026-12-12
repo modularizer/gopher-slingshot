@@ -1,0 +1,120 @@
+.match-history {
+  min-width: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.match-history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  color: #e5efd9;
+  font-size: 0.88rem;
+}
+.match-history-header small,
+.match-history-note {
+  color: #c2d6c3;
+}
+.match-history-list,
+.match-history-rounds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.4rem;
+}
+.match-history-card {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.34rem 0.42rem;
+  border: 1px solid #4e725c;
+  border-radius: 0.72rem;
+  background: linear-gradient(120deg, #3a5843, #294638);
+}
+.match-history-rounds li {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.match-history-rounds li {
+  justify-content: space-between;
+  padding: 0.5rem;
+  background: #294638;
+  border: 1px solid #4e725c;
+  border-radius: 0.45rem;
+}
+.match-history-name {
+  display: grid;
+  gap: 0.12rem;
+  flex: 1;
+  min-width: 0;
+}
+.match-history-name :is(b, time) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.match-history-name b {
+  font-size: clamp(0.79rem, 3.7vw, 0.95rem);
+}
+.match-history-score {
+  display: grid;
+  justify-items: end;
+  white-space: nowrap;
+}
+.match-history-score strong,
+.match-history-rounds strong {
+  color: #ffda83;
+  font-variant-numeric: tabular-nums;
+}
+.match-history-name time,
+.match-history-score small,
+.match-history-rounds small {
+  display: block;
+  color: #c3dac3;
+  font-size: 0.71rem;
+}
+.match-history-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.2rem;
+}
+.match-history-actions > :is(button, a) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 0.5rem;
+}
+.match-history-actions > a {
+  color: #d8efad;
+  background: #3b5840;
+  border: 1px solid #84a370;
+}
+.match-history-actions > a:is(:hover, :focus-visible) {
+  color: #243624;
+  background: #cde99c;
+}
+.match-history .match-results {
+  scroll-margin-top: 0;
+}
+.match-history > main {
+  width: 100%;
+  padding: 0;
+  min-height: 0;
+}
+.match-history > main > .panel {
+  margin: 0;
+  padding: 0.45rem;
+}
+
+@media (max-width: 360px) {
+  .match-history-card {
+    gap: 0.27rem;
+  }
+}

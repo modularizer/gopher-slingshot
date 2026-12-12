@@ -1,0 +1,260 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>RTChat WebRTC score stress lab</title>
+<script src="/local-mqtt.js"></script>
+<script type="module">
+  import {
+    ScoreRound,
+    RtchatVoiceMesh,
+    BrowserVoiceOutput,
+    VoiceOpusEncoder,
+    captureVoice,
+    attachDirectedRtchatSignaling,
+    fourWayNeighbors,
+  } from "/packages/rtchat-secure-mesh/src/index.ts";
+  const { MQTTRTCClient } = await import(
+    /* @vite-ignore */ new URL("/local-rtchat.mjs", location.origin).href
+  );
+
+  const permitted = new Set();
+  const offline = new Set();
+  const edge = (a, b) => [a, b].sort().join("/");
+  window.permit = (pairs) => pairs.forEach(([a, b]) => permitted.add(edge(a, b)));
+  window.resume = (ids) => ids.forEach((seat) => offline.delete(seat));
+  window.reseed = (ids) => {
+    for (const node of window.nodes) if (ids.includes(node.self)) node.round.retryOwnScore();
+  };
+  const isAllowed = (a, b) => !offline.has(a) && !offline.has(b) && permitted.has(edge(a, b));
+
+  window.startNodes = async ({ seats, keys, mine, broker, turn, topic, directed, maxAgeMs }) => {
+    console.log = () => {};
+    console.warn = () => {};
+    const name = (slot) => "R" + slot;
+    const publicKeys = new Map(keys.map((key, i) => [seats[i], key.spki]));
+    const nodes = [];
+    window.nodes = nodes;
+    window.nodeErrors = [];
+    for (const i of mine) {
+      const self = seats[i];
+      const peers = fourWayNeighbors(seats.length, i).connections.map((slot) => seats[slot]);
+      const allowed = new Set(peers.map(name));
+      const client = new MQTTRTCClient({
+        name: name(self),
+        topic: { room: topic },
+        load: false,
+        assignToWindow: false,
+        tabs: { enabled: false },
+        compression: { enabled: false },
+        history: { maxLength: 2 },
+        mqtt: { broker, clientId: "stress-" + self, reconnectPeriod: 7500 },
+        webrtc: {
+          iceServers: [{ urls: turn, username: "gopher", credential: "stress" }],
+          iceTransportPolicy: "relay",
+        },
+      });
+      client.shouldConnectToUser = (peer) =>
+        Promise.resolve(allowed.has(peer) && isAllowed(self, peer.slice(1)));
+      client.acceptCallFromUser = () => Promise.resolve(false);
+      const ready = directed
+        ? attachDirectedRtchatSignaling(client, (peer) => allowed.has(peer)).ready
+        : new Promise((resolve) => client.on("mqttconnected", resolve));
+      const privateKey = await crypto.subtle.importKey(
+        "jwk",
+        keys[i].private,
+        { name: "ECDSA", namedCurve: "P-256" },
+        false,
+        ["sign"],
+      );
+      const from = (sender) =>
+        allowed.has(sender) && client.isConnectedToUser(sender) ? sender.slice(1) : undefined;
+      const to = (seat) => {
+        const peer = name(seat);
+        return allowed.has(peer) && client.isConnectedToUser(peer) ? peer : undefined;
+      };
+      const round = await ScoreRound.open({
+        client,
+        authenticatedSeat: from,
+        authenticatedTarget: to,
+        self,
+        epoch: topic,
+        orderedSeats: seats,
+        publicKeys,
+        privateKey,
+        maxRecordsPerBatch: 128,
+        pacing: {
+          budget: { bytesPerSecond: 125000, burstBytes: 16384, queueBytes: 131072, maxAgeMs },
+          canSend: (seat) => {
+            const ch = client.rtcConnections[name(seat)]?.dataChannels?.chat;
+            return !ch || ch.bufferedAmount < 128 * 1024;
+          },
+          onDeferred() {
+            window.stressDeferred = (window.stressDeferred ?? 0) + 1;
+          },
+        },
+        onError(error) {
+          window.nodeErrors.push(String(error));
+        },
+      });
+      nodes.push({ i, self, client, round, peers, ready, privateKey });
+      await client.load();
+    }
+    window.voiceConfig = { seats, topic, publicKeys };
+    await Promise.all(nodes.map((node) => node.ready));
+    return nodes.length;
+  };
+  window.dial = (only) => {
+    for (const node of window.nodes) {
+      for (const peer of node.peers) {
+        if (only && !only.includes(peer) && !only.includes(node.self)) continue;
+        if (
+          node.self >= peer ||
+          !isAllowed(node.self, peer) ||
+          node.client.isConnectedToUser("R" + peer)
+        )
+          continue;
+        const pending = node.client.rtcConnections["R" + peer];
+        if (
+          pending &&
+          (pending.peerConnection.connectionState === "failed" ||
+            Date.now() - pending.createdAt > 9000)
+        )
+          node.client.disconnectFromUser("R" + peer);
+        node.client.connectToUser("R" + peer);
+      }
+    }
+  };
+  window.stats = () =>
+    window.nodes.map((node) => ({
+      id: node.self,
+      neighbors: node.peers.filter((peer) => node.client.isConnectedToUser("R" + peer)),
+      connected: node.peers.filter((peer) => node.client.isConnectedToUser("R" + peer)).length,
+      rawConnections: Object.keys(node.client.rtcConnections).length,
+      ...node.round.status,
+    }));
+  window.missing = () =>
+    window.nodes.map(({ self, round, peers }) => ({
+      self,
+      peers,
+      scoreHash: round.scoreHash ?? null,
+      scoreAuthors: [...round.scores.keys()],
+      receiptAuthors: [...round.receipts.keys()],
+    }));
+  window.cut = (ids) => {
+    ids.forEach((seat) => offline.add(seat));
+    for (const node of window.nodes) {
+      for (const peer of Object.keys(node.client.rtcConnections))
+        if (offline.has(node.self) || offline.has(peer.slice(1)))
+          node.client.disconnectFromUser(peer);
+    }
+  };
+  window.repair = () => {
+    for (const node of window.nodes) {
+      const offers = node.peers
+        .filter((peer) => node.client.isConnectedToUser("R" + peer))
+        .map((seat) => ({ seat, rttMs: 40 }));
+      node.round.catchUp(offers, performance.now());
+    }
+  };
+  window.resetRepair = () => window.nodes.forEach((node) => node.round.resetRepair());
+  window.fire = () =>
+    Promise.all(window.nodes.map((node) => node.round.submit("score:" + node.self)));
+  window.startVoice = async ({ edges, fanout, maxSpeakers, cutoff, directFanout }) => {
+    const { seats, topic, publicKeys } = window.voiceConfig;
+    const liveEdges = new Set(edges.map(([a, b]) => edge(a, b)));
+    if (!(await VoiceOpusEncoder.supported())) throw Error("No browser Opus");
+    const ctx = new AudioContext({ sampleRate: 48000 });
+    await ctx.resume();
+    window.audioContext = ctx;
+    // Actual rendered PCM evidence: route the app's playback to the browser output and meter it.
+    const meter = ctx.createAnalyser();
+    const first = window.nodes[0];
+    meter.connect(ctx.destination);
+    first.output = new BrowserVoiceOutput(
+      ctx,
+      (e) => window.nodeErrors.push(String(e)),
+      0.12,
+      meter,
+    );
+    window.voiceMeter = meter;
+    await Promise.all(
+      window.nodes.map(async (node) => {
+        node.frames = {};
+        node.directFrom = new Set();
+        node.voice = await RtchatVoiceMesh.open({
+          epoch: topic + "/voice",
+          self: node.self,
+          orderedSeats: seats,
+          publicKeys,
+          privateKey: node.privateKey,
+          floorOwner: seats[0],
+          maxAudioFanout: fanout,
+          maxSpeakers,
+          directCallMaxParticipants: cutoff,
+          maxDirectAudioFanout: directFanout,
+          linkAvailable: (a, b) => liveEdges.has(edge(a, b)),
+          peer: (seat) =>
+            node.client.isConnectedToUser("R" + seat)
+              ? node.client.rtcConnections["R" + seat]?.peerConnection
+              : undefined,
+          onAudio: (who, opus, sequence, via) => {
+            if (who === via) node.directFrom.add(who);
+            node.frames[who] = (node.frames[who] ?? 0) + 1;
+            node.output?.receive(who, opus, sequence);
+          },
+          onFloor: (speakers) => node.output?.setSpeakers(speakers),
+          onError: (error) => window.nodeErrors.push(String(error)),
+        });
+      }),
+    );
+  };
+  window.speak = async ({ indexes, enabled }) => {
+    for (const node of window.nodes)
+      if (indexes.includes(node.i)) await node.voice.requestSpeak(enabled);
+  };
+  window.voiceStats = () =>
+    window.nodes.map((node) => ({
+      id: node.self,
+      maySpeak: node.voice.canSpeak,
+      speakers: node.voice.speakers,
+      frames: node.frames,
+      directFrom: [...node.directFrom],
+      degree: node.voice.audioNeighbors.length,
+    }));
+  window.startAudio = async (indexes) => {
+    for (const node of window.nodes)
+      if (indexes.includes(node.i) && node.voice.canSpeak) {
+        const ctx = window.audioContext;
+        const oscillator = ctx.createOscillator();
+        oscillator.frequency.value = 220 + node.i * 110;
+        const volume = ctx.createGain();
+        volume.gain.value = 0.12;
+        const media = ctx.createMediaStreamDestination();
+        oscillator.connect(volume).connect(media);
+        oscillator.start();
+        const capture = await captureVoice(
+          node.voice,
+          ctx,
+          (e) => window.nodeErrors.push(String(e)),
+          media.stream,
+        );
+        node.audioStop = () => {
+          capture.close();
+          oscillator.stop();
+          volume.disconnect();
+        };
+      }
+  };
+  window.sampleAudio = () => {
+    const data = new Float32Array(2048);
+    window.voiceMeter.getFloatTimeDomainData(data);
+    return Math.sqrt(data.reduce((sum, x) => sum + x * x, 0) / data.length);
+  };
+  window.stop = () =>
+    window.nodes.forEach((node) => {
+      node.audioStop?.();
+      node.output?.close();
+      node.voice?.close();
+      node.round.close();
+      node.client.disconnect();
+    });
+</script>

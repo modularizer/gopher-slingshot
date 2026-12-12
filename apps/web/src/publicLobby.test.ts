@@ -29,8 +29,8 @@ describe("public room codes", () => {
     expect(parsePublicRoom("PUBLIC-1-1")).toBeNull();
     expect(parsePublicRoom("PUBLIC-3-2")).toBeNull();
     expect(parsePublicRoom("PUBLIC-4-10")).toEqual({ min: 4, max: 10 });
-    expect(parsePublicRoom("PUBLIC-2-32")).toEqual({ min: 2, max: 20 });
-    expect(parsePublicRoom("PUBLIC-21-32")).toBeNull();
+    expect(parsePublicRoom("PUBLIC-2-32")).toEqual({ min: 2, max: 32 });
+    expect(parsePublicRoom("PUBLIC-21-32")).toEqual({ min: 21, max: 32 });
     expect(parsePublicRoom("PUBLIC-1-2")).toEqual({ min: 1, max: 2 });
     for (const bad of [
       "PUBLIC-0-2",
@@ -71,12 +71,12 @@ describe("public lobby", () => {
   });
   it("hands a full lobby to a new room exactly once", () => {
     const full = lobby("PUBLIC-2-2", 1);
-    const moved = lobbyAutomation(full, undefined, 0, () => "MATCH2345", 1);
+    const moved = lobbyAutomation(full, undefined, 0, () => "MATCH2345");
     expect(moved.handoff).toEqual({
       code: "MATCH2345",
       players: ["host11111111", "guest00000000"],
     });
-    expect(lobbyAutomation(moved, undefined, 0, () => "OTHER2345", 1)).toBe(moved);
+    expect(lobbyAutomation(moved, undefined, 0, () => "OTHER2345")).toBe(moved);
     expect(joinRoom(moved, "late00000000", "L", false)).toBe(moved);
     expect(handOffLobby(lobby("PUBLIC-2-4", 0), "MATCH2345").handoff).toBeUndefined();
   });
@@ -90,17 +90,17 @@ describe("handed-off match room", () => {
   const launch = { code: "MATCH2345", host: true, expected: 3, min: 2 };
   it("starts when everyone arrived, or after the grace period at the minimum", () => {
     const two = lobby("MATCH2345", 1);
-    expect(lobbyAutomation(two, launch, 1000, () => "X", 0)).toBe(two);
-    expect(lobbyAutomation(two, launch, 16000, () => "X", 0).phase).toBe("aim");
-    expect(lobbyAutomation(lobby("MATCH2345", 2), launch, 1000, () => "X", 0).phase).toBe("aim");
-    expect(lobbyAutomation(lobby("MATCH2345", 0), launch, 99999, () => "X", 0).phase).toBe("lobby");
+    expect(lobbyAutomation(two, launch, 1000, () => "X")).toBe(two);
+    expect(lobbyAutomation(two, launch, 16000, () => "X").phase).toBe("aim");
+    expect(lobbyAutomation(lobby("MATCH2345", 2), launch, 1000, () => "X").phase).toBe("aim");
+    expect(lobbyAutomation(lobby("MATCH2345", 0), launch, 99999, () => "X").phase).toBe("lobby");
   });
   it("shows only a real grace-period deadline, not a roster-only start", () => {
     const two = lobby("MATCH2345", 1);
     const connectedAt = 7000;
     expect(lobbyStartDeadline(two, launch, connectedAt)).toBe(connectedAt + launchGraceMs);
-    expect(lobbyAutomation(two, launch, launchGraceMs - 1, () => "X", 0)).toBe(two);
-    expect(lobbyAutomation(two, launch, launchGraceMs, () => "X", 0).phase).toBe("aim");
+    expect(lobbyAutomation(two, launch, launchGraceMs - 1, () => "X")).toBe(two);
+    expect(lobbyAutomation(two, launch, launchGraceMs, () => "X").phase).toBe("aim");
     expect(lobbyStartDeadline(two, undefined, connectedAt)).toBeUndefined();
     expect(lobbyStartDeadline(lobby("MATCH2345", 2), launch, connectedAt)).toBeUndefined();
     expect(lobbyStartDeadline(lobby("MATCH2345", 0), launch, connectedAt)).toBeUndefined();

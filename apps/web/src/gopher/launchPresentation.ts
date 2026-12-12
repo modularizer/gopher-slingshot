@@ -1,12 +1,16 @@
 /** Near-camera choreography only. Geographic motion is rendered by the engine replay separately. */
 import type { JourneyCameo, ReplayCameo } from "../sponsors/cameoSchedule";
+import type { BullseyeGag } from "../bullseyeGag";
 import type { GeoPoint } from "@gopher/engine";
 import type { CinematicOptions } from "./cinematicFlight";
+import type { SabotageKind } from "../roomSabotage";
 import type { WildTerrain } from "./wildLandingTerrain";
 import type { LaunchSceneId } from "./launchScenes";
 
 export interface LaunchPresentation {
   launcher: string;
+  /** Cosmetic next-turn prank, never an input to the shot simulator. */
+  sabotage?: Exclude<SabotageKind, "goose-inspector"> | undefined;
   scenery?: LaunchSceneId;
   power: number;
   elevation: number;
@@ -18,6 +22,8 @@ export interface LaunchPresentation {
   arrivalTerrain?: WildTerrain;
   /** Animation Studio can stage a rescue without a geographic or scored shot. */
   rescuePreview?: boolean;
+  /** Local landing theater, independent of the authoritative shot score. */
+  bullseye?: BullseyeGag | undefined;
   /** Review-branch prop gag, selected once per scheduled round. Never affects the shot. */
   cameo?: ReplayCameo | undefined;
   /** An eligible low-cost alternative if the first choice cannot play. */

@@ -3,9 +3,11 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(200px, 27%);
   grid-template-areas: "wardrobe roster";
-  align-items: start;
+  align-items: center;
   gap: 14px;
-  margin: 14px 0;
+  margin: 6px 0 0;
+  flex: 1 0 auto;
+  grid-template-rows: minmax(0, 1fr);
 }
 .room-lobby-landing[data-has-stage="false"] {
   grid-template-columns: minmax(0, 1fr);
@@ -20,44 +22,53 @@
   border-radius: 15px;
   background: #173329;
 }
-.room-lobby-roster h3 {
-  display: flex;
+.room-lobby-headcount {
+  display: inline-flex;
+  align-self: center;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 0 8px;
+  gap: 4px;
+  padding: 4px 7px;
+  border: 1px solid #456d5c;
+  border-radius: 9px;
+  color: #c0d6cd;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }
-.room-lobby-count {
-  min-width: 1.6rem;
-  padding: 2px 4px;
-  border-radius: 12px;
-  text-align: center;
-  font-size: 0.8rem;
-  background: #294d3e;
+.room-lobby-headcount svg {
+  width: 16px;
+  height: 16px;
 }
 .room-lobby-members {
   display: grid;
-  gap: 4px;
-  max-height: 15rem;
+  grid-auto-rows: 46px;
+  max-height: 184px;
+  min-height: 0;
   overflow-y: auto;
   list-style: none;
   padding: 0;
-  margin: 0 0 10px;
+  margin: 0;
+  overscroll-behavior: contain;
 }
 .room-lobby-members li {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 0;
+  padding: 3px 0;
   border-bottom: 1px solid #335747;
 }
+.room-lobby-members:focus-visible {
+  outline: 2px solid #ffe27b;
+  outline-offset: -2px;
+}
 .room-lobby-name {
-  overflow-wrap: anywhere;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .room-lobby-costume {
   display: block;
-  margin-top: 2px;
   color: #d8c39f;
 }
 .room-lobby-role {
@@ -72,7 +83,7 @@
 .room-lobby-roster button {
   width: 100%;
 }
-/* Members first, then actions: the main ones get a row, the minor ones share a row. */
+/* Room controls keep their existing full-width touch targets. */
 .room-lobby-roster {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -82,16 +93,12 @@
   grid-column: 1 / -1;
   margin-block: 0;
 }
-.room-lobby-roster > h3 {
-  margin-block-end: 0;
-}
 .room-lobby-roster > button {
   grid-column: auto;
   min-height: 48px;
   padding-inline: 8px;
   white-space: nowrap;
 }
-.room-lobby-roster > .room-lobby-start,
 .room-lobby-roster > .room-lobby-setup,
 .room-lobby-roster > .course-trigger {
   grid-column: 1 / -1;
@@ -209,9 +216,6 @@
     /* On a phone the costume picker leads; the name, roster and Ready button follow it. */
     grid-template-areas: "wardrobe" "roster";
   }
-  .room-lobby-members {
-    max-height: 11.5rem;
-  }
 }
 
 .room-invite {
@@ -307,9 +311,9 @@
   position: relative;
   display: grid;
   place-items: center;
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
   overflow: hidden;
   border: 1px solid #557566;
   border-radius: 11px;
@@ -324,14 +328,7 @@
 .room-avatar img[hidden] {
   display: none;
 }
-.room-standings li {
-  margin-bottom: 8px;
-}
-.room-standings li > small {
-  margin-left: 52px;
-}
-.room-lobby-members li[data-observer="true"],
-.room-standings li[data-observer="true"] {
+.room-lobby-members li[data-observer="true"] {
   padding-inline: 7px;
   border-bottom-color: transparent;
   border-radius: 8px;
@@ -407,14 +404,19 @@
   }
 }
 
+/* Leave enough room for a six-letter code on a 320px screen. */
+@media (max-width: 350px) {
+  .room-invite {
+    gap: 4px;
+  }
+  .room-invite .room-code-edit {
+    font-size: 0.82rem;
+    letter-spacing: 0.02em;
+  }
+}
+
 /* Keep the ready lobby in view on a phone without clipping its controls. */
 @media (max-width: 660px) {
-  .room-lobby-landing .wardrobe-inline .wardrobe-view {
-    height: auto;
-    aspect-ratio: 1.3;
-    min-height: 11.5rem;
-    max-height: min(40dvh, max(11.5rem, calc(100dvh - 34.25rem)));
-  }
   .room-lobby-landing {
     gap: 6px;
     margin-block: 6px 0;
@@ -440,20 +442,11 @@
     min-height: 44px;
     margin: 0;
   }
-  .room-lobby-members li {
-    padding-block: 3px;
+  .room-lobby-members {
+    max-height: 138px;
   }
   .room-lobby-roster .apple-install-hint {
     margin-block-start: 0;
-  }
-  /* The member list is labelled for assistive tech; the visible heading only costs a row. */
-  .room-lobby-roster > h3 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
   .room-lobby-role {
     padding: 2px 8px;
@@ -468,15 +461,6 @@
   }
 }
 
-/* Keep the two secondary actions together once both labels have room. */
-@media (min-width: 350px) and (max-width: 660px) {
-  .room-lobby-roster > .guide-entry {
-    grid-column: auto;
-    display: flex;
-    align-items: center;
-  }
-}
-
 /* The room landing uses the whole viewport instead of the 920px page column. */
 main:has(.room-lobby-landing) {
   max-width: min(1600px, 100%);
@@ -487,8 +471,161 @@ main:has(.room-lobby-landing) {
   padding: 0;
   border: 0;
 }
-.room-lobby-landing .wardrobe-view {
-  height: clamp(280px, 68dvh, 820px);
+/* The stage gets the leftover viewport height, not a height based on its width. */
+main:has(> [data-game-phase="lobby"] .room-lobby-landing) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding-block: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-bottom));
+}
+[data-game-phase="lobby"]:has(.room-lobby-landing) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  margin-block: 0;
+  min-inline-size: 0;
+}
+.room-lobby-landing > .wardrobe-inline {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.room-lobby-landing .wardrobe-inline .wardrobe-view {
+  flex: 1 0 7rem;
+  height: 0;
+  min-height: 7rem;
+  aspect-ratio: auto;
+}
+.room-lobby-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+}
+.room-lobby-identity > .room-name-editor {
+  min-width: 0;
+  margin: 0;
+}
+.lobby-extras-dialog {
+  box-sizing: border-box;
+  width: min(26rem, calc(100% - 1.5rem));
+  max-height: min(38rem, calc(100dvh - 2rem));
+  padding: 0.75rem;
+  border: 1px solid #557566;
+  border-radius: 15px;
+  background: #173329;
+  color: #edf9ee;
+  overflow: hidden;
+}
+.lobby-extras-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.lobby-extras-dialog::backdrop {
+  background: #071a15bd;
+}
+.lobby-extras-dialog header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.lobby-extras-dialog h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.lobby-extras-dialog header button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+@media (max-width: 660px) {
+  main:has(> [data-game-phase="lobby"] .room-lobby-landing) {
+    /* Past this point a taller stage narrows the round turntable instead of making it bigger. */
+    min-height: min(100dvh, calc(77vw + 32rem));
+  }
+  .room-lobby-landing {
+    grid-template-rows: minmax(min-content, 1fr) auto;
+  }
+  .room-lobby-landing[data-has-stage="false"] {
+    grid-template-rows: auto;
+  }
+}
+@media (max-width: 660px) and (max-height: 740px) {
+  .room-lobby-members {
+    max-height: 92px;
+  }
+}
+@media (max-width: 660px) and (max-height: 610px),
+  (orientation: landscape) and (max-height: 500px) {
+  .room-lobby-members {
+    max-height: 46px;
+  }
+}
+/* Short landscape windows use the space beside the stage, not below it. */
+@media (min-width: 550px) and (max-height: 500px) and (orientation: landscape) {
+  .panel:has(.room-lobby-landing) {
+    padding-block: 0;
+  }
+  .room-lobby-landing[data-has-stage="true"] {
+    grid-template-columns: minmax(0, 1fr) minmax(310px, 48%);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "wardrobe roster";
+  }
+  .room-lobby-roster .room-name-editor {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .room-lobby-roster .room-name-editor label {
+    margin: 0;
+  }
+  .room-lobby-roster .room-name-editor input {
+    min-height: 44px;
+  }
+  .room-lobby-roster {
+    gap: 4px;
+    padding: 3px 8px;
+  }
+  .room-lobby-roster .lobby-play-options .choice-strip legend {
+    float: left;
+    width: 5.3rem;
+    margin: 0;
+    padding-top: 0.46rem;
+  }
+}
+.room-lobby-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: stretch;
+  gap: 6px;
+}
+.room-lobby-actions > .lobby-more {
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.25rem;
+}
+/* On short screens the optional input preference lives in the existing overflow menu. */
+.lobby-extras-dialog .lobby-play-options[data-aim-only="true"] {
+  display: none;
+}
+@media (max-width: 660px) and (max-height: 610px),
+  (orientation: landscape) and (max-height: 440px) {
+  .room-lobby-landing .lobby-play-options[data-aim-only="false"] .lobby-aim-options {
+    display: none;
+  }
+  .lobby-extras-dialog .lobby-play-options[data-aim-only="true"] {
+    display: grid;
+  }
+}
+.lobby-extras-dialog[open] {
+  overflow-y: auto;
 }
 .room-status-quiet {
   position: absolute;
@@ -610,4 +747,28 @@ body:has(.room-lobby-landing, .room-connecting) .home-button {
   font-size: 0.9rem;
   font-weight: 650;
   color-scheme: dark;
+}
+
+.room-roster-scope {
+  white-space: nowrap;
+  font-size: 0.72rem;
+}
+
+.room-lobby-headcount {
+  white-space: nowrap;
+}
+
+.room-headcount-a11y {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+
+.room-avatar img.special-gopher-portrait {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }

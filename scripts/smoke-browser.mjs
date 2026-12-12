@@ -165,8 +165,9 @@ try {
   }
   async function checkThumbAction(label) {
     const position = `(() => {
-      const button = document.querySelector(".round-review-controls button");
-      if (!button?.textContent.trim().startsWith(${JSON.stringify(label)})) return false;
+      const button = [...document.querySelectorAll(".round-review-controls button")].find(
+        (candidate) => candidate.textContent.trim().startsWith(${JSON.stringify(label)}));
+      if (!button) return false;
       const rect = button.getBoundingClientRect();
       return innerWidth - rect.right <= 20 && innerHeight - rect.bottom <= 20 &&
         rect.height >= 44 && button.contains(document.elementFromPoint(

@@ -1,7 +1,9 @@
 /** Builds every player's shot path for a round off the main thread, one shot per tick. */
+import { usesLandingOverview } from "./globeOverview";
 import { useEffect, useMemo, useState } from "react";
 import {
   buildRoundGlobeShot,
+  buildRoundLanding,
   markLocalRoundShot,
   roundGlobeInputs,
   type RoundGlobeShot,
@@ -11,6 +13,9 @@ import type { Place } from "./locations";
 
 export function useRoundShotPaths(state: RoomState, target: Place, localId: string | undefined) {
   const [inputs] = useState(() => roundGlobeInputs(state, target));
+  const overview = usesLandingOverview(
+    inputs.filter(({ launch }) => launch !== undefined).map(({ playerId }) => playerId),
+  );
   const [shots, setShots] = useState<RoundGlobeShot[]>();
   useEffect(() => {
     const rows: RoundGlobeShot[] = [];
@@ -21,13 +26,15 @@ export function useRoundShotPaths(state: RoomState, target: Place, localId: stri
         setShots(rows);
         return;
       }
-      rows.push(buildRoundGlobeShot(next));
+      rows.push(
+        overview && next.playerId !== localId ? buildRoundLanding(next) : buildRoundGlobeShot(next),
+      );
       work = window.setTimeout(prepare, 0);
     }
     work = window.setTimeout(prepare, 0);
     return () => {
       window.clearTimeout(work);
     };
-  }, [inputs]);
-  return useMemo(() => markLocalRoundShot(shots, localId), [shots, localId]);
+  }, [inputs, localId, overview]);
+  return { overview, shots: useMemo(() => markLocalRoundShot(shots, localId), [shots, localId]) };
 }

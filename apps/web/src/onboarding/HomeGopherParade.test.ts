@@ -1,6 +1,6 @@
 /** The entrant makes contact before the outgoing gopher moves, then takes the center spot. */
 import { describe, expect, it } from "vitest";
-import { costumes } from "../gopher/costumes";
+import { standardCostumes as costumes } from "../gopher/costumes";
 import { nextHomeCostume, paradeBeat } from "./HomeGopherParade";
 import { homeCostumeIndex, swipeCostume } from "./homeCostumeNavigation";
 

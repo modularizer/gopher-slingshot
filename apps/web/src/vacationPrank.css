@@ -1,0 +1,70 @@
+.round-aim-actions > button.vacation-launch:not(.round-aim-compass-control) {
+  grid-column: 3;
+  position: absolute;
+  inset-inline-start: 50%;
+  bottom: 3.22rem;
+  translate: -50% 0;
+  min-width: 48px;
+  min-height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.vacation-launch span {
+  padding: 0.27rem 0.48rem;
+  border: 1px solid #d1f1c9;
+  border-radius: 0.65rem;
+  background: #16382c;
+  color: #e4f6db;
+}
+
+.vacation-launch:focus-visible {
+  outline: 2px solid #fff;
+}
+
+.vacation-vignette {
+  position: fixed;
+  z-index: 4;
+  pointer-events: none;
+  inset-inline: 0;
+  bottom: clamp(7.5rem, 20svh, 11rem);
+  display: grid;
+  justify-items: center;
+}
+
+.vacation-vignette canvas {
+  width: min(86vw, 360px);
+  height: min(48svh, 320px);
+  border: 2px solid #f3deb0;
+  border-radius: 1.1rem;
+  box-shadow: 0 19px 60px #0e231edd;
+  background: #8dccca;
+  display: block;
+}
+
+.vacation-vignette p {
+  max-width: 85vw;
+  margin: -1rem 0 0;
+  z-index: 1;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #e9d98086;
+  border-radius: 1rem;
+  background: #183824ed;
+  color: #fff3bd;
+  font-weight: 750;
+  text-align: center;
+}
+
+.vacation-vignette canvas:not([data-vacation-scene]) {
+  display: none;
+}
+
+.round-aim-actions:has(.vacation-vignette) {
+  z-index: 7;
+}

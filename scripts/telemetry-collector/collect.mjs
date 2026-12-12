@@ -9,6 +9,7 @@ import { openFeedbackStore } from "./feedback-store.mjs";
 import { ownerDecryptor } from "./owner-envelope.mjs";
 import { createOwnerRelay } from "./owner-relay.mjs";
 import { trackRelease } from "./release-tracker.mjs";
+import { openRatingArchive, readRatingArchive } from "./rating-archive.mjs";
 import { startDashboard } from "./local-dashboard.mjs";
 
 const defaultGame = "https://modularizer.github.io/gopher-slingshot/";
@@ -45,6 +46,7 @@ export async function runCollector({
   signal,
   interval = snapshotInterval,
   onConnection = () => undefined,
+  onRatingArchive = () => undefined,
   ownerRelay,
   ownerKeyId,
   log = (line) => console.log(line),
@@ -54,6 +56,7 @@ export async function runCollector({
   const dashboardPath = new URL(dashboard).pathname;
   await mkdir(dirname(dbPath), { recursive: true });
   const database = openStore(dbPath, base);
+  const ratings = openRatingArchive(dbPath, base);
   let browser;
   try {
     try {
@@ -65,6 +68,16 @@ export async function runCollector({
     } catch (error) {
       throw new OwnerBridgeError("browser-unavailable", String(error));
     }
+    const priorRatings = readRatingArchive(dbPath, base).latest.map(
+      ({ profile, version, at, rating, shots, details }) => ({
+        profile,
+        v: version,
+        seen: at,
+        rating,
+        shots,
+        ...(details && { details }),
+      }),
+    );
     const context = await browser.newContext({
       storageState: {
         cookies: [],
@@ -74,6 +87,7 @@ export async function runCollector({
             localStorage: [
               { name: storageKey, value: JSON.stringify(database.read()) },
               { name: optOutKey, value: "0" },
+              { name: "gopher-rating-sample-v1", value: JSON.stringify(priorRatings) },
             ],
           },
         ],
@@ -107,6 +121,12 @@ export async function runCollector({
         return ownerRelay(data, sender);
       });
     }
+    await page.exposeBinding("__gopherRatingArchive", ({ frame }, rows) => {
+      if (frame !== page.mainFrame() || !onDashboard()) return 0;
+      const count = ratings.record(rows);
+      if (count) onRatingArchive();
+      return count;
+    });
     await page.goto(dashboard, { waitUntil: "domcontentloaded", timeout: 30_000 });
     if (!onDashboard()) throw new Error("The app redirected away from the expected telemetry page");
     await page.locator(dashboardSelector).waitFor({ state: "attached", timeout: 30_000 });
@@ -178,6 +198,7 @@ export async function runCollector({
     try {
       await browser?.close();
     } finally {
+      ratings.close();
       database.close();
     }
   }
@@ -207,7 +228,16 @@ async function main() {
     await mkdir(dirname(dbPath), { recursive: true });
     const store = openStore(dbPath, dashboardAddress(gameUrl).base);
     try {
-      console.log(JSON.stringify(store.read(), null, 2));
+      console.log(
+        JSON.stringify(
+          {
+            ...store.read(),
+            ratingArchive: readRatingArchive(dbPath, dashboardAddress(gameUrl).base),
+          },
+          null,
+          2,
+        ),
+      );
     } finally {
       store.close();
     }
@@ -240,14 +270,8 @@ async function main() {
     releaseStatus: latestRelease,
   });
   try {
-    if (!owner) {
-      console.log("Showing saved history. No private collector key is configured.");
-      if (!controller.signal.aborted)
-        await new Promise((resolve) =>
-          controller.signal.addEventListener("abort", resolve, { once: true }),
-        );
-      return;
-    }
+    if (!owner)
+      console.log("No private collector key configured; listening for rating summaries only.");
     while (!controller.signal.aborted) {
       try {
         await runCollector({
@@ -255,10 +279,11 @@ async function main() {
           dbPath,
           chromiumBin: process.env.CHROMIUM_BIN,
           signal: controller.signal,
-          ownerRelay: owner.receive,
-          ownerKeyId: owner.id,
+          ownerRelay: owner?.receive,
+          ownerKeyId: owner?.id,
+          onRatingArchive: invalidate,
           onConnection: (live) => {
-            connection = live ? "connected" : "waiting";
+            connection = owner ? (live ? "connected" : "waiting") : "ratings-only";
             invalidate();
           },
         });

@@ -113,12 +113,13 @@ export async function connectOnlinePresence(
   signal: AbortSignal,
   onCount: (summary: OnlineSummary | undefined) => void,
   current: () => ActivityState,
+  allowed: () => boolean = () => true,
 ): Promise<void> {
   const [{ mqtt, broker }, digest] = await Promise.all([
     loadMqtt(),
     digestSha256(new TextEncoder().encode(new URL(import.meta.env.BASE_URL, location.origin).href)),
   ]);
-  if (signal.aborted) return;
+  if (signal.aborted || !allowed()) return;
   const scope = Array.from(digest.slice(0, 12), (n) => n.toString(16).padStart(2, "0")).join("");
   const topic = "gopher-online-v1-" + scope;
   const { broker: endpoint, ...credentials } = buildSignaling.mqtt ?? { broker };
@@ -150,7 +151,7 @@ export async function connectOnlinePresence(
   }
 
   function announceCountry(): void {
-    if (!active) return;
+    if (!active || !allowed()) return;
     const choice = activityCountry();
     send("c" + countryId + (choice || "--"));
   }
@@ -160,7 +161,7 @@ export async function connectOnlinePresence(
   });
 
   function announceActivity(force = false): void {
-    if (!active) return;
+    if (!active || !allowed()) return;
     const { phase, publicRoom, match } = current();
     if (match !== lastMatch || (force && match)) {
       lastMatch = match;
@@ -176,7 +177,7 @@ export async function connectOnlinePresence(
   }
 
   function announce(kind: "h" | "q"): void {
-    if (!active) return;
+    if (!active || !allowed()) return;
     const body = kind + id;
     peers.receive(body, Date.now());
     conn.publish(topic, body, { qos: 0, retain: false });
@@ -207,8 +208,9 @@ export async function connectOnlinePresence(
     return value.startsWith("v") || value.startsWith("c") || value.startsWith("m");
   }
 
+  const acceptingUpdates = () => active && allowed();
   conn.on("message", (name, packet, message) => {
-    if (!active || name !== topic || packet.length > 138 || message?.retain) return;
+    if (!acceptingUpdates() || name !== topic || packet.length > 138 || message?.retain) return;
     const value = decoder.decode(packet);
     const now = Date.now();
     if (isActivity(value)) {

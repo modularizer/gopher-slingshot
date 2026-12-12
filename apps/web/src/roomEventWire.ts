@@ -19,6 +19,7 @@ import { validResultDelays } from "./resultDelays";
 import { roomCapacity, validCostume } from "./roomCostumes";
 import type { RoomEvent, RoomEventBody } from "./roomLog";
 import { validRoomCode } from "./roomRouting";
+import { originalSabotages, giftKinds, sabotageKinds } from "./roomSabotage";
 import { isPlaceDisplay } from "./placeDisplay";
 import { isRoundGlobeMode } from "./roundGlobeMode";
 import { validTurnDeadline, validTurnLimit } from "./turnTiming";
@@ -72,6 +73,104 @@ const sharedAimMarker = (b: RecordValue): boolean =>
   b.sharedAim === undefined || b.sharedAim === true;
 const optionalClock = (at: unknown): boolean => at === undefined || validTurnDeadline(at);
 
+function validAppeal(body: unknown): boolean {
+  return (
+    isRecord(body) &&
+    typeof body.match === "string" &&
+    body.match.length > 0 &&
+    body.match.length <= 160 &&
+    isId(body.ticket) &&
+    ["file", "verdict", "withdraw"].some((step) => body.action === step)
+  );
+}
+
+function validConsentFlag(consent: unknown, gag: unknown): boolean {
+  return consent === undefined || (consent === true && gag === true);
+}
+
+function validGagCapabilities(b: RecordValue): boolean {
+  if (b.sabotage !== undefined && b.sabotage !== true) return false;
+  if (b.prankGifts !== undefined && (b.prankGifts !== true || b.sabotage !== true)) return false;
+  if (!validConsentFlag(b.gagConsent, b.gagOGram)) return false;
+  return b.gagOGram === undefined || (b.gagOGram === true && b.prankGifts === true);
+}
+
+const extraHelloFlags = (b: RecordValue): boolean =>
+  sharedAimMarker(b) &&
+  (b.scoreAppeals === undefined || b.scoreAppeals === true) &&
+  (b.robinHood === undefined || b.robinHood === true) &&
+  validGagCapabilities(b);
+
+function validSabotage(value: unknown, choices: readonly string[]): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.match === "string" &&
+    value.match.length > 0 &&
+    value.match.length <= 160 &&
+    isIndex(value.round) &&
+    isId(value.target) &&
+    choices.some((item) => item === value.item)
+  );
+}
+
+function validCourseHash(hash: unknown): hash is string {
+  return typeof hash === "string" && /^[0-9a-f]{64}$/u.test(hash);
+}
+function courseSlug(value: unknown): boolean {
+  return typeof value === "string" && /^[a-z][a-z0-9-]{0,39}$/u.test(value);
+}
+function validCourseMessage(b: RecordValue): boolean {
+  const parts = [b.coursePack, b.courseReceipt, b.sealCourse].filter(
+    (value) => value !== undefined,
+  );
+  if (!parts.length) return true;
+  if (
+    parts.length !== 1 ||
+    b.ready ||
+    b.tutorial !== undefined ||
+    [b.sabotage, b.prankGift, b.gagInvite].some((value) => value !== undefined)
+  )
+    return false;
+  if (b.sealCourse !== undefined) return validCourseHash(b.sealCourse);
+  if (b.courseReceipt !== undefined)
+    return (
+      isRecord(b.courseReceipt) &&
+      validCourseHash(b.courseReceipt.hash) &&
+      typeof b.courseReceipt.accepted === "boolean"
+    );
+  return validCourseRequirement(b.coursePack);
+}
+function validCourseRequirement(value: unknown): boolean {
+  return (
+    value === null ||
+    (isRecord(value) &&
+      validCourseHash(value.hash) &&
+      courseSlug(value.packId) &&
+      courseSlug(value.courseId) &&
+      (value.preset === undefined || value.preset === true) &&
+      typeof value.title === "string" &&
+      value.title.trim().length > 0 &&
+      value.title.length <= 120)
+  );
+}
+
+function validTargetedGag(b: RecordValue): boolean {
+  return (
+    !b.ready &&
+    b.tutorial === undefined &&
+    b.sabotage === undefined &&
+    b.prankGift === undefined &&
+    validSabotage(b.gagInvite, sabotageKinds)
+  );
+}
+function validPrankEnvelope(b: RecordValue): boolean {
+  if (b.gagInvite !== undefined) return validTargetedGag(b);
+  if (b.sabotage === undefined && b.prankGift === undefined) return true;
+  if (b.ready || b.tutorial !== undefined) return false;
+  if (b.prankGift === undefined) return validSabotage(b.sabotage, originalSabotages);
+  return b.sabotage === undefined && validSabotage(b.prankGift, giftKinds);
+}
+
 const bodyChecks: Record<string, (body: RecordValue) => boolean> = {
   hello: (b) =>
     isName(b.name) &&
@@ -80,8 +179,12 @@ const bodyChecks: Record<string, (body: RecordValue) => boolean> = {
     (b.aimScoring === undefined || b.aimScoring === true) &&
     (b.routeScoring === undefined || (b.routeScoring === true && b.aimScoring === true)) &&
     validLandingMarker(b) &&
-    sharedAimMarker(b),
-  ready: (b) => typeof b.ready === "boolean" && optionalTutorial(b.tutorial),
+    extraHelloFlags(b),
+  ready: (b) =>
+    typeof b.ready === "boolean" &&
+    optionalTutorial(b.tutorial) &&
+    validPrankEnvelope(b) &&
+    validCourseMessage(b),
   costume: (b) => validCostume(b.costumeId),
   location: (b) => validOriginId(b.originId),
   preview: (b) => validPreferences(b.preferences),
@@ -107,7 +210,8 @@ const bodyChecks: Record<string, (body: RecordValue) => boolean> = {
   review: (b) =>
     isIndex(b.round) &&
     typeof b.ready === "boolean" &&
-    (b.skip === undefined || typeof b.skip === "boolean"),
+    (b.skip === undefined || typeof b.skip === "boolean") &&
+    (b.appeal === undefined || (b.skip === undefined && validAppeal(b.appeal))),
   advance: (b) => isIndex(b.round) && sharedAimMarker(b) && optionalClock(b.aimAt),
   depart: () => true,
   reset: () => true,

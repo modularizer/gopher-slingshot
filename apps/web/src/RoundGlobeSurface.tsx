@@ -8,6 +8,7 @@ interface Props {
   full: boolean;
   viewportClass: string;
   toggle: () => void;
+  findLanding?: (() => void) | undefined;
   children?: ReactNode;
 }
 
@@ -17,6 +18,7 @@ export function RoundGlobeSurface({
   full,
   viewportClass,
   toggle,
+  findLanding,
   children,
 }: Props): React.JSX.Element {
   const tap = useRef<{ id: number; x: number; y: number } | undefined>(undefined);
@@ -58,6 +60,28 @@ export function RoundGlobeSurface({
           label={full ? "Exit globe full screen" : "Open globe full screen"}
           onClick={toggle}
         />
+      )}
+      {findLanding && (
+        <button
+          className="secondary find-gopher-button"
+          type="button"
+          onClick={findLanding}
+          aria-label="Find my gopher"
+          title="Find my gopher"
+        >
+          <svg
+            viewBox="0 0 20 20"
+            fill="none"
+            aria-hidden="true"
+            stroke="currentColor"
+            strokeWidth="1.6"
+          >
+            <path d="M10 2.5v3m0 9v3m7.5-7.5h-3m-9 0h-3" />
+            <circle cx="10" cy="10" r="4.5" />
+            <circle cx="10" cy="10" r="1.3" fill="currentColor" stroke="none" />
+          </svg>
+          {full && <span>Find my gopher</span>}
+        </button>
       )}
       {children}
     </div>

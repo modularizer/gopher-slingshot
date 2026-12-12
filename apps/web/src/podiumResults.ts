@@ -1,5 +1,6 @@
 /** Result podiums use the same published totals as the live standings. */
 import { publicRoom, type RoomPlayer, type RoomState } from "./room";
+import { robinHoodDelta } from "./robinHoodRaid";
 import { roomPlayerColors } from "./roomMatchColors";
 import type { PodiumEntrant } from "./gopher/PodiumScene";
 
@@ -30,7 +31,12 @@ export function roomPodium(state: RoomState): {
     visible,
     visible.players.map((player) => ({
       ...player,
-      total: player.total - (scores.get(player.id) ?? 0),
+      total:
+        player.total -
+        (scores.get(player.id) ?? 0) -
+        (visible.robinHoodRaid?.round === visible.round
+          ? robinHoodDelta(visible.robinHoodRaid, player.id)
+          : 0),
     })),
   );
   return { before, after: sortedPlayers(visible, visible.players) };
@@ -38,4 +44,15 @@ export function roomPodium(state: RoomState): {
 
 export function podiumOrder(entries: readonly PodiumEntrant[]): string {
   return JSON.stringify(entries.slice(0, 3).map(({ id, place }) => [id, place]));
+}
+
+/** A player below the podium gets a clear result directly after the leaders. */
+export function podiumAndViewer<T extends { id: string }>(
+  players: readonly T[],
+  localId?: string,
+): T[] {
+  const first = players.slice(0, 3);
+  const local = players.find(({ id }) => localId === id);
+  if (local && !first.includes(local)) first.push(local);
+  return first;
 }

@@ -1,0 +1,50 @@
+.player-rating-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.13rem;
+  padding-inline: 0.2rem;
+  margin-inline-start: 0.26rem;
+  min-height: 1rem;
+  border-radius: 0.24rem;
+  color: #b9c8b8;
+  vertical-align: -0.1em;
+  font:
+    650 0.68rem/1.1 system-ui,
+    sans-serif;
+  white-space: nowrap;
+}
+.player-rating-icon[data-finish="gold"] {
+  color: #fbe08a;
+  background: #665326;
+}
+.player-rating-icon[data-finish="jade"] {
+  color: #acf4cd;
+  background: #285846;
+}
+.player-rating-icon[data-finish="bronze"] {
+  color: #ffd19c;
+  background: #674837;
+}
+.player-rating-icon[data-finish="pale"] {
+  border: 1px dashed #788d7b;
+}
+@media (max-width: 360px) {
+  .player-rating-icon > span {
+    display: none;
+  }
+}
+
+.room-lobby-name-line {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.room-lobby-player-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-lobby-name-line .player-rating-icon {
+  flex: 0 0 auto;
+}

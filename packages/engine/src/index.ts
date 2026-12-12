@@ -49,6 +49,7 @@ export {
   bearingDegrees,
   maximumShotScore,
   measureAim,
+  measureRouteAim,
   routeAimScoringRule,
   scoreAim,
 } from "./aimScoring";

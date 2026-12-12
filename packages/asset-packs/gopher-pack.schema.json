@@ -1,0 +1,586 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Gopher Creator Pack v1 (stamped)",
+  "type": "object",
+  "properties": {
+    "formatVersion": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "#/$defs/id"
+    },
+    "name": {
+      "$ref": "#/$defs/label"
+    },
+    "version": {
+      "type": "string",
+      "maxLength": 120,
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "license": {
+      "$ref": "#/$defs/label"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/file"
+      },
+      "maxItems": 48
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      },
+      "maxItems": 24
+    },
+    "packs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/include"
+      },
+      "maxItems": 24
+    },
+    "geography": {
+      "$ref": "#/$defs/geography"
+    },
+    "settings": {
+      "$ref": "#/$defs/gameplaySettings"
+    },
+    "clips": {
+      "type": "array",
+      "maxItems": 24,
+      "items": {
+        "$ref": "#/$defs/clip"
+      }
+    }
+  },
+  "required": ["formatVersion", "id", "name", "version", "license"],
+  "additionalProperties": false,
+  "anyOf": [
+    {
+      "required": ["entries"],
+      "properties": {
+        "entries": {
+          "minItems": 1
+        }
+      }
+    },
+    {
+      "required": ["packs"],
+      "properties": {
+        "packs": {
+          "minItems": 1
+        }
+      }
+    },
+    {
+      "required": ["geography"]
+    },
+    {
+      "required": ["settings"]
+    },
+    {
+      "required": ["clips"],
+      "properties": {
+        "clips": {
+          "minItems": 1
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "pattern": "\\S"
+    },
+    "path": {
+      "type": "string",
+      "maxLength": 120,
+      "pattern": "^(?:[a-z0-9][a-z0-9_-]*/)*[a-z0-9][a-z0-9_-]*\\.[a-z0-9]{3,4}$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "include": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^packs/[a-z][a-z0-9-]{0,39}/gopher-pack\\.json$"
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": ["path", "sha256"],
+      "additionalProperties": false
+    },
+    "transform": {
+      "type": "object",
+      "properties": {
+        "mount": {
+          "enum": ["head", "chest", "left-paw", "right-paw", "ground"]
+        },
+        "position": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3,
+            "maximum": 3
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "rotation": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -6.283185307179586,
+            "maximum": 6.283185307179586
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 4
+        }
+      },
+      "required": ["mount", "position", "rotation", "scale"],
+      "additionalProperties": false
+    },
+    "file": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/path"
+                },
+                {
+                  "type": "string",
+                  "pattern": "\\.glb$"
+                }
+              ]
+            },
+            "kind": {
+              "const": "model"
+            },
+            "sha256": {
+              "$ref": "#/$defs/digest"
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8388608
+            }
+          },
+          "required": ["path", "kind", "sha256", "bytes"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/path"
+                },
+                {
+                  "type": "string",
+                  "pattern": "\\.(png|webp)$"
+                }
+              ]
+            },
+            "kind": {
+              "const": "image"
+            },
+            "sha256": {
+              "$ref": "#/$defs/digest"
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 524288
+            }
+          },
+          "required": ["path", "kind", "sha256", "bytes"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/path"
+                },
+                {
+                  "type": "string",
+                  "pattern": "\\.(mp3|ogg)$"
+                }
+              ]
+            },
+            "kind": {
+              "const": "audio"
+            },
+            "sha256": {
+              "$ref": "#/$defs/digest"
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1048576
+            }
+          },
+          "required": ["path", "kind", "sha256", "bytes"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "entry": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "name": {
+              "$ref": "#/$defs/label"
+            },
+            "model": {
+              "$ref": "#/$defs/path"
+            },
+            "icon": {
+              "$ref": "#/$defs/path"
+            },
+            "sound": {
+              "$ref": "#/$defs/path"
+            },
+            "kind": {
+              "enum": ["costume", "character"]
+            },
+            "rig": {
+              "const": "classic-v1"
+            }
+          },
+          "required": ["id", "name", "kind", "model", "rig"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "name": {
+              "$ref": "#/$defs/label"
+            },
+            "model": {
+              "$ref": "#/$defs/path"
+            },
+            "icon": {
+              "$ref": "#/$defs/path"
+            },
+            "sound": {
+              "$ref": "#/$defs/path"
+            },
+            "kind": {
+              "const": "gear"
+            },
+            "transform": {
+              "$ref": "#/$defs/transform"
+            }
+          },
+          "required": ["id", "name", "kind", "model", "transform"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "name": {
+              "$ref": "#/$defs/label"
+            },
+            "model": {
+              "$ref": "#/$defs/path"
+            },
+            "icon": {
+              "$ref": "#/$defs/path"
+            },
+            "sound": {
+              "$ref": "#/$defs/path"
+            },
+            "kind": {
+              "enum": ["gag", "gag-o-gram"]
+            },
+            "transform": {
+              "$ref": "#/$defs/transform"
+            },
+            "phase": {
+              "enum": ["lobby", "aim", "flight", "dig", "landing", "standings"]
+            },
+            "durationMs": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 15000
+            }
+          },
+          "required": ["id", "name", "kind", "model", "transform", "phase", "durationMs"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "geographyRef": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 81,
+      "pattern": "^[a-z][a-z0-9-]{0,39}(/[a-z][a-z0-9-]{0,39})?$"
+    },
+    "city": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "country": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      },
+      "additionalProperties": false,
+      "required": ["id", "name", "country", "latitude", "longitude"]
+    },
+    "question": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "answer": {
+          "$ref": "#/$defs/geographyRef"
+        },
+        "fact": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      },
+      "additionalProperties": false,
+      "required": ["id", "question", "answer"]
+    },
+    "course": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "kind": {
+          "enum": ["cities", "trivia"]
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/geographyRef"
+          },
+          "maxItems": 10,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "origin": {
+          "$ref": "#/$defs/geographyRef"
+        },
+        "rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "settings": {
+          "$ref": "#/$defs/gameplaySettings"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "targets"]
+    },
+    "geography": {
+      "type": "object",
+      "properties": {
+        "cities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/city"
+          },
+          "maxItems": 128
+        },
+        "trivia": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/question"
+          },
+          "maxItems": 128
+        },
+        "courses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/course"
+          },
+          "maxItems": 24
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": ["cities"],
+          "properties": {
+            "cities": {
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "required": ["trivia"],
+          "properties": {
+            "trivia": {
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "required": ["courses"],
+          "properties": {
+            "courses": {
+              "minItems": 1
+            }
+          }
+        }
+      ]
+    },
+    "gameplaySettings": {
+      "type": "object",
+      "properties": {
+        "difficulty": {
+          "enum": ["easy", "medium", "hard", "expert"]
+        },
+        "rounds": {
+          "enum": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        },
+        "shotMode": {
+          "enum": ["both", "launch", "dig"]
+        },
+        "compassAllowed": {
+          "enum": [true, false]
+        },
+        "blind": {
+          "enum": [true, false]
+        },
+        "turnSeconds": {
+          "enum": [0, 15, 30, 60, 90, 120]
+        },
+        "roundGlobeMode": {
+          "enum": ["sequential", "simultaneous"]
+        },
+        "toleranceDegrees": {
+          "enum": [0, 0.5, 1, 2, 3]
+        },
+        "resultDelays": {
+          "type": "object",
+          "properties": {
+            "globeSeconds": {
+              "enum": [1, 3, 5, 10, 15, 30]
+            },
+            "podiumSeconds": {
+              "enum": ["auto", 2, 5, 10, 15, 30, 60]
+            }
+          },
+          "additionalProperties": false,
+          "minProperties": 1
+        },
+        "placeDisplay": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "enum": ["full", "name", "pano"]
+            },
+            "origin": {
+              "enum": ["full", "name"]
+            }
+          },
+          "additionalProperties": false,
+          "minProperties": 1
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "clip": {
+      "type": "object",
+      "required": ["id", "name", "sound"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/label"
+        },
+        "sound": {
+          "$ref": "#/$defs/audioPath"
+        },
+        "phase": {
+          "enum": ["lobby", "aim", "flight", "dig", "landing", "standings"]
+        },
+        "gag": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "not": {
+        "required": ["phase", "gag"]
+      }
+    },
+    "audioPath": {
+      "type": "string",
+      "maxLength": 120,
+      "pattern": "^(?:[a-z0-9][a-z0-9_-]*/)*[a-z0-9][a-z0-9_-]*\\.(mp3|ogg)$"
+    }
+  }
+}

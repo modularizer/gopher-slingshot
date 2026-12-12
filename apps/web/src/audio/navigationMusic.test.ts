@@ -183,3 +183,55 @@ describe("navigation Suno loop", () => {
     dispose();
   });
 });
+
+describe("profile album", () => {
+  it("leases a looping soundtrack, never resets it for another profile view, and restores lobby", async () => {
+    vi.useFakeTimers();
+    const { sources } = prepare();
+    const { lobbyMusic, setAudioPref, unlockAudio } = await import("./gameAudio");
+    unlockAudio();
+    const lobby = lobbyMusic("lobby");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sources[0]?.loop).toBe(false);
+    const profile = lobbyMusic("profile");
+    expect(mocks.stop).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(199);
+    expect(sources).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(mocks.load).toHaveBeenLastCalledWith(expect.anything(), "music_profile");
+    expect(sources[1]?.loop).toBe(true);
+    const league = lobbyMusic("profile");
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(sources).toHaveLength(2);
+    league();
+    expect(mocks.stop).toHaveBeenCalledOnce();
+    setAudioPref("music", false);
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(sources).toHaveLength(2);
+    setAudioPref("music", true);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(sources[2]?.loop).toBe(true);
+    profile();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(sources[3]?.loop).toBe(false);
+    lobby();
+  });
+
+  it("uses existing effects settings and refuses to load profile sounds outside its lease", async () => {
+    vi.useFakeTimers();
+    prepare();
+    const { lobbyMusic, playCue, setAudioPref, unlockAudio } = await import("./gameAudio");
+    unlockAudio();
+    playCue("profile_tab");
+    expect(mocks.load).not.toHaveBeenCalled();
+    const profile = lobbyMusic("profile");
+    playCue("profile_tab");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.load).toHaveBeenCalledWith(expect.anything(), "profile_tab");
+    mocks.load.mockClear();
+    setAudioPref("effects", false);
+    playCue("profile_equip");
+    expect(mocks.load).not.toHaveBeenCalled();
+    profile();
+  });
+});

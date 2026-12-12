@@ -42,15 +42,20 @@ export function RoomLobbySettings({
     );
   };
   return (
-    <SettingsModal roomUrl={roomInviteUrl(state.code, gameOf(state))}>
-      {settingsOpen(state) && (
-        <>
-          <h4>Game settings</h4>
+    <SettingsModal
+      roomUrl={roomInviteUrl(state.code, gameOf(state))}
+      aiming={children}
+      game={
+        settingsOpen(state) && (
           <div className="room-settings-rows">
             <GameStrips state={state} onGame={chooseGame} />
             <RoomRuleFields state={state} onSettings={onSettings} />
           </div>
-          <p>
+        )
+      }
+      photos={
+        <>
+          {settingsOpen(state) && (
             <a
               className="link-button secondary"
               href={
@@ -63,19 +68,17 @@ export function RoomLobbySettings({
             >
               Open Street View Lab
             </a>
-          </p>
+          )}
+          <Suspense fallback={<p role="status">Opening location photos…</p>}>
+            <MapillarySettings
+              onLaunchFrom={(photo) => {
+                const id = launchPhotoOrigin(photo);
+                if (id) config(state.modeId, id, state.rounds, state.blind);
+              }}
+            />
+          </Suspense>
         </>
-      )}
-      <h4>Location photos</h4>
-      <Suspense fallback={<p role="status">Opening location photos…</p>}>
-        <MapillarySettings
-          onLaunchFrom={(photo) => {
-            const id = launchPhotoOrigin(photo);
-            if (id) config(state.modeId, id, state.rounds, state.blind);
-          }}
-        />
-      </Suspense>
-      {children}
-    </SettingsModal>
+      }
+    />
   );
 }

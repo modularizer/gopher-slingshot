@@ -2,6 +2,7 @@
 import { useMemo } from "react";
 import type { TolerantResult } from "@gopher/engine";
 import type { RoomRoundProps } from "./RoomRound";
+import type { SabotageKind } from "./roomSabotage";
 import { scoredPresentation } from "./gopher/scoredPresentation";
 import { roundScenery } from "./roundAimPlan";
 import {
@@ -30,7 +31,7 @@ import {
 
 type ReplayProps = Pick<RoomRoundProps, "state" | "me"> & { revealed: TolerantResult | null };
 
-export function useRoomReplay({ state, me, revealed }: ReplayProps) {
+export function useRoomReplay({ state, me, revealed }: ReplayProps, item?: SabotageKind) {
   const launch = state.results.find(({ playerId }) => playerId === me?.id)?.launch;
   const { code, hostId, round, rounds, matchSeed, matchSerial, targetIds } = state;
   const match = hashSeed(JSON.stringify([code, hostId, matchSerial, matchSeed, targetIds]));
@@ -47,8 +48,9 @@ export function useRoomReplay({ state, me, revealed }: ReplayProps) {
       revealed.adjusted,
     );
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return shot;
-    return replayWithGags(shot, match, round, rounds, matchSeed ?? 0);
-  }, [launch, revealed, round, rounds, matchSeed, match]);
+    if (!item) return replayWithGags(shot, match, round, rounds, matchSeed ?? 0);
+    return item === "goose-inspector" ? shot : { ...shot, sabotage: item };
+  }, [launch, revealed, round, rounds, matchSeed, match, item]);
   function rememberCameo(id: ReplayCameo, lane: ReplayCameoLane): void {
     rememberReplayCameo(match, round, id, lane);
   }

@@ -14,7 +14,15 @@ export function useFinishedRoomRecap(
   const capture = useCallback(
     (state: RoomState): void => {
       if (!shouldShowRecap(state, dismissed.current)) return;
-      setFinished((prior) => prior ?? { state, shots: archive.shots(), allShots: archive.all() });
+      setFinished((prior) => {
+        if (
+          prior &&
+          (prior.state.matchId !== state.matchId ||
+            (prior.state.scoreAppealCount ?? 0) === (state.scoreAppealCount ?? 0))
+        )
+          return prior;
+        return { state, shots: archive.shots(), allShots: archive.all() };
+      });
     },
     [archive],
   );

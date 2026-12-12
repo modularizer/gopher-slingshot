@@ -6,10 +6,12 @@ import { simplifySharedPath, type SharedPathJob } from "./sharedMatchPaths";
 export function rebuildSharedPath(job: SharedPathJob): MatchGlobeShot | undefined {
   try {
     const shot = rebuildArchivedShot(job.entry);
-    if (!shot?.trajectory || shot.trajectory.length < 2) return;
+    if (!shot) return;
+    const trajectory = job.landingOnly ? undefined : shot.trajectory;
+    if (!shot.landing && (!trajectory || trajectory.length < 2)) return;
     return {
       ...shot,
-      trajectory: simplifySharedPath(shot.trajectory),
+      trajectory: trajectory ? simplifySharedPath(trajectory) : undefined,
       playerId: job.playerId,
       color: job.color,
       local: job.local,

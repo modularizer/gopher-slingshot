@@ -1,7 +1,12 @@
 /** Room lobby, active rounds, spectator view and completed score. */
+import { RoomProfileProvider } from "./playerProgress/RoomProfileProvider";
+import type { ChooseSpecial } from "./playerProgress/BadgeShelf";
+import { lobbyWardrobeAllocation } from "./roomCostumes";
 import { useRoundAssetWarmup } from "./useRoundAssetWarmup";
 import type { AimCalibrator } from "./aimCalibrator";
 import { displayedRoomPhase } from "./finishedRoomLobby";
+import type { SabotageCommand } from "./roomSabotage";
+import type { AppealCommand } from "./roomAppeals";
 import type { RoomState } from "./room";
 import type { RoomView } from "./roomView";
 import { AimCalibration } from "./AimCalibration";
@@ -9,7 +14,10 @@ import { LaunchOriginPicker } from "./LaunchOriginPicker";
 import { findMode, places } from "./locations";
 import { ownsLocation } from "./roomEach";
 import { RoomStandingsHUD } from "./RoomStandingsHUD";
-import { RoomLobby } from "./RoomLobby";
+import { LargeRoomNamePrompt } from "./LargeRoomNamePrompt";
+import { coursePackReady } from "./roomPackRequirement";
+import { LobbyPackControls } from "./creatorPacks/RoomPackControls";
+import { RoomLobby, type LobbyPlayOptions } from "./RoomLobby";
 import { LobbyPermissionPrompt } from "./LobbyPermissionPrompt";
 import { RoomLobbySettings } from "./RoomLobbySettings";
 import { motionAccess } from "./controls";
@@ -65,12 +73,15 @@ interface Props {
   onMotion?: (() => void) | undefined;
   onMotionOff: () => void;
   lobbyDevices: ReturnType<typeof useLobbyDevices>;
-  playOptions: React.ReactNode;
+  playOptions: LobbyPlayOptions;
   phoneMode: boolean;
   onReveal: () => void;
   onNext: () => void;
   onTriviaReplay: (replay: number) => void;
   onReviewReady: (ready: boolean) => void;
+  court?: ((round: number, command: AppealCommand) => boolean) | undefined;
+  courtSolo?: boolean | undefined;
+  onSabotage?: ((command: SabotageCommand) => void) | undefined;
 }
 /** Where this player shoots from, or shares from in an everyone's-locations game. */
 function PersonalOrigin(props: Props): React.JSX.Element | null {
@@ -91,7 +102,6 @@ function LobbyAimSettings(props: Props): React.JSX.Element {
   const phoneAiming = Boolean(props.onMotion) && motionAccess() !== "none";
   return (
     <>
-      <h4>{phoneAiming ? "Phone and launch origin" : "Launch origin"}</h4>
       {phoneAiming && <p className="muted">{props.motionMessage}</p>}
       {props.motionEnabled && (
         <AimCalibration
@@ -101,6 +111,9 @@ function LobbyAimSettings(props: Props): React.JSX.Element {
         />
       )}
       <PersonalOrigin {...props} />
+      {!phoneAiming && !usesDeviceOrigin(gameOf(props.state).origins) && (
+        <p className="muted">This course supplies the launch location.</p>
+      )}
     </>
   );
 }
@@ -111,6 +124,26 @@ function RoomMembers({
   actions,
 }: Pick<Props, "state"> & { actions?: React.ReactNode }): React.JSX.Element {
   return <RoomInvite key={state.code} code={state.code} game={gameOf(state)} actions={actions} />;
+}
+
+function chooseLobbyCharacter({
+  state,
+  view,
+  onCostume,
+}: Pick<Props, "state" | "view" | "onCostume">): ChooseSpecial | undefined {
+  const { me } = view;
+  if (!me || state.phase !== "lobby") return;
+  return (id) => {
+    if (me.spectator) return "spectating";
+    if (lobbyWardrobeAllocation(state.players, me.id, state.costumeSharing).occupied.has(id))
+      return "taken";
+    onCostume(id);
+    return "chosen";
+  };
+}
+
+function blockedByPack(state: RoomState, self: string | undefined): boolean {
+  return !coursePackReady(state) || (!!state.courseRequirement && self !== state.hostId);
 }
 
 function LobbySection(props: Props): React.JSX.Element {
@@ -124,7 +157,17 @@ function LobbySection(props: Props): React.JSX.Element {
   );
   return (
     <>
-      {!solo && <RoomMembers state={state} actions={settings} />}
+      {!solo && (
+        <RoomMembers
+          state={state}
+          actions={
+            <>
+              {settings}
+              <LobbyPackControls state={state} />
+            </>
+          }
+        />
+      )}
       {waitingForHost && <p role="status">Waiting for the host to reopen the lobby.</p>}
       <RoomLobby
         state={state}
@@ -145,10 +188,18 @@ function LobbySection(props: Props): React.JSX.Element {
         stageSettings={solo ? settings : undefined}
         phoneMotion={props.phoneMode}
         compactDeviceSetup={props.lobbyDevices.requiredReady}
-        setupBlocked={props.lobbyDevices.blocked}
+        setupBlocked={props.lobbyDevices.blocked || blockedByPack(state, view.me?.id)}
       />
     </>
   );
+}
+
+function playerProfileProps(props: Props) {
+  return {
+    state: props.state,
+    localId: props.view.me?.id,
+    chooseSpecial: chooseLobbyCharacter(props),
+  };
 }
 
 export function RoomPanel(props: Props): React.JSX.Element {
@@ -160,55 +211,68 @@ export function RoomPanel(props: Props): React.JSX.Element {
   const phase = displayedRoomPhase(state.phase, props.waitingForHost);
   const inLobby = phase === "lobby";
   return (
-    <LobbyCameraContext.Provider value={props.lobbyDevices.camera}>
-      <section className="panel" data-game-phase={phase}>
-        <ActiveRoomStandings state={state} me={view.me} />
-        {inLobby && <LobbySection {...props} />}
-        {!playing && !inLobby && <RoomMembers state={state} />}
-        {playing && view.target && view.origin && (
-          <Suspense fallback={<p role="status">Opening the slingshot…</p>}>
-            <RoomRound
-              state={state}
-              origin={view.origin}
-              target={view.target}
-              me={view.me}
-              myShotSent={view.myShotSent}
-              launcherId={props.launcherId}
-              heading={props.heading}
-              elevation={props.elevation}
-              power={props.power}
-              planning={props.planning}
-              planningMessage={props.planningMessage}
-              motionEnabled={props.motionEnabled}
-              motionTracking={props.motionTracking}
-              phoneCameraHeading={props.phoneCameraHeading}
-              onCommitPull={props.onCommitPull}
-              automaticLoft={props.automaticLoft}
-              motionMessage={props.motionMessage}
-              calibrator={props.calibrator}
-              personalOrigin={props.personalOrigin}
-              ownLocation={
-                props.phoneMode &&
-                usesDeviceOrigin(gameOf(state).origins) &&
-                ownsLocation(view.origin.id, props.personalOrigin)
-              }
-              showResults={view.showResults}
-              onLauncher={props.onLauncher}
-              onHeading={props.onHeading}
-              onElevation={props.onElevation}
-              onPower={props.onPower}
-              onFire={props.onFire}
-              onMotion={props.onMotion}
-              onMotionOff={props.onMotionOff}
-              onReveal={props.onReveal}
-              onNextRound={props.onNext}
-              onTriviaReplay={props.onTriviaReplay}
-              onReviewReady={props.onReviewReady}
-            />
-          </Suspense>
-        )}
-      </section>
-    </LobbyCameraContext.Provider>
+    <RoomProfileProvider {...playerProfileProps(props)}>
+      <LobbyCameraContext.Provider value={props.lobbyDevices.camera}>
+        <section className="panel" data-game-phase={phase}>
+          <ActiveRoomStandings state={state} me={view.me} />
+          {inLobby && <LobbySection {...props} />}
+          {!playing && !inLobby && <RoomMembers state={state} />}
+          <RoomNameGate {...props} />
+          {playing && view.target && view.origin && (
+            <Suspense fallback={<p role="status">Opening the slingshot…</p>}>
+              <RoomRound
+                state={state}
+                origin={view.origin}
+                target={view.target}
+                me={view.me}
+                myShotSent={view.myShotSent}
+                launcherId={props.launcherId}
+                heading={props.heading}
+                elevation={props.elevation}
+                power={props.power}
+                planning={props.planning}
+                planningMessage={props.planningMessage}
+                motionEnabled={props.motionEnabled}
+                motionTracking={props.motionTracking}
+                phoneCameraHeading={props.phoneCameraHeading}
+                onCommitPull={props.onCommitPull}
+                automaticLoft={props.automaticLoft}
+                motionMessage={props.motionMessage}
+                calibrator={props.calibrator}
+                personalOrigin={props.personalOrigin}
+                ownLocation={
+                  props.phoneMode &&
+                  usesDeviceOrigin(gameOf(state).origins) &&
+                  ownsLocation(view.origin.id, props.personalOrigin)
+                }
+                showResults={view.showResults}
+                onLauncher={props.onLauncher}
+                onHeading={props.onHeading}
+                onElevation={props.onElevation}
+                onPower={props.onPower}
+                onFire={props.onFire}
+                onMotion={props.onMotion}
+                onMotionOff={props.onMotionOff}
+                onReveal={props.onReveal}
+                onNextRound={props.onNext}
+                onTriviaReplay={props.onTriviaReplay}
+                onReviewReady={props.onReviewReady}
+                court={props.court}
+                courtSolo={props.courtSolo}
+                onSabotage={props.onSabotage}
+              />
+            </Suspense>
+          )}
+        </section>
+      </LobbyCameraContext.Provider>
+    </RoomProfileProvider>
+  );
+}
+
+function RoomNameGate({ state, view, waitingForHost, name, onName }: Props) {
+  if (!view.me || waitingForHost) return null;
+  return (
+    <LargeRoomNamePrompt key={state.code} state={state} me={view.me} name={name} onName={onName} />
   );
 }
 

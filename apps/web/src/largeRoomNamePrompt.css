@@ -1,0 +1,35 @@
+.large-room-name {
+  width: min(26rem, calc(100vw - 1.5rem));
+  max-width: none;
+  padding: 1.1rem;
+  border: 1px solid #416255;
+  border-radius: 1rem;
+  background: #152729;
+  color: #edf6ee;
+}
+.large-room-name::backdrop {
+  background: rgb(5 12 19 / 77%);
+}
+.large-room-name form {
+  display: grid;
+  gap: 0.65rem;
+}
+.large-room-name form :is(h2, p) {
+  margin: 0;
+}
+.large-room-name h2 {
+  font-size: 1.3rem;
+}
+.large-room-name form label {
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+.large-room-name form input,
+.large-room-name form button {
+  font-size: 1rem;
+  min-height: 2.75rem;
+}
+.large-room-name form [role="alert"] {
+  color: #ffc4ac;
+  font-weight: 650;
+}

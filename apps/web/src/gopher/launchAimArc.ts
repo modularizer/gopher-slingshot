@@ -11,6 +11,7 @@ import {
   TubeGeometry,
   Vector3,
 } from "three";
+import { beamNoodlePoint, createNoodleBundle } from "./beamNoodles";
 import type { AimTrajectory } from "../aimTrajectory";
 
 const segments = 32;
@@ -151,6 +152,7 @@ export function createLaunchAimArc(
   group.add(beam);
   const entry = createDigEntry(group, ideal);
 
+  let noodles: ReturnType<typeof createNoodleBundle> | undefined;
   const lockedOrigin = new Vector3();
   let locked = false;
   function beamOrigin(rider: Vector3, freeze: boolean): Vector3 {
@@ -184,18 +186,35 @@ export function createLaunchAimArc(
       : guide.lengthMeters;
     beam.scale.z = length - clearance;
   }
+  function applyNoodles(seconds: number | undefined, tunneling: boolean): void {
+    if (ideal) return;
+    const showing = seconds !== undefined;
+    core.visible = outline.visible = !showing;
+    if (showing) {
+      if (!noodles) {
+        noodles = createNoodleBundle([0.037, 0.046, 0.04, 0.035]);
+        noodles.root.name = "Beam Noodles";
+        beam.add(noodles.root);
+      }
+      noodles.update((u, lane) => beamNoodlePoint(seconds, beam.scale.z, u, lane), tunneling);
+      data.aimGuideMaterial = "noodles";
+    } else Reflect.deleteProperty(data, "aimGuideMaterial");
+    if (noodles) noodles.root.visible = showing;
+  }
   return (
     guide: AimTrajectory | undefined,
     rider: Vector3,
     shotLocked = false,
     offset = 0,
     cameraBacked = false,
+    noodlesSeconds?: number,
   ): boolean => {
     if (!guide) {
       locked = false;
       entry.visible = false;
       Reflect.deleteProperty(data, entryKey);
       beam.visible = false;
+      applyNoodles(undefined, false);
       Reflect.deleteProperty(data, angleKey);
       return false;
     }
@@ -214,6 +233,7 @@ export function createLaunchAimArc(
     core.material.opacity = tunneling ? 0.64 : 0.85;
     positionBeam(rider, guide, tunneling, offset, shotLocked, cameraBacked);
     beam.visible = true;
+    applyNoodles(noodlesSeconds, tunneling);
     return true;
   };
 }

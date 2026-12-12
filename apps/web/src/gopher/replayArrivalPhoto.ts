@@ -219,16 +219,21 @@ export function stageArrivalPhoto(initial: StageInput) {
   };
   let shot = initial.presentation;
   let current = prepare(initial);
+  let painted = false;
   return {
+    hasPaintedPanorama: () => painted,
     sync(opts: StageInput): boolean {
       if (shot === opts.presentation) return false;
       current.dispose();
       shot = opts.presentation;
       current = prepare(opts);
+      painted = false;
       return true;
     },
     paint(...args: Parameters<typeof current.paint>) {
-      return current.paint(...args);
+      const credit = current.paint(...args);
+      painted = credit !== undefined;
+      return credit;
     },
     dispose(): void {
       current.dispose();

@@ -1,0 +1,48 @@
+.robin-hood-card {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #a6955366;
+  border-radius: 0.85rem;
+  overflow: hidden;
+  color: #fff5d7;
+  background: linear-gradient(115deg, #264433, #192f27 80%);
+  margin: 0.35rem 0 0.65rem;
+}
+
+.robin-hood-scene {
+  width: 100%;
+  aspect-ratio: 2.75;
+  max-height: 150px;
+  display: block;
+  background: #344c35;
+}
+
+.robin-hood-receipt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.8rem;
+  padding: 0.53rem 0.75rem;
+}
+.robin-hood-receipt p {
+  margin: 0.12rem 0 0;
+  color: #e7e0c3;
+  font-size: 0.79rem;
+  line-height: 1.25;
+}
+.robin-hood-receipt strong {
+  font-size: 0.93rem;
+  letter-spacing: 0.01em;
+}
+.robin-hood-gain {
+  color: #ffe986;
+  font-size: 1.16rem;
+  line-height: 1;
+}
+.robin-hood-receipt button {
+  margin: 0;
+  min-height: 34px;
+  padding: 0.22rem 0.55rem;
+  font-size: 0.76rem;
+}

@@ -16,7 +16,7 @@ function joint(root: Object3D, name: string): Object3D | undefined {
   return root.getObjectByName(name) ?? root.getObjectByName(name.replace(".", ""));
 }
 
-function paw(root: Object3D, side: "L" | "R") {
+function paw(root: Object3D, side: "L" | "R", modelSpace: boolean) {
   const shoulder = joint(root, "UpperArm." + side);
   const elbow = joint(root, "Forearm." + side);
   const hand = joint(root, "Hand." + side);
@@ -25,6 +25,7 @@ function paw(root: Object3D, side: "L" | "R") {
     r = new Vector3(),
     direction = new Vector3();
   const pole = new Vector3();
+  const facing = new Quaternion();
   return (target: Vector3, weight: number): void => {
     if (!shoulder || !elbow || !hand || weight <= 0) return;
     shoulder.getWorldPosition(p);
@@ -39,6 +40,7 @@ function paw(root: Object3D, side: "L" | "R") {
     const away = Math.sqrt(Math.max(0, a * a - adj * adj));
     // Keep the elbow to the side and low while the forearm reaches across the chest.
     pole.set(side === "L" ? -1 : 1, -0.62, -0.06);
+    if (modelSpace) pole.applyQuaternion(root.getWorldQuaternion(facing));
     pole.addScaledVector(direction, -pole.dot(direction)).normalize();
     const bent = p.clone().addScaledVector(direction, adj).addScaledVector(pole, away);
     turnToward(shoulder, q.sub(p), bent.sub(p), weight);
@@ -48,9 +50,9 @@ function paw(root: Object3D, side: "L" | "R") {
   };
 }
 
-export function apexActing(root: Object3D) {
-  const left = paw(root, "L");
-  const right = paw(root, "R");
+export function apexActing(root: Object3D, modelSpacePaws = false) {
+  const left = paw(root, "L", modelSpacePaws);
+  const right = paw(root, "R", modelSpacePaws);
   const head = root.getObjectByName("Head");
   const jaw = root.getObjectByName("Jaw");
   const eyes = [joint(root, "Eye.L"), joint(root, "Eye.R")];

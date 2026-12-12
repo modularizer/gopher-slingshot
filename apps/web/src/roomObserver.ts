@@ -1,7 +1,8 @@
 /** Authoritative observer transitions preserve submitted shots and defer active-round re-entry. */
 import type { RoomPlayer, RoomState } from "./room";
+import { requiresChosenRoomName } from "./roomDisplayName";
 import { uniqueNames } from "./roomNames";
-import { hasOpenCharacterSeat, releaseDuplicates } from "./roomCostumes";
+import { hasOpenPlayerSeat, releaseDuplicates } from "./roomCostumes";
 
 function costumePreference(player: RoomPlayer): string[] {
   const choices = player.costumePreferences ?? [];
@@ -42,13 +43,22 @@ export function setRoomObserver(state: RoomState, id: string, observing: boolean
   const player = state.players.find((p) => p.id === id);
   if (!player || player.watchOnly === observing) return state;
   const lobby = state.phase === "lobby";
-  if (lobby && !observing && !hasOpenCharacterSeat(state.players)) return state;
+  if (lobby && !observing && !hasOpenPlayerSeat(state.players)) return state;
   const next = lobby ? lobbyRole(player, observing, state.hostId) : roundRole(player, observing);
   const updated = state.players.map((p) => (p.id === id ? next : p));
-  const players = lobby ? uniqueNames(releaseDuplicates(updated), id) : updated;
+  const sharedNames = state.largeRoomNames === true || requiresChosenRoomName(updated);
+  const players = lobby
+    ? uniqueNames(
+        releaseDuplicates(updated, state.costumeSharing),
+        id,
+        state.costumeSharing,
+        sharedNames,
+      )
+    : updated;
   return {
     ...state,
     players,
+    ...(sharedNames && { largeRoomNames: true }),
     revision: state.revision + 1,
     phase: phaseAfterObserver(state, players),
   };

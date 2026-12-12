@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { playCue } from "../audio/gameAudio";
 import { SceneAudioToggle } from "../audio/SceneAudioToggle";
 import { backgroundAssetPolicy } from "../backgroundAssetPolicy";
-import { costumes } from "../gopher/costumes";
+import { standardCostumes as costumes } from "../gopher/costumes";
 import { homeCostumeIndex, swipeCostume, type CostumeDirection } from "./homeCostumeNavigation";
 import "./GuideWelcomeArt.css";
 import "./HomeGopher.css";

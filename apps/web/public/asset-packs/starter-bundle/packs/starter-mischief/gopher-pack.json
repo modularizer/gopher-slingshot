@@ -1,0 +1,77 @@
+{
+  "formatVersion": 1,
+  "id": "starter-mischief",
+  "name": "Acorn mischief",
+  "version": "1.1.0",
+  "license": "LicenseRef-Gopher-Project",
+  "files": [
+    {
+      "path": "models/acorn.glb",
+      "kind": "model",
+      "bytes": 6992,
+      "sha256": "149132c49fefb7f7932f724f7c351633b880cad3a7489eb42d2d2294c2f7492e"
+    },
+    {
+      "path": "media/acorn.mp3",
+      "kind": "audio",
+      "bytes": 1371,
+      "sha256": "64d54327b004764994e5eee47c17d66d4e23881fc98cca94d176df0d10f0bd2b"
+    }
+  ],
+  "entries": [
+    {
+      "id": "brass-pin",
+      "name": "Brass acorn pin",
+      "kind": "gear",
+      "model": "models/acorn.glb",
+      "transform": {
+        "mount": "chest",
+        "position": [-0.07, -0.015, 0.66],
+        "rotation": [0, 0, 0],
+        "scale": 0.36
+      }
+    },
+    {
+      "id": "acorn-drop",
+      "name": "Golden acorn sighting",
+      "kind": "gag",
+      "model": "models/acorn.glb",
+      "phase": "landing",
+      "durationMs": 2600,
+      "transform": {
+        "mount": "ground",
+        "position": [0.53, 0.12, 0.2],
+        "rotation": [0, 0, 0],
+        "scale": 1.2
+      }
+    },
+    {
+      "id": "lucky-acorn",
+      "name": "Lucky Acorn",
+      "kind": "gag-o-gram",
+      "model": "models/acorn.glb",
+      "phase": "flight",
+      "durationMs": 3500,
+      "transform": {
+        "mount": "chest",
+        "position": [-0.015, -0.16, 0.72],
+        "rotation": [0, 0, 0],
+        "scale": 1.24
+      },
+      "sound": "media/acorn.mp3"
+    }
+  ],
+  "clips": [
+    {
+      "id": "acorn-chime",
+      "name": "Acorn chime",
+      "sound": "media/acorn.mp3"
+    },
+    {
+      "id": "golden-acorn-chime",
+      "name": "Golden acorn landing chime",
+      "sound": "media/acorn.mp3",
+      "gag": "acorn-drop"
+    }
+  ]
+}

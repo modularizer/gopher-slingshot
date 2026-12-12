@@ -1,3 +1,5 @@
+/** room game code and checks. */
+import { roomMayStart, type CourseRequirement } from "./roomPackRequirement";
 /** Pure casual room state; transport and React independent. */
 import type { CompassRules } from "./compassPolicy";
 import {
@@ -17,20 +19,23 @@ import {
 } from "./roomTriviaReplay";
 import type { RoomResultSettings } from "./resultDelays";
 import type { DailyCourseKey } from "./lobbyCourse";
+import type { SabotageDelivery } from "./roomSabotage";
+import type { RobinHoodRaid } from "./robinHoodRaid";
+import type { CourtAward, CourtCase } from "./roomAppeals";
 import type { ReplayGate } from "./roomReview";
+export { resetRoom } from "./roomReset";
 export { revealRoom } from "./roomReview";
 import { expireRoomTurn } from "./roomTurn";
-import { parsePublicRoom } from "./publicLobby";
 import { defaultRounds, validRounds } from "./games";
 import { findMode } from "./locations";
 import { matchPlan } from "./roomCoursePlan";
+import { lobbyGameId } from "./roomGameSeed";
 import type { PlaceDisplay } from "./placeDisplay";
 import { isPermittedElevation, type ShotMode } from "./roomControls";
 import { allowedRoomOrigin } from "./launchOrigins";
 import {
   fillCostumes,
-  releaseDuplicates,
-  releaseMatchAssignments,
+  costumeSharingAtThreshold,
   restorePlayerSeats,
   validCostume,
 } from "./roomCostumes";
@@ -53,6 +58,12 @@ export interface RoomPlayer {
   supportsLandingScoring?: boolean;
   supportsLongRouteScoring?: boolean;
   supportsSharedAim?: boolean;
+  supportsScoreAppeals?: boolean;
+  supportsRobinHood?: boolean;
+  supportsSabotage?: boolean;
+  supportsPrankGifts?: boolean;
+  supportsGagOGram?: boolean;
+  supportsGagConsent?: boolean;
   costumeId?: string;
   tentativeCostume?: boolean;
   costumePreferences?: string[];
@@ -77,6 +88,7 @@ export interface RoundScore {
   score: number;
   rawScore: number;
   longRouteBonus?: number;
+  appealBonus?: number;
   missMeters: number | null;
   status: string;
   launch: ShotCommand;
@@ -103,14 +115,27 @@ export interface RoomState extends RoomResultSettings {
   firstShotAt?: number | null;
   revealAdvanceAt?: number | null;
   replayGate?: ReplayGate | null;
+  scoreAppealCases?: readonly CourtCase[] | undefined;
+  scoreAppealCount?: number | undefined;
+  scoreAppealAwards?: readonly CourtAward[] | undefined;
+  robinHoodRaid?: RobinHoodRaid;
+  sabotage?: readonly SabotageDelivery[];
+  prankGifts?: true;
+  gagOGramChoice?: true;
+  gagConsent?: true;
+  courseRequirement?: CourseRequirement;
+  courseReceipts?: Readonly<Record<string, boolean>>;
+  coursePrepared?: { modeId: string; originId: string; rounds: number };
   matchSerial?: number;
+  lobbyOpenedAt?: number;
+  lobbyCycle?: number;
+  matchId?: string;
   /** Color slots by player ID, assigned once and appended as players enter the match. */
   matchColorOrder?: string[];
   /** What the aim screen shows of each place; absent means everything. */
   placeDisplay?: PlaceDisplay;
   /** The 32-bit seed that fixed this match's targets and launch origins; it makes a course link. */
   matchSeed?: number;
-  /** The daily course selected in the lobby, shared by all players. */
   dailyCourse?: DailyCourseKey | undefined;
   /** Set on a full public lobby: its players move to this private room. */
   handoff?: { code: string; players: string[] };
@@ -122,6 +147,10 @@ export interface RoomState extends RoomResultSettings {
   targetIds: string[];
   /** Launch origin for each round; absent on older rooms, which use `originId` throughout. */
   roundOriginIds?: string[];
+  /** Once ten real outfits are in use, keep the wardrobe open for this room. */
+  costumeSharing?: true;
+  /** Preserve chosen duplicate names even if a large room later shrinks. */
+  largeRoomNames?: true;
   players: RoomPlayer[];
   results: RoundScore[];
 }
@@ -141,12 +170,17 @@ export function createRoom(
   supportsLandingScoring?: boolean,
   supportsLongRouteScoring?: boolean,
   supportsSharedAim?: boolean,
+  joinedAt = Date.now(),
+  supportsScoreAppeals?: boolean,
+  supportsRobinHood?: boolean,
 ): RoomState {
   return {
     protocol: 1,
     code,
     hostId,
     revision: 0,
+    lobbyOpenedAt: joinedAt,
+    lobbyCycle: 0,
     modeId: "world",
     originId: "photo-times-square",
     // Everyone launches from where they are; the preset above is only the fallback.
@@ -167,6 +201,8 @@ export function createRoom(
         ...(supportsLandingScoring && { supportsLandingScoring: true }),
         ...(supportsLongRouteScoring && { supportsLongRouteScoring: true }),
         ...(supportsSharedAim && { supportsSharedAim: true }),
+        ...(supportsScoreAppeals && { supportsScoreAppeals: true }),
+        ...(supportsRobinHood && { supportsRobinHood: true }),
         ...(isDefaultName(hostName) ? { autoName: true } : {}),
         ready: true,
         spectator: false,
@@ -186,7 +222,7 @@ export function claimRoomCostume(state: RoomState, id: string, costumeId: string
   const taken = state.players.some(
     (member) => !member.spectator && member.id !== id && member.costumeId === costumeId,
   );
-  if (taken) return state;
+  if (taken && !state.costumeSharing && !costumeSharingAtThreshold(state.players)) return state;
   return change(state, {
     players: state.players.map((member) => (member.id === id ? { ...member, costumeId } : member)),
   });
@@ -236,7 +272,6 @@ function roomShotDeadline(state: RoomState, now: number, target?: string): numbe
   const question = target === undefined ? undefined : getTriviaQuestion(state.modeId, target);
   return turnDeadline(state.turnSeconds, now, state.modeId, question);
 }
-
 export function startRoom(
   state: RoomState,
   seed: number,
@@ -244,14 +279,14 @@ export function startRoom(
   scoringRule?: ScoringRule,
   aimClock?: RoundAimClock,
 ): RoomState {
-  if (state.phase !== "lobby" || parsePublicRoom(state.code)) return state;
-  if (!state.players.some((p) => !p.spectator)) return state;
+  if (!roomMayStart(state)) return state;
   const plan = matchPlan(state, seed);
   if (!plan) return state;
   const begins = aimClock?.opensAt ?? now;
   const next = change(state, {
     scoringRule,
     matchSerial: state.revision + 1,
+    matchId: lobbyGameId(state),
     matchSeed: seed >>> 0,
     rounds: plan.targetIds.length,
     targetIds: plan.targetIds,
@@ -264,7 +299,7 @@ export function startRoom(
     turnTimedOut: false,
     firstShotAt: null,
     results: [],
-    players: fillCostumes(restorePlayerSeats(state.players)).map((p) => ({
+    players: fillCostumes(restorePlayerSeats(state.players), state.costumeSharing).map((p) => ({
       ...p,
       submitted: false,
       total: 0,
@@ -273,8 +308,6 @@ export function startRoom(
   if (!scoringRule) delete next.scoringRule;
   return next;
 }
-
-/** Validate a shot against the active round before recording it or running physics. */
 export function validSubmission(
   state: RoomState,
   id: string,
@@ -354,29 +387,7 @@ export function advanceRoom(
         ...p,
         submitted: false,
       })),
-    ),
-  });
-}
-/** Return to a room lobby without discarding guest identities or spectators. */
-export function resetRoom(state: RoomState): RoomState {
-  if (state.phase !== "complete") return state;
-  return change(state, {
-    phase: "lobby",
-    turnEndsAt: null,
-    triviaPlayback: null,
-    aimClock: null,
-    turnTimedOut: false,
-    round: 0,
-    targetIds: [],
-    roundOriginIds: [],
-    results: [],
-    players: releaseDuplicates(
-      restorePlayerSeats(releaseMatchAssignments(state.players)).map((p) => ({
-        ...p,
-        total: 0,
-        submitted: false,
-        ready: !p.spectator && p.id === state.hostId,
-      })),
+      state.costumeSharing,
     ),
   });
 }

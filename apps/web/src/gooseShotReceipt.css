@@ -1,0 +1,37 @@
+.goose-shot-receipt {
+  min-height: 1.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.6rem;
+  margin: 0 0 0.35rem;
+  padding-inline: 0.52rem;
+  border-radius: 0.45rem;
+  color: #e0f0d8;
+  background: #253e2d;
+  font-size: 0.82rem;
+  line-height: 1.25;
+}
+
+.goose-shot-receipt span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+}
+
+.goose-shot-receipt svg {
+  width: 0.94rem;
+  height: 0.94rem;
+  flex: 0 0 0.94rem;
+  fill: none;
+  stroke: #b7ed97;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.goose-shot-receipt strong {
+  color: #c8f7a9;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

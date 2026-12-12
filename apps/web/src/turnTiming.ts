@@ -25,7 +25,9 @@ export function turnDeadline(
 ): number | null {
   if (!seconds) return null;
   const reading =
-    modeId === "trivia" || modeId?.startsWith("trivia-") ? triviaReadingMs(question) : 0;
+    question !== undefined || modeId === "trivia" || modeId?.startsWith("trivia-")
+      ? triviaReadingMs(question)
+      : 0;
   return now + seconds * 1000 + reading;
 }
 

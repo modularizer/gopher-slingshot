@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { canUseCharacter, specialCharacter, specialCharacters } from "./specialCharacters";
 import { costumes } from "./costumes";
 import { writeUrlCostume } from "./costumeUrl";
 import { WardrobeCheckmark, WardrobeName, WardrobeOwner } from "./WardrobeCaption";
@@ -73,7 +74,7 @@ function selectionState(
   occupied: ReadonlySet<string> | undefined,
   modal: boolean,
 ): "selected" | "taken" | "available" {
-  if (modal) return "available";
+  if (modal && !occupied?.has(id ?? "")) return "available";
   if (id === value) return "selected";
   return id && occupied?.has(id) ? "taken" : "available";
 }
@@ -150,6 +151,18 @@ function publishableSpotlight(stageEnabled: boolean | undefined, selection: stri
   return stageEnabled !== false && selection === "available";
 }
 
+function unavailableCostumes(reserved?: ReadonlySet<string>): ReadonlySet<string> {
+  return new Set([
+    ...(reserved ?? []),
+    ...specialCharacters.filter(({ id }) => !canUseCharacter(id)).map(({ id }) => id),
+  ]);
+}
+
+function SpecialTag({ id }: { id?: string | undefined }) {
+  return specialCharacter(id) ? <small className="wardrobe-special">★ Special</small> : null;
+}
+
+// UI entry point composes the transport, input handlers, and responsive stage.
 export default function CharacterTurntable({
   value,
   stageControl,
@@ -160,11 +173,12 @@ export default function CharacterTurntable({
   onPreview,
   claims,
   assigned,
-  occupied,
+  occupied: reserved,
   onChoose,
   onClose,
   onSettled,
 }: Props): React.JSX.Element {
+  const occupied = unavailableCostumes(reserved);
   const { index, setIndex, step, option, live, stageIndex } = useWardrobeSpotlight({
     value,
     assigned,
@@ -264,6 +278,48 @@ export default function CharacterTurntable({
     );
   }
 
+  function footer(): React.JSX.Element {
+    return (
+      <div className="wardrobe-footer">
+        <div className="wardrobe-nav">
+          <button
+            type="button"
+            className="secondary wardrobe-icon"
+            aria-label="Previous character"
+            title="Previous character"
+            disabled={index === undefined}
+            onClick={() => {
+              step(-1);
+            }}
+          >
+            <WardrobeIcon kind="left" />
+          </button>
+          <div className="wardrobe-caption" aria-live="polite" aria-atomic="true">
+            <WardrobeName label={option?.label} />
+            <SpecialTag id={option?.id} />
+            <WardrobeOwner name={owner} taken={selection === "taken"} />
+          </div>
+          <button
+            type="button"
+            className="secondary wardrobe-icon"
+            aria-label="Next character"
+            title="Next character"
+            disabled={index === undefined}
+            onClick={() => {
+              step(1);
+            }}
+          >
+            <WardrobeIcon kind="right" />
+          </button>
+          <WardrobeShuffle
+            visible={showPosterShuffle(index, stageEnabled, preview)}
+            onRandom={shuffle}
+          />
+        </div>
+      </div>
+    );
+  }
+
   const content = (
     <>
       <h2 id={title} className="wardrobe-sr-only">
@@ -299,42 +355,7 @@ export default function CharacterTurntable({
           onChoose={apply}
         />
       </WardrobeStageFrame>
-      <div className="wardrobe-footer">
-        <div className="wardrobe-nav">
-          <button
-            type="button"
-            className="secondary wardrobe-icon"
-            aria-label="Previous character"
-            title="Previous character"
-            disabled={index === undefined}
-            onClick={() => {
-              step(-1);
-            }}
-          >
-            <WardrobeIcon kind="left" />
-          </button>
-          <div className="wardrobe-caption" aria-live="polite" aria-atomic="true">
-            <WardrobeName label={option?.label} />
-            <WardrobeOwner name={owner} taken={selection === "taken"} />
-          </div>
-          <button
-            type="button"
-            className="secondary wardrobe-icon"
-            aria-label="Next character"
-            title="Next character"
-            disabled={index === undefined}
-            onClick={() => {
-              step(1);
-            }}
-          >
-            <WardrobeIcon kind="right" />
-          </button>
-          <WardrobeShuffle
-            visible={showPosterShuffle(index, stageEnabled, preview)}
-            onRandom={shuffle}
-          />
-        </div>
-      </div>
+      {footer()}
     </>
   );
 

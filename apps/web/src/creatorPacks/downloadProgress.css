@@ -1,0 +1,21 @@
+.pack-download-progress {
+  display: grid;
+  gap: 0.24rem;
+  font-size: 0.88rem;
+  padding: 0.35rem 0;
+}
+.pack-download-progress > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.pack-download-progress small {
+  color: #e4eac5;
+}
+.pack-download-progress progress {
+  width: 100%;
+  height: 0.45rem;
+  accent-color: #c9e68d;
+}

@@ -42,10 +42,10 @@ interface Props {
   after: readonly PodiumEntrant[];
   onSettled?: (() => void) | undefined;
   pillowFight?: boolean | undefined;
+  silent?: boolean | undefined;
 }
 const metal = [0xc69238, 0x82a5b6, 0xb97556];
 const lit = [0xffe08b, 0xc4edff, 0xffc7a3];
-
 function numberTexture(value: number): CanvasTexture | null {
   const canvas = document.createElement("canvas");
   canvas.width = 192;
@@ -68,7 +68,6 @@ function numberTexture(value: number): CanvasTexture | null {
   texture.colorSpace = SRGBColorSpace;
   return texture;
 }
-
 function stageArt(scene: Scene, after: readonly PodiumEntrant[]) {
   const staticArt = new Group();
   scene.add(staticArt);
@@ -187,7 +186,6 @@ function stageArt(scene: Scene, after: readonly PodiumEntrant[]) {
     });
   };
 }
-
 function fit(camera: OrthographicCamera, renderer: WebGLRenderer, canvas: HTMLCanvasElement): void {
   const width = Math.max(1, canvas.clientWidth);
   const height = Math.max(1, canvas.clientHeight);
@@ -208,7 +206,6 @@ async function castActor(actor: Actor, compact: boolean) {
   model.root.scale.setScalar(1.07);
   return { actor, model };
 }
-
 function mountPodium(
   canvas: HTMLCanvasElement,
   before: Props["before"],
@@ -216,6 +213,7 @@ function mountPodium(
   report: (ready: boolean) => void,
   settled: () => void,
   pillowFight: boolean,
+  silent: boolean,
 ): () => void {
   const renderer = new WebGLRenderer({
     canvas,
@@ -271,7 +269,7 @@ function mountPodium(
     start ??= now;
     elapsed =
       motion.matches || !moves ? podiumSeconds : Math.min(podiumSeconds, (now - start) / 1000);
-    audio(elapsed, visible && !motion.matches);
+    audio(elapsed, !silent && visible && !motion.matches);
     paint();
     canvas.dataset.podiumPhase = elapsed >= podiumSeconds ? "settled" : "moving";
     if (elapsed < podiumSeconds) frame = requestAnimationFrame(tick);
@@ -356,6 +354,7 @@ export default function PodiumScene({
   after,
   onSettled,
   pillowFight = false,
+  silent = false,
 }: Props): React.JSX.Element | null {
   const ref = useRef<HTMLCanvasElement>(null);
   const complete = useRef(onSettled);
@@ -374,12 +373,13 @@ export default function PodiumScene({
           complete.current?.();
         },
         pillowFight,
+        silent,
       );
     } catch {
       complete.current?.();
       return;
     }
-  }, [before, after, pillowFight]);
+  }, [before, after, pillowFight, silent]);
   if (!after.length) return null;
   return (
     <div className="podium-visual" aria-hidden="true" data-podium={ready ? "ready" : "fallback"}>

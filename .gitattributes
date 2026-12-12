@@ -79,3 +79,10 @@ apps/web/public/guide/faq/*.webp -filter -diff -merge -text
 
 # On-demand dinosaur models are sub-megabyte GLBs; serve them directly.
 apps/web/public/gag-models/dinosaurs/*.glb -filter -diff -merge -text
+
+# Small pack and profile assets served directly in the game.
+apps/web/public/gopher/replay-classic-v1.glb -filter -diff -merge -text
+apps/web/public/characters/aurora-sage.webp -filter -diff -merge -text
+apps/web/public/characters/ember-ace.webp -filter -diff -merge -text
+apps/web/public/characters/frost-scout.webp -filter -diff -merge -text
+apps/web/public/asset-packs/**/*.glb -filter -diff -merge -text

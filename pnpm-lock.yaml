@@ -78,6 +78,8 @@ importers:
 
   packages/engine: {}
 
+  packages/rtchat-secure-mesh: {}
+
 packages:
 
   '@ampproject/remapping@2.3.0':

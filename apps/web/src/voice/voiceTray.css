@@ -327,3 +327,10 @@ body:has(.round-aim):has(.gopher-voice-panel:not([hidden])) .round-aim-target {
   color: var(--voice-accent);
   font-size: 1.1rem;
 }
+
+.gopher-voice-avatar img.special-gopher-portrait {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

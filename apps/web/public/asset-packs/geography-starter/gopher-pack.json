@@ -1,0 +1,77 @@
+{
+  "formatVersion": 1,
+  "id": "geography-starter",
+  "name": "Atlantic Hop",
+  "version": "1.0.0",
+  "license": "CC0-1.0",
+  "geography": {
+    "cities": [
+      {
+        "id": "reykjavik",
+        "name": "Reykjavík",
+        "country": "Iceland",
+        "latitude": 64.1466,
+        "longitude": -21.9426
+      },
+      {
+        "id": "oslo",
+        "name": "Oslo",
+        "country": "Norway",
+        "latitude": 59.9139,
+        "longitude": 10.7522
+      },
+      {
+        "id": "lisbon",
+        "name": "Lisbon",
+        "country": "Portugal",
+        "latitude": 38.7223,
+        "longitude": -9.1393
+      }
+    ],
+    "trivia": [
+      {
+        "id": "peace",
+        "question": "In which city is the Nobel Peace Prize awarded?",
+        "answer": "oslo",
+        "fact": "The Peace Prize is awarded in Oslo, while the other Nobel Prizes are presented in Stockholm."
+      },
+      {
+        "id": "jeronimos",
+        "question": "Which city is home to the Jerónimos Monastery?",
+        "answer": "lisbon",
+        "fact": "The monastery and the nearby Tower of Belém share a UNESCO World Heritage designation."
+      }
+    ],
+    "courses": [
+      {
+        "id": "atlantic-cities",
+        "name": "Atlantic Hop: Cities",
+        "kind": "cities",
+        "origin": "reykjavik",
+        "targets": ["oslo", "lisbon"]
+      },
+      {
+        "id": "atlantic-quiz",
+        "name": "Atlantic Hop: Trivia",
+        "kind": "trivia",
+        "origin": "reykjavik",
+        "targets": ["peace", "jeronimos"],
+        "settings": {
+          "blind": false,
+          "placeDisplay": {
+            "origin": "name"
+          }
+        }
+      }
+    ]
+  },
+  "settings": {
+    "difficulty": "hard",
+    "shotMode": "both",
+    "compassAllowed": false,
+    "turnSeconds": 30,
+    "resultDelays": {
+      "globeSeconds": 1
+    }
+  }
+}

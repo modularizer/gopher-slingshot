@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { packPreviewBundle } from "./packPreviewBundle";
 import { replayRig } from "./replayRig";
 
 // Vite refuses requests addressed to an unknown hostname. Let this machine be reached by its own
@@ -77,6 +78,7 @@ const rollup4ChunkIsolation = { onlyExplicitManualChunks: true };
 export default defineConfig({
   plugins: [
     replayRig(),
+    packPreviewBundle(),
     {
       name: "gopher-optional-budget",
       generateBundle(_options, chunks) {
@@ -114,6 +116,7 @@ export default defineConfig({
       },
       input: {
         app: fileURLToPath(new URL("./index.html", import.meta.url)),
+        creators: fileURLToPath(new URL("./creator-packs.html", import.meta.url)),
         // The game includes the short gags, not the standalone studio review page.
         ...(process.env.CAMEO_REVIEW === "1" && {
           commercialReview: fileURLToPath(

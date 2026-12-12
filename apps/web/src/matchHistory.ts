@@ -13,6 +13,9 @@ import type { RoomState, ShotCommand } from "./room";
 import { validOriginId } from "./launchOrigins";
 import { validLaunch } from "./peerValidation";
 import { roomCapacity } from "./roomCostumes";
+import { hasFinishedMultiplayer, markPlayedMilestone } from "./playerProgress/playedMilestones";
+import { rememberMatch } from "./playerProgress/matchLedger";
+import { archivedCourtScore } from "./roomAppeals";
 import { roomShotOrigin } from "./roomOrigins";
 
 export interface ArchivedShot {
@@ -24,6 +27,7 @@ export interface ArchivedShot {
   tolerance: number;
   scoringRule?: ScoringRule | undefined;
   score: number;
+  appealBonus?: number | undefined;
   launch?: ShotCommand | undefined;
 }
 
@@ -44,7 +48,9 @@ function validArchiveFields(value: Record<string, unknown>): boolean {
       (rule) => rule === value.scoringRule,
     ) &&
     finite(value.tolerance) &&
-    finite(value.score)
+    finite(value.score) &&
+    (value.appealBonus === undefined ||
+      (Number.isSafeInteger(value.appealBonus) && Number(value.appealBonus) >= 1))
   );
 }
 
@@ -77,6 +83,10 @@ function matchIdentity(state: RoomState): string {
   return state.hostId + ":" + (state.matchSerial?.toString() ?? state.targetIds.join(","));
 }
 
+function archiveBonus(result: RoomState["results"][number] | undefined) {
+  return result?.appealBonus ? { appealBonus: result.appealBonus } : {};
+}
+
 function archiveRound(
   state: RoomState,
   id: string,
@@ -95,11 +105,44 @@ function archiveRound(
     tolerance: state.toleranceDegrees,
     scoringRule: state.scoringRule,
     score: result?.score ?? 0,
+    ...archiveBonus(result),
     launch: result?.launch,
   };
 }
 
-export function createRoomShotArchive(code: string, id: string) {
+function awardArchivedRow(entry: ArchivedShot, state: RoomState, id: string): ArchivedShot {
+  const previous = entry.appealBonus ?? 0;
+  const score = archivedCourtScore(entry.score, previous, state, entry.playerId ?? id, entry.round);
+  if (score === entry.score) return entry;
+  const bonus = score - entry.score + previous;
+  return { ...entry, score, appealBonus: bonus || undefined };
+}
+
+function archiveRowKey(entry: ArchivedShot, localId: string): string {
+  return `${entry.playerId ?? localId}:${entry.round.toString()}`;
+}
+
+function updateArchiveRows(
+  shots: ArchivedShot[],
+  state: RoomState,
+  id: string,
+  draftOrigin?: string,
+): ArchivedShot[] {
+  const known = new Map(shots.map((entry) => [archiveRowKey(entry, id), entry]));
+  for (const player of state.players) {
+    const entry = archiveRound(state, player.id, player.id === id ? draftOrigin : undefined);
+    if (entry) {
+      const key = archiveRowKey(entry, id);
+      if (!known.has(key)) known.set(key, entry);
+    }
+  }
+  const rows = [...known.values()].map((entry) => awardArchivedRow(entry, state, id));
+  return rows.length === shots.length && rows.every((entry, i) => entry === shots[i])
+    ? shots
+    : rows.sort((a, b) => a.round - b.round);
+}
+
+export function createRoomShotArchive(code: string, id: string, solo = false) {
   const key = "gopher-match-shots:" + code + ":" + id;
   let match = "";
   let shots: ArchivedShot[] = [];
@@ -111,17 +154,12 @@ export function createRoomShotArchive(code: string, id: string) {
         match = next;
         shots = readStored(key, match);
       }
-      const known = new Set(
-        shots.map((entry) => `${entry.playerId ?? id}:${entry.round.toString()}`),
-      );
-      const added = state.players
-        .map((player) => archiveRound(state, player.id, player.id === id ? draftOrigin : undefined))
-        .filter(
-          (entry): entry is ArchivedShot =>
-            entry !== undefined && !known.has(`${entry.playerId ?? id}:${entry.round.toString()}`),
-        );
-      if (added.length === 0) return;
-      shots = [...shots, ...added].sort((a, b) => a.round - b.round);
+      const updated = updateArchiveRows(shots, state, id, draftOrigin);
+      const revised = updated !== shots;
+      shots = updated;
+      if (hasFinishedMultiplayer(state.phase, shots, id, solo)) markPlayedMilestone("multiplayer");
+      if (revised || state.phase === "complete") rememberMatch(state, id, shots);
+      if (!revised) return;
       try {
         sessionStorage.setItem(key, JSON.stringify({ match, shots }));
       } catch {

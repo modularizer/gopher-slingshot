@@ -3,6 +3,8 @@ export type CueId =
   | "air_rush"
   | "barrel"
   | "bird_pass"
+  | "bullseye_cancel"
+  | "bullseye_parade"
   | "compass_confirm"
   | "costume_claim"
   | "costume_taken"
@@ -16,6 +18,11 @@ export type CueId =
   | "draw"
   | "final_winner"
   | "forest_hit"
+  | "goose_hardhat"
+  | "goose_honk"
+  | "goose_snap"
+  | "goose_spring"
+  | "goose_wreck"
   | "globe_trace"
   | "grip"
   | "guide_continue"
@@ -33,6 +40,7 @@ export type CueId =
   | "loop_water"
   | "music_loading_suno"
   | "music_poppa"
+  | "music_profile"
   | "music_turntable"
   | "next_round"
   | "nose_tap"
@@ -53,6 +61,10 @@ export type CueId =
   | "points_miss"
   | "points_near"
   | "points_timeout"
+  | "profile_catch"
+  | "profile_equip"
+  | "profile_open"
+  | "profile_tab"
   | "qr_join"
   | "rescue_helicopter"
   | "rescue_hoist"
@@ -90,3 +102,7 @@ export type CueId =
   | "wingsuit"
   | "wobble_jolt"
   | "wobble_sustain";
+
+/** UI sound decoding may straddle a short renderer initialization on first use. */
+export const cueWait = (id: CueId): number =>
+  id === "home_greet" ? 850 : id.startsWith("profile_") ? 550 : 260;

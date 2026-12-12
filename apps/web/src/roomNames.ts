@@ -29,26 +29,41 @@ function suffixed(base: string, n: number): string {
 }
 
 /** Keep current name holders first, and remove a suffix as soon as the base name frees up. */
-export function uniqueNames(players: RoomPlayer[], latestId?: string): RoomPlayer[] {
+export function uniqueNames(
+  players: RoomPlayer[],
+  latestId?: string,
+  sharing = false,
+  allowSharedNames = false,
+): RoomPlayer[] {
   const taken = new Set<string>();
-  const allocated = new Map(fillCostumes(players).map(({ id, costumeId }) => [id, costumeId]));
+  const allocated = new Map(
+    fillCostumes(players, sharing).map(({ id, costumeId }) => [id, costumeId]),
+  );
   const order = players.map((player) => ({ player, wanted: wantedName(player, allocated) }));
   order.sort((a, b) => priority(a) - priority(b));
   const resolved = new Map(order.map(({ player, wanted }) => [player.id, resolve(player, wanted)]));
   return players.map((player) => resolved.get(player.id) ?? player);
 
   function priority({ player, wanted }: (typeof order)[number]): number {
+    if (allowSharedNames && !player.autoName) return -1;
     if (player.id === latestId) return 2;
     return Number(player.name !== wanted);
   }
 
-  function resolve(player: RoomPlayer, wanted: string): RoomPlayer {
-    let name = wanted;
-    // A typed name matching a character is not a second claim to that character.
-    if (!characterNames.has(wanted.toLowerCase())) {
-      for (let n = 2; taken.has(name.toLowerCase()); n++) name = suffixed(wanted, n);
-      taken.add(name.toLowerCase());
+  function chooseDisplay(player: RoomPlayer, wanted: string): string {
+    const lower = wanted.toLowerCase();
+    if (allowSharedNames && !player.autoName) {
+      taken.add(lower);
+      return wanted;
     }
+    if (!sharing && !allowSharedNames && characterNames.has(lower)) return wanted;
+    let name = wanted;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = suffixed(wanted, n);
+    taken.add(name.toLowerCase());
+    return name;
+  }
+  function resolve(player: RoomPlayer, wanted: string): RoomPlayer {
+    const name = chooseDisplay(player, wanted);
     const requestedName = !player.autoName && name !== wanted ? wanted : undefined;
     if (name === player.name && requestedName === player.requestedName) return player;
     const next = { ...player, name };

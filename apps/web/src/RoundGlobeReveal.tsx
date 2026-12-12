@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { globeShotColor, mountMatchGlobe } from "./matchGlobeScene";
 import { roundGlobeBeat, roundRevealBeat, type RoundGlobeShot } from "./roundGlobe";
 import { useRoundViewFullscreen } from "./roundViewFullscreen";
+import { roundLandingControls, withLiveRoundScore } from "./roundLandingControls";
 import { RoundGlobeSurface } from "./RoundGlobeSurface";
 import { RoundGlobePlayerLabel } from "./RoundGlobePlayerLabel";
 import { useRoundShotPaths } from "./useRoundShotPaths";
@@ -15,10 +16,8 @@ import type { RoomState } from "./room";
 import type { Place } from "./locations";
 import "./matchGlobe.css";
 import "./roundGlobe.css";
-
 type Cue = { index: number; awarded: boolean; step: number };
 type RevealClock = { remainingMs: number; durationMs: number };
-
 function useGlobeSequence(
   shots: readonly RoundGlobeShot[] | undefined,
   mode: RoundGlobeMode,
@@ -27,8 +26,10 @@ function useGlobeSequence(
   paused: boolean,
   forced: boolean,
   hasTrajectory: boolean,
+  overview: boolean,
 ) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const globeRef = useRef<ReturnType<typeof mountMatchGlobe>>(null);
   const finish = useRef(done);
   finish.current = done;
   const hold = useRef(paused);
@@ -46,9 +47,15 @@ function useGlobeSequence(
       setFallback(true);
       globe?.dispose();
       globe = undefined;
+      globeRef.current = null;
     }
     try {
-      globe = mountMatchGlobe(element, shots, { animated: true });
+      globe = mountMatchGlobe(element, shots, {
+        animated: true,
+        landingOverview: overview,
+        landingCloseup: true,
+      });
+      globeRef.current = globe;
     } catch {
       unavailable();
     }
@@ -113,11 +120,11 @@ function useGlobeSequence(
       window.cancelAnimationFrame(frame);
       element.removeEventListener("webglcontextlost", unavailable);
       globe?.dispose();
+      globeRef.current = null;
     };
-  }, [shots, mode, holdSeconds, hasTrajectory]);
-  return { canvas, cue, fallback, clock };
+  }, [shots, mode, holdSeconds, hasTrajectory, overview]);
+  return { canvas, cue, fallback, clock, globeRef };
 }
-
 function ShotCard({
   shot,
   awarded,
@@ -143,7 +150,6 @@ function ShotCard({
     </div>
   );
 }
-
 interface RevealProps {
   state: RoomState;
   target: Place;
@@ -159,14 +165,13 @@ interface RevealProps {
   standings: (shots: readonly RoundGlobeShot[] | undefined) => ReactNode;
   advance: ReactNode;
 }
-
 export default function RoundGlobeReveal(props: RevealProps): React.JSX.Element {
   const { state, target, localId, onDone, finished, trajectoryExpanded = false } = props;
-  const shots = useRoundShotPaths(state, target, localId);
-  const mode = state.roundGlobeMode ?? defaultRoundGlobeMode;
+  const { shots, overview } = useRoundShotPaths(state, target, localId);
+  const mode = globeMode(state, overview);
   const hold = resultDelaysFor(state).globeSeconds;
   const { frame, full, toggle } = useRoundViewFullscreen();
-  const { canvas, cue, fallback, clock } = useGlobeSequence(
+  const { canvas, cue, fallback, clock, globeRef } = useGlobeSequence(
     shots,
     mode,
     hold,
@@ -174,7 +179,18 @@ export default function RoundGlobeReveal(props: RevealProps): React.JSX.Element 
     full || trajectoryExpanded,
     finished,
     Boolean(props.trajectory),
+    overview,
   );
+  const landingControls = roundLandingControls({
+    shots,
+    state,
+    localId,
+    finished,
+    fallback,
+    full,
+    toggle,
+    globeRef,
+  });
   const step = finished ? 5 : cue.step;
   const active = mode === "sequential" ? shots?.[cue.index] : undefined;
   const globe = (
@@ -184,7 +200,7 @@ export default function RoundGlobeReveal(props: RevealProps): React.JSX.Element 
         fallback={fallback}
         full={full}
         viewportClass="round-globe-viewport"
-        toggle={toggle}
+        {...landingControls}
       >
         <RevealCue
           shots={shots}
@@ -193,7 +209,7 @@ export default function RoundGlobeReveal(props: RevealProps): React.JSX.Element 
           finished={step > 0}
         />
       </RoundGlobeSurface>
-      {full && <RevealScores shots={shots} awarded={step >= 3} />}
+      {full && <RevealScores shots={shots} awarded={step >= 3} results={state.results} />}
     </div>
   );
   return (
@@ -206,7 +222,9 @@ export default function RoundGlobeReveal(props: RevealProps): React.JSX.Element 
     />
   );
 }
-
+function globeMode(state: RoomState, overview: boolean): RoundGlobeMode {
+  return overview ? "simultaneous" : (state.roundGlobeMode ?? defaultRoundGlobeMode);
+}
 function RevealLayout({
   step,
   globe,
@@ -278,7 +296,6 @@ function RevealLayout({
     </div>
   );
 }
-
 function comparisonPanel(step: number, comparison: ReactNode) {
   if (step < 5 || !comparison) return null;
   return (
@@ -287,7 +304,6 @@ function comparisonPanel(step: number, comparison: ReactNode) {
     </div>
   );
 }
-
 /** Reflow once, then animate a uniform scale and translate. WebGL canvases are not resized every frame. */
 function useRevealMotion(step: number) {
   const panels = useRef<HTMLDivElement>(null);
@@ -311,7 +327,6 @@ function useRevealMotion(step: number) {
   }, [step]);
   return panels;
 }
-
 function animateRevealTile(tile: Element, rect: DOMRect, prior: DOMRect | undefined) {
   if (!rect.width || !rect.height) return;
   const dx = prior ? prior.x + prior.width / 2 - (rect.x + rect.width / 2) : 0;
@@ -326,7 +341,6 @@ function animateRevealTile(tile: Element, rect: DOMRect, prior: DOMRect | undefi
     { duration: 360, easing: "cubic-bezier(.2,.8,.25,1)" },
   );
 }
-
 function RevealCue({
   shots,
   active,
@@ -361,15 +375,22 @@ function RevealCue({
 function RevealScores({
   shots,
   awarded,
+  results,
 }: {
   shots: readonly RoundGlobeShot[] | undefined;
   awarded: boolean;
+  results: RoomState["results"];
 }) {
   if (!shots) return null;
   return (
     <div className="round-globe-scores" aria-label="Players on the globe">
       {shots.map((shot) => (
-        <ShotCard key={shot.playerId} shot={shot} awarded={awarded} compact />
+        <ShotCard
+          key={shot.playerId}
+          shot={withLiveRoundScore(shot, results)}
+          awarded={awarded}
+          compact
+        />
       ))}
     </div>
   );

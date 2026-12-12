@@ -1,0 +1,50 @@
+/* Gallery views, not foreground actions: keep the creature art in charge. */
+.wardrobe-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  justify-content: flex-start;
+  padding-inline: 0.2rem;
+  min-width: 0;
+}
+.wardrobe-nav > button {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.33rem;
+  min-height: 40px;
+  padding: 0 0.22rem;
+  white-space: nowrap;
+  color: #bfd4c1;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.83rem;
+  font-weight: 650;
+}
+.wardrobe-nav > button:hover {
+  color: #eef5e1;
+}
+.wardrobe-nav > button[aria-pressed="true"] {
+  color: #edf7d3;
+}
+.wardrobe-nav > button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.22rem 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: #c8e98c;
+}
+.wardrobe-nav > button:focus-visible {
+  outline: 2px solid #d4edad;
+  outline-offset: 1px;
+  border-radius: 3px;
+}
+
+.wardrobe-content .reward-preview canvas[role="button"]:focus-visible {
+  outline: 2px solid #bee490;
+  outline-offset: -3px;
+}

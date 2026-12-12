@@ -10,9 +10,16 @@ import type { LaunchSceneId } from "./launchScenes";
 import type { ReplayPhotoCredit } from "./replayArrivalPhoto";
 import type { StagePhotoRequest } from "./photoGround";
 
+import type { SabotageKind } from "../roomSabotage";
+import type { Outfit } from "../playerProgress/rewards";
+
 export interface StageInput {
   launcher: string;
+  /** Cosmetic next-turn prank, never an input to the shot simulator. */
+  sabotage?: SabotageKind | undefined;
+  gooseVisit?: string | undefined;
   costume: string;
+  outfit?: Outfit | undefined;
   scenery?: LaunchSceneId;
   photo?: StagePhotoRequest | undefined;
   onArrivalPhoto?: ((credit: ReplayPhotoCredit | undefined) => void) | undefined;

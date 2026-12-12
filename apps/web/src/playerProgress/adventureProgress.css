@@ -1,0 +1,619 @@
+.settings-dialog[data-journey="true"] {
+  --ink: #172e26;
+  --chalk: #f7f1e3;
+  --quiet: #b8ccb9;
+  --trim: #527862;
+  --amber: #ffc86a;
+  color: var(--chalk);
+  background: radial-gradient(ellipse at 50% 0, #345242 0%, #203d32 46%, #192f27 100%);
+  border-color: #608473;
+  width: min(calc(100% - 1.5rem), 38rem);
+}
+.settings-dialog[data-journey="true"] > header {
+  background: #1c3a2f;
+}
+.settings-dialog[data-journey="true"] > header h3 {
+  letter-spacing: -0.035em;
+  font-size: 1.28rem;
+}
+.settings-dialog[data-journey="true"] > header button {
+  color: #e5efdf;
+  border: 1px solid #567866;
+  background: #294a3d;
+}
+.gopher-journey:not([hidden]) {
+  display: grid;
+  gap: 0.57rem;
+  margin-top: 0.5rem;
+}
+.journey-tabs {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-width: 0;
+  gap: 0.35rem;
+}
+.gopher-journey button {
+  font-family: inherit;
+}
+.journey-tabs button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.34rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.27rem 0.2rem;
+  white-space: nowrap;
+  border: 1px solid #547964;
+  border-radius: 0.65rem;
+  background: #29463a;
+  color: #d2e6cf;
+  font-size: clamp(0.66rem, 2.3vw, 0.86rem);
+  font-weight: 690;
+}
+.journey-tabs button:nth-child(3) svg {
+  color: #f4b777;
+}
+.journey-tabs button:nth-child(3) svg {
+  color: #b5aaff;
+}
+.journey-tabs button[aria-pressed="true"] {
+  color: #223427;
+  background: linear-gradient(125deg, #e1f2ac, #c3e97e);
+  border-color: #d8f1a2;
+  box-shadow:
+    0 3px 12px #beeb7c25,
+    inset 0 1px #f1ffc6;
+}
+.journey-tabs button[aria-pressed="true"] svg {
+  color: #436137;
+}
+.trail-overview,
+.trophy-shelf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.55rem;
+}
+.trail-hero,
+.trophy-hero {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 75% 51%, #8c8759 0, #49654b 23%, transparent 61%),
+    linear-gradient(124deg, #1c3a31, #294b3e 80%, #345946);
+  border: 1px solid #668b73;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+.trail-hero {
+  height: clamp(174px, 33dvh, 290px);
+}
+.trail-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.journey-orbits {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: #b9d5ad;
+  pointer-events: none;
+}
+.gopher-journey .reward-preview {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+.trail-stage[data-portrait="true"] .reward-preview {
+  left: 27%;
+}
+.gopher-journey .reward-preview canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.gopher-journey .reward-preview canvas:active {
+  cursor: grabbing;
+}
+.gopher-journey .reward-preview small,
+.trail-render-note {
+  position: absolute;
+  bottom: 0.45rem;
+  right: 0.65rem;
+  color: #dfe9cc;
+  font-size: 0.7rem;
+}
+.trail-hero-copy {
+  position: relative;
+  width: max-content;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 0.6rem 0.72rem;
+  gap: 0.14rem;
+  pointer-events: none;
+  background: linear-gradient(90deg, #19382d99, transparent);
+}
+.trail-hero-medal {
+  width: clamp(34px, 8dvh, 61px);
+  filter: drop-shadow(0 4px 6px #120b27a0);
+}
+.trail-kicker {
+  color: #ffda82;
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.045em;
+}
+.trail-score {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(2.25rem, 7dvh, 4.2rem);
+  line-height: 0.91;
+  letter-spacing: -0.07em;
+}
+.trail-hero-title {
+  color: #e5eccc;
+  font-weight: 730;
+  font-size: clamp(0.94rem, 2.9dvh, 1.29rem);
+}
+.trail-shot-count {
+  color: #bbd0bc;
+  font-size: 0.77rem;
+}
+.trail-quest {
+  display: grid;
+  grid-template-columns: 47px minmax(0, 1fr) 16px;
+  gap: 0.45rem;
+  width: 100%;
+  align-items: center;
+  text-align: start;
+  padding: 0.45rem 0.55rem;
+  color: var(--chalk);
+  border: 1px solid #6f8968;
+  border-radius: 0.78rem;
+  background: linear-gradient(104deg, #39583e, #2b4937 53%, #213e32);
+}
+.trail-quest > svg {
+  width: 47px;
+  display: block;
+}
+.trail-quest-copy {
+  display: grid;
+  gap: 0.11rem;
+}
+.trail-quest small {
+  display: block;
+  color: #d3e9a6;
+  font-size: 0.71rem;
+}
+.trail-quest b {
+  display: block;
+  font-size: 1.01rem;
+  letter-spacing: -0.018em;
+}
+.trail-quest-arrow {
+  font-size: 1.4rem;
+  color: #ffdc8f;
+}
+.trail-quest-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #f2e9be;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+.trail-quest-bar progress,
+.trophy-mini-progress progress {
+  appearance: none;
+  height: 0.38rem;
+  border: 0;
+  min-width: 0;
+  background: #192e22;
+  color: #dcb0ff;
+  border-radius: 10px;
+}
+.trail-quest-bar progress {
+  flex: 1;
+}
+.trail-quest-bar progress::-webkit-progress-bar,
+.trophy-mini-progress progress::-webkit-progress-bar {
+  background: #192e22;
+  border-radius: inherit;
+}
+.trail-quest-bar progress::-webkit-progress-value,
+.trophy-mini-progress progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #75c68b, #dceb91);
+  border-radius: inherit;
+}
+.trail-quest-bar progress::-moz-progress-bar,
+.trophy-mini-progress progress::-moz-progress-bar {
+  background: #bbdf8b;
+  border-radius: inherit;
+}
+.trail-trend {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.95rem;
+  padding: 0.23rem 0.6rem;
+  border-radius: 0.75rem;
+  border: 1px solid #518976;
+  color: #a8ffe9;
+  background: linear-gradient(115deg, #255344, #203e34);
+}
+.trail-trend span {
+  display: grid;
+  gap: 0.13rem;
+}
+.trail-trend b {
+  font-size: 0.93rem;
+}
+.trail-trend small {
+  color: #b2cacd;
+  font-size: 0.68rem;
+}
+.trail-trend svg {
+  flex: 0 1 123px;
+  min-width: 66px;
+  max-height: 42px;
+}
+.trail-collection,
+.trophy-rail {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.27rem;
+  align-items: center;
+}
+.trail-collection button,
+.trophy-rail button {
+  display: grid;
+  justify-items: center;
+  padding: 0.18rem;
+  min-width: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #e0e8d0;
+  border-radius: 0.6rem;
+}
+.trail-collection button:hover,
+.trophy-rail button:hover {
+  background: #395a46;
+}
+.trail-collection svg {
+  width: clamp(37px, 8dvh, 57px);
+  filter: drop-shadow(0 3px 3px #122a21);
+}
+.trail-collection svg[data-earned="false"],
+.trophy-rail svg[data-earned="false"] {
+  opacity: 0.67;
+}
+.trophy-hero {
+  height: clamp(210px, 47dvh, 425px);
+  border-color: color-mix(in srgb, var(--gem), #4d715d 55%);
+  background:
+    radial-gradient(
+      ellipse at 50% 48%,
+      color-mix(in srgb, var(--gem), #294639 68%) 0,
+      transparent 63%
+    ),
+    linear-gradient(151deg, #365b46, #243c30 80%);
+}
+.trophy-hero .trail-stage {
+  top: 2.05rem;
+}
+.trophy-hero-copy {
+  position: absolute;
+  inset: 0.48rem 0.6rem auto;
+  display: grid;
+  justify-items: center;
+  gap: 0.12rem;
+  pointer-events: none;
+}
+.trophy-hero-copy > span {
+  color: #c8dfbf;
+  font-size: 0.66rem;
+}
+.settings-dialog[data-journey="true"] .trophy-hero h2 {
+  margin: 0;
+  color: #ffeac4;
+  text-shadow: 0 2px 12px #172c24;
+  font-size: clamp(1.17rem, 5vw, 1.9rem);
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+.trophy-hero-copy p {
+  color: var(--gem);
+  margin: 0;
+  font-size: 0.74rem;
+}
+.trophy-state {
+  position: absolute;
+  inset: auto 0.53rem 0.53rem auto;
+  padding: 0.21rem 0.43rem;
+  background: #193226;
+  color: var(--gem);
+  border: 1px solid color-mix(in srgb, var(--gem), #41634f 52%);
+  border-radius: 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+.trophy-rail svg {
+  width: min(100%, 54px);
+}
+.trophy-rail button {
+  font-size: clamp(0.55rem, 2.9vw, 0.73rem);
+  line-height: 1.05;
+  font-weight: 670;
+  gap: 0.13rem;
+  min-height: 3.4rem;
+  align-content: start;
+}
+.trophy-rail button[aria-pressed="true"] {
+  border-color: var(--gem);
+  background: color-mix(in srgb, var(--gem), #234436 85%);
+}
+.trophy-goal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  background: #29473a;
+  border: 1px solid #5c8270;
+  border-radius: 0.75rem;
+  padding: 0.43rem 0.57rem;
+}
+.trophy-goal p {
+  color: #e2ecd9;
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.32;
+}
+.trophy-goal small {
+  color: #aeefc5;
+  font-size: 0.7rem;
+}
+.trophy-goal .trophy-wear {
+  color: #291e28;
+  border: 1px solid #ffe7a8;
+  background: linear-gradient(130deg, #ffe8a6, #ffc071);
+  min-height: 41px;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.48rem;
+  font-size: 0.79rem;
+  white-space: nowrap;
+}
+.trophy-mini-progress {
+  width: 52px;
+  flex: 0 0 52px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--gem);
+}
+.trophy-mini-progress progress {
+  width: 100%;
+}
+.gopher-journey .progress-head > div {
+  background: linear-gradient(130deg, #3e5c45, #254238);
+  border-color: #628571;
+}
+.gopher-journey .progress-metrics small,
+.gopher-journey .progress-head small {
+  color: #c9dfc6;
+}
+.gopher-journey .progress-groups details,
+.gopher-journey .progress-comparison {
+  background: #254438;
+  border-color: #597d66;
+}
+.gopher-journey .progress-tabs button {
+  color: #eaf0fd;
+  background: #2d5140;
+  border-color: #537862;
+}
+.gopher-journey .progress-tabs button[aria-pressed="true"] {
+  outline-color: #badf89;
+  background: #406643;
+}
+@media (max-width: 500px) {
+  .settings-dialog[data-journey="true"] {
+    width: 100%;
+    padding: 0.7rem 0.72rem;
+  }
+  .settings-dialog[data-journey="true"] > header {
+    margin: -0.7rem -0.72rem 0;
+    padding: 0.28rem 0.72rem;
+  }
+}
+@media (max-height: 635px) {
+  .gopher-journey,
+  .trail-overview,
+  .trophy-shelf {
+    gap: 0.36rem;
+  }
+  .gopher-journey .journey-tabs button {
+    min-height: 40px;
+  }
+  .trail-collection svg {
+    max-width: 39px;
+  }
+  .trail-trend {
+    min-height: 2.7rem;
+  }
+}
+.trail-rank-next {
+  margin-top: 0.14rem;
+  font-size: 0.63rem;
+  color: #ffdcad;
+  border-top: 1px solid #73896a;
+  padding-top: 0.22rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .trail-hero-medal,
+  .trophy-rail button[aria-pressed="true"] svg {
+    animation: medal-arrive 420ms cubic-bezier(0.19, 0.83, 0.38, 1) both;
+  }
+  @keyframes medal-arrive {
+    from {
+      transform: translateY(5px) scale(0.9);
+      opacity: 0.55;
+    }
+    to {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+  }
+}
+/* The invite toolbar sizes its own SVGs to 19px; stage and medal art are not toolbar icons. */
+.gopher-journey .journey-orbits {
+  width: 100%;
+  height: 100%;
+  color: #c4dcb8;
+}
+.gopher-journey .trail-hero-medal {
+  width: clamp(38px, 8dvh, 58px);
+  height: auto;
+}
+.gopher-journey .trail-quest > svg {
+  width: 47px;
+  height: auto;
+}
+.gopher-journey .trail-trend svg {
+  width: 123px;
+  height: 42px;
+}
+.gopher-journey .trail-collection svg,
+.gopher-journey .trophy-rail svg {
+  height: auto;
+}
+.trail-hero {
+  height: clamp(174px, 36dvh, 325px);
+}
+
+@media (max-width: 355px) {
+  .journey-tabs button {
+    gap: 0.18rem;
+  }
+  .gopher-journey .journey-tabs svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.wardrobe-content {
+  display: grid;
+  min-width: 0;
+  gap: 0.4rem;
+}
+.wardrobe-equipped button {
+  flex: 1;
+  padding: 0.33rem 0.45rem;
+  border-radius: 0.5rem;
+  border: 1px solid #628571;
+  background: #254135;
+  color: #e7f1d8;
+  font-size: 0.72rem;
+  min-height: 35px;
+}
+.wardrobe-content .trophy-hero {
+  height: clamp(185px, 42dvh, 394px);
+}
+.wardrobe-content .trophy-hero .trail-stage {
+  top: 2.6rem;
+}
+.wardrobe-equipped {
+  display: flex;
+  min-width: 0;
+  gap: 0.25rem;
+}
+.wardrobe-equipped button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18rem;
+  min-width: 0;
+  padding-inline: 0.15rem;
+}
+.wardrobe-equipped button:disabled {
+  opacity: 0.65;
+}
+.wardrobe-equipped svg {
+  width: 19px;
+}
+.wardrobe-equipped .wardrobe-filter {
+  flex: 1.45;
+  white-space: nowrap;
+}
+.wardrobe-items {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(70px, 1fr);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #86a46a transparent;
+}
+.wardrobe-items button span {
+}
+.wardrobe-items button {
+  min-height: 4.25rem;
+}
+.special-rail {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.wardrobe-special {
+  color: #ffda8f;
+  font-size: 0.66rem;
+}
+@media (max-height: 635px) {
+  .wardrobe-content .trophy-hero {
+    height: clamp(158px, 38dvh, 240px);
+  }
+}
+
+@media (max-width: 460px) {
+  .journey-tabs button {
+    flex-direction: column;
+    gap: 0.12rem;
+  }
+  .journey-tabs button svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .journey-tabs {
+    gap: 0.22rem;
+  }
+  .gopher-journey .journey-tabs button {
+    min-height: 44px;
+    padding-inline: 0;
+    font-size: clamp(0.59rem, 2.55vw, 0.67rem);
+  }
+  .gopher-journey .journey-tabs button svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+@media (max-width: 360px) {
+  .journey-tabs {
+    gap: 0.16rem;
+  }
+  .gopher-journey .journey-tabs button {
+    font-size: 0.565rem;
+    letter-spacing: -0.025em;
+  }
+}

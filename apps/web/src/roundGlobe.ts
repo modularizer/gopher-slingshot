@@ -55,9 +55,17 @@ export function roundGlobeInputs(state: RoomState, target: Place) {
   });
 }
 
-export function buildRoundGlobeShot(
-  input: ReturnType<typeof roundGlobeInputs>[number],
-): RoundGlobeShot {
+type RoundGlobeInput = ReturnType<typeof roundGlobeInputs>[number];
+
+export function buildRoundGlobeShot(input: RoundGlobeInput): RoundGlobeShot {
+  return buildRoundGlobeEntry(input, false);
+}
+
+export function buildRoundLanding(input: RoundGlobeInput): RoundGlobeShot {
+  return buildRoundGlobeEntry(input, true);
+}
+
+function buildRoundGlobeEntry(input: RoundGlobeInput, landingOnly: boolean): RoundGlobeShot {
   const result = input.launch
     ? reconstructRoomShot(
         input.launch,
@@ -81,7 +89,8 @@ export function buildRoundGlobeShot(
     missMeters: input.missMeters,
     headingErrorDeg: roundHeadingError(input, result),
     mode: result?.mode,
-    trajectory: result?.status === "no-shot" ? undefined : result?.trajectory,
+    landing: result?.landing,
+    trajectory: landingOnly || result?.status === "no-shot" ? undefined : result?.trajectory,
   };
 }
 

@@ -76,13 +76,17 @@ it("incrementally plots everyone, supports pending filters, and restores all wit
     score: 90,
   };
   const guest = { ...host, playerId: "guest", local: true };
-  const art: { playerId: string | undefined; group: { visible: boolean } }[] = [];
+  const art: {
+    playerId: string | undefined;
+    local?: boolean | undefined;
+    group: { visible: boolean };
+  }[] = [];
   const planet = vi.fn();
   const focus = vi.fn();
   const tracks = sharedGlobeTracks(
     [],
     art,
-    (shot) => ({ playerId: shot.playerId, group: { visible: true } }),
+    (shot) => ({ playerId: shot.playerId, local: shot.local, group: { visible: true } }),
     planet,
     focus,
     () => {},
@@ -93,6 +97,8 @@ it("incrementally plots everyone, supports pending filters, and restores all wit
   tracks.append([guest]);
   expect(art.map(({ group }) => group.visible)).toEqual([false, true]);
   expect(focus).toHaveBeenCalledWith(guest);
+  tracks.filterPlayer("host");
+  expect(art.map(({ group }) => group.visible)).toEqual([true, true]);
   tracks.filterPlayer(undefined);
   expect(art.map(({ group }) => group.visible)).toEqual([true, true]);
   expect(planet).toHaveBeenCalledTimes(1);

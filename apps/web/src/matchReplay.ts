@@ -21,6 +21,7 @@ function globeShot(
     targetName: target.name,
     score,
     mode: result?.mode,
+    landing: result?.landing,
     trajectory: result?.status === "no-shot" ? undefined : result?.trajectory,
   };
 }

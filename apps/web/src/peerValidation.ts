@@ -56,6 +56,15 @@ export function validLaunch(value: unknown): value is ShotCommand {
     validPower(value)
   );
 }
+function validLobbyIdentity(value: RecordValue): boolean {
+  return (
+    (value.lobbyOpenedAt === undefined || isSafeIndex(value.lobbyOpenedAt)) &&
+    (value.lobbyCycle === undefined || isSafeIndex(value.lobbyCycle)) &&
+    (value.matchId === undefined ||
+      (typeof value.matchId === "string" && value.matchId.length <= 128)) &&
+    (value.matchSeed === undefined || isSeed(value.matchSeed))
+  );
+}
 function validIdentity(value: RecordValue): boolean {
   return (
     value.protocol === 1 &&
@@ -63,7 +72,7 @@ function validIdentity(value: RecordValue): boolean {
     isId(value.hostId) &&
     isSafeIndex(value.revision) &&
     (value.matchSerial === undefined || isSafeIndex(value.matchSerial)) &&
-    (value.matchSeed === undefined || isSeed(value.matchSeed)) &&
+    validLobbyIdentity(value) &&
     (value.handoff === undefined || validHandoff(value.handoff))
   );
 }
@@ -233,6 +242,9 @@ function validCollections(value: RecordValue): boolean {
     validRoundOrigins(value.roundOriginIds)
   );
 }
+function optionalTrue(value: unknown): boolean {
+  return value === undefined || value === true;
+}
 function validState(value: unknown): value is RoomState {
   return (
     isRecord(value) &&
@@ -240,6 +252,8 @@ function validState(value: unknown): value is RoomState {
     validConfiguration(value) &&
     validGameRules(value) &&
     validCollections(value) &&
+    optionalTrue(value.costumeSharing) &&
+    optionalTrue(value.largeRoomNames) &&
     validMatchColorOrder(value.matchColorOrder)
   );
 }

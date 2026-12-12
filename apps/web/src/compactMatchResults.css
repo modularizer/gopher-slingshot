@@ -19,13 +19,16 @@
   margin: 0;
 }
 
-.compact-match-heading span,
-.shared-final-globe-key {
+.compact-match-heading span {
   color: #b8cfc4;
   font-size: 0.78rem;
 }
 
-.compact-match-results .match-results-layout > .results-podium > .podium-visual {
+.compact-match-results
+  .match-results-layout
+  > .final-standings-content
+  > .results-podium
+  > .podium-visual {
   height: clamp(165px, 26dvh, 285px);
 }
 
@@ -73,10 +76,6 @@
 .shared-final-globe .match-globe-viewport:not([data-match-globe="unavailable"]),
 .shared-final-loading-placeholder {
   height: clamp(220px, 36dvh, 360px);
-}
-
-.shared-final-globe-key {
-  margin: 0.35rem 0 0;
 }
 
 .shared-final-loading {
@@ -213,7 +212,11 @@
     gap: 0.42rem;
   }
 
-  .compact-match-results .match-results-layout > .results-podium > .podium-visual {
+  .compact-match-results
+    .match-results-layout
+    > .final-standings-content
+    > .results-podium
+    > .podium-visual {
     height: clamp(120px, 19dvh, 170px);
   }
 
@@ -289,4 +292,36 @@
   #root:has(.desktop-corners) .compact-match-heading {
     padding-right: 0;
   }
+}
+
+/* The viewer's row stays in the fixed summary; only the full table scrolls. */
+.compact-match-results .match-results-layout .compact-podium-rows > .podium-rows {
+  max-height: none;
+  overflow: visible;
+}
+
+.final-all-standings {
+  margin-block-start: 0.4rem;
+  width: 100%;
+  min-height: 38px;
+  font-size: 0.84rem;
+}
+
+.compact-match-results .match-results-layout .final-standings-dialog .podium-rows {
+  max-height: none;
+  margin: 0;
+  overflow: visible;
+}
+
+.final-shot-dialog .final-standings-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.6rem;
+  min-height: 0;
+}
+
+.final-standings-content {
+  min-width: 0;
+  display: grid;
+  gap: 0.45rem;
 }

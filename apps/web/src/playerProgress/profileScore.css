@@ -1,0 +1,67 @@
+button.profile-score {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: auto;
+  min-height: 30px;
+  margin: 0;
+  padding: 0.16rem 0.3rem;
+  border: 1px solid #698776;
+  border-radius: 0.45rem;
+  background: #274a3a;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  line-height: 1;
+}
+button.profile-score:hover,
+button.profile-score:focus-visible {
+  border-color: #d6e795;
+  background: #3b624a;
+}
+.room-lobby-name-line .profile-score {
+  flex: none;
+  margin-inline-start: 0.36rem;
+  min-height: 30px;
+}
+.profile-score .player-rating-icon {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+.profile-score .player-rating-icon > span {
+  display: inline;
+}
+.profile-score .player-rating-icon[data-finish="pale"] {
+  border: 0;
+}
+.profile-score .no-rating {
+  color: #bad0b7;
+  font-size: 0.68rem;
+}
+
+/* A rating is a compact token, not one of the lobby's full-width form buttons. */
+.room-lobby-name-line > button.profile-score {
+  flex: 0 0 auto;
+  width: fit-content;
+  min-height: 26px;
+  padding-inline: 0.26rem;
+  border-color: #5d7d68;
+  outline-offset: -2px;
+}
+.room-lobby-name-line > button.profile-score:has([data-finish="gold"]) {
+  border-color: #a28b4f;
+  background: #534629;
+}
+.room-lobby-name-line > button.profile-score:has([data-finish="jade"]) {
+  border-color: #739781;
+  background: #2c5341;
+}
+.room-lobby-name-line > button.profile-score:has([data-finish="bronze"]) {
+  border-color: #94745b;
+  background: #503b2d;
+}
+.room-lobby-name-line > button.profile-score:is(:hover, :focus-visible) {
+  border-color: #e5ecac;
+}

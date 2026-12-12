@@ -1,5 +1,5 @@
 /** Bound framebuffer pixels and adapt effect quality to sustained rendering load. */
-import type { WebGLRenderer } from "three";
+import { ACESFilmicToneMapping, WebGLRenderer } from "three";
 
 export function mainPixelRatio(
   native: number,
@@ -21,6 +21,21 @@ export function insetQuality(compact: boolean, reduced: boolean) {
 
 export function isCompactCanvas(canvas: HTMLCanvasElement): boolean {
   return canvas.clientWidth < 700 || window.matchMedia("(pointer: coarse)").matches;
+}
+
+/** Initialize the shared stage renderer before installing the resize and recovery hooks. */
+export function createStageRenderer(canvas: HTMLCanvasElement): WebGLRenderer {
+  const renderer = new WebGLRenderer({
+    canvas,
+    antialias: !isCompactCanvas(canvas),
+    alpha: true,
+    powerPreference: "low-power",
+  });
+  renderer.localClippingEnabled = true;
+  renderer.setClearColor(0x000000, 0);
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  return renderer;
 }
 
 /** Apply a new backing-buffer size without changing the CSS viewport bounds. */

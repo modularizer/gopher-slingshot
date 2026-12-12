@@ -1,7 +1,10 @@
 /** Shared, local-only costume preference for room scenes. */
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { classic, costumes } from "./costumes";
+import { canUseCharacter } from "./specialCharacters";
 import { TurntableButton } from "./TurntableButton";
+
+export const WardrobeRoomCharacter = createContext<string | undefined>(undefined);
 
 const key = "gopher-costume";
 const Costume = createContext<{ id: string; setId: (id: string) => void }>({
@@ -11,7 +14,9 @@ const Costume = createContext<{ id: string; setId: (id: string) => void }>({
 function savedCostume(): string {
   try {
     const saved = localStorage.getItem(key);
-    return costumes.find((option) => option.id === saved)?.id ?? classic;
+    return (
+      costumes.find((option) => option.id === saved && canUseCharacter(option.id))?.id ?? classic
+    );
   } catch {
     return classic;
   }
@@ -19,6 +24,7 @@ function savedCostume(): string {
 export function CostumeProvider({ children }: { children: ReactNode }): React.JSX.Element {
   const [id, setId] = useState(savedCostume);
   function choose(next: string): void {
+    if (!costumes.some((option) => option.id === next) || !canUseCharacter(next)) return;
     setId(next);
     try {
       localStorage.setItem(key, next);

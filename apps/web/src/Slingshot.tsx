@@ -12,12 +12,16 @@ import { LauncherNudge } from "./LauncherNudge";
 import { SlingGrip } from "./SlingGrip";
 import { useCostume } from "./gopher/CostumePicker";
 import { gameStageAsset } from "./gopher/stageAssets";
+import { equippedOutfit } from "./playerProgress/rewards";
 import "./aimRenderFallback.css";
+import type { SabotageKind } from "./roomSabotage";
 
 interface Props {
   launcherId: string;
   costumeId?: string | undefined;
   sceneryId: LaunchSceneId;
+  sabotage?: SabotageKind | undefined;
+  gooseVisit?: string | undefined;
   origin?: GeoPoint | undefined;
   action: React.ReactNode;
   compass?: CompassReading | undefined;
@@ -116,6 +120,8 @@ export function Slingshot({
   preparing,
   costumeId,
   sceneryId: scenery,
+  sabotage,
+  gooseVisit,
   origin,
   action,
   compass,
@@ -226,6 +232,7 @@ export function Slingshot({
             launcher={launcherId}
             elevation={elevation}
             costume={costume}
+            outfit={equippedOutfit()}
             power={power / 100}
             holding={holding}
             presentation={undefined}
@@ -236,6 +243,8 @@ export function Slingshot({
             cameraStream={cameraStream}
             cameraBacked={cameraBacked}
             aimArc={aimArc}
+            sabotage={sabotage}
+            gooseVisit={gooseVisit}
           />
         </Suspense>
         {canDrag && <SlingGrip digging={digging} holding={holding} unloaded={power <= 0} />}

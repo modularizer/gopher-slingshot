@@ -6,6 +6,11 @@ import { roomTopic } from "./roomTopic";
 import { buildSignaling, type SignalingConfig } from "./signalingConfig";
 import { roomVoicePort } from "./voice/voicePort";
 import { decodeVoice, encodeVoice, voicePeerId } from "./voice/voiceWire";
+import { RatingExchange } from "./playerProgress/ratingExchange";
+import { isPackFrame } from "./creatorPacks/roomWire";
+import type { RoomPackBus } from "./creatorPacks/roomPackBus";
+import { roomPackPort } from "./creatorPacks/roomPackPort";
+import type { RoomState } from "./room";
 export type { RoomMessage } from "./roomEventWire";
 
 interface Client {
@@ -56,11 +61,15 @@ export class PeerRoom {
   private constructor(
     private readonly client: Client,
     private readonly detachVoice: () => void,
+    private readonly ratings: RatingExchange,
+    private readonly packs: ReturnType<typeof roomPackPort>,
   ) {}
   send(message: RoomMessage): void {
     this.client.sendRTCChat(encodeRoomMessage(message));
   }
   close(): void {
+    this.ratings.close();
+    this.packs.close();
     this.detachVoice();
     this.client.disconnect();
   }
@@ -69,6 +78,8 @@ export class PeerRoom {
     id: string,
     onMessage: (message: RoomMessage, sender: string) => void,
     onConnection: (event: "online" | "peer" | "lost") => void,
+    room?: () => RoomState | undefined,
+    packBus?: RoomPackBus,
   ): Promise<PeerRoom> {
     if (!validRoomCode(code)) throw new RangeError("Invalid room code");
     // Imported only when multiplayer is opened.
@@ -95,26 +106,49 @@ export class PeerRoom {
     const detachVoice = voice.bind((peer, signal) => {
       client.sendOverRTC?.("chat", encodeVoice(signal), "GS" + peer);
     });
+    const ratings = new RatingExchange(id, room ?? (() => undefined), {
+      request: (message) => {
+        client.sendRTCChat(message);
+      },
+      reply: (message, sender) => {
+        client.sendOverRTC?.("chat", message, sender);
+      },
+    });
+    const packs = roomPackPort(
+      id,
+      room ?? (() => undefined),
+      (message, peer) => {
+        client.sendOverRTC?.("chat", message, peer);
+      },
+      packBus,
+    );
     client.on("mqttconnected", () => {
       onConnection("online");
     });
     client.on("connectedtopeer", () => {
       onConnection("peer");
+      ratings.request();
+      packs.start();
     });
     client.on("disconnectedfrompeer", () => {
       onConnection("lost");
     });
     client.on("chat", (message, sender) => {
       if (typeof sender !== "string") return;
+      if (isPackFrame(message)) {
+        packs.receive(message, sender);
+        return;
+      }
       const peer = voicePeerId(sender);
       const signal = decodeVoice(message);
       if (peer && signal) {
         voice.receive(peer, signal);
         return;
       }
+      if (ratings.receive(message, sender)) return;
       const parsed = decodeRoomMessage(message);
       if (parsed) onMessage(parsed, sender);
     });
-    return new PeerRoom(client, detachVoice);
+    return new PeerRoom(client, detachVoice, ratings, packs);
   }
 }

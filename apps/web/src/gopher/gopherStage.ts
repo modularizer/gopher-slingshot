@@ -1,21 +1,16 @@
 /** Real-time aiming and release scenes; never mutates shot physics. */
+import { addLandingParade } from "./paradeJourney";
 import { releaseRenderer } from "./releaseRenderer";
-import { centerUncommittedDig, type StageInput } from "./stageInput";
+import type { StageInput } from "./stageInput";
 export type { StageInput } from "./stageInput";
 import { chooseReplayInput, noteJourneyCameos, stageReplayGag } from "./stageReplayGag";
-import {
-  ACESFilmicToneMapping,
-  Group,
-  PerspectiveCamera,
-  type Scene,
-  WebGLRenderer,
-  Vector3,
-} from "three";
+import { Group, PerspectiveCamera, type Scene, Vector3 } from "three";
 import { createAdvanceClock } from "../advanceClock";
 import { createSlingGripProjection } from "./slingGripProjection";
 import { createManualAimCamera, frameDefaultCamera } from "./manualAimCamera";
 import { createGroundCompass } from "./groundCompass";
-import { createLaunchAimArc } from "./launchAimArc";
+import { createStageAim } from "./gopherStageAim";
+import { createStageSabotage } from "./stageSabotage";
 import { createLaunchDualView } from "./launchDualView";
 import type { LaunchViewing } from "./useLaunchView";
 import {
@@ -37,7 +32,7 @@ export type { StageView } from "./gopherStageView";
 import { debris } from "./stageEnvironment";
 import { stageScenes } from "./stageScenes";
 import { createWorldAlignment } from "./worldAlignment";
-import { createRenderPressure, fitRenderBuffer, isCompactCanvas } from "./renderBudget";
+import { createRenderPressure, createStageRenderer, fitRenderBuffer } from "./renderBudget";
 import { visibleFrames } from "./visibleFrames";
 import { aimIdleDelay } from "./stageIdle";
 import { aimContextRecovery } from "./aimContextRecovery";
@@ -49,16 +44,7 @@ export function mountStage(
   state: (status: "ready" | "unavailable", graphicsLost?: boolean) => void,
   view?: StageView,
 ): () => void {
-  const renderer = new WebGLRenderer({
-    canvas,
-    antialias: !isCompactCanvas(canvas),
-    alpha: true,
-    powerPreference: "low-power",
-  });
-  renderer.localClippingEnabled = true;
-  renderer.setClearColor(0x000000, 0);
-  renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  const renderer = createStageRenderer(canvas);
   const pressure = createRenderPressure();
   const aspect = () => canvas.clientWidth / Math.max(canvas.clientHeight, 1) || 1;
   const camera = new PerspectiveCamera(view ? 37 : 32, aspect(), 0.08, initial.photo ? 90 : 38);
@@ -68,8 +54,9 @@ export function mountStage(
   const restSeat = new Vector3();
   const props = new Group();
   const world = createWorldAlignment(props, camera, focus);
-  const aimArc = createLaunchAimArc(props, canvas);
-  let idealArc: ReturnType<typeof createLaunchAimArc> | undefined;
+  const drawAim = createStageAim(props, canvas, camera, dual, renderScene);
+  const sabotage = createStageSabotage(canvas);
+  const prankCamera = view ? undefined : camera;
   const manualCamera = createManualAimCamera(camera, props, canvas);
   const groundCompass = createGroundCompass();
   const scenes = stageScenes(initial, props, view);
@@ -90,7 +77,7 @@ export function mountStage(
     continuous = false;
   let currentShot: LaunchPresentation | undefined;
   const chooseGag = stageReplayGag();
-  let journey: ReturnType<typeof mountJourney> | undefined;
+  let journey: ReturnType<typeof addLandingParade> | undefined;
   const loop = visibleFrames(canvas, draw, () => {
     last = -Infinity;
   });
@@ -172,7 +159,14 @@ export function mountStage(
       canvas.dataset.replay = film.route.scored ? "scored-flight" : "authored-flight";
       view?.flightRoute?.(film.route);
     }
-    return film;
+    return addLandingParade(
+      film,
+      shot,
+      camera,
+      opts.reducedMotion,
+      pressure.reduced,
+      arrival.hasPaintedPanorama,
+    );
   }
   function drawJourney(
     gopher: GopherModel,
@@ -188,6 +182,17 @@ export function mountStage(
       arrival.paint(frame.scene, camera, frame.arrival, gopher.root.position),
       opts.onArrivalPhoto,
     );
+    sabotage.journey(
+      frame.scene,
+      shot,
+      gopher,
+      elapsed - splice,
+      elapsed,
+      opts.reducedMotion,
+      prankCamera,
+      Math.min(1, elapsed / duration),
+    );
+    frame.markParade(canvas);
     view?.guide?.(frame.title, frame.opacity, frame.veil);
     focus.copy(gopher.root.position);
     focus.y += 0.38;
@@ -215,37 +220,17 @@ export function mountStage(
     focus.y += 0.99;
     const scene = scenes.show(tunnel);
     const manualFocus = manualCamera(opts.manualAim, stayPut ?? gopher.root.position);
-    const aligned = world.arrange(scene, opts, manualFocus !== undefined);
-    groundCompass.update(scene, opts.compass, aligned);
-    const primary = drawAim(scene, opts, gopher.root.position, manualFocus);
+    groundCompass.update(
+      scene,
+      opts.compass,
+      world.arrange(scene, opts, manualFocus !== undefined),
+    );
+    sabotage.closeup(scene, props, gopher, opts, elapsed, sampled);
+    sabotage.openGoose(scene, props, opts, elapsed, camera);
+    sabotage.frameMuzzle(prankCamera, gopher, opts, sampled);
+    const primary = drawAim(scene, opts, gopher.root.position, manualFocus, elapsed);
     groundCompass.publishRing(primary, canvas);
     positionGrip(gopher.root, primary, Boolean(shot), Boolean(view));
-  }
-  function drawAim(
-    scene: Scene,
-    opts: StageInput,
-    rider: Vector3,
-    manualFocus: Vector3 | undefined,
-  ): PerspectiveCamera {
-    const guide = opts.presentation ? undefined : opts.aimArc;
-    const locked = opts.cameraHeading !== undefined;
-    const cameraBacked = opts.cameraFeed === true;
-    const showingGuide = aimArc(guide, rider, locked, 0, cameraBacked);
-    if (opts.idealAim && !idealArc) idealArc = createLaunchAimArc(props, canvas, true);
-    idealArc?.(opts.idealAim, rider, true, opts.idealAim?.headingOffset, cameraBacked);
-    if (!manualFocus)
-      return (
-        renderScene(
-          scene,
-          opts.presentation ? undefined : opts.launchViewing,
-          opts.reducedMotion,
-          showingGuide,
-          opts.inlineDigPreview ? props.rotation.y : undefined,
-          centerUncommittedDig(opts),
-        ) ?? camera
-      );
-    dual.drawManual(scene, camera, manualFocus);
-    return camera;
   }
   function renderScene(
     scene: Scene,
@@ -273,14 +258,16 @@ export function mountStage(
     return camera;
   }
   function replayDuration(shot: LaunchPresentation): number {
-    return presentationSeconds(cue, shot, journey?.missedOptionalLanding);
+    return (
+      presentationSeconds(cue, shot, journey?.missedOptionalLanding) + (journey?.extraSeconds ?? 0)
+    );
   }
-  const reportClock = createAdvanceClock();
+  const reportReplayClock = createAdvanceClock();
   function renderPose(gopher: GopherModel, opts: StageInput): void {
     const shot = opts.presentation;
     const duration = shot ? replayDuration(shot) : launcher.duration;
     const time = opts.reducedMotion ? 0 : elapsed;
-    reportClock(time * 1000, duration * 1000, opts.onPlaybackTiming);
+    reportReplayClock(time * 1000, duration * 1000, opts.onPlaybackTiming);
     view?.progress(shot ? Math.min(1, time / duration) : 0);
     const splice = shot?.cinematic ? spliceSeconds(cue, shot) : Infinity;
     if (shot && time >= splice) drawJourney(gopher, opts, shot, splice, duration);
@@ -299,11 +286,14 @@ export function mountStage(
       delete canvas.dataset.replayReady;
       delete canvas.dataset.cameo;
       delete canvas.dataset.journeyCameo;
+      delete canvas.dataset.landingParade;
       currentShot = opts.presentation;
       elapsed = 0;
     } else if (Number.isFinite(last)) {
       const delta = (now - last) / 1000;
-      elapsed = currentShot ? advanceReplay(elapsed, delta, view?.speed?.() ?? 1) : elapsed + delta;
+      elapsed = currentShot
+        ? advanceReplay(elapsed, delta, view?.speed?.() ?? 1, journey?.clockStep)
+        : elapsed + delta;
     }
   }
   function draw(now: number): number | undefined {
@@ -346,7 +336,7 @@ export function mountStage(
     }
     if (view || viewIsMoving(opts.launchViewing)) return 0;
     if (opts.presentation) return end ? undefined : 0;
-    return aimIdleDelay(elapsed, opts.holding, opts.reducedMotion);
+    return aimIdleDelay(elapsed, opts.holding || sabotage.opening(), opts.reducedMotion);
   }
   canvas.addEventListener(stageInvalidateEvent, loop.wake);
   function viewIsMoving(viewing: LaunchViewing | undefined): boolean {
@@ -390,6 +380,7 @@ export function mountStage(
     arrival.dispose();
     journey?.dispose();
     orbit?.dispose();
+    sabotage.dispose();
     rider.dispose();
     groundCompass.dispose();
     scenes.dispose();

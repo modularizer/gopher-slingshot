@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "id": "starter-wardrobe",
+  "name": "Pirate wardrobe",
+  "version": "1.0.0",
+  "license": "LicenseRef-Gopher-Project",
+  "files": [
+    {
+      "path": "models/pirate.glb",
+      "kind": "model",
+      "bytes": 150280,
+      "sha256": "40c249d4b9d1f428392efe567a58825d0f1c3fe81c0315d341428679c1f78a34"
+    },
+    {
+      "path": "media/pirate.webp",
+      "kind": "image",
+      "bytes": 4356,
+      "sha256": "9911083556a5933eff9053c29e91f9e88e4e0b6fc5d14b998707a615bf37d147"
+    }
+  ],
+  "entries": [
+    {
+      "id": "pirate-coat",
+      "name": "Pirate coat",
+      "kind": "costume",
+      "model": "models/pirate.glb",
+      "rig": "classic-v1",
+      "icon": "media/pirate.webp"
+    },
+    {
+      "id": "captain",
+      "name": "Captain Barnaby",
+      "kind": "character",
+      "model": "models/pirate.glb",
+      "rig": "classic-v1",
+      "icon": "media/pirate.webp"
+    }
+  ]
+}

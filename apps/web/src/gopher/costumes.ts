@@ -1,5 +1,7 @@
 /** Stable costume IDs and paths copied from the approved character roster. */
-export const costumes = [
+import { specialCharacters } from "./specialCharacters";
+
+export const standardCostumes = [
   {
     id: "classic",
     label: "Classic",
@@ -122,3 +124,11 @@ export const costumes = [
   },
 ];
 export const classic = "classic";
+
+export const costumes = [
+  ...standardCostumes,
+  ...specialCharacters.map((character) => ({
+    ...character,
+    src: "characters/" + character.id + ".webp",
+  })),
+];

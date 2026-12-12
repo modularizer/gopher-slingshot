@@ -1,3 +1,5 @@
+/** VoiceTray game code and checks. */
+import { specialCharacter } from "../gopher/specialCharacters";
 /** Compact audio-only room controls; opening the tray never joins or enables the mic. */
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { ObserverPortrait } from "../gopher/ObserverPortrait";
@@ -88,6 +90,7 @@ function PlayerAvatar({
 }): React.JSX.Element {
   const costumeId = player.costumeId ?? effectiveCostume(player, props.players);
   const portrait = costumes.findIndex(({ id }) => id === costumeId);
+  const special = specialCharacter(costumeId);
   return (
     <span className="gopher-voice-avatar">
       {player.spectator ? (
@@ -95,14 +98,22 @@ function PlayerAvatar({
       ) : portrait >= 0 ? (
         <span className="gopher-voice-portrait" aria-hidden="true">
           <img
-            src={import.meta.env.BASE_URL + "characters/room-portraits.webp"}
+            src={
+              import.meta.env.BASE_URL +
+              (special ? "characters/" + special.id + ".webp" : "characters/room-portraits.webp")
+            }
+            className={special ? "special-gopher-portrait" : undefined}
             alt=""
             width={560}
             height={448}
-            style={{
-              left: `${((portrait % 5) * -100).toString()}%`,
-              top: `${(Math.floor(portrait / 5) * -100).toString()}%`,
-            }}
+            style={
+              special
+                ? undefined
+                : {
+                    left: `${((portrait % 5) * -100).toString()}%`,
+                    top: `${(Math.floor(portrait / 5) * -100).toString()}%`,
+                  }
+            }
           />
         </span>
       ) : (

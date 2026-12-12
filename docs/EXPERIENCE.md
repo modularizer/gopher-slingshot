@@ -16,6 +16,11 @@ Make gopher characters expressive and launch feel tactile: elastic stretch, rele
 
 After the replay, the globe draws the shots. Miss distance, the shot comparison (for launches and digs), the round points, and the 3D podium then take focus in order. Each shrinks into place as the next arrives. The final collage keeps the actual and correct bearing, elevation and range beside the globe. The compact podium sits above cumulative standings, with each player’s landing miss and bearing error for the round. The globe and aim view stay expandable. Touch or click the expand controls to inspect either full screen. Dig comparison uses the measured shot and ideal path in the original camera or panorama scene.
 
+Once the round is revealed, **Find my gopher** follows the viewer’s actual
+landing marker. The local close-up overshoots, fogs the lens, and pulls back to
+the same marker. The action changes only the camera. Reduced motion focuses
+the marker directly.
+
 Show results skips the animated sequence without skipping the recap. The default globe recap opens three seconds after the last trace finishes; longer room-selected holds are still available. Reduced motion keeps the same order without zooming the tiles. Full standings remain available in larger rooms. Final match results use their separate match-level layout.
 
 ## Quality
@@ -161,6 +166,35 @@ is ready the replay continues without waiting. That skipped act does not
 count as used. When downloads are disabled, late or blocked, eligible flights have
 a built-in pocket-map act available once per match with no added asset downloads.
 Reduced motion still suppresses gag animation.
+
+On eligible untimed solo flight rounds, **Vacation** can replace the large
+launch button. The actual Launch stays reachable. Vacation opens a short
+animated postcard without changing the aim, pull, score, or timer.
+
+In the Shotbook, **Get free points** opens a small vending counter. The gopher
+turns the crank and counts three traffic cones. Nothing changes in the player
+record or the ranking table.
+
+**Appeal my score** opens a slow, repeatable courtroom on round results and
+final standings. Each deliberate case pays one real match point after at
+least 16 seconds, with one open case per player. Replay does not change the
+measured shot or accuracy rating. Multiplayer can proceed without the
+appellant, and a filed case can finish in the background against its
+original round. Rooms with older scoring clients do not offer appeals.
+
+**Sudden death round** is a local soccer shootout gag for a player behind the
+unique match winner. The shootout keeps that player behind and does not
+change the recorded standings.
+
+A rare, very wide miss can trigger a 3D parade in the actual landing scene,
+only when its photographic panorama is already visible. If a nearby photo
+isn’t available, the game can use its terrain-matched real photograph;
+procedural scenery alone never triggers the parade. Its
+fanfare lasts 5.35 seconds before the scratch, followed by a rotating sign with
+the real miss and the band leaving. The landing holds for 10.1 replay seconds
+and then continues normally; players can skip at any time. The gag never
+changes scoring, plays on a manual replay, or delays a cut when its cast is
+unavailable.
 
 Digs use their own underground acts (the tunnel work crew and wrong-turn
 sign) and can also draw from the same terrain-matched endings as flights.
@@ -329,3 +363,13 @@ python scripts/build-trivia-narration.py --questions /tmp/trivia-questions.json 
 To regenerate the answer clips separately, use `node scripts/trivia-narration-input.mjs --answers`
 as the input and pass `--manifest apps/web/src/triviaAnswerNarration.json` to the same renderer.
 Both banks share the on-demand MP3 directory.
+
+**Robin Hood on the standings.** Once per match, after everyone has taken a shot in the round and only with a runaway lead, Robin Hood can take one or two points per opponent from the winner and hand those points to the other shooters. Spectators are excluded. The transfer spends at most 5% of the gap, leaves shot accuracy untouched, and appears in the real match totals. The standings animation can be skipped without affecting the points or the room.
+
+**Sabotage in a casual multiplayer room.** Fire a shot to get an item on nonfinal round standings. Tap it and choose an avatar. Each sender can use one item and each target can receive one prank for the following round. The recipient sees the sender on their replay and standings. Beam Noodles and Wet Cement alter the 3D presentation, while Goose Inspector stamps QUESTIONABLE on the live stage before aiming, then replaces the first flight replay with a spectacular 3D equipment failure; every shot still counts as fired and rewatching it shows the real trajectory. A compact receipt on the Goose clip confirms the actual points from the room’s recorded shot. These never change aim, score, clocks, or round readiness.
+
+In solo play these gags can surprise you without a sender: roughly one match in four draws one gag for one round. A shared selection keeps each daily challenge the same for every player. Pranks sent by actual players credit their sender.
+
+Coffee Break and Teddy Copilot can appear in the same next-round item slot as the pranks. They’re little 3D gifts with no gameplay effect. With Teddy Copilot, the gopher cradles the plush on the launch rig, through the real replay and landing, and when rewatching that shot. The replay names the sender when another player sent one; solo surprises have no sender.
+
+In rooms that start with the Gag-o-Gram picker, a small package icon floats on the round podium. Players can choose from the prank and charm icons, pick a recipient, and spend their one delivery for the round. Older rooms keep their original assigned-item rule.

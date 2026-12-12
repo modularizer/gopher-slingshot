@@ -1,0 +1,92 @@
+{
+  "formatVersion": 1,
+  "id": "gopher-starter",
+  "name": "Gopher Starter Pack",
+  "version": "1.0.0",
+  "license": "LicenseRef-Gopher-Project",
+  "files": [
+    {
+      "path": "models/pirate.glb",
+      "kind": "model",
+      "bytes": 150280,
+      "sha256": "40c249d4b9d1f428392efe567a58825d0f1c3fe81c0315d341428679c1f78a34"
+    },
+    {
+      "path": "models/acorn.glb",
+      "kind": "model",
+      "bytes": 6992,
+      "sha256": "149132c49fefb7f7932f724f7c351633b880cad3a7489eb42d2d2294c2f7492e"
+    },
+    {
+      "path": "media/pirate.webp",
+      "kind": "image",
+      "bytes": 4356,
+      "sha256": "9911083556a5933eff9053c29e91f9e88e4e0b6fc5d14b998707a615bf37d147"
+    },
+    {
+      "path": "media/acorn.mp3",
+      "kind": "audio",
+      "bytes": 1371,
+      "sha256": "64d54327b004764994e5eee47c17d66d4e23881fc98cca94d176df0d10f0bd2b"
+    }
+  ],
+  "entries": [
+    {
+      "id": "pirate-coat",
+      "name": "Pirate coat",
+      "kind": "costume",
+      "model": "models/pirate.glb",
+      "rig": "classic-v1",
+      "icon": "media/pirate.webp"
+    },
+    {
+      "id": "captain",
+      "name": "Captain Barnaby",
+      "kind": "character",
+      "model": "models/pirate.glb",
+      "rig": "classic-v1",
+      "icon": "media/pirate.webp"
+    },
+    {
+      "id": "brass-pin",
+      "name": "Brass acorn pin",
+      "kind": "gear",
+      "model": "models/acorn.glb",
+      "transform": {
+        "mount": "chest",
+        "position": [-0.07, -0.015, 0.66],
+        "rotation": [0, 0, 0],
+        "scale": 0.36
+      }
+    },
+    {
+      "id": "acorn-drop",
+      "name": "Golden acorn sighting",
+      "kind": "gag",
+      "model": "models/acorn.glb",
+      "phase": "landing",
+      "durationMs": 2600,
+      "transform": {
+        "mount": "ground",
+        "position": [0.53, 0.12, 0.2],
+        "rotation": [0, 0, 0],
+        "scale": 1.2
+      }
+    },
+    {
+      "id": "lucky-acorn",
+      "name": "Lucky Acorn",
+      "kind": "gag-o-gram",
+      "model": "models/acorn.glb",
+      "phase": "flight",
+      "durationMs": 3500,
+      "transform": {
+        "mount": "chest",
+        "position": [-0.015, -0.16, 0.72],
+        "rotation": [0, 0, 0],
+        "scale": 1.24
+      },
+      "sound": "media/acorn.mp3"
+    }
+  ]
+}

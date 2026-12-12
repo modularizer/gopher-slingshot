@@ -6,7 +6,7 @@ import { createSceneBed } from "./sceneBed";
 import { setCaption } from "./gameAudioCaptions";
 export { subscribeCaption } from "./gameAudioCaptions";
 import { currentAudioStatus, reportAudioStatus } from "./audioStatusEvents";
-import type { CueId } from "./cueIds";
+import { cueWait, type CueId } from "./cueIds";
 import { masterMuted, setMasterMutePreference } from "./masterMutePreference";
 import {
   audioOutput,
@@ -18,7 +18,13 @@ import {
   stopVoice as stop,
   type MusicVoice,
 } from "./soundtrackMix";
-import { createNavigationPlaylist, quietGapMs, sunoCameo, type MusicZone } from "./soundtrack";
+import {
+  createNavigationPlaylist,
+  quietGapMs,
+  profileTheme,
+  sunoCameo,
+  type MusicZone,
+} from "./soundtrack";
 import { setSunoCredit } from "./musicCredit";
 type Channel = keyof AudioPrefs;
 export type AudioPrefs = { music: boolean; effects: boolean; subtitles: boolean };
@@ -47,6 +53,7 @@ const soundscape = new Set<() => void>();
 let musicTimer = 0;
 let musicVoice: MusicVoice | undefined;
 let musicStarting = false;
+let profileFadeUntil = 0;
 let musicTicket = 0;
 const musicLeases = new Map<symbol, MusicZone>();
 let zone: MusicZone | undefined;
@@ -92,7 +99,8 @@ export function playCue(
   if (typeof document === "undefined" || document.hidden) return;
   if (options.text && prefs.subtitles) setCaption(options.text);
   if (masterMuted() || !prefs.effects || playing.size >= 8) return;
-  void beginCue(id, options, id === "home_greet" ? 850 : 260);
+  const current = () => !id.startsWith("profile_") || zone === "profile";
+  if (current()) void beginCue(id, options, cueWait(id), current);
 }
 
 async function beginCue(
@@ -133,6 +141,7 @@ async function beginCue(
 function maybeMusic(delay = 0): void {
   if (!active() || !prefs.music || !zone || musicVoice || musicStarting || musicTimer || roundIntro)
     return;
+  if (zone === "profile") delay = Math.max(delay, profileFadeUntil - performance.now());
   musicTimer = window.setTimeout(() => {
     musicTimer = 0;
     if (active() && prefs.music && zone) startMusic();
@@ -152,7 +161,7 @@ function startMusic(): void {
       if (ticket !== musicTicket || !active() || !prefs.music) return;
       const source = ctx.createBufferSource();
       const gain = ctx.createGain();
-      const looping = currentZone === "home" && track === sunoCameo;
+      const looping = track === profileTheme || (currentZone === "home" && track === sunoCameo);
       source.buffer = looping ? softenLoopEdges(ctx, buffer) : buffer;
       source.loop = looping;
       musicEnvelope(ctx, gain, buffer.duration, track, looping);
@@ -191,17 +200,19 @@ function stopMusic(): void {
   musicVoice = undefined;
   musicStarting = false;
   setSunoCredit(false);
+  if (voice && zone === "profile") profileFadeUntil = performance.now() + 200;
   if (voice) fadeMusic(active(), voice);
 }
 
 function syncMusicZone(): void {
   const next = [...musicLeases.values()].at(-1);
   if (next === zone) return;
+  const wait = next === "profile" || zone === "profile" ? 200 : 0;
   stopMusic();
   zone = next;
   reportAudioStatus();
   if (zone && prefs.music && !context && installedPlayback()) startAudio(false);
-  maybeMusic();
+  maybeMusic(wait);
 }
 
 export function lobbyMusic(next: MusicZone): () => void {

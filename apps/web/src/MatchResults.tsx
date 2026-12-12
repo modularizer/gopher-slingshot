@@ -4,11 +4,18 @@ import type { RoomState } from "./room";
 import { roomPodium } from "./podiumResults";
 import { FinalShotDetails } from "./FinalShotDetails";
 import type { ArchivedShot } from "./matchHistory";
+import { RobinHoodStandings } from "./RobinHoodStandings";
 import { RecapShare } from "./RecapShare";
 import { ResultsPodium } from "./ResultsPodium";
 import { roomPlayerColors } from "./roomMatchColors";
 import { sharedPathJobs } from "./sharedMatchPaths";
 import "./compactMatchResults.css";
+import { matchesAudience, useMatchAudience } from "./matchAudience";
+import { LeagueShortcut } from "./playerProgress/LeagueShortcut";
+import { RoomProfileProvider } from "./playerProgress/RoomProfileProvider";
+import { GlobalStandings } from "./GlobalStandings";
+import { SuddenDeath } from "./SuddenDeathView";
+import { shootoutCast } from "./suddenDeath";
 
 const SharedFinalGlobe = lazy(() => import("./SharedFinalGlobe"));
 
@@ -17,15 +24,21 @@ function ResultActions({
   lobbyLabel,
   onPlayAgain,
   share,
+  suddenDeath,
+  courtroom,
 }: {
   onLobby: (() => void) | undefined;
   lobbyLabel: string;
   onPlayAgain: (() => void) | undefined;
   share?: React.ReactNode;
+  suddenDeath?: React.ReactNode;
+  courtroom?: React.ReactNode;
 }): React.JSX.Element {
   return (
     <div className="match-results-actions">
       {share}
+      {suddenDeath}
+      {courtroom}
       {onPlayAgain && (
         <button type="button" onClick={onPlayAgain}>
           Play again
@@ -40,6 +53,49 @@ function ResultActions({
   );
 }
 
+function useMatchStandings(state: RoomState) {
+  const audience = useMatchAudience(state.code);
+  const board = audience && matchesAudience(audience, state.matchId) ? audience.final : undefined;
+  const after = audience ? (board?.leaders ?? []) : roomPodium(state).after;
+  const [picked, setPicked] = useState<string>();
+  return {
+    audience,
+    board,
+    after,
+    shown: after.find(({ id }) => id === picked),
+    clear: () => {
+      setPicked(undefined);
+    },
+    select: audience
+      ? undefined
+      : (id: string) => {
+          setPicked((prev) => (prev === id ? undefined : id));
+        },
+  };
+}
+
+function MatchRecapShare({
+  state,
+  localId,
+  allShots,
+}: {
+  state: RoomState;
+  localId: string | undefined;
+  allShots: readonly ArchivedShot[];
+}): React.JSX.Element | null {
+  if (!localId) return null;
+  return (
+    <RecapShare
+      name={state.players.find(({ id }) => id === localId)?.name ?? ""}
+      tolerance={state.toleranceDegrees}
+      scoringRule={state.scoringRule}
+      rounds={state.rounds}
+      selectedDaily={state.dailyCourse}
+      shots={allShots.filter(({ playerId }) => (playerId ?? localId) === localId)}
+    />
+  );
+}
+
 function MatchResults({
   state,
   localId,
@@ -47,6 +103,8 @@ function MatchResults({
   onLobby,
   lobbyLabel,
   onPlayAgain,
+  showLeague,
+  courtroom,
 }: {
   state: RoomState;
   localId: string | undefined;
@@ -56,11 +114,13 @@ function MatchResults({
   lobbyLabel: string;
   /** Start another match with the same room settings straight away. */
   onPlayAgain?: (() => void) | undefined;
+  showLeague: boolean;
+  courtroom?: React.ReactNode;
 }): React.JSX.Element {
   const panel = useRef<HTMLElement>(null);
-  const { after } = roomPodium(state);
-  const [picked, setPicked] = useState<string>();
-  const shown = after.find(({ id }) => id === picked);
+  const standings = useMatchStandings(state);
+  const { audience, board, after, shown } = standings;
+  const shootout = audience ? undefined : shootoutCast(state, localId, after, allShots);
   const jobs = useMemo(
     () => sharedPathJobs(allShots, localId, roomPlayerColors(state)),
     [allShots, localId, state],
@@ -82,6 +142,7 @@ function MatchResults({
           <span>
             {state.rounds} {state.rounds === 1 ? "round" : "rounds"}
           </span>
+          <LeagueShortcut state={state} localId={localId} enabled={showLeague} />
           <FinalShotDetails
             shots={allShots}
             players={state.players}
@@ -91,15 +152,22 @@ function MatchResults({
         </div>
       </header>
       <div className="match-results-layout">
-        <ResultsPodium
-          before={[]}
-          after={after}
-          localId={localId}
-          selectedId={shown?.id}
-          onSelect={(id) => {
-            setPicked(picked === id ? undefined : id);
-          }}
-        />
+        <div className="final-standings-content">
+          <ResultsPodium
+            compactStandings
+            before={[]}
+            after={after}
+            localId={localId}
+            selectedId={shown?.id}
+            hideRows={Boolean(audience)}
+            onSelect={standings.select}
+          />
+          {audience ? (
+            <GlobalStandings count={audience.count} board={board} localId={localId} />
+          ) : (
+            <RobinHoodStandings state={state} localId={localId} />
+          )}
+        </div>
         <Suspense
           fallback={
             <p className="shared-final-loading-placeholder" role="status">
@@ -109,11 +177,10 @@ function MatchResults({
         >
           <SharedFinalGlobe
             jobs={jobs}
+            groupOnly={Boolean(audience)}
             selectedId={shown?.id}
             selectedName={shown?.name}
-            clearSelection={() => {
-              setPicked(undefined);
-            }}
+            clearSelection={standings.clear}
           />
         </Suspense>
       </div>
@@ -121,18 +188,9 @@ function MatchResults({
         onLobby={onLobby}
         lobbyLabel={lobbyLabel}
         onPlayAgain={onPlayAgain}
-        share={
-          localId && (
-            <RecapShare
-              name={state.players.find(({ id }) => id === localId)?.name ?? ""}
-              tolerance={state.toleranceDegrees}
-              scoringRule={state.scoringRule}
-              rounds={state.rounds}
-              selectedDaily={state.dailyCourse}
-              shots={allShots.filter(({ playerId }) => (playerId ?? localId) === localId)}
-            />
-          )
-        }
+        courtroom={audience ? undefined : courtroom}
+        suddenDeath={shootout && <SuddenDeath cast={shootout} />}
+        share={<MatchRecapShare state={state} localId={localId} allShots={allShots} />}
       />
     </section>
   );
@@ -150,14 +208,18 @@ export function FinishedRoomReview({
   localId,
   close,
   playAgain,
+  lobbyLabel = "Return to lobby",
+  courtroom,
 }: {
   match: FinishedMatch;
   live: RoomState | null;
   localId: string;
   close: () => void;
   playAgain?: (() => void) | undefined;
+  lobbyLabel?: string;
+  courtroom?: React.ReactNode;
 }): React.JSX.Element {
-  return (
+  const review = (
     <main>
       <section className="panel">
         <MatchResults
@@ -165,10 +227,19 @@ export function FinishedRoomReview({
           localId={localId}
           allShots={match.allShots}
           onLobby={close}
-          lobbyLabel="Return to lobby"
+          lobbyLabel={lobbyLabel}
           onPlayAgain={live?.phase === "complete" ? playAgain : undefined}
+          showLeague={live !== null}
+          courtroom={courtroom}
         />
       </section>
     </main>
+  );
+  return live ? (
+    <RoomProfileProvider state={match.state} localId={localId}>
+      {review}
+    </RoomProfileProvider>
+  ) : (
+    review
   );
 }

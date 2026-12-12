@@ -2,7 +2,7 @@
 import { playCue } from "../audio/gameAudio";
 import type { Scene } from "three";
 import { backgroundAssetPolicy } from "../backgroundAssetPolicy";
-import { costumes } from "../gopher/costumes";
+import { standardCostumes as costumes } from "../gopher/costumes";
 import { loadGopher, type GopherModel } from "../gopher/gopherModel";
 import { starterStageAsset } from "../gopher/stageAssets";
 

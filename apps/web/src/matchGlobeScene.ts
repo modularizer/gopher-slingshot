@@ -1,17 +1,12 @@
 /** Offline results globe with true geocentric shot geometry. */
 import { releaseRenderer } from "./gopher/releaseRenderer";
-import { toEcef, type GeoPoint, type TrajectorySample } from "@gopher/engine";
+import { type GeoPoint, type TrajectorySample } from "@gopher/engine";
 import {
   AmbientLight,
-  BoxGeometry,
-  type BufferGeometry,
   type CanvasTexture,
-  Color,
   DirectionalLight,
   Group,
-  type InterleavedBufferAttribute,
   Mesh,
-  MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
   Scene,
@@ -19,16 +14,17 @@ import {
   Spherical,
   SRGBColorSpace,
   Vector3,
+  Vector2,
   WebGLRenderer,
-  type Material,
 } from "three";
-import { Line2 } from "three/addons/lines/Line2.js";
-import { LineGeometry } from "three/addons/lines/LineGeometry.js";
-import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { makeLandingFinder } from "./globeLandingFinder";
 import { earthTexture } from "./matchGlobeTexture";
 import { fitRenderBuffer, isCompactCanvas } from "./gopher/renderBudget";
 import { visibleFrames } from "./gopher/visibleFrames";
+import { globeLayers } from "./matchGlobeLayers";
+import { disposeMesh, ecef, revealEntry, surface, traceTrack } from "./matchGlobeArt";
+export { globeBeamStyle, globeShotColor } from "./matchGlobeArt";
 import { sharedGlobeTracks } from "./sharedGlobeTracks";
 
 export interface MatchGlobeShot {
@@ -38,6 +34,7 @@ export interface MatchGlobeShot {
   target: GeoPoint;
   targetName: string;
   trajectory?: readonly TrajectorySample[] | undefined;
+  landing?: GeoPoint | null | undefined;
   score: number;
   /** Multiplayer identity; private globes still use a different color for each round. */
   color?: string | undefined;
@@ -45,202 +42,6 @@ export interface MatchGlobeShot {
   local?: boolean | undefined;
   playerId?: string | undefined;
   mode?: "flight" | "tunnel" | undefined;
-}
-
-const roundColors = [
-  "#7ae7ee",
-  "#ffce79",
-  "#f898bc",
-  "#bca9ff",
-  "#a3ec9c",
-  "#fa9d7c",
-  "#8abfff",
-  "#f0e58e",
-  "#ddaff4",
-  "#6de0bd",
-];
-export function globeShotColor(shot: Pick<MatchGlobeShot, "color" | "round">): string {
-  return shot.color ?? roundColors[(shot.round - 1) % roundColors.length] ?? "#a7dfaa";
-}
-const radius = 6378137;
-function ecef(point: GeoPoint): Vector3 {
-  const [x, y, z] = toEcef(point);
-  return new Vector3(x / radius, z / radius, -y / radius);
-}
-function surface(point: GeoPoint): Vector3 {
-  return ecef({ ...point, heightMeters: 0 }).multiplyScalar(1.012);
-}
-
-interface GlobeTrack {
-  path: Vector3[];
-  geometry: LineGeometry;
-  material: LineMaterial;
-  cursor: Mesh;
-  landing: Mesh;
-  partial: number;
-  distances: Float32Array | undefined;
-}
-interface ShotArt {
-  round: number;
-  playerId: string | undefined;
-  group: Group;
-  track: GlobeTrack | undefined;
-  materials: { material: Material; opacity: number }[];
-}
-function marker(scene: Group, at: Vector3, color: Color, radius: number): Mesh {
-  const marker = new Mesh(new SphereGeometry(radius, 12, 8), new MeshBasicMaterial({ color }));
-  marker.position.copy(at);
-  scene.add(marker);
-  return marker;
-}
-/** Two crossed bars lying on the surface at the target, in the round's colour. */
-function targetCross(scene: Group, at: Vector3, color: Color): MeshBasicMaterial {
-  const material = new MeshBasicMaterial({ color, transparent: true });
-  const cross = new Group();
-  for (const turn of [Math.PI / 4, -Math.PI / 4]) {
-    const bar = new Mesh(new BoxGeometry(0.06, 0.006, 0.012), material);
-    bar.rotation.y = turn;
-    bar.renderOrder = 4;
-    cross.add(bar);
-  }
-  cross.position.copy(at);
-  cross.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), at.clone().normalize());
-  scene.add(cross);
-  return material;
-}
-function isUnderground(shot: MatchGlobeShot): boolean {
-  return (
-    shot.mode === "tunnel" ||
-    Boolean(shot.trajectory?.some(({ position }) => position.heightMeters < -5000))
-  );
-}
-function originalDistances(
-  geometry: LineGeometry,
-  count: number,
-  dashed: boolean,
-): Float32Array | undefined {
-  if (!dashed) return;
-  const distances = geometry.getAttribute("instanceDistanceEnd");
-  return Float32Array.from({ length: count }, (_, i) => distances.getX(i));
-}
-export function globeBeamStyle(local: boolean, underground: boolean) {
-  return {
-    linewidth: local ? 3.8 : 2.1,
-    opacity: underground ? (local ? 0.94 : 0.67) : local ? 1 : 0.96,
-    renderOrder: (underground ? 2 : 1) + (local ? 0.5 : 0),
-    markerScale: local ? 1.28 : 1,
-  };
-}
-
-function shotTrack(shot: MatchGlobeShot, group: Group, color: Color): GlobeTrack | undefined {
-  const path = shot.trajectory?.map(({ position }) => ecef(position));
-  if (!path || path.length < 2) return;
-  const underground = isUnderground(shot);
-  const style = globeBeamStyle(shot.local === true, underground);
-  const geometry = new LineGeometry().setPositions(path.flatMap((point) => point.toArray()));
-  const material = new LineMaterial({
-    color: color.getHex(),
-    linewidth: style.linewidth,
-    alphaToCoverage: true,
-    transparent: true,
-    opacity: style.opacity,
-    dashed: underground,
-    dashSize: 0.028,
-    gapSize: 0.024,
-    depthTest: !underground,
-    depthWrite: !underground,
-  });
-  const track = new Line2(geometry, material);
-  track.renderOrder = style.renderOrder;
-  if (underground) track.computeLineDistances();
-  group.add(track);
-  const ending = path.at(-1);
-  const beginning = path[0];
-  if (!ending || !beginning) return;
-  const landing = marker(group, ending, color, 0.011 * style.markerScale);
-  const cursor = marker(group, beginning, color, 0.016 * style.markerScale);
-  cursor.visible = false;
-  if (underground) {
-    cursor.renderOrder = 3;
-    (cursor.material as Material).depthTest = false;
-  }
-  return {
-    path,
-    geometry,
-    material,
-    cursor,
-    landing,
-    partial: -1,
-    distances: originalDistances(geometry, path.length - 1, underground),
-  };
-}
-function addShot(shot: MatchGlobeShot, root: Group, shared = false): ShotArt {
-  const group = new Group();
-  const color = new Color(globeShotColor(shot));
-  root.add(group);
-  const materials: ShotArt["materials"] = [];
-  // The launch point is left unmarked; the target is an X and the arc's landing is a dot.
-  if (!shared) {
-    const cross = targetCross(group, surface(shot.target), color);
-    materials.push({ material: cross, opacity: 1 });
-  }
-  const track = shotTrack(shot, group, color);
-  if (track)
-    materials.push({
-      material: track.material,
-      opacity: track.material.opacity,
-    });
-  return { round: shot.round, playerId: shot.playerId, materials, group, track };
-}
-
-function setTraceEndpoint(
-  track: GlobeTrack,
-  segment: number,
-  point: Vector3,
-  fraction: number,
-): void {
-  const ends = track.geometry.getAttribute("instanceEnd") as InterleavedBufferAttribute;
-  ends.setXYZ(segment, point.x, point.y, point.z);
-  ends.data.needsUpdate = true;
-  const distance = track.distances?.[segment];
-  if (distance === undefined) return;
-  const distances = track.geometry.getAttribute(
-    "instanceDistanceEnd",
-  ) as InterleavedBufferAttribute;
-  const start = track.distances?.[segment - 1] ?? 0;
-  distances.setX(segment, start + (distance - start) * fraction);
-  distances.data.needsUpdate = true;
-}
-
-function traceTrack(track: GlobeTrack, progress: number, active: boolean): void {
-  const last = track.path.length - 1;
-  const traced = Math.max(0, Math.min(1, progress)) * last;
-  const current = Math.floor(traced);
-  const fraction = traced - current;
-  const restored = track.path[track.partial + 1];
-  if (track.partial >= 0 && restored && (track.partial !== current || fraction === 0))
-    setTraceEndpoint(track, track.partial, restored, 1);
-  track.partial = -1;
-  track.geometry.instanceCount = Math.ceil(traced);
-  track.landing.visible = current === last;
-  track.cursor.visible = active && current < last;
-  const a = track.path[current];
-  const b = track.path[current + 1];
-  if (!a || !b) return;
-  const tip = track.cursor.position.copy(a).lerp(b, fraction);
-  if (fraction > 0) {
-    setTraceEndpoint(track, current, tip, fraction);
-    track.partial = current;
-  }
-}
-
-function revealEntry(entry: ShotArt, offset: number, progress: number, active: boolean): void {
-  entry.group.visible = offset <= 0;
-  if (!entry.group.visible) return;
-  const current = offset === 0;
-  for (const { material, opacity } of entry.materials)
-    material.opacity = current ? opacity : opacity * 0.45;
-  if (entry.track) traceTrack(entry.track, current ? progress : 1, current && active);
 }
 
 function makeEarth(scene: Scene): CanvasTexture {
@@ -266,7 +67,15 @@ export function mountMatchGlobe(
     animated = false,
     compactResults = false,
     sharedArchive = false,
-  }: { animated?: boolean; compactResults?: boolean; sharedArchive?: boolean } = {},
+    landingOverview = false,
+    landingCloseup = false,
+  }: {
+    animated?: boolean;
+    compactResults?: boolean;
+    sharedArchive?: boolean;
+    landingOverview?: boolean;
+    landingCloseup?: boolean;
+  } = {},
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: !isCompactCanvas(canvas), alpha: true });
   const scene = new Scene();
@@ -285,14 +94,15 @@ export function mountMatchGlobe(
   orbit.zoomSpeed = 0.75;
   const root = new Group();
   scene.add(root);
-  const records = [...shots];
-  const art = records.map((shot) => addShot(shot, root, sharedArchive));
-  if (animated) for (const entry of art) entry.group.visible = false;
+  const layers = globeLayers(root, shots, { animated, sharedArchive, landingOverview });
+  const { records, dots, art } = layers;
   let shown = -1;
-  const loop = visibleFrames(canvas, () => {
+  const loop = visibleFrames(canvas, (now) => {
+    const moving = finder.draw(now);
     renderer.render(scene, camera);
-    return undefined;
+    return moving ? 0 : undefined;
   });
+  const finder = makeLandingFinder(canvas, scene, camera, orbit, root, loop.wake, landingCloseup);
   function resize(): void {
     const width = Math.max(1, canvas.clientWidth);
     const height = Math.max(1, canvas.clientHeight);
@@ -301,6 +111,7 @@ export function mountMatchGlobe(
     camera.zoom = Math.min(1, camera.aspect / 1.18) * (compact ? 1.14 : 1);
     camera.updateProjectionMatrix();
     fitRenderBuffer(renderer, canvas);
+    dots?.resize(renderer.getDrawingBufferSize(new Vector2()).x / width);
     loop.wake();
   }
   const observer = new ResizeObserver(resize);
@@ -333,6 +144,7 @@ export function mountMatchGlobe(
     loop.wake();
   }
   function revealTogether(progress: number, active: boolean): void {
+    dots?.visible(progress >= 1);
     for (const entry of art) {
       if (!entry.track) continue;
       entry.group.visible = true;
@@ -364,33 +176,41 @@ export function mountMatchGlobe(
     ? sharedGlobeTracks(
         records,
         art,
-        (shot) => addShot(shot, root, true),
+        (shot) => layers.makeArt(shot),
         (target) => {
-          targetCross(root, surface(target), new Color("#e2e9d9"));
+          layers.targetArt(target);
         },
         focus,
-        loop.wake,
+        () => {
+          dots?.commit();
+          loop.wake();
+        },
+        landingOverview,
       )
     : undefined;
   return {
+    clearOverlay() {
+      layers.clearPaths();
+      loop.wake();
+    },
+    appendOverlay(batch: readonly MatchGlobeShot[]) {
+      layers.addPaths(batch);
+      loop.wake();
+    },
     select,
     shared,
     reveal,
     revealTogether,
     nudge,
+    findLanding: finder.find,
+    stopLanding: finder.stop,
     dispose(): void {
+      finder.dispose();
       observer.disconnect();
       loop.dispose();
       orbit.dispose();
-      scene.traverse((item) => {
-        if (!(item instanceof Mesh)) return;
-        (item.geometry as BufferGeometry).dispose();
-        (Array.isArray(item.material) ? item.material : [item.material]).forEach(
-          (material: Material) => {
-            material.dispose();
-          },
-        );
-      });
+      scene.traverse(disposeMesh);
+      dots?.dispose();
       texture.dispose();
       releaseRenderer(renderer, canvas);
     },

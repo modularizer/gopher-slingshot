@@ -1,0 +1,44 @@
+.launch-gag-prompt,
+.launch-gag-effect,
+.launch-gag-status {
+  position: absolute;
+  z-index: 5;
+  top: 4.2rem;
+  left: 0.45rem;
+  width: min(16rem, calc(100% - 0.9rem));
+  box-sizing: border-box;
+  border: 1px solid #b8a16b;
+  border-radius: 0.7rem;
+  background: #263e2e;
+  color: #fff2cb;
+  padding: 0.55rem;
+}
+.launch-gag-prompt p {
+  margin: 0.18rem 0 0.45rem;
+  font-size: 0.84rem;
+}
+.launch-gag-prompt > div {
+  display: flex;
+  gap: 0.36rem;
+}
+.launch-gag-prompt button {
+  min-height: 42px;
+  flex: 1;
+}
+.launch-gag-effect {
+  pointer-events: none;
+}
+.launch-gag-effect header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+.launch-gag-effect iframe:not([hidden]) {
+  width: 100%;
+  height: min(22dvh, 11rem);
+  border: 0;
+  border-radius: 0.45rem;
+}
+.launch-gag-effect iframe[hidden] {
+  display: none;
+}

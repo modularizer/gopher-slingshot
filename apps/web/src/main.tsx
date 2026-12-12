@@ -195,6 +195,11 @@ function AppScreen({ route, guess, launch, watchOnly }: Screen): React.JSX.Eleme
     );
   return <PublicRooms base={base} />;
 }
+function canUseRatingGrid(route: AppRoute): boolean {
+  if (route.screen === "room") return route.solo !== true;
+  return route.screen === "home" || route.screen === "public";
+}
+
 /** The room chooser and lobby share one document so warmed assets stay in memory. */
 function App(): React.JSX.Element {
   const [screen, setScreen] = useState(initialScreen);
@@ -229,7 +234,11 @@ function App(): React.JSX.Element {
       <TelemetryObserver enabled={reportGameplay} privateEnabled={gameEntry} />
       {current !== "controller" && <DesktopCorners home={base} />}
       <GuideHost autoOpen={gameEntry}>
-        <OnlinePresence enabled={gameEntry}>
+        <OnlinePresence
+          enabled={gameEntry}
+          ratingEnabled={canUseRatingGrid(screen.route)}
+          waitForRoom={current === "room"}
+        >
           {current === "telemetry" ? (
             <Suspense
               fallback={

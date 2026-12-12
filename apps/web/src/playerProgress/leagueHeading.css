@@ -1,0 +1,32 @@
+.settings-dialog[data-league-detail="true"][open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.settings-dialog[data-league-detail="true"] > header {
+  gap: 0.42rem;
+  flex: none;
+}
+.settings-dialog[data-journey="true"] > header .league-heading-back {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  border-radius: 0.5rem;
+}
+.settings-dialog[data-journey="true"] > header .league-heading-back:is(:hover, :focus-visible) {
+  background: #294a3d;
+}
+.league-heading-text {
+  flex: 1;
+  min-width: 0;
+}
+.league-heading-text h3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.league-heading-text small {
+  color: #c5d8be;
+  font-size: 0.72rem;
+}

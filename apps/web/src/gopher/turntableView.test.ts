@@ -1,8 +1,21 @@
 /** Zoom and pan keep the wardrobe framed and anchored under the pointer. */
 import { describe, expect, it } from "vitest";
-import { idleView, maxZoom, panView, wheelFactor, zoomAt } from "./turntableView";
+import {
+  compactPosterAspect,
+  compactPosterFraming,
+  idleView,
+  maxZoom,
+  panView,
+  wheelFactor,
+  zoomAt,
+} from "./turntableView";
 
 describe("turntable view", () => {
+  it("fills the card with the loading poster at tall and wide aspect ratios", () => {
+    expect(compactPosterFraming(0.85)).toBe(1);
+    expect(compactPosterFraming(2.4)).toBe(1);
+    expect(compactPosterFraming(compactPosterAspect)).toBeCloseTo(1.13);
+  });
   it("keeps the point under the pointer fixed while zooming", () => {
     const next = zoomAt(idleView, 0.5, -0.25, 2);
     expect(next.zoom).toBe(2);

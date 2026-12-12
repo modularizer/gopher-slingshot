@@ -6,6 +6,7 @@ import { chooseLobbyCourse, dailySeed } from "./lobbyCourse";
 import { configureRoom, createRoom, startRoom } from "./room";
 import { matchPlan, type MatchPlan } from "./roomCoursePlan";
 import { randomizedCourseSeed, varietySamples } from "./roomCourseVariety";
+import { roomGameSeed } from "./roomGameSeed";
 import { lobbyAutomation } from "./roomLobbyAutomation";
 
 function required<T>(value: T | undefined): T {
@@ -104,10 +105,9 @@ it("auto-starts a handed-off game with a seed that reproduces the same plan for 
     { code: room.code, host: true, expected: 1, min: 1 },
     0,
     () => "OTHER",
-    21,
   );
   expect(launched.phase).toBe("aim");
-  expect(launched.matchSeed).toBe(randomizedCourseSeed(room, 21));
+  expect(launched.matchSeed).toBe(roomGameSeed(room));
   expect(startRoom(room, required(launched.matchSeed))).toMatchObject({
     targetIds: launched.targetIds,
     roundOriginIds: launched.roundOriginIds,

@@ -8,10 +8,12 @@ import {
   loadStarterGopher,
   type GopherModel,
 } from "./gopherModel";
+import { outfitItems } from "../playerProgress/rewards";
+import { attachOutfit } from "./rewardGear";
 import type { StageInput, StageView } from "./gopherStage";
 
 interface Options {
-  initial: Pick<StageInput, "costume" | "presentation">;
+  initial: Pick<StageInput, "costume" | "presentation" | "outfit">;
   view: Pick<StageView, "asset"> | undefined;
   props: Group;
   canvas: Pick<HTMLCanvasElement, "dataset">;
@@ -28,6 +30,7 @@ export function stageRider({ initial, view, props, canvas, scenery, wake, unavai
   let pending: GopherModel | undefined;
   let disposed = false;
   let upgrading = false;
+  let removeGear: (() => void) | undefined;
   let tier: "starter" | "detailed" | "replay" = progressive
     ? "starter"
     : replay
@@ -35,6 +38,10 @@ export function stageRider({ initial, view, props, canvas, scenery, wake, unavai
       : "detailed";
 
   function mount(next: GopherModel): void {
+    removeGear?.();
+    const gear = initial.outfit && outfitItems(initial.outfit);
+    removeGear = initial.outfit && attachOutfit(next.root, initial.outfit);
+    if (gear?.length) canvas.dataset.reward = gear.join(" ");
     if (active) {
       next.root.position.copy(active.root.position);
       next.root.quaternion.copy(active.root.quaternion);
@@ -103,6 +110,8 @@ export function stageRider({ initial, view, props, canvas, scenery, wake, unavai
       disposed = true;
       pending?.dispose();
       pending = undefined;
+      removeGear?.();
+      delete canvas.dataset.reward;
       active?.root.removeFromParent();
       active?.dispose();
       active = undefined;

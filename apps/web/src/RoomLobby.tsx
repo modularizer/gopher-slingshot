@@ -1,7 +1,8 @@
 /** Casual room lobby: every player can start and gets ready by completing setup. */
+import { canUseCharacter } from "./gopher/specialCharacters";
 import { AdvanceCountdownButton } from "./AdvanceCountdownButton";
 import { launchGraceMs } from "./roomLobbyAutomation";
-import { useLobbyMusic } from "./audio/AudioUi";
+import { LobbyPackMusic } from "./creatorPacks/LobbyPackMusic";
 import { OnlineCount } from "./GameOnlineCount";
 import { BuildVersion } from "./BuildVersion";
 import { AppleInstallHint } from "./AppleInstallHint";
@@ -12,12 +13,13 @@ import { RoomBuilder } from "./RoomBuilder";
 import { canStartLobby, lobbyPlayers, parsePublicRoom } from "./publicLobby";
 import type { RoomPlayer, RoomState } from "./room";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { LeagueShortcut } from "./playerProgress/LeagueShortcut";
 import { RoomNameEditor } from "./RoomNameEditor";
 import { shownName } from "./roomNames";
 import { RoomObserverToggle } from "./RoomObserverToggle";
 import { RoomCoursePicker } from "./RoomCoursePicker";
-import { RoomRoster } from "./RoomRoster";
-import { hasOpenCharacterSeat, lobbyWardrobeAllocation } from "./roomCostumes";
+import { RoomRoster, RoomHeadcount } from "./RoomRoster";
+import { hasOpenPlayerSeat, lobbyWardrobeAllocation } from "./roomCostumes";
 import { costumeHistory, savedRoomPick, storeRoomPick } from "./gopher/costumeHistory";
 import { urlCostume } from "./gopher/costumeUrl";
 import { useRoundAssetWarmup } from "./useRoundAssetWarmup";
@@ -28,6 +30,11 @@ const RoomObserverSeat = lazy(async () => {
   const { RoomObserverSeat: Seat } = await import("./RoomObserverSeat");
   return { default: Seat };
 });
+
+export interface LobbyPlayOptions {
+  inline: React.ReactNode;
+  extra: React.ReactNode;
+}
 
 interface Props {
   state: RoomState;
@@ -44,7 +51,7 @@ interface Props {
   personalOrigin?: string | undefined;
   personalCamera?: boolean | undefined;
   deviceSetup?: React.ReactNode;
-  playOptions?: React.ReactNode;
+  playOptions?: LobbyPlayOptions | undefined;
   stageSettings?: React.ReactNode;
   phoneMotion?: boolean | undefined;
   compactDeviceSetup?: boolean | undefined;
@@ -62,6 +69,49 @@ function PublicProgress({ state }: { state: RoomState }): React.JSX.Element | nu
     </p>
   );
 }
+function LobbyExtras({
+  deviceSetup,
+  extra,
+}: {
+  deviceSetup: React.ReactNode;
+  extra: React.ReactNode;
+}): React.JSX.Element {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button
+        type="button"
+        className="secondary lobby-more"
+        aria-label="More lobby options"
+        aria-haspopup="dialog"
+        onClick={() => dialog.current?.showModal()}
+      >
+        ⋯
+      </button>
+      <dialog className="lobby-extras-dialog" aria-label="Lobby options" ref={dialog}>
+        <header>
+          <h2>Lobby options</h2>
+          <form method="dialog">
+            <button type="submit" className="secondary" autoFocus aria-label="Close lobby options">
+              ×
+            </button>
+          </form>
+        </header>
+        {extra}
+        <div className="lobby-help-actions">
+          <GuideEntry />
+          {deviceSetup}
+          <RoomBuilder base={import.meta.env.BASE_URL} compact />
+        </div>
+        <div className="game-entry-meta">
+          <BuildVersion entry />
+          <AppleInstallHint />
+          <OnlineCount />
+        </div>
+      </dialog>
+    </>
+  );
+}
 function LobbyActions({
   state,
   onStart,
@@ -69,18 +119,30 @@ function LobbyActions({
   setupBlocked,
   me,
   startDeadline,
-}: Props): React.JSX.Element {
+  compactDeviceSetup,
+  deviceSetup,
+  playOptions,
+  leagueReady,
+}: Props & { leagueReady: boolean }): React.JSX.Element {
   return (
     <>
       <PublicProgress state={state} />
-      <AdvanceCountdownButton
-        className="room-lobby-start"
-        label="Start game"
-        onClick={onStart}
-        deadline={startDeadline}
-        durationMs={launchGraceMs}
-        disabled={connecting || setupBlocked || !me || !canStartLobby(state)}
-      />
+      <div className="room-lobby-actions">
+        <AdvanceCountdownButton
+          className="room-lobby-start"
+          label="Start game"
+          onClick={onStart}
+          deadline={startDeadline}
+          durationMs={launchGraceMs}
+          disabled={connecting || setupBlocked || !me || !canStartLobby(state)}
+        />
+        <LeagueShortcut
+          state={state}
+          localId={me?.id}
+          enabled={!connecting && Boolean(me) && leagueReady}
+        />
+        <LobbyExtras deviceSetup={compactDeviceSetup && deviceSetup} extra={playOptions?.extra} />
+      </div>
     </>
   );
 }
@@ -93,7 +155,7 @@ function useLobbyWardrobeChoice(
   const [linked] = useState(() => urlCostume());
   const [saved] = useState(() => savedRoomPick(state.code, me?.id ?? ""));
   const restored = useRef(false);
-  const canRestore = Boolean(saved && !occupied.has(saved));
+  const canRestore = Boolean(saved && canUseCharacter(saved) && !occupied.has(saved));
   const playerId = me?.id;
   const selected = me?.costumeId;
   useEffect(() => {
@@ -110,11 +172,13 @@ function useLobbyWardrobeChoice(
   }, [selected, playerId, state.code, saved, linked, canRestore, onCostume, connecting]);
 
   const preferred = [
-    ...new Set([
-      ...[linked, saved].filter((id): id is string => Boolean(id)),
-      ...(me?.costumePreferences ?? []),
-      ...recent,
-    ]),
+    ...new Set(
+      [
+        ...[linked, saved].filter((id): id is string => Boolean(id)),
+        ...(me?.costumePreferences ?? []),
+        ...recent,
+      ].filter(canUseCharacter),
+    ),
   ];
   return { selected, preferred };
 }
@@ -122,7 +186,11 @@ function useLobbyWardrobeChoice(
 function LobbyWardrobe(props: Props): React.JSX.Element {
   const { state, me, onCostume, onObserve, onPreviewCostume, onWardrobeSettled, connecting } =
     props;
-  const { assigned, owners, occupied } = lobbyWardrobeAllocation(state.players, me?.id);
+  const { assigned, owners, occupied } = lobbyWardrobeAllocation(
+    state.players,
+    me?.id,
+    state.costumeSharing,
+  );
   const { selected, preferred } = useLobbyWardrobeChoice(props, occupied);
   const reconciled = me?.costumePreferences?.length ? assigned : undefined;
   return (
@@ -153,7 +221,7 @@ function RoomWardrobeStage(props: Props): React.JSX.Element | null {
     <RoomObserverToggle
       player={me}
       onChange={onObserve}
-      canPlay={hasOpenCharacterSeat(state.players)}
+      canPlay={hasOpenPlayerSeat(state.players)}
     />
   );
   return (
@@ -174,9 +242,18 @@ function RoomWardrobeStage(props: Props): React.JSX.Element | null {
   );
 }
 
+function LobbyIdentity(props: Props): React.JSX.Element {
+  const { state, me } = props;
+  return (
+    <div className="room-lobby-identity">
+      <RoomNameEditor name={props.name} current={shownName(me)} onSave={props.onName} />
+      {!props.connecting && <RoomHeadcount state={state} />}
+    </div>
+  );
+}
+
 export function RoomLobby(props: Props): React.JSX.Element {
   const { state, me } = props;
-  useLobbyMusic("lobby");
   const [settled, setSettled] = useState<boolean>();
   useRoundAssetWarmup(
     state,
@@ -187,14 +264,15 @@ export function RoomLobby(props: Props): React.JSX.Element {
   );
   return (
     <div className="room-lobby-landing" data-lobby-placements data-has-stage={Boolean(me)}>
+      <LobbyPackMusic state={state} {...(me && { localId: me.id })} />
       <aside className="room-lobby-roster" aria-label="Room members">
         {!me && props.stageSettings}
-        <RoomNameEditor name={props.name} current={shownName(me)} onSave={props.onName} />
+        <LobbyIdentity {...props} />
         <RoomRoster state={state} localId={me?.id} />
         {!props.compactDeviceSetup && props.deviceSetup}
         {me && !props.connecting && (
           <>
-            {props.playOptions}
+            {props.playOptions?.inline}
             <RoomCoursePicker state={state} onSettings={props.onSettings} />
             {!parsePublicRoom(state.code) && (
               <BuilderShotRules
@@ -211,17 +289,7 @@ export function RoomLobby(props: Props): React.JSX.Element {
             )}
           </>
         )}
-        <LobbyActions {...props} />
-        <div className="lobby-help-actions">
-          <GuideEntry />
-          {props.compactDeviceSetup && props.deviceSetup}
-          <RoomBuilder base={import.meta.env.BASE_URL} compact />
-        </div>
-        <div className="game-entry-meta">
-          <BuildVersion entry />
-          <AppleInstallHint />
-          <OnlineCount />
-        </div>
+        <LobbyActions {...props} leagueReady={settled !== undefined} />
       </aside>
       <RoomWardrobeStage {...props} onWardrobeSettled={setSettled} />
     </div>

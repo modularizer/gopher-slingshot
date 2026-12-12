@@ -1,0 +1,17 @@
+.match-history-course-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border-radius: 0.48rem;
+  border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+  background: color-mix(in srgb, currentColor 11%, transparent);
+}
+@media (max-width: 360px) {
+  .match-history-course-icon {
+    flex-basis: 26px;
+    width: 26px;
+    height: 26px;
+  }
+}

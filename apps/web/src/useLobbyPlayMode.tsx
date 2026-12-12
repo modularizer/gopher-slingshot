@@ -58,7 +58,7 @@ export function useLobbyPlayMode({
   }
   const personal = usesDeviceOrigin(active.origins);
 
-  function picker(me: RoomPlayer | undefined): React.ReactNode {
+  function picker(me: RoomPlayer | undefined, aimOnly = false): React.ReactNode {
     function change(mode: LobbyPlayMode): void {
       if (state && me) publish(chooseLobbyPlayMode(state, mode));
       else if (fresh) setCreated((prior) => gameWithPlayMode(prior, mode));
@@ -68,7 +68,8 @@ export function useLobbyPlayMode({
       <LobbyPlayModePicker
         mode={lobbyPlayMode(active)}
         aim={aim}
-        {...(canChooseOrigin && { onChange: change })}
+        {...(canChooseOrigin && !aimOnly && { onChange: change })}
+        aimOnly={aimOnly}
         onAim={setAim}
         motionAvailable={available}
       />
@@ -88,6 +89,7 @@ export function useLobbyPlayMode({
       };
     },
     picker,
+    lobbyOptions: (me: RoomPlayer | undefined) => ({ inline: picker(me), extra: picker(me, true) }),
     withDrag: (turnOff: () => void) => () => {
       setAim("drag");
       turnOff();

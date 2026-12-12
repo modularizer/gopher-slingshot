@@ -1,0 +1,29 @@
+<!doctype html><title>Mesh protocol fixture</title>
+<script type="module">
+  import { RoomConnection } from "/src/roomConnection.ts";
+  import { scoreSubmission } from "/src/roomScoring.ts";
+  const id = new URLSearchParams(location.search).get("id");
+  const name = "Gopher " + id;
+  window.connection = new RoomConnection({
+    id,
+    name,
+    code: "MESH-WIRETEST",
+    watchOnly: false,
+    onState: (value) => {
+      window.room = value;
+    },
+    onStatus: (value) => {
+      window.statusText = value;
+    },
+  });
+  window.fire = function (angle) {
+    const shot = scoreSubmission(window.room, id, {
+      launcherId: "planet",
+      azimuthDeg: angle,
+      elevationDeg: -50,
+      power: 0.8,
+    });
+    if (!shot) throw new Error("invalid shot");
+    return window.connection.submitLocalShot(shot, window.room) !== undefined;
+  };
+</script>

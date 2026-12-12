@@ -1,0 +1,96 @@
+/* The prize cabinet lives above the Shotbook footer without moving the table. */
+.shotbook-rating-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: 0.25rem;
+}
+.free-points-prank {
+  position: relative;
+  flex-shrink: 0;
+}
+button.free-points-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.26rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.15rem 0.35rem;
+  color: #ffda8c;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.4rem;
+  font-size: clamp(0.62rem, 2.8vw, 0.74rem);
+  white-space: nowrap;
+}
+button.free-points-trigger:hover,
+button.free-points-trigger[aria-expanded="true"] {
+  border-color: #806e47;
+  background: #3b4934;
+}
+.free-points-reveal {
+  position: absolute;
+  z-index: 5;
+  inset-inline-end: 0;
+  inset-block-end: calc(100% + 0.28rem);
+  isolation: isolate;
+  width: min(22.4rem, calc(100vw - 2.1rem));
+  padding: 0.25rem 0.45rem 0.5rem;
+  border: 1px solid #b69459;
+  border-radius: 0.78rem;
+  background: radial-gradient(ellipse at 55% 60%, #42634b, #263d2f 80%);
+  box-shadow: 0 0.55rem 1.35rem #0e1b14c9;
+}
+button.free-points-close {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0.12rem;
+  inset-inline-end: 0.14rem;
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  width: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: #ffdea0;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+button.free-points-close:hover {
+  border-color: #9f8b5a;
+  background: #293f31;
+}
+.free-points-scene {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+}
+.free-points-scene[hidden] {
+  display: none;
+}
+.free-points-reveal .free-points-receipt {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.04rem;
+  min-height: 2.55rem;
+  margin: 0 0.36rem;
+  border-top: 1px dashed #bdab6d90;
+  color: #fff0c7;
+  text-align: center;
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
+.free-points-receipt small {
+  color: #d1e4be;
+  font-size: 0.69rem;
+}
+@media (max-height: 635px) {
+  /* Keep the original short-screen page fit; only the non-overall ratings scroll. */
+  .shotbook-breakdown .progress-groups {
+    max-height: 3.8rem;
+  }
+}
