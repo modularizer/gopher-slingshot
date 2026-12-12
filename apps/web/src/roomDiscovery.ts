@@ -2,6 +2,7 @@
 import type { DiscoverySignal } from "./peer";
 
 const timeoutMs = 15_000;
+const initialDiscoveryMs = 5_000;
 const backoffMs = [2_000, 4_000, 8_000] as const;
 const message = {
   broker: "Room discovery is offline. Retry the connection.",
@@ -14,7 +15,7 @@ export class RoomDiscovery {
   private readonly pending = new Map<string, number>();
   private readonly linked = new Set<string>();
   private startedAt = Date.now();
-  private online = false;
+  private onlineSince: number | undefined;
   private retries = 0;
   private scheduled?: { at: number } | undefined;
   private reported = false;
@@ -23,7 +24,7 @@ export class RoomDiscovery {
 
   begin(): void {
     this.startedAt = Date.now();
-    this.online = false;
+    this.onlineSince = undefined;
     this.pending.clear();
     this.linked.clear();
     this.scheduled = undefined;
@@ -36,7 +37,7 @@ export class RoomDiscovery {
 
   presence(kind: DiscoverySignal, sender: string | undefined): void {
     if (kind === "online") {
-      this.online = true;
+      this.onlineSince ??= Date.now();
       if (this.warning === "broker" && !this.pending.size) this.recovered();
     } else if (kind === "peer") {
       this.linkAvailable(sender);
@@ -74,8 +75,18 @@ export class RoomDiscovery {
     if (delay !== undefined) this.scheduled = { at: now + delay };
   }
 
+  /** A local seat is not evidence that room discovery or a handshake has finished. */
+  waitingForRoom(now = Date.now()): boolean {
+    return (
+      this.onlineSince === undefined ||
+      this.pending.size > 0 ||
+      this.warning !== undefined ||
+      (!this.linked.size && now - this.onlineSince < initialDiscoveryMs)
+    );
+  }
+
   private failureAt(now: number): Failure | undefined {
-    if (!this.online && now - this.startedAt > timeoutMs) return "broker";
+    if (this.onlineSince === undefined && now - this.startedAt > timeoutMs) return "broker";
     if ([...this.pending.values()].some((at) => now - at > timeoutMs)) return "peer";
     if (this.warning === "peer" && now - this.startedAt > timeoutMs) return "peer";
     return undefined;

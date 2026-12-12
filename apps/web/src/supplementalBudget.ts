@@ -36,6 +36,7 @@ export function supplementalAllowed({
 
 let requiredRoom = false;
 let pending = 0;
+let roomDiscoveryPending = 0;
 let quietSince = Infinity;
 let recoveryUntil = 0;
 let monitor = false;
@@ -43,7 +44,7 @@ let running = false;
 const listeners = new Set<(ready: boolean) => void>();
 
 function browserBusy(): boolean {
-  if (document.hidden || !navigator.onLine || pending) return true;
+  if (document.hidden || !navigator.onLine || pending || roomDiscoveryPending) return true;
   if (constrainedLink((navigator as Navigator & { connection?: NetworkHints }).connection ?? {}))
     return true;
   if (
@@ -90,6 +91,18 @@ export function requireReadyRoom(required: boolean): void {
   if (requiredRoom === required) return;
   requiredRoom = required;
   renew();
+}
+
+/** Abort optional connections while a foreground room is finding or connecting to peers. */
+export function holdForRoomDiscovery(): () => void {
+  roomDiscoveryPending++;
+  renew();
+  let holding = true;
+  return () => {
+    if (!holding) return;
+    holding = false;
+    roomDiscoveryPending--;
+  };
 }
 
 /** Track the actual priority download/decode promises, not time since a screen mounted. */

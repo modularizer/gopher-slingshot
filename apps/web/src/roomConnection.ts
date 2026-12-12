@@ -24,6 +24,7 @@ import {
 import type { ScoreMeshRoom } from "./scoreMeshRoom";
 import { isScoreMeshRoom } from "./scoreMeshTopology";
 import { RoomDiscovery } from "./roomDiscovery";
+import { holdForRoomDiscovery } from "./supplementalBudget";
 import { RoomClockSync } from "./roomClockSync";
 import { projectRoomAimClock } from "./roomTriviaReplay";
 import { readingBlocksLocalShot } from "./triviaIntroState";
@@ -72,6 +73,7 @@ export class RoomConnection {
   private closed = false;
   private readonly discovery: RoomDiscovery;
   private transportAttempt = 0;
+  private releaseRoomPriority: (() => void) | undefined;
   private pulses = 0;
   private helloSent = false;
   private readonly clocks = new RoomClockSync();
@@ -83,6 +85,7 @@ export class RoomConnection {
   private name: string;
   constructor(private readonly options: RoomConnectOptions) {
     this.discovery = new RoomDiscovery(options.onStatus);
+    this.syncRoomPriority();
     this.name = options.name;
     this.log = loadRoomLog(options.code, options.id);
     this.refresh();
@@ -119,15 +122,26 @@ export class RoomConnection {
   }
   private presence(kind: DiscoverySignal, sender?: string): void {
     this.discovery.presence(kind, sender);
+    this.syncRoomPriority();
     if (kind === "online" && !this.room && !this.discovery.warning)
       this.options.onStatus("Finding this room…");
     if (kind === "online" || kind === "peer") this.sendDigest();
+  }
+  private syncRoomPriority(): void {
+    if (this.options.solo) return;
+    if (this.discovery.waitingForRoom()) {
+      this.releaseRoomPriority ??= holdForRoomDiscovery();
+    } else {
+      this.releaseRoomPriority?.();
+      this.releaseRoomPriority = undefined;
+    }
   }
   retryDiscovery(manual = true): void {
     if (this.options.solo || this.closed) return;
     if (manual) {
       this.discovery.resetBudget();
       this.discovery.begin();
+      this.syncRoomPriority();
     }
     this.options.onStatus("Trying the room connection again…", true);
     this.transportAttempt += 1;
@@ -216,6 +230,7 @@ export class RoomConnection {
     this.automate();
     if (!this.options.solo && this.discovery.tick(!this.room || this.room.phase === "lobby"))
       this.retryDiscovery(false);
+    this.syncRoomPriority();
   }
   private refreshScoringCapability(): void {
     if (this.room?.phase === "lobby" && this.due("hello", 5000)) this.sayHello();
@@ -373,6 +388,8 @@ export class RoomConnection {
   close(): void {
     this.closed = true;
     window.clearInterval(this.pulse);
+    this.releaseRoomPriority?.();
+    this.releaseRoomPriority = undefined;
     this.transport?.close();
   }
 }

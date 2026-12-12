@@ -30,6 +30,29 @@ describe("room discovery retries", () => {
     expect(advance(2_000)).toBe(true);
   });
 
+  it("gives the foreground room priority through discovery, a slow peer and retry", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const discovery = new RoomDiscovery(vi.fn());
+    expect(discovery.waitingForRoom()).toBe(true);
+    discovery.presence("online", undefined);
+    expect(discovery.waitingForRoom()).toBe(true);
+    vi.advanceTimersByTime(5_000);
+    expect(discovery.waitingForRoom()).toBe(false);
+    discovery.presence("connecting", "GSslow");
+    vi.advanceTimersByTime(14_000);
+    expect(discovery.waitingForRoom()).toBe(true);
+    vi.advanceTimersByTime(2_000);
+    discovery.tick(true);
+    expect(discovery.waitingForRoom()).toBe(true);
+    discovery.presence("peer", "GSslow");
+    expect(discovery.waitingForRoom()).toBe(false);
+    discovery.presence("lost", "GSslow");
+    expect(discovery.waitingForRoom()).toBe(true);
+    discovery.begin();
+    expect(discovery.waitingForRoom()).toBe(true);
+  });
+
   it("never tears down a working peer for a pending one", () => {
     vi.useFakeTimers();
     const discovery = new RoomDiscovery(vi.fn());
