@@ -129,3 +129,20 @@ This publishes the broker on `127.0.0.1:9001` only. Build or run the site with `
 - **The browser console says the connection to `ws://...` was blocked:** an `https` page can't open plain `ws://`. Use the `wss://` tunnel hostname (only `localhost` is allowed to use `ws://`).
 - **`docker compose` can't find variables:** run it from `deploy/signaling`, where `.env` lives.
 - **TURN players still can't connect:** the ports aren't reachable from outside, or `TURN_EXTERNAL_IP` is wrong. Test with a [WebRTC trickle-ICE page](https://webrtc.github.io/samples/src/content/peerconnection/trickle-ice/) using your `turn:` URL and credentials; a `relay` candidate means it works.
+
+## Reproduce a stalled peer handshake locally
+
+`scripts/smoke-lobby-ice.mjs` opens two independent Chromium profiles in the real lobby using
+the vendored RTChat bundle. Its MQTT and TURN servers listen on loopback only. The test first
+delays the receiving browser's offer setup so the real relay candidate arrives early, then checks
+a normal join. Both profiles must see the other player and establish a real WebRTC connection.
+
+Run it with the same optional `aedes`, `ws`, `node-turn`, `mqtt`, and `playwright` test dependencies
+used by the mesh stress runner:
+
+```sh
+MESH_TEST_DEPS=/path/to/test-dependencies CHROME_BIN=/path/to/chromium node scripts/smoke-lobby-ice.mjs
+```
+
+This tests negotiation under a controlled delay, not whether a public or unconfigured deployment
+can relay through every network. Keep TURN available in deployments that need that fallback.
