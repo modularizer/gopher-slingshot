@@ -163,18 +163,18 @@ body:has(.room-setup[data-intro="true"]) :is(.navigation-music-credit, .gopher-c
   white-space: nowrap;
 }
 
-.room-code-controls .room-qr-icon {
+.room-code-controls .room-qr-toggle {
   display: grid;
   place-items: center;
   padding: 0;
 }
 
-.room-qr-icon svg {
+.room-qr-toggle svg {
   width: 1.35rem;
   height: 1.35rem;
 }
 
-.room-qr-icon[aria-expanded="true"] {
+.room-qr-toggle[aria-expanded="true"] {
   box-shadow: inset 0 0 0 1px #badc9a;
 }
 

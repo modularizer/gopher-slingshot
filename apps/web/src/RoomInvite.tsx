@@ -11,10 +11,8 @@ import { LinkShare } from "./LinkShare";
 import { RoomQRCodes } from "./RoomQRCodes";
 import { SettingsExtras } from "./settingsExtras";
 
-type CopyKind = "code" | "link";
-type CopyFeedback = { kind: CopyKind; success: boolean; text: string };
+type CopyFeedback = { success: boolean; text: string };
 const icons = {
-  link: "M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2m2 6a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2",
   code: "M8 8h12v12H8zM16 4H4v12",
   check: "m5 12 4 4L19 6",
   globe:
@@ -47,13 +45,9 @@ function ClipboardFeedback({ feedback }: { feedback: CopyFeedback | null }): Rea
       </p>
     );
   }
-  const success = {
-    code: "Room code copied.",
-    link: "Invite link copied.",
-  }[feedback?.kind ?? "link"];
   return (
     <span className="room-copy-status" role="status">
-      {feedback ? success : null}
+      {feedback ? "Room code copied." : null}
     </span>
   );
 }
@@ -91,7 +85,7 @@ interface InviteProps {
 }
 
 /** What each copy button puts on the clipboard, and what the page says about the attempt. */
-function useCopy({ code, game }: InviteProps) {
+function useCopy(code: string) {
   const [feedback, setFeedback] = useState<CopyFeedback | null>(null);
   useEffect(() => {
     if (!feedback) return;
@@ -106,19 +100,15 @@ function useCopy({ code, game }: InviteProps) {
       window.clearTimeout(timeout);
     };
   }, [feedback]);
-  async function copy(kind: CopyKind): Promise<boolean> {
-    const text = kind === "code" ? code : roomInviteUrl(code, game);
+  async function copy(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(text);
-      setFeedback({ kind, success: true, text });
-      return true;
+      await navigator.clipboard.writeText(code);
+      setFeedback({ success: true, text: code });
     } catch {
-      setFeedback({ kind, success: false, text });
-      return false;
+      setFeedback({ success: false, text: code });
     }
   }
-  const copied = (kind: CopyKind): boolean => feedback?.kind === kind && feedback.success;
-  return { feedback, copy, copied };
+  return { feedback, copy, copied: feedback?.success === true };
 }
 
 const ignoreExtras = (): void => undefined;
@@ -137,7 +127,7 @@ function SoloInvite(props: InviteProps): React.JSX.Element {
 
 function SharedInvite(props: InviteProps): React.JSX.Element {
   const { code, game } = props;
-  const { feedback, copy, copied } = useCopy(props);
+  const { feedback, copy, copied } = useCopy(code);
   const [extras, setExtras] = useState<HTMLElement | null>(null);
   return (
     <header className="room-invite">
@@ -151,28 +141,15 @@ function SharedInvite(props: InviteProps): React.JSX.Element {
               className="secondary room-code-copy"
               aria-label={`Copy room code ${code}`}
               title="Copy room code"
-              onClick={() => void copy("code")}
+              onClick={() => void copy()}
             >
-              <CopyIcon kind={copied("code") ? "check" : "code"} />
+              <CopyIcon kind={copied ? "check" : "code"} />
             </button>
           }
         />
       </h2>
       <RoomPrivacyLink code={code} slot={extras} />
-      <button
-        type="button"
-        className="secondary room-invite-link"
-        aria-label="Copy room link"
-        title="Copy room link"
-        onClick={() => void copy("link")}
-      >
-        <CopyIcon kind={copied("link") ? "check" : "link"} />
-      </button>
-      <LinkShare
-        url={roomInviteUrl(code, game)}
-        copied={copied("link")}
-        onCopy={() => copy("link")}
-      />
+      <LinkShare url={roomInviteUrl(code, game)} />
       <RoomQRCodes
         roomURL={roomInviteUrl(code, game)}
         controllerSlot={extras}

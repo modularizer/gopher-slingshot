@@ -235,7 +235,7 @@ for (const [name, w, h] of [
       await page.getByLabel("Room code").fill("TEST");
       assert(await join.isEnabled());
       await assertLayout(page, join);
-      const qr = page.getByRole("button", { name: "Scan a room QR code" });
+      const qr = page.getByRole("button", { name: "Game homepage QR code" });
       await assertLayout(page, qr);
       await page.reload();
       await shown(page.getByRole("heading", { name: "Gopher Slingshot", exact: true }));
@@ -1370,29 +1370,46 @@ record("Fresh start: skip remains tappable while the guide streams in", async (b
     await ctx.close();
   }
 });
-record("QR scanner: camera denied, room code still available", async (browser) => {
-  const { ctx, page } = await context(browser);
-  try {
-    await page.goto(url());
-    await skipGuide(page);
-    assert.equal(await page.getByRole("button", { name: /device setup/i }).count(), 0);
-    await page.getByRole("button", { name: "Scan a room QR code" }).click();
-    await shown(page.getByText(/Camera unavailable\. Scan with your phone/));
-    const help = page.locator(".permission-recovery");
-    assert.equal(await help.getAttribute("aria-label"), "camera recovery");
-    assert.match(await help.innerText(), /Permissions → Camera/);
-    assert.doesNotMatch(await help.innerText(), /Location|Motion sensors/);
-    await page.getByRole("button", { name: "Retry camera", exact: true }).click();
-    await shown(help);
-    await page.getByRole("button", { name: "Close QR scanner" }).click();
-    await page.getByLabel("Room code").fill("QA42");
-    assert(await page.getByRole("button", { name: "Join room" }).isEnabled());
-    assert.equal((await read(page)).camera, 2);
-    return "graceful explanation, closable scanner, use room code instead";
-  } finally {
-    await ctx.close();
-  }
-});
+record(
+  "Homepage QR: show before requesting camera and keep room code available",
+  async (browser) => {
+    const { ctx, page } = await context(browser);
+    try {
+      await page.goto(url());
+      await skipGuide(page);
+      assert.equal(await page.getByRole("button", { name: /device setup/i }).count(), 0);
+      await page.getByRole("button", { name: "Game homepage QR code" }).click();
+      const sheet = page.getByRole("dialog", { name: "Share Gopher Slingshot" });
+      const image = sheet.getByRole("img", { name: "Game homepage QR code" });
+      await shown(image);
+      const qr = qrCode(0, "M");
+      qr.addData(url());
+      qr.make();
+      assert.equal(await image.getAttribute("src"), qr.createDataURL(6, 24));
+      assert.equal(await sheet.getByLabel("QR link").inputValue(), url());
+      assert.equal(
+        (await read(page)).camera,
+        0,
+        "Opening the homepage QR must not start the camera",
+      );
+      await sheet.getByRole("button", { name: "Scan a room QR code" }).click();
+      await shown(page.getByText(/Camera unavailable\. Scan with your phone/));
+      const help = page.locator(".permission-recovery");
+      assert.equal(await help.getAttribute("aria-label"), "camera recovery");
+      assert.match(await help.innerText(), /Permissions → Camera/);
+      assert.doesNotMatch(await help.innerText(), /Location|Motion sensors/);
+      await page.getByRole("button", { name: "Retry camera", exact: true }).click();
+      await shown(help);
+      await page.getByRole("button", { name: "Close scanner" }).click();
+      await page.getByLabel("Room code").fill("QA42");
+      assert(await page.getByRole("button", { name: "Join room" }).isEnabled());
+      assert.equal((await read(page)).camera, 2);
+      return "graceful explanation, closable scanner, use room code instead";
+    } finally {
+      await ctx.close();
+    }
+  },
+);
 record("Room QR modal: show, scan, back, and join", async (browser) => {
   const { ctx, page } = await context(browser, {}, viewport(360, 640));
   const destination = url("cities/world/5/easy/QRCAMERA2");
@@ -1403,11 +1420,33 @@ record("Room QR modal: show, scan, back, and join", async (browser) => {
     await shown(start(page), 14_000);
     const toggle = page.getByRole("button", { name: "Room sharing QR code", exact: true });
     await toggle.click();
-    const sheet = page.locator(".room-qr-dialog");
+    const sheet = page.locator("dialog.room-qr-dialog[open]");
     const code = sheet.getByRole("img", { name: "Room sharing QR code" });
     const camera = sheet.getByRole("button", { name: "Scan a room QR code", exact: true });
     const back = sheet.getByRole("button", { name: "Back to my QR code" });
     await shown(code);
+    const room = sheet.getByRole("button", { name: "This room", exact: true });
+    const home = sheet.getByRole("button", { name: "Game homepage", exact: true });
+    assert.equal(await room.getAttribute("aria-pressed"), "true");
+    const roomLink = await sheet.getByLabel("QR link").inputValue();
+    assert.match(new URL(roomLink).pathname, /QRCAMERA1$/i);
+    const roomQrSrc = await code.getAttribute("src");
+    await home.click();
+    assert.equal(await home.getAttribute("aria-pressed"), "true");
+    const homeCode = sheet.getByRole("img", { name: "Game homepage QR code" });
+    await shown(homeCode);
+    assert.equal(await sheet.getByLabel("QR link").inputValue(), url());
+    const qr = qrCode(0, "M");
+    qr.addData(url());
+    qr.make();
+    assert.equal(await homeCode.getAttribute("src"), qr.createDataURL(6, 24));
+    assert.notEqual(await homeCode.getAttribute("src"), roomQrSrc);
+    if (screenshotDir)
+      await sheet.screenshot({ path: pathJoin(screenshotDir, "homepage-qr-modal.png") });
+    await room.click();
+    await shown(code);
+    assert.equal(await code.getAttribute("src"), roomQrSrc);
+    assert.equal(await sheet.getByLabel("QR link").inputValue(), roomLink);
     if (screenshotDir)
       await sheet.screenshot({ path: pathJoin(screenshotDir, "room-qr-modal.png") });
     assert.equal((await read(page)).camera, 0, "Showing a QR must not request the camera");
@@ -2329,9 +2368,59 @@ record("Share game uses the homepage and keeps room invites separate", async (br
 
     await sender.page.goto(url("cities/world/5/easy/QASHARE"));
     await shown(start(sender.page));
-    await sender.page.getByRole("button", { name: "Share room link", exact: true }).click();
-    assert.match((await sender.page.evaluate(() => window.__shared)).url, /\/QASHARE$/);
+    const lobbyCopy = sender.page.getByRole("button", { name: "Copy a link", exact: true });
+    const lobbyShare = sender.page.getByRole("button", { name: "Share a link", exact: true });
+    await lobbyCopy.click();
+    const copyDialog = sender.page.getByRole("dialog", { name: "Copy a link", exact: true });
+    const selectedLink = copyDialog.getByLabel("Selected link");
+    const roomLink = await selectedLink.inputValue();
+    assert.match(roomLink, /\/QASHARE$/);
+    const roomChoice = copyDialog.getByRole("button", { name: "This room" });
+    const homeChoice = copyDialog.getByRole("button", { name: "Game homepage" });
+    assert.equal(await roomChoice.getAttribute("aria-pressed"), "true");
+    const copySelected = copyDialog.getByRole("button", { name: "Copy link", exact: true });
+    await copySelected.click();
+    await shown(copyDialog.getByText("Link copied.", { exact: true }));
+    assert.equal(await sender.page.evaluate(() => window.__copied), roomLink);
+    await homeChoice.click();
+    assert.equal(await selectedLink.inputValue(), newGame);
+    await copySelected.click();
+    await shown(copyDialog.getByText("Link copied.", { exact: true }));
+    assert.equal(await sender.page.evaluate(() => window.__copied), newGame);
+    if (screenshotDir)
+      await copyDialog.screenshot({ path: pathJoin(screenshotDir, "lobby-copy-link.png") });
+    await sender.page.keyboard.press("Escape");
+    await copyDialog.waitFor({ state: "hidden" });
+    assert(await lobbyCopy.evaluate((button) => document.activeElement === button));
+
+    await lobbyShare.click();
+    const shareDialog = sender.page.getByRole("dialog", { name: "Share a link", exact: true });
+    assert.equal(await shareDialog.getByLabel("Selected link").inputValue(), roomLink);
+    assert.equal(await sender.page.evaluate(() => window.__shared), undefined);
+    const shareSelected = shareDialog.getByRole("button", { name: "Share link", exact: true });
+    await shareSelected.click();
+    await shareDialog.waitFor({ state: "hidden" });
+    assert.equal((await sender.page.evaluate(() => window.__shared)).url, roomLink);
+    await lobbyShare.click();
+    await shareDialog.getByRole("button", { name: "Game homepage" }).click();
+    await shareSelected.click();
+    await shareDialog.waitFor({ state: "hidden" });
+    assert.equal((await sender.page.evaluate(() => window.__shared)).url, newGame);
+    await sender.page.evaluate(() => {
+      Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
+    });
+    await lobbyShare.click();
+    await shareDialog.getByRole("button", { name: "Game homepage" }).click();
+    const email = shareDialog.getByRole("link", { name: "Email link", exact: true });
+    assert.equal(new URL(await email.getAttribute("href")).searchParams.get("body"), newGame);
+    await shareDialog.getByRole("button", { name: "Copy link", exact: true }).click();
+    await shown(shareDialog.getByText("Link copied.", { exact: true }));
+    assert.equal(await sender.page.evaluate(() => window.__copied), newGame);
+    await shareDialog.getByRole("button", { name: "Close", exact: true }).click();
+    await shareDialog.waitFor({ state: "hidden" });
+
     await sender.page.getByRole("button", { name: "Settings", exact: true }).click();
+    await sender.page.getByRole("button", { name: "Sharing & multiplayer", exact: true }).click();
     await sender.page.getByRole("button", { name: "Share game", exact: true }).click();
     share = sender.page.getByRole("dialog", { name: "Share game", exact: true });
     assert.equal(await share.getByLabel("Game homepage link").inputValue(), newGame);

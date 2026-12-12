@@ -130,17 +130,14 @@ const topics = {
         <strong>Private (random code)</strong> in <strong>Build a room…</strong>.
       </>,
       <>
-        In the lobby header, tap <strong>Share room link</strong>, <strong>Copy room link</strong>{" "}
-        or the room QR icon. Send the link or show the QR to your friends.
+        In the lobby header, tap the share, link, or QR icon. Choose <strong>This room</strong> to
+        invite friends or <strong>Game homepage</strong> to recommend the game.
       </>,
-      <>
-        Just recommending the game? Tap <strong>Share game</strong> on the home screen or in lobby
-        settings. Choose the homepage for friends who want to start their own room, or the room
-        invite to play together.
-      </>,
+      <>You can also share the homepage directly from the home screen.</>,
       <>
         Joining? Open the link, or enter the code under <strong>Room code</strong> and tap{" "}
-        <strong>Join</strong>. The QR scanner sits beside it.
+        <strong>Join</strong>. To scan an invite, open the QR popup and tap
+        <strong> Scan a room QR code</strong>.
       </>,
       <>
         Pick your gophers. When everyone’s in, tap <strong>Start game</strong>.

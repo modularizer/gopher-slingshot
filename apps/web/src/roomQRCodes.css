@@ -81,3 +81,50 @@
   width: 1.15rem;
   height: 1.15rem;
 }
+
+.room-qr-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.room-qr-targets {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+
+.room-qr-targets button {
+  min-width: 0;
+  padding-inline: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.room-qr-targets button,
+.room-qr-share-actions button {
+  min-height: 44px;
+}
+
+.room-qr-targets button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px #c9ed9e;
+}
+
+.room-qr-share {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.room-qr-dialog .room-qr-share input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid #669480;
+  border-radius: 0.35rem;
+  color: inherit;
+  background: #102922;
+  font-size: 0.8rem;
+}

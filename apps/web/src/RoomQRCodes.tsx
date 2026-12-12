@@ -3,6 +3,9 @@ import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "rea
 import { createPortal } from "react-dom";
 import { usePhoneControllerPairing, type PairStatus } from "./PhoneControllerSession";
 import qrcode from "./vendor/qrcode-generator.min.mjs";
+import { qrShareTarget } from "./qrShareTarget";
+import { QrShareLink } from "./QrShareLink";
+import { ShareDestinationToggle } from "./ShareDestinationToggle";
 import { roomInviteDestination } from "./roomInviteDestination";
 import { useRoomNavigation } from "./roomNavigation";
 import "./roomQRCodes.css";
@@ -74,16 +77,20 @@ function controllerURL(roomURL: string, token: string): string {
 }
 
 function InvitePanel({
-  url,
+  roomURL,
+  base,
   scanning,
   toggle,
   onCode,
 }: {
-  url: string;
+  roomURL?: string | undefined;
+  base: string;
   scanning: boolean;
   toggle: () => void;
   onCode: (value: string) => boolean;
 }): React.JSX.Element {
+  const [homepage, setHomepage] = useState(false);
+  const selected = qrShareTarget(roomURL, homepage, base, location.origin);
   return (
     <>
       {scanning ? (
@@ -92,8 +99,10 @@ function InvitePanel({
         </Suspense>
       ) : (
         <>
-          <QRImage url={url} title={label.invite} />
-          <p>Scan to join the room.</p>
+          {roomURL && <ShareDestinationToggle homepage={homepage} setHomepage={setHomepage} />}
+          <QRImage url={selected.url} title={selected.alt} />
+          <p>{selected.hint}</p>
+          <QrShareLink key={selected.url} url={selected.url} title={selected.title} />
         </>
       )}
       <button type="button" className="secondary room-qr-action" onClick={toggle}>
@@ -129,12 +138,29 @@ const dialogHeading = {
   controller: "Pair a phone controller",
 };
 
+function qrModalState(
+  roomURL: string | undefined,
+  controllerEnabled: boolean,
+  open: Panel | "scan" | null,
+) {
+  const modes: Panel[] = roomURL && controllerEnabled ? ["invite", "controller"] : ["invite"];
+  return {
+    modes,
+    labels: { ...label, invite: roomURL ? label.invite : "Game homepage QR code" },
+    heading: open === "invite" && !roomURL ? "Share Gopher Slingshot" : open && dialogHeading[open],
+    pairingRoom: open === "controller" ? roomURL : undefined,
+    scanning: open === "scan",
+  };
+}
+
 export function RoomQRCodes({
   roomURL,
+  base = import.meta.env.BASE_URL,
   controllerSlot,
   phoneMode,
 }: {
-  roomURL: string;
+  roomURL?: string | undefined;
+  base?: string;
   phoneMode: boolean;
   /** Where the phone-controller button goes; the bar keeps only the invite code. */
   controllerSlot?: HTMLElement | null;
@@ -145,16 +171,18 @@ export function RoomQRCodes({
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const title = useId();
-  const modes: Panel[] = pair && phoneMode ? ["invite", "controller"] : ["invite"];
-  const controller = open === "controller";
-  const scanning = open === "scan";
+  const { modes, labels, heading, pairingRoom, scanning } = qrModalState(
+    roomURL,
+    Boolean(pair) && phoneMode,
+    open,
+  );
   function closePanel(): void {
     dialog.current?.close();
     setOpen(null);
     opener.current?.focus();
   }
   function joinScannedRoom(value: string): boolean {
-    const destination = roomInviteDestination(value, import.meta.env.BASE_URL, location.origin);
+    const destination = roomInviteDestination(value, base, location.origin);
     if (!destination) return false;
     closePanel();
     navigate(destination);
@@ -173,8 +201,8 @@ export function RoomQRCodes({
             key={kind}
             className="secondary room-qr-toggle"
             type="button"
-            aria-label={label[kind]}
-            title={label[kind]}
+            aria-label={labels[kind]}
+            title={labels[kind]}
             aria-haspopup="dialog"
             onClick={(event) => {
               opener.current = event.currentTarget;
@@ -202,7 +230,7 @@ export function RoomQRCodes({
           }}
         >
           <header>
-            <h3 id={title}>{dialogHeading[open]}</h3>
+            <h3 id={title}>{heading}</h3>
             <button
               type="button"
               className="secondary"
@@ -213,11 +241,12 @@ export function RoomQRCodes({
               ×
             </button>
           </header>
-          {controller ? (
-            <PairPanel url={roomURL} pair={pair} />
+          {pairingRoom ? (
+            <PairPanel url={pairingRoom} pair={pair} />
           ) : (
             <InvitePanel
-              url={roomURL}
+              roomURL={roomURL}
+              base={base}
               scanning={scanning}
               toggle={() => {
                 setOpen(scanning ? "invite" : "scan");
