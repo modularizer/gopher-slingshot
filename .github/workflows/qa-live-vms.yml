@@ -1,0 +1,60 @@
+name: Compare yesterday with the first public release today
+on:
+  push:
+    branches: ["qa/live-original-*"]
+permissions:
+  contents: read
+jobs:
+  player:
+    name: ${{ matrix.build }} · ${{ matrix.player }} on its own VM
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        player: [Juniper, Spruce]
+        build: [yesterday, first-release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      QA_PLAYER: ${{ matrix.player }}
+      QA_ROOM: QA${{ github.run_id }}R${{ github.run_attempt }}T${{ matrix.build == 'yesterday' && '1' || '2' }}
+      QA_REVISION: ${{ matrix.build == 'yesterday' && '910d78b547f4d06f757df894fac6e41ec37a1882' || 'cb44f59caec3fe99b3b7010a46989009f516dd0e' }}
+      QA_BASE: http://127.0.0.1:4191/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/qa-live-vm.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.QA_REVISION }}
+          path: baseline
+          lfs: true
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: baseline/package.json
+      - name: Build exact release without editing networking
+        working-directory: baseline
+        run: pnpm install --frozen-lockfile && pnpm build
+      - name: Play the real game over the public broker and direct WebRTC
+        run: |
+          deps="$RUNNER_TEMP/live-vm-browser"
+          npm install --prefix "$deps" --no-audit --no-fund playwright@1.65.2
+          export PLAYWRIGHT_MODULE="$deps/node_modules/playwright/index.mjs"
+          export CHROME_BIN="$(command -v google-chrome)"
+          if [[ "$QA_BASE" == http://127.0.0.1:* ]]; then
+            (cd baseline; pnpm --filter @gopher/web exec vite preview --host 127.0.0.1 --port 4191 --strictPort) &
+            server=$!
+            trap 'kill "$server" 2>/dev/null || true' EXIT
+          fi
+          node scripts/qa-live-vm.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: direct-${{ matrix.build }}-${{ matrix.player }}
+          path: qa-live-output/
+          if-no-files-found: ignore
+          retention-days: 3
