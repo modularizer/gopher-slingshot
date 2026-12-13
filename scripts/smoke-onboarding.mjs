@@ -3189,7 +3189,12 @@ record("Open a friend's one-shot challenge and reach the lobby", async (browser)
   try {
     await sender.page.addInitScript(() => {
       localStorage.setItem("gopher-room-name", "Scout");
-      Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+      Object.defineProperty(navigator, "share", {
+        value: async ({ url }) => {
+          window.nativeChallengeLink = url;
+        },
+        configurable: true,
+      });
       Object.defineProperty(navigator, "clipboard", {
         value: {
           writeText: async (value) => {
@@ -3199,29 +3204,114 @@ record("Open a friend's one-shot challenge and reach the lobby", async (browser)
         configurable: true,
       });
     });
-    await sender.page.goto(url("cities/world/3/easy/QA-CHALLENGE?solo=1"));
+    await sender.page.goto(url("cities/world/5/easy/QA-CHALLENGE?solo=1"));
     await skipGuide(sender.page);
     await shown(start(sender.page), 15000);
     await start(sender.page).click();
     await fire(sender.page);
-    const share = sender.page.getByRole("button", { name: "Challenge a friend" });
+    const share = sender.page.getByRole("button", { name: "Share this shot" });
     const skip = sender.page.getByRole("button", { name: "Skip to results", exact: true });
     await shown(share.or(skip).first(), 25000);
     if (await skip.isVisible()) await skip.click().catch(() => undefined);
     await shown(share, 20000);
-    const bounds = await share.boundingBox();
-    assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 390, "share must fit on screen");
+    const download = sender.page.getByRole("button", { name: "Download video", exact: true });
+    await shown(download);
+    assert.equal(await share.innerText(), "", "sharing has no visible label");
+    assert.equal(await download.innerText(), "", "downloading has no visible label");
+    for (const width of [320, 390]) {
+      await sender.page.setViewportSize({ width, height: 844 });
+      const expected =
+        width === 320
+          ? ".review-round-count[data-compact]"
+          : ".review-round-count:not([data-compact])";
+      await shown(sender.page.locator(".review-toolbar " + expected));
+      if (screenshotDir) {
+        await sender.page.screenshot({
+          path: pathJoin(screenshotDir, `challenge-toolbar-${width}.png`),
+        });
+      }
+      const bounds = await sender.page.locator(".review-toolbar").evaluate((toolbar) => {
+        const buttons = [...toolbar.querySelectorAll("button")];
+        const home = document.querySelector(".home-button");
+        if (home) buttons.push(home);
+        return buttons.map((button) => {
+          const { left, right, top, width, height } = button.getBoundingClientRect();
+          return { left, right, top, width, height };
+        });
+      });
+      assert.equal(bounds.length, 5, "audio, replay, download, share, and home");
+      for (const [index, button] of bounds.entries()) {
+        assert(button.left >= 0 && button.right <= width, "toolbar button must fit on screen");
+        assert(button.width >= 44 && button.height >= 44, "toolbar targets are at least 44px");
+        assert(Math.abs(button.top - bounds[0].top) < 2, "all controls stay on one row");
+        if (index > 0) assert(button.left >= bounds[index - 1].right, "controls cannot overlap");
+      }
+    }
     if (screenshotDir) {
       await share.scrollIntoViewIfNeeded();
       await sender.page.screenshot({ path: pathJoin(screenshotDir, "challenge-share-button.png") });
     }
     await share.click();
+    const shareDialog = sender.page.getByRole("dialog", { name: "Share this shot" });
+    await shown(shareDialog);
+    const qrToggle = shareDialog.getByRole("button", { name: "Show QR code" });
+    assert.equal(await qrToggle.getAttribute("aria-expanded"), "false");
+    assert.equal(await qrToggle.innerText(), "", "the collapsed QR control is icon-only");
+    assert.equal(
+      await shareDialog.getByRole("img", { name: "QR code for this shot challenge" }).count(),
+      0,
+    );
+    for (const width of [320, 390]) {
+      await sender.page.setViewportSize({ width, height: 844 });
+      const buttons = await shareDialog
+        .locator(".challenge-share-actions > button")
+        .evaluateAll((items) =>
+          items.map((button) => {
+            const { left, right, top, width, height } = button.getBoundingClientRect();
+            return { left, right, top, width, height };
+          }),
+        );
+      assert.equal(buttons.length, 3);
+      for (const [index, button] of buttons.entries()) {
+        assert(button.left >= 0 && button.right <= width, "share dialog controls must fit");
+        assert(button.width >= 44 && button.height >= 44, "share dialog targets are at least 44px");
+        assert(
+          Math.abs(button.top - buttons[0].top) < 2,
+          "Copy link, Share, and QR stay on one row",
+        );
+        if (index > 0) assert(button.left >= buttons[index - 1].right, "controls cannot overlap");
+      }
+    }
+    assert.equal(await sender.page.evaluate(() => window.testChallengeLink), undefined);
+    assert.match(await shareDialog.innerText(), /one-shot challenge.*quick tutorial/);
+    if (screenshotDir)
+      await sender.page.screenshot({ path: pathJoin(screenshotDir, "challenge-share-dialog.png") });
+    await sender.page.keyboard.press("Escape");
+    await shareDialog.waitFor({ state: "hidden" });
+    assert.equal(await share.evaluate((button) => button === document.activeElement), true);
+    await share.click();
+    await shareDialog.getByRole("button", { name: "Copy link" }).click();
+    await shown(shareDialog.getByText("Link copied."));
     await sender.page.waitForFunction(() => Boolean(window.testChallengeLink));
     link = new URL(await sender.page.evaluate(() => window.testChallengeLink));
     assert.match(link.pathname, /\/challenge$/);
     assert.equal(link.searchParams.get("n"), "Scout");
     assert.match(link.searchParams.get("s"), /^\d+$/);
     assert(!link.href.includes("geo%3A"));
+    await shareDialog.getByRole("button", { name: "Show QR code" }).click();
+    const shotCode = shareDialog.getByRole("img", { name: "QR code for this shot challenge" });
+    await shown(shotCode);
+    const expected = qrCode(0, "M");
+    expected.addData(link.href);
+    expected.make();
+    assert.equal(await shotCode.getAttribute("src"), expected.createDataURL(6, 24));
+    if (screenshotDir)
+      await sender.page.screenshot({ path: pathJoin(screenshotDir, "challenge-share-qr.png") });
+    await shareDialog.getByRole("button", { name: "Hide QR code" }).click();
+    await shotCode.waitFor({ state: "hidden" });
+    await shareDialog.getByRole("button", { name: "Share", exact: true }).click();
+    await shareDialog.waitFor({ state: "hidden" });
+    assert.equal(await sender.page.evaluate(() => window.nativeChallengeLink), link.href);
   } finally {
     await sender.ctx.close();
   }
@@ -3291,8 +3381,13 @@ record("Open a friend's one-shot challenge and reach the lobby", async (browser)
     }
     await page.getByLabel("Name on your shared result").fill("Moxie");
     await page.getByRole("button", { name: "Share result", exact: true }).click();
+    const forwardDialog = page.getByRole("dialog", { name: "Share your result" });
+    await forwardDialog.getByRole("button", { name: "Share", exact: true }).click();
+    await shown(forwardDialog.getByText("Sharing isn’t available here. Use Copy link instead."));
+    await forwardDialog.getByRole("button", { name: "Copy link" }).click();
     await page.waitForFunction(() => Boolean(window.forwardedChallenge));
     const forwarded = new URL(await page.evaluate(() => window.forwardedChallenge));
+    await forwardDialog.getByRole("button", { name: "Close" }).click();
     assert.equal(forwarded.searchParams.get("n"), link.searchParams.get("n"));
     assert.equal(forwarded.searchParams.get("s"), link.searchParams.get("s"));
     const later = JSON.parse(Buffer.from(forwarded.hash.slice(8), "base64url").toString("utf8"));
@@ -3351,9 +3446,13 @@ record("Share a trivia challenge without revealing its answer", async (browser) 
     await shown(reveal, 28000);
     answer = await reveal.getByRole("heading", { level: 2 }).innerText();
     await reveal.getByRole("button", { name: "Show shot results" }).click();
-    const share = page.getByRole("button", { name: "Challenge a friend" });
+    const share = page.getByRole("button", { name: "Share this shot" });
     await shown(share, 20000);
     await share.click();
+    await page
+      .getByRole("dialog", { name: "Share this shot" })
+      .getByRole("button", { name: "Copy link" })
+      .click();
     await page.waitForFunction(() => Boolean(window.triviaChallengeLink));
     urlToOpen = new URL(await page.evaluate(() => window.triviaChallengeLink));
     assert(urlToOpen.searchParams.has("q"));

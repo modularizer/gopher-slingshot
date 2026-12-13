@@ -1,4 +1,5 @@
 /** React entry point: room-first URLs, and Animation Studio. */
+import { ChallengeShareHost } from "./challenge/ChallengeShare";
 import { ReplayExportHost } from "./replayExport/ReplayExportHost";
 import { tabStorage } from "./tabStorage";
 import { safeErrorClass } from "./diagnostics/diagnosticErrors";
@@ -270,6 +271,7 @@ function App(): React.JSX.Element {
     <RoomNavigation.Provider value={navigate}>
       {gameEntry && <AudioUi />}
       <ReplayExportHost />
+      <ChallengeShareHost />
       {connectivity.history && <PrivateHistoryInvite />}
       <TelemetryObserver enabled={connectivity.telemetry} privateEnabled={connectivity.history} />
       {current !== "controller" && <DesktopCorners home={base} />}

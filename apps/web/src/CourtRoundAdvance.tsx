@@ -1,6 +1,7 @@
 /** Round standings let players file a case or advance once court has adjourned. */
 import { ChallengeShare } from "./challenge/ChallengeShare";
 import type { ShotChallenge } from "./challenge/shotChallenge";
+import { ShareIcon } from "./ShareIcon";
 import { ReviewAdvance } from "./ReviewAdvance";
 import { showReplayExport, type ReplayExportRequest } from "./replayExport/replayExportPort";
 import { replayExportSupported } from "./replayExport/recordReplayCanvas";
@@ -34,22 +35,30 @@ export function ReviewActions({
   challenge?: ShotChallenge | undefined;
 }): React.JSX.Element {
   return (
-    <div className="replay-actions">
+    <div className="replay-actions review-toolbar">
       {label}
       {canReplay && (
-        <button type="button" className="secondary" onClick={onReplay}>
-          Watch replay
+        <button
+          type="button"
+          className="secondary review-replay-trigger"
+          aria-label="Watch replay"
+          title="Watch replay"
+          onClick={onReplay}
+        >
+          Replay
         </button>
       )}
       {exportReplay && replayExportSupported() && (
         <button
           type="button"
           className="secondary replay-save-button"
+          aria-label="Download video"
+          title="Download video"
           onClick={() => {
             showReplayExport(exportReplay);
           }}
         >
-          Download video
+          <ShareIcon icon="download" />
         </button>
       )}
       {challenge && <ChallengeShare challenge={challenge} />}

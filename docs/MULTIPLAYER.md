@@ -146,8 +146,11 @@ choice, or audio is sent to telemetry.
 
 ## One-shot challenges
 
-**Challenge a friend** after a shot makes a static URL that opens directly in the real aiming
-scene, without creating a room. It offers a short inline guide and requests motion permission
+The share icon beside **Replay** opens an explanation, **Copy link**, **Share**, and a scannable QR code.
+The dialog stays open if the room moves to the next round.
+
+A shot's link opens the 3D character intro, then takes the visitor to aiming without creating
+a room. It offers a short inline guide and requests motion permission
 only when the visitor chooses phone aiming. Drag aiming needs no permissions. The visitor gets
 one shot under the shared scoring rule, its replay, a comparison against the shared benchmark,
 and a link to create a fresh lobby. The challenge needs neither an account nor signaling.

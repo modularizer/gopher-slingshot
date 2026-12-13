@@ -519,7 +519,7 @@ try {
     if (cameoMode && cameosSeen[0]?.round === round) {
       await evaluate(
         `[...document.querySelectorAll(".replay-actions button")]
-          .find(button => button.textContent.trim() === "Watch replay" && button.getClientRects().length)?.click()`,
+          .find(button => button.getAttribute("aria-label") === "Watch replay" && button.getClientRects().length)?.click()`,
       );
       await waitFor(reviewPhase("replay"));
       await waitFor(hasStage(".launch-preview"));

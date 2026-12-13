@@ -14,8 +14,7 @@
 }
 
 .challenge-coach header,
-.challenge-result-actions,
-.challenge-share {
+.challenge-result-actions {
   display: flex;
   align-items: center;
   gap: 0.55rem;
@@ -120,11 +119,6 @@
   flex: 1 0 100%;
 }
 
-.challenge-result-actions .challenge-share {
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
 .challenge-result-actions button {
   min-height: 44px;
 }
@@ -178,29 +172,73 @@
   color: #c3dfc6;
 }
 
-.replay-actions:has(.challenge-share) {
-  position: relative;
+.challenge-share-trigger svg,
+.challenge-share-dialog svg {
+  width: 1.18rem;
+  height: 1.18rem;
+  flex-shrink: 0;
 }
 
-.replay-actions .challenge-share > button {
+.challenge-share-dialog {
+  box-sizing: border-box;
+  text-align: start;
+}
+
+.challenge-share-dialog h2 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.challenge-share-dialog > header button {
+  display: grid;
+  place-items: center;
+}
+
+.challenge-share-dialog > p:not(:empty) {
+  margin: 0.6rem 0;
+}
+
+.challenge-share-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 44px;
+  gap: 0.4rem;
+}
+
+.challenge-share-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  min-height: 44px;
+  padding-inline: 0.4rem;
+}
+
+.challenge-share-status {
+  color: #ccedbc;
+  font-size: 0.88rem;
+}
+
+.challenge-share-status:empty {
+  margin: 0;
+}
+
+.challenge-share-dialog > input {
+  width: 100%;
   min-height: 44px;
 }
 
-.replay-actions .challenge-share > small,
-.replay-actions .challenge-share > input {
-  position: absolute;
-  z-index: 3;
-  inset: calc(100% + 0.3rem) 0 auto auto;
-  width: max-content;
-  max-width: min(14rem, calc(100vw - 2rem));
-  padding: 0.35rem 0.5rem;
-  border-radius: 0.4rem;
-  color: #e9f8e7;
-  background: #234c3c;
+.challenge-qr {
+  margin-block-start: 0.55rem;
+  text-align: center;
 }
 
-.replay-actions .challenge-share > input {
-  inset-block-start: calc(100% + 2.2rem);
+.challenge-qr img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.65rem auto 0;
+  border-radius: 0.25rem;
+  image-rendering: pixelated;
 }
 
 .challenge-share-result {

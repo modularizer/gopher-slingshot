@@ -1,5 +1,6 @@
 /** A shot's score and miss distance, separate from its flight and technical details. */
 import { maximumShotScore, type AimError } from "@gopher/engine";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ShotFact } from "./shotFacts";
 import "./gameResults.css";
 
@@ -176,9 +177,32 @@ export function ReviewRoundLabel({
   round: number;
   count: number;
 }): React.JSX.Element {
+  const slot = useRef<HTMLSpanElement>(null);
+  const full = useRef<HTMLSpanElement>(null);
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const available = slot.current;
+    const label = full.current;
+    if (!available || !label) return;
+    const fit = () => {
+      setCompact(label.getBoundingClientRect().width > available.getBoundingClientRect().width);
+    };
+    fit();
+    const resize = new ResizeObserver(fit);
+    resize.observe(available);
+    resize.observe(label);
+    return () => {
+      resize.disconnect();
+    };
+  }, []);
   return (
-    <span className="review-round-label">
-      Round {round + 1} of {count}
+    <span className="review-round-count" data-compact={compact || undefined} ref={slot}>
+      <span className="review-round-long" ref={full}>
+        Round {round + 1} of {count}
+      </span>
+      <span className="review-round-fraction" aria-hidden="true">
+        {round + 1} / {count}
+      </span>
     </span>
   );
 }

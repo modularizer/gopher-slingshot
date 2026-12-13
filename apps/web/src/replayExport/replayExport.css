@@ -95,7 +95,3 @@
   padding: 0.65rem;
   border-radius: 0.55rem;
 }
-
-.room-shot-review .replay-actions:has(.replay-save-button) {
-  flex-wrap: wrap;
-}
