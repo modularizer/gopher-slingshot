@@ -3,7 +3,6 @@ import { surfaceDistanceMeters } from "@gopher/engine";
 import type { MatchGlobeShot } from "../matchGlobeScene";
 import { reconstructRoomShot } from "../roomShotReplay";
 import type { MeasuredShot } from "./measure";
-import { shotQuality } from "./summarize";
 
 export function shotbookRoute(shot: MeasuredShot): MatchGlobeShot | undefined {
   const replay = shot.replay;
@@ -29,7 +28,7 @@ export function shotbookRoute(shot: MeasuredShot): MatchGlobeShot | undefined {
     trajectory: confirmedTrajectory(replayed, landing, shot.mode),
     local: true,
     mode: shot.mode,
-    score: Math.round(shotQuality(shot)),
+    score: shot.officialScore,
     color: "#ffdc75",
   };
 }

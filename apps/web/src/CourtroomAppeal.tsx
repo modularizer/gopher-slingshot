@@ -21,14 +21,12 @@ import { CourtAppealTrigger } from "./CourtAppealTrigger";
 import { SceneAudioToggle } from "./audio/SceneAudioToggle";
 import type { RoomState } from "./room";
 import "./courtroomAppeal.css";
-
 const CourtroomScene = lazy(() =>
   import("./gopher/CourtroomScene").catch((error: unknown) => {
     console.debug("Courtroom animation unavailable", error);
     return { default: CourtroomFallback };
   }),
 );
-
 function CourtroomFallback({ onVerdict }: { onVerdict: () => void }) {
   useEffect(onVerdict, [onVerdict]);
   return (
@@ -46,7 +44,6 @@ interface Filing {
   evidence: CourtEvidence;
   shared: boolean;
 }
-
 function useCourtCountdown(filedAt: number) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -196,7 +193,7 @@ export function finalCourtroom(
   send: SendCourt,
 ): React.JSX.Element | undefined {
   return state?.phase === "complete" && state.matchId === match ? (
-    <CourtroomAppeal key={match} state={state} who={who} send={send} />
+    <CourtroomAppeal key={match} state={state} who={who} send={send} shortLabel />
   ) : undefined;
 }
 
@@ -206,6 +203,7 @@ type CourtProps = {
   send?: SendCourt | undefined;
   soloReview?: ((ready: boolean) => void) | undefined;
   triggerTarget?: HTMLSpanElement | null;
+  shortLabel?: boolean;
 };
 
 function courtStatus({ state, who, send, soloReview }: CourtProps) {
@@ -243,12 +241,16 @@ function useCourtDialog(props: CourtProps) {
   function submit(): void {
     if (pending) setFile(filingOf(state, pending, pending.ticket));
     else if (offer?.kind === "open") select("again");
-    else if (sharedCourtEnabled(state)) setChoosing(true);
-    else fileEvidence("cookie");
+    else if (!sharedCourtEnabled(state)) fileEvidence("cookie");
+    else {
+      soloReview?.(false);
+      setChoosing(true);
+    }
   }
   function cancelEvidence(): void {
     if (offer?.kind === "reserved") select("release");
     setChoosing(false);
+    if (!file) soloReview?.(true);
     button.current?.focus();
   }
   function close(): void {
@@ -275,21 +277,19 @@ function useCourtDialog(props: CourtProps) {
     ruling: state.courtRulings?.find(({ ticket }) => ticket === file?.ticket),
   };
 }
-
 function ownFiling(props: CourtProps, court: ReturnType<typeof useCourtDialog>) {
   const pending = court.pending ?? court.ruling;
-  if (court.file)
-    return pending?.ticket === court.file.ticket
-      ? { ...court.file, shared: pending.shared ?? false }
-      : court.file;
-  return pending?.shared ? filingOf(props.state, pending, pending.ticket) : undefined;
+  if (court.file && pending?.ticket === court.file.ticket)
+    return { ...court.file, shared: pending.shared ?? false };
+  return (
+    court.file ?? (court.pending && filingOf(props.state, court.pending, court.pending.ticket))
+  );
 }
 
 function appellantDetails(state: RoomState, who: string | undefined) {
   const player = state.players.find(({ id }) => id === who);
   return player ? { name: player.name, costume: player.costumeId ?? "classic" } : undefined;
 }
-
 function audienceFiling(
   state: RoomState,
   { item, dismissAt, decision }: NonNullable<ReturnType<typeof watchedCase>>,
@@ -330,7 +330,6 @@ function useAudienceHearing(props: CourtProps) {
         : undefined,
   };
 }
-
 function projectedChoiceTime(state: RoomState, ticket: string, fallback: number): number {
   const ruling = state.courtRulings?.find((ruling) => ruling.ticket === ticket);
   return ruling ? ruling.ruledAt + courtReactionHoldMs : fallback;
@@ -379,6 +378,7 @@ export function CourtroomAppeal(props: CourtProps) {
         file={court.submit}
         canFile={court.canFile}
         ownPending={Boolean(court.pending)}
+        shortLabel={props.shortLabel}
         live={audience.live}
       />
       {court.choosing && (

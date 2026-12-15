@@ -46,6 +46,7 @@ export function localShotSnapshot(state: RoomState, details: ShotDetails, at = D
     raw: pathEnd(simulation.raw),
     scored: {
       ...pathEnd(simulation.adjusted),
+      score: scored.score,
       azimuthDeg: simulation.adjustedLaunch.azimuthDeg,
       elevationDeg: simulation.adjustedLaunch.elevationDeg,
     },

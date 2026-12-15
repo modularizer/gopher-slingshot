@@ -12,6 +12,7 @@ export interface MeasuredShot {
   mode: "flight" | "tunnel";
   modeId?: string;
   matchKey?: string;
+  officialScore?: number;
   daily?: true;
   targetId: string;
   latitudeDeg: number;
@@ -36,7 +37,7 @@ function digError(
   return (Math.acos(Math.max(-1, Math.min(1, dot))) * 180) / Math.PI;
 }
 
-/** Do not use tolerance-adjusted landings (or scores including a long-route bonus). */
+/** Measure accuracy using the raw trajectory; carry official points separately. */
 export function measureShot(snapshot: MetricSnapshot): MeasuredShot {
   const { at, origin, target, shot, raw } = snapshot;
   const targetMeters = surfaceDistanceMeters(origin.point, target.point);
@@ -45,6 +46,7 @@ export function measureShot(snapshot: MetricSnapshot): MeasuredShot {
     at,
     mode: shot.mode,
     ...shotGameFields(snapshot),
+    ...(snapshot.officialScore !== undefined && { officialScore: snapshot.officialScore }),
     targetId: target.id,
     latitudeDeg: target.point.latitudeDeg,
     longitudeDeg: target.point.longitudeDeg,

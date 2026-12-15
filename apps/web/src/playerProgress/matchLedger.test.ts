@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest";
 import { createRoom, startRoom } from "../room";
 import { roomWithDraft } from "../roomRuleQuery";
 import { exactHistoryReplay } from "./historyReplay";
-import { historyMatches, savedMatchFinish, type SavedMatch } from "./matchLedger";
+import {
+  historyMatches,
+  loadSavedMatch,
+  rememberMatch,
+  savedMatchFinish,
+  type SavedMatch,
+} from "./matchLedger";
 
 const root = "https://gopher.example";
 const lobby = roomWithDraft(
@@ -68,6 +74,54 @@ describe("local match history", () => {
         root,
       ),
     ).toBeUndefined();
+  });
+
+  it("updates an already-finished snapshot with official score changes and preserves its date", async () => {
+    const match = { ...saved.state, matchId: "official-points-regression" };
+    const withTotal = (total: number, scoreAppealCount: number): SavedMatch["state"] => ({
+      ...match,
+      scoreAppealCount,
+      players: match.players.map((p) => ({ ...p, total })),
+    });
+    const launch = { launcherId: "planet", azimuthDeg: 0, elevationDeg: 0, power: 0.5 };
+    const shots = [
+      { round: 1, originId: "tokyo", targetId: "nyc", tolerance: 1, score: 500, launch },
+    ];
+    rememberMatch(withTotal(500, 0), "me", shots, 1000);
+    rememberMatch(withTotal(501, 1), "me", shots, 2000);
+    rememberMatch(withTotal(503, 1), "me", shots, 3000);
+    const after = await loadSavedMatch(match.matchId);
+    expect(after?.state.players[0]?.total).toBe(503);
+    expect(after?.at).toBe(1000);
+  });
+
+  it("keeps points awarded on the current reveal even if the match is later abandoned", async () => {
+    const match: SavedMatch["state"] = {
+      ...saved.state,
+      matchId: "reveal-appeal-regression",
+      phase: "reveal",
+      round: 0,
+    };
+    const withTotal = (total: number, scoreAppealCount: number): SavedMatch["state"] => ({
+      ...match,
+      scoreAppealCount,
+      players: match.players.map((p) => ({ ...p, total })),
+    });
+    const launch = { launcherId: "planet", azimuthDeg: 0, elevationDeg: 0, power: 0.5 };
+    const shots = [
+      { round: 1, originId: "tokyo", targetId: "nyc", tolerance: 1, score: 500, launch },
+    ];
+    rememberMatch(withTotal(500, 0), "me", shots, 1000);
+    rememberMatch(
+      withTotal(501, 1),
+      "me",
+      shots.map((shot) => ({ ...shot, score: 501, appealBonus: 1 })),
+      2000,
+    );
+    const actual = await loadSavedMatch("reveal-appeal-regression");
+    expect(actual?.state.players[0]?.total).toBe(501);
+    expect(actual?.state.phase).toBe("reveal");
+    expect(actual?.shots[0]?.score).toBe(501);
   });
 
   it("uses the exact match once and groups older shot-only records by real match keys", () => {

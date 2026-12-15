@@ -36,7 +36,7 @@ export interface MatchGlobeShot {
   approximate?: boolean | undefined;
   trajectory?: readonly TrajectorySample[] | undefined;
   landing?: GeoPoint | null | undefined;
-  score: number;
+  score?: number | undefined;
   /** Multiplayer identity; private globes still use a different color for each round. */
   color?: string | undefined;
   /** This viewer’s own shot on a shared globe. */

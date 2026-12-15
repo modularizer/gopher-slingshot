@@ -1,5 +1,5 @@
 /** A shot's score and miss distance, separate from its flight and technical details. */
-import { maximumShotScore, type AimError } from "@gopher/engine";
+import type { AimError } from "@gopher/engine";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ShotFact } from "./shotFacts";
 import "./gameResults.css";
@@ -51,19 +51,14 @@ export function RoundDistance({
 export function RoundPoints({
   score,
   longRouteBonus,
-  appealBonus,
 }: {
   score: number;
   longRouteBonus?: number | undefined;
-  appealBonus?: number | undefined;
 }): React.JSX.Element {
   return (
     <div className="round-point-total" aria-label="Round points">
       <strong>{score.toLocaleString()}</strong>
-      <span>
-        {longRouteBonus || appealBonus ? " pts" : ` / ${maximumShotScore.toLocaleString()}`}
-      </span>
-      {!!appealBonus && <small>+{appealBonus.toLocaleString()} court bonus</small>}
+      <span>pts</span>
       {!!longRouteBonus && <small>+{longRouteBonus.toLocaleString()} long-way bonus</small>}
     </div>
   );
@@ -155,16 +150,9 @@ export function ShotScoreCard({
           <ShotFactsRows fired={fired} correct={correct} shortest={missPercent !== undefined} />
         )}
       </div>
-      <div
-        className="shot-score-total"
-        aria-label={
-          longRouteBonus
-            ? `${score.toLocaleString()} points total`
-            : `${score.toLocaleString()} out of ${maximumShotScore.toLocaleString()} points`
-        }
-      >
+      <div className="shot-score-total" aria-label={`${score.toLocaleString()} points total`}>
         <strong>{score.toLocaleString()}</strong>
-        <span>{longRouteBonus ? " pts" : ` / ${maximumShotScore.toLocaleString()}`}</span>
+        <span>pts</span>
       </div>
     </section>
   );

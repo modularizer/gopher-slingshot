@@ -43,5 +43,5 @@ it("replays a stored launch and keeps its actual landing separate from the targe
   });
   if (!legacy) throw Error("Missing legacy snapshot");
   const old = shotbookRoute(measureShot(legacy));
-  expect(old).toMatchObject({ landing: raw.landing, trajectory: undefined });
+  expect(old).toMatchObject({ landing: raw.landing, trajectory: undefined, score: undefined });
 });

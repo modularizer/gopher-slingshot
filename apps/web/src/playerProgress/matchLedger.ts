@@ -4,6 +4,7 @@ import { readShotRows } from "./historyDb";
 import { isRecord } from "../sessionSnapshot";
 import type { RoomState } from "../room";
 import { gameOf, gameName } from "../games";
+import { keepSavedReveal, sameFinalMatchScores } from "../finalMatchScores";
 
 type MatchPhase = "reveal" | "complete";
 
@@ -82,10 +83,12 @@ function safeShot(shot: ArchivedShot, localId: string): ArchivedShot | undefined
 function keepPrior(prior: SavedMatch | undefined, state: RoomState, phase: MatchPhase): boolean {
   if (!prior) return false;
   if (prior.state.phase === "complete")
-    return (
-      phase === "reveal" || (prior.state.scoreAppealCount ?? 0) === (state.scoreAppealCount ?? 0)
-    );
-  return prior.state.round >= state.round && phase === "reveal";
+    return phase === "reveal" || sameFinalMatchScores(prior.state, state);
+  return phase === "reveal" && keepSavedReveal(prior.state, state);
+}
+
+function firstFinishTime(prior: SavedMatch | undefined, now: number): number {
+  return prior?.state.phase === "complete" ? prior.at : now;
 }
 
 export function rememberMatch(
@@ -97,11 +100,12 @@ export function rememberMatch(
   const phase = state.phase;
   if (phase !== "reveal" && phase !== "complete") return;
   const key = savedMatchKey(state);
-  if (keepPrior(session.get(key), state, phase)) return;
+  const cached = session.get(key);
+  if (keepPrior(cached, state, phase)) return;
   if (!allShots.some((shot) => (shot.playerId ?? localId) === localId && shot.launch)) return;
   const summary: SavedMatch = {
     key,
-    at: now,
+    at: firstFinishTime(cached, now),
     localId,
     state: {
       ...state,
@@ -133,6 +137,11 @@ export function rememberMatch(
   };
   session.set(key, summary);
   if (summary.state.phase === "complete") completedRevision++;
+  persistMatch(summary);
+}
+
+function persistMatch(summary: SavedMatch): void {
+  const { key, state } = summary;
   void open()
     .then((connection) => {
       if (!connection) return;
@@ -140,11 +149,16 @@ export function rememberMatch(
       const prior = target.get(key);
       prior.onsuccess = () => {
         const existing: unknown = prior.result;
-        if (validSaved(existing) && keepPrior(existing, state, phase)) {
-          session.set(key, existing);
+        if (validSaved(existing) && keepPrior(existing, state, state.phase)) {
+          if (session.get(key) === summary) session.set(key, existing);
           return;
         }
-        target.put(summary);
+        const record =
+          validSaved(existing) && existing.state.phase === "complete"
+            ? { ...summary, at: existing.at }
+            : summary;
+        if (session.get(key) === summary) session.set(key, record);
+        target.put(record);
       };
     })
     .catch(() => undefined);

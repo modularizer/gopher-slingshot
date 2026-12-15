@@ -3,6 +3,8 @@ import { readShotRows } from "./historyDb";
 import { measureShot } from "./measure";
 import { readSnapshot } from "./readSnapshot";
 import { playerProgress } from "./summarize";
+import { loadSavedMatches, type SavedMatch } from "./matchLedger";
+import { officialRoundScores } from "./officialRoundScores";
 
 function parse(payload: string): unknown {
   try {
@@ -14,14 +16,23 @@ function parse(payload: string): unknown {
 
 /** Each input comes from local storage, never from a network peer. */
 export async function loadProgress(): Promise<ReturnType<typeof playerProgress>> {
-  const journal = await readShotRows();
-  return calculateProgress(journal);
+  const [journal, matches] = await Promise.all([readShotRows(), loadSavedMatches()]);
+  return calculateProgress(journal, matches);
 }
 
-export function calculateProgress(journal: ReadonlyMap<string, string>) {
+export function calculateProgress(
+  journal: ReadonlyMap<string, string>,
+  matches: readonly SavedMatch[] = [],
+) {
+  const scores = officialRoundScores(matches);
   const shots = [...journal.values()].flatMap((value) => {
     const snapshot = readSnapshot(parse(value));
-    return snapshot ? [measureShot(snapshot)] : [];
+    if (!snapshot) return [];
+    const score =
+      snapshot.round === undefined || !snapshot.matchKey
+        ? undefined
+        : scores.get(snapshot.matchKey)?.get(snapshot.round);
+    return [measureShot(score === undefined ? snapshot : { ...snapshot, officialScore: score })];
   });
   return playerProgress(shots);
 }

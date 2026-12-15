@@ -13,8 +13,16 @@ function buttonText(watch: LiveHearing | undefined, ownPending: boolean): string
   return ownPending ? "View appeal" : "Appeal my score";
 }
 
-function AppealLabel({ watch, label }: { watch: LiveHearing | undefined; label: string }) {
-  if (!watch) return <span>{label}</span>;
+function AppealLabel({
+  watch,
+  label,
+  shortLabel,
+}: {
+  watch: LiveHearing | undefined;
+  label: string;
+  shortLabel: boolean | undefined;
+}) {
+  if (!watch) return <span>{shortLabel && label === "Appeal my score" ? "Appeal" : label}</span>;
   return (
     <span className="appeal-watch-label" aria-hidden="true">
       <span>Watch&nbsp;</span>
@@ -29,6 +37,7 @@ export function CourtAppealTrigger({
   file,
   canFile,
   ownPending,
+  shortLabel,
   live,
   target,
 }: {
@@ -36,6 +45,7 @@ export function CourtAppealTrigger({
   file: () => void;
   canFile: boolean;
   ownPending: boolean;
+  shortLabel?: boolean | undefined;
   live?: LiveHearing | undefined;
   target?: HTMLSpanElement | null | undefined;
 }) {
@@ -53,7 +63,7 @@ export function CourtAppealTrigger({
       onClick={watch?.watch ?? file}
     >
       <GavelIcon />
-      <AppealLabel watch={watch} label={label} />
+      <AppealLabel watch={watch} label={label} shortLabel={shortLabel} />
     </button>
   );
   return target ? createPortal(action, target) : action;

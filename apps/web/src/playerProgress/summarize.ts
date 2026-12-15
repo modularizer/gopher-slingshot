@@ -91,6 +91,15 @@ function hemispheres({ latitudeDeg, longitudeDeg }: MeasuredShot): string[] {
   return [latitudeDeg === 0 ? "Equator" : latitudeDeg > 0 ? "Northern" : "Southern", side];
 }
 
+function mostPoints(shots: readonly MeasuredShot[]): MeasuredShot | undefined {
+  let best: MeasuredShot | undefined;
+  for (const shot of shots) {
+    if (shot.officialScore !== undefined && shot.officialScore > (best?.officialScore ?? -1))
+      best = shot;
+  }
+  return best;
+}
+
 /** Rebuild player metrics and recent trend from the same immutable accepted shots. */
 export function playerProgress(input: readonly MeasuredShot[]) {
   const shots = [...input].sort((a, b) => b.at - a.at);
@@ -103,6 +112,7 @@ export function playerProgress(input: readonly MeasuredShot[]) {
   const previous = mean(shots.slice(recentWindow, recentWindow * 2).map(shotQuality));
   return {
     all,
+    bestScoringShot: mostPoints(shots),
     shots: tagged,
     recent,
     previous,

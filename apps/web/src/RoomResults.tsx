@@ -289,13 +289,7 @@ function RoundReveal({
           target.point,
           idealLaunch,
         )}
-        points={
-          <RoundPoints
-            score={score.score}
-            longRouteBonus={score.longRouteBonus}
-            appealBonus={shot?.appealBonus}
-          />
-        }
+        points={<RoundPoints score={score.score} longRouteBonus={score.longRouteBonus} />}
         standings={(shots) => (
           <RoundStandingPanel
             state={state}

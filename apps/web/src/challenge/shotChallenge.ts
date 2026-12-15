@@ -8,7 +8,7 @@ import {
 } from "@gopher/engine";
 import { getTriviaQuestion } from "../places/triviaClues";
 import { challengeTriviaByKey, challengeTriviaFor, type ChallengeTrivia } from "./challengeTrivia";
-import { shareablePlace } from "../recapLink";
+import { parseSharedScore, shareablePlace } from "../recapLink";
 import type { RoomReviewProps } from "../RoomResults";
 
 import {
@@ -78,15 +78,18 @@ export function challengeForReview({
   origin,
   target,
   revealed,
-}: RoomReviewProps): ShotChallenge | undefined {
+}: Pick<RoomReviewProps, "me" | "state" | "origin" | "target" | "revealed">):
+  ShotChallenge | undefined {
   if (!me || me.spectator || !revealed || revealed.adjusted.status === "no-shot") return;
+  const result = state.results.find(({ playerId }) => playerId === me.id);
+  if (!result) return;
   const trivia = shareableTrivia(state.modeId, target.id);
   if (trivia === null) return;
   const course = challengeOriginFields(origin.id, target.id);
   return {
     name: shareChallengeName(me.name),
     ...course,
-    score: revealed.adjusted.score,
+    score: result.score,
     tolerance: state.toleranceDegrees,
     rule: state.scoringRule,
     mode: revealed.adjusted.mode === "tunnel" ? "dig" : "launch",
@@ -142,7 +145,7 @@ function readCourse(params: URLSearchParams) {
 }
 
 function readBenchmark(params: URLSearchParams) {
-  const score = boundedNumber(params.get("s"), 20_000, true);
+  const score = parseSharedScore(params.get("s"));
   const tolerance = boundedNumber(params.get("a"), 5);
   const rule = boundedNumber(params.get("r"), ruleCodes.length - 1, true);
   if (score === undefined || tolerance === undefined || rule === undefined) return;

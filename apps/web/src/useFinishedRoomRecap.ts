@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import type { createRoomShotArchive } from "./matchHistory";
 import type { FinishedMatch } from "./MatchResults";
 import type { RoomState } from "./room";
+import { sameFinalMatchScores } from "./finalMatchScores";
 import { completedMatchKey, shouldShowRecap, waitingInFinishedLobby } from "./finishedRoomLobby";
 
 export function useFinishedRoomRecap(
@@ -17,8 +18,7 @@ export function useFinishedRoomRecap(
       setFinished((prior) => {
         if (
           prior &&
-          (prior.state.matchId !== state.matchId ||
-            (prior.state.scoreAppealCount ?? 0) === (state.scoreAppealCount ?? 0))
+          (prior.state.matchId !== state.matchId || sameFinalMatchScores(prior.state, state))
         )
           return prior;
         return { state, shots: archive.shots(), allShots: archive.all() };

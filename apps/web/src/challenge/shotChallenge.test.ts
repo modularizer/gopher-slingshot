@@ -1,11 +1,20 @@
 /** Challenge URLs stay small, one-shot, and free of personal location data. */
 import { describe, expect, it } from "vitest";
 import { longRouteScoringRule } from "@gopher/engine";
-import { challengePath, decodeChallenge, safeCourse, type ShotChallenge } from "./shotChallenge";
+import {
+  challengeForReview,
+  challengePath,
+  decodeChallenge,
+  safeCourse,
+  type ShotChallenge,
+} from "./shotChallenge";
 import { challengeTriviaFor } from "./challengeTrivia";
 import { triviaCategories } from "../places/triviaCategories";
 import { randomChallengeCostume, takenChallengeCostumes } from "./challengeCharacters";
 import { readRoute } from "../roomRouting";
+import { createRoom } from "../room";
+import { resolveOrigin } from "../launchOrigins";
+import { reconstructRoomShot } from "../roomShotReplay";
 
 const example: ShotChallenge = {
   name: "Scout",
@@ -87,6 +96,49 @@ describe("shared shot challenge", () => {
     const random = randomChallengeCostume(chained, () => 0);
     expect(takenChallengeCostumes(chained).has(random)).toBe(false);
   });
+  it("shares the awarded round score rather than the raw reconstruction", () => {
+    const room = createRoom("COURT", "player", "Scout");
+    const me = room.players[0];
+    const origin = resolveOrigin("sf");
+    const target = resolveOrigin("dc");
+    if (!me || !origin || !target) throw new Error("missing challenge fixture");
+    const launch = { launcherId: "planet", azimuthDeg: 93, elevationDeg: 30, power: 0.5 };
+    const revealed = reconstructRoomShot(
+      launch,
+      origin,
+      target,
+      room.toleranceDegrees,
+      room.scoringRule,
+    );
+    if (!revealed) throw new Error("missing shot");
+    const score = revealed.adjusted.score + 100_000;
+    const state = {
+      ...room,
+      results: [
+        {
+          playerId: me.id,
+          score,
+          rawScore: revealed.raw.score,
+          missMeters: null,
+          status: revealed.adjusted.status,
+          launch,
+        },
+      ],
+    };
+    const challenge = challengeForReview({ state, me, origin, target, revealed });
+    if (!challenge) throw new Error("missing challenge");
+    const url = challengeUrl({
+      ...challenge,
+      previous: [{ name: "Judge", score: Number.MAX_SAFE_INTEGER }],
+    });
+    expect(decodeChallenge(url.searchParams, url.hash)).toMatchObject({
+      score,
+      previous: [{ name: "Judge", score: Number.MAX_SAFE_INTEGER }],
+    });
+    url.searchParams.set("s", "9007199254740992");
+    expect(decodeChallenge(url.searchParams)).toBeUndefined();
+  });
+
   it("rejects coordinates, invalid scores and malformed rules", () => {
     for (const [key, value] of [
       ["o", "geo:gps:41:-118"],

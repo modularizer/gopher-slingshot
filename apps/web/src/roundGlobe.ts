@@ -14,6 +14,7 @@ import { roomShotOrigin } from "./roomOrigins";
 import { reconstructRoomShot } from "./roomShotReplay";
 
 export interface RoundGlobeShot extends MatchGlobeShot {
+  score: number;
   player: string;
   playerId: string;
   fired: boolean;

@@ -1,6 +1,6 @@
 /** A self-contained share chain. Its fragment keeps scores out of HTTP requests. */
 import { validChallengeCostume } from "./challengeCharacters";
-import { cleanName } from "../recapLink";
+import { cleanName, validSharedScore } from "../recapLink";
 
 export interface ChallengeScore {
   name: string;
@@ -35,13 +35,11 @@ export function encodeChallengeScores(scores: readonly ChallengeScore[]): string
 function scoreTuple(value: unknown): value is readonly unknown[] {
   return Array.isArray(value) && (value.length === 3 || value.length === 4);
 }
-function validScore(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= 20_000;
-}
 function scoreRow(value: unknown): ChallengeScore | undefined {
   if (!scoreTuple(value)) return;
   const [name, score, preset, costume] = value;
-  if (typeof name !== "string" || !validScore(score) || (preset !== 0 && preset !== 1)) return;
+  if (typeof name !== "string" || !validSharedScore(score) || (preset !== 0 && preset !== 1))
+    return;
   return {
     name: shareChallengeName(name),
     score,

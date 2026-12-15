@@ -37,7 +37,7 @@ export interface AppealCommand {
   evidence?: CourtEvidence;
 }
 
-/** Old builds keep their original playback and timing in mixed-version rooms. */
+/** Only rooms where everyone supports shared playback show hearings to the audience. */
 export function sharedCourtEnabled(state: RoomState): boolean {
   return state.players.every((p) => p.spectator || p.supportsSharedCourt === true);
 }
@@ -52,16 +52,16 @@ export function markSharedCourt(state: RoomState, who: string, supported?: true)
   };
 }
 
-/** A shared case blocks the current reveal, even if everyone voted to skip. */
+/** Any filed case blocks the current reveal, even if everyone voted to skip. */
 export function hasCourtHold(state: RoomState): boolean {
   return (
     state.courtOffer?.kind === "reserved" ||
-    (state.scoreAppealCases?.some((item) => item.shared && item.round === state.round) ?? false)
+    (state.scoreAppealCases?.some((item) => item.round === state.round) ?? false)
   );
 }
 
 function abandoned(item: CourtCase, now: number): boolean {
-  return item.shared === true && now - item.filedAt > caseExpiresMs;
+  return now - item.filedAt > caseExpiresMs;
 }
 
 /** Expire abandoned hearings at a replicated event timestamp. */
@@ -136,7 +136,7 @@ function withBonus(state: RoomState, pending: CourtCase, cases: CourtCase[]): Ro
   };
 }
 
-function sharedReviewHold(state: RoomState): Partial<RoomState> {
+function holdReviewForCourt(state: RoomState): Partial<RoomState> {
   const gate = state.replayGate;
   return { revealAdvanceAt: null, ...(gate && { replayGate: { ...gate, skip: [] } }) };
 }
@@ -187,7 +187,7 @@ function fileCase(
   return {
     ...state,
     revision: state.revision + 1,
-    ...(shared && sharedReviewHold(state)),
+    ...holdReviewForCourt(state),
     courtOffer: undefined,
     scoreAppealCases: [
       ...remainingCases(state, who, at),

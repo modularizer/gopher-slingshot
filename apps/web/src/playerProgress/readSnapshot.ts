@@ -27,6 +27,8 @@ export interface MetricSnapshot {
   at: number;
   modeId?: string;
   matchKey?: string;
+  round?: number;
+  officialScore?: number;
   daily?: true;
   origin: { point: GeoPoint; name?: string };
   target: { id: string; point: GeoPoint; name?: string };
@@ -73,16 +75,28 @@ export function readSnapshot(value: unknown): MetricSnapshot | undefined {
   const game = gameFields(s.game);
   if (!places || !raw || !shot) return undefined;
   const replayLaunch = replayFields(s.shot, shot);
-  return { at: s.at, ...places, raw, shot, ...game, ...(replayLaunch && { replayLaunch }) };
+  const score = object(s.scored)?.score;
+  return {
+    at: s.at,
+    ...places,
+    raw,
+    shot,
+    ...game,
+    ...(bounded(score, 0, Number.MAX_SAFE_INTEGER) && { officialScore: score }),
+    ...(replayLaunch && { replayLaunch }),
+  };
 }
 
-function gameFields(value: unknown): Pick<MetricSnapshot, "modeId" | "matchKey" | "daily"> {
+function gameFields(
+  value: unknown,
+): Pick<MetricSnapshot, "modeId" | "matchKey" | "round" | "daily"> {
   const game = object(value);
   if (!game) return {};
   return {
     ...(typeof game.modeId === "string" && game.modeId.length <= 4200 && { modeId: game.modeId }),
     ...(game.daily === true && { daily: true }),
     ...matchKey(game),
+    ...(bounded(game.round, 1, 10) && Number.isInteger(game.round) && { round: game.round }),
   };
 }
 

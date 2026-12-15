@@ -12,6 +12,7 @@ import { roomPlayerColors } from "./roomMatchColors";
 import { sharedPathJobs } from "./sharedMatchPaths";
 import "./compactMatchResults.css";
 import { matchesAudience, useMatchAudience } from "./matchAudience";
+import { FinalMatchProgress } from "./playerProgress/FinalMatchProgress";
 import { LeagueShortcut } from "./playerProgress/LeagueShortcut";
 import { RoomProfileProvider } from "./playerProgress/RoomProfileProvider";
 import { GlobalStandings } from "./GlobalStandings";
@@ -25,32 +26,22 @@ function ResultActions({
   lobbyLabel,
   onPlayAgain,
   share,
-  suddenDeath,
-  courtroom,
 }: {
   onLobby: (() => void) | undefined;
   lobbyLabel: string;
   onPlayAgain: (() => void) | undefined;
   share?: React.ReactNode;
-  suddenDeath?: React.ReactNode;
-  courtroom?: React.ReactNode;
 }): React.JSX.Element {
+  const primary = onPlayAgain ?? onLobby;
   return (
-    <div className="match-results-actions">
+    <footer className="match-results-actions final-results-footer">
+      {primary && (
+        <button type="button" className="final-results-primary" onClick={primary}>
+          {onPlayAgain ? "Play again" : lobbyLabel}
+        </button>
+      )}
       {share}
-      {suddenDeath}
-      {courtroom}
-      {onPlayAgain && (
-        <button type="button" onClick={onPlayAgain}>
-          Play again
-        </button>
-      )}
-      {onLobby && (
-        <button type="button" className={onPlayAgain ? "secondary" : undefined} onClick={onLobby}>
-          {lobbyLabel}
-        </button>
-      )}
-    </div>
+    </footer>
   );
 }
 
@@ -85,9 +76,11 @@ function MatchRecapShare({
   allShots: readonly ArchivedShot[];
 }): React.JSX.Element | null {
   if (!localId) return null;
+  const player = state.players.find(({ id }) => id === localId);
   return (
     <RecapShare
-      name={state.players.find(({ id }) => id === localId)?.name ?? ""}
+      name={player?.name ?? ""}
+      officialTotal={player?.total}
       tolerance={state.toleranceDegrees}
       scoringRule={state.scoringRule}
       rounds={state.rounds}
@@ -105,6 +98,7 @@ function MatchResults({
   lobbyLabel,
   onPlayAgain,
   showLeague,
+  archived,
   courtroom,
 }: {
   state: RoomState;
@@ -116,6 +110,7 @@ function MatchResults({
   /** Start another match with the same room settings straight away. */
   onPlayAgain?: (() => void) | undefined;
   showLeague: boolean;
+  archived: boolean;
   courtroom?: React.ReactNode;
 }): React.JSX.Element {
   const panel = useRef<HTMLElement>(null);
@@ -169,6 +164,16 @@ function MatchResults({
           ) : (
             <RobinHoodStandings state={state} localId={localId} />
           )}
+          <div className="standings-score-actions">
+            {!audience && courtroom}
+            <FinalMatchProgress
+              state={state}
+              localId={localId}
+              shots={allShots}
+              archived={archived}
+            />
+            {shootout && <SuddenDeath cast={shootout} />}
+          </div>
         </div>
         <Suspense
           fallback={
@@ -190,8 +195,6 @@ function MatchResults({
         onLobby={onLobby}
         lobbyLabel={lobbyLabel}
         onPlayAgain={onPlayAgain}
-        courtroom={audience ? undefined : courtroom}
-        suddenDeath={shootout && <SuddenDeath cast={shootout} />}
         share={<MatchRecapShare state={state} localId={localId} allShots={allShots} />}
       />
     </section>
@@ -228,10 +231,11 @@ export function FinishedRoomReview({
           state={match.state}
           localId={localId}
           allShots={match.allShots}
-          onLobby={close}
+          onLobby={live === null ? close : undefined}
           lobbyLabel={lobbyLabel}
           onPlayAgain={live?.phase === "complete" ? playAgain : undefined}
           showLeague={live !== null}
+          archived={live === null}
           courtroom={courtroom}
         />
       </section>

@@ -8,9 +8,6 @@ import { SceneAudioToggle } from "./audio/SceneAudioToggle";
 import { nativeShare } from "./shareLinks";
 import "./linkShare.css";
 
-const chain =
-  "M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2m2 6a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2";
-
 export function LinkShare({ url }: { url: string }): React.JSX.Element {
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -57,15 +54,7 @@ export function LinkShare({ url }: { url: string }): React.JSX.Element {
           showCopy(event.currentTarget);
         }}
       >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          aria-hidden="true"
-        >
-          <path d={chain} />
-        </svg>
+        <ShareIcon icon="link" />
       </button>
       <button
         className="secondary room-invite-link"

@@ -325,3 +325,62 @@
   display: grid;
   gap: 0.45rem;
 }
+
+.compact-match-results .final-standings-content > .results-podium {
+  margin-block: 0;
+}
+
+.compact-match-results .standings-score-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  margin: 0;
+}
+
+.standings-score-actions:empty {
+  display: none;
+}
+
+.compact-match-results .standings-score-actions .appeal-trigger {
+  padding: 0.35rem 0.62rem;
+  font-size: 0.85rem;
+}
+
+.compact-match-results .final-results-footer {
+  justify-content: end;
+  width: min(100%, 23rem);
+  margin-inline: auto;
+}
+
+.compact-match-results .final-results-footer .final-results-primary {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+
+.compact-match-results .final-results-footer .recap-copy-button {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 44px;
+  inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+}
+
+.recap-copy-button svg {
+  width: 20px;
+  height: 20px;
+}
+
+.recap-copy-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.final-results-footer .room-copy-fallback {
+  flex-basis: 100%;
+}

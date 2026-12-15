@@ -81,22 +81,35 @@ describe("gopher small claims court", () => {
     expect(repeated.results[0]?.score).toBe(81);
     expect(repeated.scoreAppealCount).toBe(2);
   });
-  it("leaves readiness untouched and applies the late verdict to the original shot", () => {
+  it("cancels an already-running solo countdown as soon as an appeal is filed", () => {
     const start = room();
-    const pending = send(start, "file", first, 20_500);
-    expect(pending.replayGate).toBe(start.replayGate);
-    expect(pending.revealAdvanceAt).toBe(start.revealAdvanceAt);
-    const playing = advanceRoom(pending, 21_001);
-    const paid = send(playing, "verdict", first, 20_500 + courtWaitMs);
-    expect(paid.phase).toBe("aim");
-    expect(paid.round).toBe(1);
-    expect(paid.results).toEqual([]);
+    const filed = send(start, "file", first, 20_500);
+    expect(filed.replayGate?.ready).toEqual([id]);
+    expect(filed.revealAdvanceAt).toBeNull();
+    expect(hasCourtHold(filed)).toBe(true);
+    const expired = refreshRoomReview(filed, 21_001);
+    expect(advanceRoom(expired, 21_001)).toBe(expired);
+
+    const paid = send(expired, "verdict", first, 20_500 + courtWaitMs);
+    expect(paid.phase).toBe("reveal");
+    expect(paid.round).toBe(0);
+    expect(paid.results[0]?.score).toBe(80);
     expect(paid.players[0]?.total).toBe(80);
     expect(archivedCourtScore(79, 0, paid, id, 1)).toBe(80);
     expect(archivedCourtScore(80, 1, paid, id, 1)).toBe(80);
     expect(archivedCourtScore(79, 0, paid, id, 2)).toBe(79);
   });
-  it("lets the other player skip the podium while an appeal is unfinished", () => {
+  it("expires an abandoned non-shared case and starts a fresh countdown", () => {
+    const start = room();
+    const pending = send(start, "file", first, 20_500);
+    const afterOldDeadline = refreshRoomReview(pending, 30_000);
+    expect(afterOldDeadline.revealAdvanceAt).toBeNull();
+    const expired = refreshRoomReview(pending, 95_501);
+    expect(expired.scoreAppealCases).toEqual([]);
+    expect(expired.revealAdvanceAt).toBe(105_501);
+    expect(expired.players[0]?.total).toBe(79);
+  });
+  it("rejects skip attempts while a non-shared hearing is in progress", () => {
     const initial = room();
     const firstPlayer = initial.players[0];
     if (!firstPlayer) throw new Error("Fixture needs a player");
@@ -111,10 +124,10 @@ describe("gopher small claims court", () => {
     const filed = send(two, "file", first, 20_000);
     const appellantVote = setRoomReviewReady(filed, 0, true, 20_010, id, true);
     expect(canSkipPodium(appellantVote)).toBe(false);
-    const bothReady = setRoomReviewReady(appellantVote, 0, true, 20_020, other, true);
-    expect(canSkipPodium(bothReady)).toBe(true);
-    const movedOn = advanceRoom(bothReady, 20_021);
-    expect(send(movedOn, "verdict", first, 36_000).players[0]?.total).toBe(80);
+    const bothReady = setRoomReviewReady(appellantVote, 0, true, 21_020, other, true);
+    expect(canSkipPodium(bothReady)).toBe(false);
+    expect(advanceRoom(bothReady, 21_021)).toBe(bothReady);
+    expect(send(bothReady, "verdict", first, 36_000).players[0]?.total).toBe(80);
   });
 
   it("blocks all advance paths for multiple hearings, then restarts a full countdown", () => {

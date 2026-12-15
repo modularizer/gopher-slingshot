@@ -1,4 +1,4 @@
-/** A shared results recap: the shots in the address, scored again here with the shared engine. */
+/** Read-only results recap, with shot details reconstructed independently of shared scores. */
 import { useMemo, useState } from "react";
 import { recapReport, type RecapReport, type RecapRow } from "./recapReport";
 import type { Recap } from "./recapLink";
@@ -36,7 +36,7 @@ function Row({ row }: { row: RecapRow }): React.JSX.Element {
       <td>{outcome ? outcome.status : "Turn passed"}</td>
       <td>{outcome ? distance(outcome.missMeters) : "—"}</td>
       <td className="recap-score">
-        {points.format(outcome?.score ?? 0)}
+        {points.format(row.score)}
         {!!outcome?.longRouteBonus && (
           <small className="muted"> +{points.format(outcome.longRouteBonus)} long-way bonus</small>
         )}
@@ -73,8 +73,10 @@ function Notices({ recap, report }: { recap: Recap; report: RecapReport }): Reac
       )}
       {report.placesChanged && (
         <p role="status" className="recap-notice">
-          Some places have moved in the catalog since this link was made, so these recomputed scores
-          may differ from what {recap.name} saw.
+          Some places have moved since this link was made.{" "}
+          {report.scoreSource === "shared"
+            ? "The shot details may differ from the original."
+            : "The recomputed scores may differ from the original."}
         </p>
       )}
     </>
@@ -149,7 +151,7 @@ export default function RecapPage({ recap }: { recap: Recap }): React.JSX.Elemen
         <Heading recap={recap} report={report} />
         <p className="recap-total">
           <strong>{recap.name}</strong> scored <strong>{points.format(report.total)}</strong>
-          {report.rawTotal !== report.total && (
+          {report.scoreSource === "recomputed" && report.rawTotal !== report.total && (
             <small className="muted">
               {" "}
               ({points.format(report.rawTotal)} without {recap.tolerance.toString()}° aim help)
@@ -161,7 +163,9 @@ export default function RecapPage({ recap }: { recap: Recap }): React.JSX.Elemen
         <div className="recap-scroll">
           <table className="recap-table">
             <caption className="muted">
-              Scores are recomputed here from each round’s launcher and aim, not read from the link.
+              {report.scoreSource === "shared"
+                ? "Scores are from the shared link and aren’t independently verified."
+                : "Scores are recomputed here from each round’s launcher and aim."}
             </caption>
             <thead>
               <tr>

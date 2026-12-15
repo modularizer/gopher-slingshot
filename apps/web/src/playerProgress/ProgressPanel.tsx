@@ -41,6 +41,7 @@ function ShotFeature({ shot }: { shot: MeasuredShot }) {
           <strong>{Math.round(shotQuality(shot))}</strong>
           <span>/ 1000 accuracy</span>
         </div>
+        {shot.officialScore !== undefined && <p>{number.format(shot.officialScore)} pts</p>}
         <p>
           {shot.mode === "tunnel" ? "Dig" : "Launch"} · {distance(shot.missMeters)} miss
         </p>
@@ -307,9 +308,10 @@ export function ProgressPanel({ solo }: { solo: boolean }) {
         <p>Your best shot and recent accuracy will show up here after you play.</p>
       </article>
     );
+  const best = progress.bestScoringShot ?? progress.all.bestShot;
   return (
     <div className="player-progress">
-      {progress.all.bestShot && <ShotFeature shot={progress.all.bestShot} />}
+      {best && <ShotFeature shot={best} />}
       <ShotStats progress={progress} />
       {progress.shots.length > 1 && (
         <ShotTimeline shots={progress.shots} trend={recentTrend(progress)} />

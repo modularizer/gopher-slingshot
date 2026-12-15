@@ -138,7 +138,7 @@ function LinkedGameScreen(route: AppRoute): React.JSX.Element | undefined {
     return (
       <Suspense
         fallback={
-          <main>
+          <main className="challenge-loading">
             <p role="status">Opening challenge…</p>
           </main>
         }

@@ -32,9 +32,11 @@ function appPage(alreadyInstalled: boolean) {
   const body = new ElementStub();
   let phase = "lobby";
   let setupOpen = false;
+  let challengeScreen = "";
   const playing = vi.fn((selector: string) =>
     selector.includes(`[data-game-phase="${phase}"]`) ||
-    (setupOpen && selector.includes(".room-setup"))
+    (setupOpen && selector.includes(".room-setup")) ||
+    (challengeScreen !== "" && selector.includes(challengeScreen))
       ? body
       : null,
   );
@@ -75,6 +77,10 @@ function appPage(alreadyInstalled: boolean) {
     setupOpen = open;
     for (const observe of observerHooks) observe();
   }
+  function setChallenge(screen: string): void {
+    challengeScreen = screen;
+    for (const observe of observerHooks) observe();
+  }
   function notice(): ElementStub | undefined {
     return body.children.find((item) => item.isConnected);
   }
@@ -88,6 +94,7 @@ function appPage(alreadyInstalled: boolean) {
     reload,
     setPhase,
     setSetup,
+    setChallenge,
     stopped,
     observerHooks,
     replaceController,
@@ -197,6 +204,31 @@ describe("installed app controller changes", () => {
     expect(page.reload).toHaveBeenCalledTimes(1);
     expect(page.stopped).toHaveBeenCalledTimes(1);
   });
+
+  it("defers a controller replacement during challenge playback through the comparison", async () => {
+    const page = appPage(true);
+    await boot();
+    page.setChallenge(".challenge-replay");
+    page.replaceController();
+    expect(page.reload).not.toHaveBeenCalled();
+    page.setChallenge(".challenge-results");
+    expect(page.reload).not.toHaveBeenCalled();
+    page.setChallenge("");
+    expect(page.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([".challenge-loading", ".challenge-start", ".challenge-play"])(
+    "defers update traffic while on %s",
+    async (screen) => {
+      const page = appPage(true);
+      page.setChallenge(screen);
+      await boot();
+      expect(page.registration.update).not.toHaveBeenCalled();
+      page.setChallenge("");
+      await Promise.resolve();
+      expect(page.registration.update).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("does not reload during permissions setup, including when returning from a system prompt", async () => {
     const page = appPage(true);

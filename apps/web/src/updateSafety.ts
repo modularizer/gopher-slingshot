@@ -1,6 +1,6 @@
 /** Update traffic and page replacement should both wait for a safe screen. */
 const protectedScreens =
-  '[data-game-phase="aim"], [data-game-phase="reveal"], [data-game-phase="complete"], .match-results, .phone-controller, .room-connecting, .room-setup, .calibration-dialog[open]';
+  '[data-game-phase="aim"], [data-game-phase="reveal"], [data-game-phase="complete"], .match-results, .phone-controller, .room-connecting, .room-setup, .calibration-dialog[open], .challenge-loading, .challenge-start, .challenge-play, .challenge-replay, .challenge-results';
 
 function lobbyOpen(): boolean {
   return document.querySelector('[data-game-phase="lobby"]') !== null;

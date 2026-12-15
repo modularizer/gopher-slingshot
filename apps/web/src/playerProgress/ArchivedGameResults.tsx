@@ -7,12 +7,13 @@ import { ResultsPodium } from "../ResultsPodium";
 import { roomPlayerColors } from "../roomMatchColors";
 import { sharedPathJobs } from "../sharedMatchPaths";
 import { historyGameName, type SavedMatch } from "./matchLedger";
+import { FinalMatchProgress } from "./FinalMatchProgress";
 import "../compactMatchResults.css";
 import "./archivedGameResults.css";
 
 const SharedFinalGlobe = lazy(() => import("../SharedFinalGlobe"));
 
-function ResultToolIcon({ back = false }: { back?: boolean }) {
+function BackIcon() {
   return (
     <svg
       width="19"
@@ -25,7 +26,7 @@ function ResultToolIcon({ back = false }: { back?: boolean }) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d={back ? "m15 5-7 7 7 7" : "M5 12v8h14v-8M12 16V3m-4 4 4-4 4 4"} />
+      <path d="m15 5-7 7 7 7" />
     </svg>
   );
 }
@@ -46,7 +47,7 @@ export default function ArchivedGameResults({
     [localId, shots, state],
   );
   const chosen = players.find(({ id }) => id === selected);
-  const name = players.find(({ id }) => id === localId)?.name ?? "";
+  const player = players.find(({ id }) => id === localId);
   const shareShots = useMemo(
     () => shots.filter(({ playerId }) => (playerId ?? localId) === localId),
     [localId, shots],
@@ -64,7 +65,7 @@ export default function ArchivedGameResults({
           aria-label="Back to games"
           title="Back to games"
         >
-          <ResultToolIcon back />
+          <BackIcon />
         </button>
         <h2 ref={heading} tabIndex={-1} title={historyGameName(state)}>
           {historyGameName(state)}
@@ -77,8 +78,8 @@ export default function ArchivedGameResults({
           selectedId={selected}
         />
         <RecapShare
-          buttonContent={<ResultToolIcon />}
-          name={name}
+          name={player?.name ?? ""}
+          officialTotal={player?.score}
           shots={shareShots}
           tolerance={state.toleranceDegrees}
           scoringRule={state.scoringRule}
@@ -98,6 +99,9 @@ export default function ArchivedGameResults({
               select((prior) => (prior === id ? undefined : id));
             }}
           />
+          <div className="standings-score-actions">
+            <FinalMatchProgress state={state} localId={localId} shots={shots} archived />
+          </div>
         </div>
         <Suspense
           fallback={

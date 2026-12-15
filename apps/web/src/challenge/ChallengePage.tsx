@@ -4,6 +4,7 @@ import { motionAccess } from "../controls";
 import { defaultCompassRules } from "../compassPolicy";
 import { LaunchPreview } from "../gopher/LaunchPreview";
 import { roundScenery } from "../roundAimPlan";
+import type { LaunchPresentation } from "../gopher/launchPresentation";
 import { scoredPresentation } from "../gopher/scoredPresentation";
 import { resolveOrigin } from "../launchOrigins";
 import { launchers, type Place } from "../locations";
@@ -73,9 +74,7 @@ function useChallengeGame({ challenge, origin, target }: PlayProps) {
   const [motion, setMotion] = useState(false);
   const [play, setPlay] = useState<{
     simulation: Film;
-    launcherId: string;
-    power: number;
-    elevation: number;
+    film: LaunchPresentation;
   }>();
   const [error, setError] = useState("");
   const fired = useRef(false);
@@ -126,7 +125,18 @@ function useChallengeGame({ challenge, origin, target }: PlayProps) {
       );
       if (simulation) {
         rememberChallengePlayed();
-        setPlay({ simulation, launcherId, power: launch.power, elevation: input.elevation });
+        // Keep the shot's identity stable: rebuilding it resets the 3D replay stage.
+        const film = scoredPresentation(
+          {
+            launcher: launcherId,
+            power: launch.power,
+            elevation: input.elevation,
+            mode: simulation.raw.mode,
+            scenery: roundScenery(0),
+          },
+          simulation.adjusted,
+        );
+        setPlay({ simulation, film });
       } else setError("Couldn’t score that shot. Try pulling back again.");
     } catch {
       setError("Couldn’t score that shot. Try pulling back again.");
@@ -163,17 +173,7 @@ function ChallengeGame(props: PlayProps & { costume: string }): React.JSX.Elemen
   const [finished, setFinished] = useState(false);
   const [answered, setAnswered] = useState(false);
   if (!game.play) return <ChallengeAim {...props} game={game} />;
-  const { simulation, launcherId, power, elevation } = game.play;
-  const film = scoredPresentation(
-    {
-      launcher: launcherId,
-      power,
-      elevation,
-      mode: simulation.raw.mode,
-      scenery: roundScenery(0),
-    },
-    simulation.adjusted,
-  );
+  const { simulation, film } = game.play;
   if (finished && props.challenge.trivia && !answered)
     return (
       <TriviaAnswerReveal

@@ -42,7 +42,11 @@ function RoundLog({
               <small>Target</small> {shot.targetName}
             </span>
             <span className="match-globe-score">
-              {shot.trajectory?.length ? `${shot.score.toLocaleString()} pts` : "No shot"}
+              {shot.trajectory?.length
+                ? shot.score === undefined
+                  ? null
+                  : `${shot.score.toLocaleString()} pts`
+                : "No shot"}
             </span>
           </div>
         </li>

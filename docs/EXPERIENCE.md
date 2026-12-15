@@ -227,6 +227,11 @@ In the Shotbook, **Get free points** opens a small vending counter. The gopher
 turns the crank and counts three traffic cones. Nothing changes in the player
 record or the ranking table.
 
+**Your progress** on final standings compares the shot total with the median and best of your
+previous games with matching play and scoring settings. The line graph shows all comparable games and uses only
+completed games stored on this device, using the official points from standings, including
+appeals and any podium point transfers. The first comparable game becomes the starting point.
+
 **Appeal my score** opens a repeatable courtroom on round results and final
 standings. Each hearing takes at least 16 seconds. Give the judge a cookie to
 earn one real match point, even above 5,000; a claim that the game glitched earns nothing. Each appellant sees their own costumed gopher

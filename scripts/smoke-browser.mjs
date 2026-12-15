@@ -534,6 +534,30 @@ try {
     await checkControls();
     if (checkPhone) await checkThumbAction(round === 5 ? "Finish game" : "Next round");
     if (round === 1) await checkAdvanceClock("Next round");
+    if (round === 1 && process.env.TEST_APPEAL === "1") {
+      const countdown = 'document.querySelector(".review-next .advance-countdown-seconds")';
+      await waitFor(`Number.parseInt((${countdown})?.textContent ?? "99") <= 3`);
+      await click("Appeal my score");
+      await waitFor('Boolean(document.querySelector(".appeal-evidence[open]"))');
+      // Let the original countdown pass while choosing an exhibit.
+      await delay(3400);
+      if (!(await evaluate('Boolean(document.querySelector(".appeal-evidence[open]"))')))
+        throw new Error("The normal round deadline closed the evidence picker");
+      await click("Give the judge a cookie");
+      await waitFor('Boolean(document.querySelector(".appeal-hearing[open]"))');
+      await waitFor('document.body.innerText.includes("Next round paused for an appeal.")');
+      await waitFor(
+        'document.querySelector(".appeal-verdict")?.innerText.includes("+1 point")',
+        260,
+      );
+      if (!(await evaluate(reviewPhase("scores"))))
+        throw new Error("The next round interrupted the appellant’s verdict");
+      await click("Done");
+      await waitFor(hasButton("Next round"));
+      console.log(
+        "PASS: solo courtroom survives the old round deadline, awards one point, and returns to standings",
+      );
+    }
     if (round === 5) {
       // Last round uses the same countdown and reaches final results without a click.
       await checkAdvanceClock("Finish game");

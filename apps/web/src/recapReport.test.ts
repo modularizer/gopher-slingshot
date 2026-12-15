@@ -1,4 +1,4 @@
-/** A recap's scores are recomputed, equal the live scorer's, and its daily claim is verified. */
+/** Legacy scores are recomputed; shared scores are display-only and course claims are checked. */
 import { aimScoringRule } from "@gopher/engine";
 import { describe, expect, it } from "vitest";
 import { dailyCourse } from "./dailyCourse";
@@ -38,6 +38,25 @@ describe("recap report", () => {
     expect(report.total).toBe(expected.reduce<number>((sum, score) => sum + (score ?? 0), 0));
     expect(report.rawTotal).toBeGreaterThanOrEqual(0);
     expect(report.placesChanged).toBe(false);
+  });
+
+  it("shows the official snapshot without treating it as reconstructed or score-verified", () => {
+    const recap = recapFromShots({
+      name: "Jerry",
+      tolerance: 1,
+      rounds: 5,
+      shots: dailyShots().map((shot, i) => ({ ...shot, score: i === 0 ? 150_001 : 0 })),
+      officialTotal: 149_999,
+      daily: day,
+    });
+    if (!recap) throw new Error("no recap");
+    const report = recapReport(recap);
+    expect(report.rows.map((row) => row.score)).toEqual([150_001, 0, 0, 0, 0]);
+    expect(report.rows[0]?.outcome?.score).not.toBe(150_001);
+    expect(report.total).toBe(149_999);
+    expect(report.scoreSource).toBe("shared");
+    expect(report.daily).toBe("verified"); // Course verification alone.
+    expect(recapReport({ ...recap, daily: { ...day, number: 3 } }).daily).toBe("mismatch");
   });
 
   it("matches what a live room scored for the same shot, even for a downward tunnel shot", () => {

@@ -1,4 +1,4 @@
-/** A recap link carries raw shots only, validates strictly, and refuses private positions. */
+/** A recap link validates shots and optional score snapshots, and refuses private positions. */
 import {
   aimScoringRule,
   landingScoringRule,
@@ -38,6 +38,28 @@ describe("recap links", () => {
     expect(link.pathname).toBe("/recap");
     expect(decodeRecap(link.searchParams)).toEqual(recap);
     expect(link.href.length).toBeLessThan(900);
+  });
+
+  it("preserves uncapped round scores, passed turns, and the distinct match total", () => {
+    const rounds = [150_001, 0, 4, 0, 5];
+    const recap = recapFromShots({
+      ...input,
+      officialTotal: 150_008,
+      shots: [...five].reverse().map((entry) => ({
+        ...entry,
+        score: rounds[entry.round - 1] ?? 0,
+        ...(entry.round === 2 && { launch: undefined }),
+      })),
+    });
+    if (!recap) throw new Error("expected a recap");
+    const params = new URLSearchParams(encodeRecap(recap));
+    expect(decodeRecap(params)?.sharedScores).toEqual({ total: 150_008, rounds });
+    for (const bad of ["", "1.2", "-1.0.0.0.0.0", "9007199254740992.0.0.0.0.0", "1e2.0.0.0.0.0"]) {
+      params.set("p", bad);
+      expect(decodeRecap(params)).toBeUndefined();
+    }
+    params.delete("p");
+    expect(decodeRecap(params)?.sharedScores).toBeUndefined();
   });
 
   it("keeps a turn that passed without a shot", () => {

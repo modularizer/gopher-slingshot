@@ -1,8 +1,8 @@
 /**
  * A shareable recap lives entirely in its address: `/recap?v=5&n=<name>&t=<tolerance>&s=<rounds>`.
  * Each round is `target_origin_launcher_azimuth_elevation_power` (or `target_origin_-` for a turn
- * that passed with no shot), rounds are joined with `~`. Only raw measurements travel; the recap
- * page recomputes every score, so a link cannot claim a result its shots do not produce.
+ * that passed with no shot), rounds are joined with `~`. New links can include a display-only snapshot
+ * of the match and round scores; legacy links recompute scores from the original measurements.
  */
 import {
   aimScoringRule,
@@ -41,6 +41,8 @@ export interface Recap {
   tolerance: number;
   scoringRule?: ScoringRule | undefined;
   shots: RecapShot[];
+  /** Shared by the address author, not a verified score or competition result. */
+  sharedScores?: { total: number; rounds: readonly number[] };
   /** The daily challenge this claims to be; the page checks the claim against the shots. */
   daily?: { date: string; number: number };
   /** Fingerprint of the places' coordinates when the recap was made. */
@@ -93,6 +95,8 @@ export function encodeRecap(recap: Recap): string {
   }
   params.set("k", recap.checksum);
   params.set("s", recap.shots.map(encodeShot).join("~"));
+  const scores = recap.sharedScores;
+  if (scores) params.set("p", [scores.total, ...scores.rounds].join("."));
   return params.toString();
 }
 
@@ -101,8 +105,8 @@ export function recapPath(base: string, recap: Recap): string {
   return `${base}recap?${encodeRecap(recap)}`;
 }
 
-function numberOf(text: string | undefined): number | undefined {
-  const value = text === undefined || text === "" ? Number.NaN : Number(text);
+function numberOf(text: string | null | undefined): number | undefined {
+  const value = !text ? Number.NaN : Number(text);
   return Number.isFinite(value) ? value : undefined;
 }
 
@@ -155,7 +159,7 @@ function scoringRuleFor(version: string | null): ScoringRule | undefined {
   return version === aimRecapVersion ? aimScoringRule : undefined;
 }
 
-function validHeader(params: URLSearchParams, tolerance: number | undefined): boolean {
+function validHeader(params: URLSearchParams, tolerance: number | undefined): tolerance is number {
   return (
     [
       longRouteRecapVersion,
@@ -177,14 +181,40 @@ function decodeShots(text: string | null): RecapShot[] | undefined {
   return shots.length === tokens.length && tokens.length <= maxRounds ? shots : undefined;
 }
 
+/** A public display score can include unlimited appeal points, within numeric precision. */
+export function validSharedScore(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+/** Decode strict unsigned decimal notation without loss of precision. */
+export function parseSharedScore(text: string | null | undefined): number | undefined {
+  if (!text || !/^\d{1,16}$/u.test(text)) return undefined;
+  const score = Number(text);
+  return validSharedScore(score) ? score : undefined;
+}
+
+function decodeSharedScores(params: URLSearchParams, rounds: number): Recap["sharedScores"] | null {
+  const parts = params.getAll("p");
+  if (parts.length === 0) return undefined;
+  const text = parts[0];
+  if (parts.length !== 1 || !text || text.length > (maxRounds + 1) * 17) return null;
+  const parsed = text.split(".").map(parseSharedScore);
+  const [total, ...scores] = parsed;
+  if (total === undefined || scores.length !== rounds || !scores.every(validSharedScore))
+    return null;
+  return { total, rounds: scores };
+}
+
 /** The recap an address carries, or undefined when any part of it is missing or invalid. */
 export function decodeRecap(params: URLSearchParams): Recap | undefined {
-  const tolerance = numberOf(params.get("t") ?? undefined);
+  const tolerance = numberOf(params.get("t"));
   const checksum = params.get("k");
   const daily = decodeDaily(params);
   const shots = decodeShots(params.get("s"));
-  const ready = validHeader(params, tolerance) && daily !== null && shots !== undefined;
-  if (!ready || tolerance === undefined || checksum === null) return undefined;
+  if (!validHeader(params, tolerance) || checksum === null || daily === null || !shots)
+    return undefined;
+  const sharedScores = decodeSharedScores(params, shots.length);
+  if (sharedScores === null) return undefined;
   const scoringRule = scoringRuleFor(params.get("v"));
   return {
     name: cleanName(params.get("n") ?? ""),
@@ -192,8 +222,18 @@ export function decodeRecap(params: URLSearchParams): Recap | undefined {
     ...(scoringRule && { scoringRule }),
     shots,
     ...(daily && { daily }),
+    ...(sharedScores && { sharedScores }),
     checksum,
   };
+}
+
+function makeSharedScores(
+  total: number | undefined,
+  rows: readonly ArchivedShot[],
+): Recap["sharedScores"] | null {
+  if (total === undefined) return undefined;
+  const rounds = rows.map(({ score }) => score);
+  return validSharedScore(total) && rounds.every(validSharedScore) ? { total, rounds } : null;
 }
 
 /**
@@ -205,6 +245,7 @@ export function recapFromShots(input: {
   tolerance: number;
   rounds: number;
   shots: readonly ArchivedShot[];
+  officialTotal?: number | undefined;
   scoringRule?: ScoringRule | undefined;
   daily?: Recap["daily"];
 }): Recap | undefined {
@@ -221,6 +262,8 @@ export function recapFromShots(input: {
     (s) => !s.publicShot && shareablePlace(s.targetId) && shareablePlace(s.originId),
   );
   if (!whole || !bundled || shots.length === 0 || shots.length > maxRounds) return undefined;
+  const sharedScores = makeSharedScores(input.officialTotal, byRound);
+  if (sharedScores === null) return undefined;
   return {
     name: cleanName(input.name),
     tolerance: input.tolerance,
@@ -228,5 +271,6 @@ export function recapFromShots(input: {
     shots,
     ...(input.daily && { daily: input.daily }),
     checksum: placesChecksum(shots),
+    ...(sharedScores && { sharedScores }),
   };
 }
