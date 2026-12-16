@@ -1,4 +1,5 @@
 /** Casual multiplayer shot controls, early reveal and visual result summary. */
+import type { ArchivedShot } from "./matchHistory";
 import { placeDisplayOf, shownLocale } from "./placeDisplay";
 import { getTriviaQuestion } from "./places/triviaClues";
 import { audioPrefs, playCue, playRoundIntro } from "./audio/gameAudio";
@@ -29,6 +30,7 @@ export interface AimSceneSnapshot {
 
 export interface RoomRoundProps {
   state: RoomState;
+  readMatchShots?: (() => readonly ArchivedShot[]) | undefined;
   origin: Place;
   target: Place;
   me: RoomPlayer | undefined;

@@ -33,21 +33,7 @@ export function ChallengeResults({
   film: LaunchPresentation;
   costume: string;
 }): React.JSX.Element {
-  const plot = useMemo(
-    () => ({
-      round: 1,
-      origin: origin.point,
-      originName: origin.name,
-      target: target.point,
-      targetName: target.name,
-      landing: result.landing,
-      trajectory: result.trajectory,
-      score: score.score,
-      mode: result.mode,
-      local: true,
-    }),
-    [origin, target, result, score.score],
-  );
+  const plot = useChallengePlot(0, origin, target, result, score.score);
   const sender = challengeSender(challenge);
   const lead = score.score - sender.score;
   const verdict =
@@ -100,7 +86,7 @@ export function ChallengeResults({
         <ShareChallengeResult
           challenge={challenge}
           score={score.score}
-          origin={origin}
+          preset={challenge.originMode === "personal" && !personalChallengeOrigin(origin.id)}
           costume={costume}
         />
         {replayExportSupported() && (
@@ -115,6 +101,75 @@ export function ChallengeResults({
           </button>
         )}
       </div>
+    </main>
+  );
+}
+
+function useChallengePlot(
+  index: number,
+  origin: Place,
+  target: Place,
+  result: PhysicalResult,
+  score: number,
+) {
+  return useMemo(
+    () => ({
+      round: index + 1,
+      origin: origin.point,
+      originName: origin.name,
+      target: target.point,
+      targetName: target.name,
+      landing: result.landing,
+      trajectory: result.trajectory,
+      score,
+      mode: result.mode,
+      local: true,
+    }),
+    [index, origin, target, result, score],
+  );
+}
+
+/** Review this shot before moving to the next round or the final comparison. */
+export function ChallengeRoundResult({
+  index,
+  rounds,
+  origin,
+  target,
+  result,
+  score,
+  onNext,
+}: {
+  index: number;
+  rounds: number;
+  origin: Place;
+  target: Place;
+  result: PhysicalResult;
+  score: ShotOutcome;
+  onNext: (score: number) => void;
+}): React.JSX.Element {
+  const plot = useChallengePlot(index, origin, target, result, score.score);
+  return (
+    <main className="panel challenge-results">
+      <header>
+        <p className="challenge-eyebrow">
+          Round {index + 1} of {rounds}
+        </p>
+        <h1>{target.name}</h1>
+      </header>
+      <p className="recap-total">
+        <strong>{score.score.toLocaleString()}</strong> points
+      </p>
+      <Suspense fallback={null}>
+        <ChallengeGlobe shot={plot} />
+      </Suspense>
+      <button
+        type="button"
+        onClick={() => {
+          onNext(score.score);
+        }}
+      >
+        {index + 1 === rounds ? "Final results" : "Next round"}
+      </button>
     </main>
   );
 }
@@ -156,12 +211,12 @@ function scoreNote(entry: ChallengeScore, index: number): React.JSX.Element | nu
 function ShareChallengeResult({
   challenge,
   score,
-  origin,
+  preset,
   costume,
 }: {
   challenge: ShotChallenge;
   score: number;
-  origin: Place;
+  preset: boolean;
   costume: string;
 }): React.JSX.Element {
   const [saved] = useState(storedRoomName);
@@ -173,8 +228,7 @@ function ShareChallengeResult({
     name: shareChallengeName(name),
     score,
     costume,
-    ...(challenge.originMode === "personal" &&
-      !personalChallengeOrigin(origin.id) && { preset: true }),
+    ...(preset && { preset: true }),
   };
   return (
     <div className="challenge-share-result">
@@ -196,5 +250,79 @@ function ShareChallengeResult({
         label="Share result"
       />
     </div>
+  );
+}
+
+/** Show a final comparison only after every round, then forward the same course with the new total. */
+export function GameChallengeResults({
+  challenge,
+  base,
+  scores,
+  costume,
+  preset,
+}: {
+  challenge: ShotChallenge;
+  base: string;
+  scores: readonly number[];
+  costume: string;
+  preset: boolean;
+}): React.JSX.Element {
+  const total = scores.reduce((sum, score) => sum + score, 0);
+  const sender = challengeSender(challenge);
+  const lead = total - sender.score;
+  return (
+    <main className="panel challenge-results">
+      <header>
+        <p className="challenge-eyebrow">
+          Game challenge · {scores.length} {scores.length === 1 ? "round" : "rounds"}
+        </p>
+        <h1>
+          {lead === 0
+            ? "It’s a tie!"
+            : lead > 0
+              ? "You beat the shared score!"
+              : `${sender.name} keeps the lead`}
+        </h1>
+      </header>
+      <div className="challenge-scoreboard" aria-label="Score comparison">
+        <div>
+          <strong>{total.toLocaleString()}</strong>
+          <span>You</span>
+        </div>
+        <div>
+          <strong>{sender.score.toLocaleString()}</strong>
+          <span>{sender.name}</span>
+        </div>
+      </div>
+      {lead !== 0 && (
+        <p>
+          {Math.abs(lead).toLocaleString()} points {lead > 0 ? "ahead" : "behind"}.
+        </p>
+      )}
+      {preset && <p className="muted">You used a public start for a location-based round.</p>}
+      <KnownChallengeScores challenge={challenge} />
+      <section className="challenge-known" aria-label="Your rounds">
+        <h2>Your rounds</h2>
+        <ol>
+          {scores.map((score, index) => (
+            <li key={index}>
+              <span>Round {index + 1}</span>
+              <strong>{score.toLocaleString()}</strong>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <div className="challenge-result-actions">
+        <RoomNavigationLink className="primary-link" href={base + "cities/world"}>
+          Go to the lobby
+        </RoomNavigationLink>
+        <ShareChallengeResult
+          challenge={challenge}
+          score={total}
+          preset={preset}
+          costume={costume}
+        />
+      </div>
+    </main>
   );
 }

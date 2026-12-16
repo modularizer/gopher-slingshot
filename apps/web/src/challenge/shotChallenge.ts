@@ -9,6 +9,8 @@ import {
 import { getTriviaQuestion } from "../places/triviaClues";
 import { challengeTriviaByKey, challengeTriviaFor, type ChallengeTrivia } from "./challengeTrivia";
 import { parseSharedScore, shareablePlace } from "../recapLink";
+import type { ArchivedShot } from "../matchHistory";
+import type { RoomPlayer, RoomState } from "../room";
 import type { RoomReviewProps } from "../RoomResults";
 
 import {
@@ -21,6 +23,16 @@ import {
 import { validChallengeCostume } from "./challengeCharacters";
 import { effectiveCostume } from "../roomCostumes";
 
+import {
+  decodeGameCourse,
+  encodeGameCourse,
+  maxGameQuery,
+  type GameChallengeCourse,
+} from "./gameChallengeCourse";
+
+import { personalChallengeOrigin, safeCourse } from "./challengeCoursePlaces";
+export { personalChallengeOrigin, safeCourse } from "./challengeCoursePlaces";
+
 const ruleCodes = [
   undefined,
   aimScoringRule,
@@ -28,8 +40,6 @@ const ruleCodes = [
   landingScoringRule,
   longRouteScoringRule,
 ] as const;
-const privateStart = "sf";
-const privateTarget = "photo-times-square";
 
 export interface ShotChallenge {
   name: string;
@@ -44,16 +54,7 @@ export interface ShotChallenge {
   costume?: string | undefined;
   substituted: boolean;
   trivia?: ChallengeTrivia | undefined;
-}
-
-export function personalChallengeOrigin(origin: string): boolean {
-  return origin.startsWith("geo:gps:");
-}
-
-export function safeCourse(origin: string, target: string) {
-  const targetId = shareablePlace(target) ? target : privateTarget;
-  if (shareablePlace(origin) && origin !== targetId) return { originId: origin, targetId };
-  return { originId: targetId === privateStart ? privateTarget : privateStart, targetId };
+  game?: GameChallengeCourse | undefined;
 }
 
 function shareableTrivia(mode: string, target: string): ChallengeTrivia | null | undefined {
@@ -83,24 +84,60 @@ export function challengeForReview({
   if (!me || me.spectator || !revealed || revealed.adjusted.status === "no-shot") return;
   const result = state.results.find(({ playerId }) => playerId === me.id);
   if (!result) return;
-  const trivia = shareableTrivia(state.modeId, target.id);
+  return challengeForShot(
+    state,
+    me,
+    origin.id,
+    target.id,
+    result.score,
+    revealed.adjusted.mode === "tunnel" ? "dig" : "launch",
+  );
+}
+
+/** Offer the last recorded shot alongside the completed game, when a shot was fired. */
+export function challengeForFinalShot(
+  state: RoomState,
+  localId: string,
+  shots: readonly ArchivedShot[],
+): ShotChallenge | undefined {
+  const player = state.players.find(({ id }) => id === localId);
+  const shot = shots.find(({ round }) => round === state.rounds);
+  if (!player || player.spectator || !shot?.launch) return;
+  return challengeForShot(
+    state,
+    player,
+    shot.originId,
+    shot.targetId,
+    shot.score,
+    shot.launch.elevationDeg < 0 ? "dig" : "launch",
+  );
+}
+
+function challengeForShot(
+  state: RoomState,
+  player: RoomPlayer,
+  origin: string,
+  target: string,
+  score: number,
+  mode: ShotChallenge["mode"],
+): ShotChallenge | undefined {
+  const trivia = shareableTrivia(state.modeId, target);
   if (trivia === null) return;
-  const course = challengeOriginFields(origin.id, target.id);
   return {
-    name: shareChallengeName(me.name),
-    ...course,
-    score: result.score,
+    name: shareChallengeName(player.name),
+    ...challengeOriginFields(origin, target),
+    score,
     tolerance: state.toleranceDegrees,
     rule: state.scoringRule,
-    mode: revealed.adjusted.mode === "tunnel" ? "dig" : "launch",
-    costume: effectiveCostume(me, state.players),
+    mode,
+    costume: effectiveCostume(player, state.players),
     ...(trivia && { trivia }),
   };
 }
 
 export function challengePath(base: string, challenge: ShotChallenge): string {
   const params = new URLSearchParams({
-    v: "1",
+    v: challenge.game ? "2" : "1",
     n: challenge.name,
     o: challenge.originId,
     s: challenge.score.toString(),
@@ -113,6 +150,7 @@ export function challengePath(base: string, challenge: ShotChallenge): string {
   else params.set("t", challenge.targetId);
   if (challenge.originMode === "personal") params.set("p", "1");
   if (challenge.costume) params.set("k", challenge.costume);
+  if (challenge.game) params.set("g", encodeGameCourse(challenge.game));
   const history = challenge.previous?.length
     ? "#scores=" + encodeChallengeScores(challenge.previous)
     : "";
@@ -158,20 +196,48 @@ function readBenchmark(params: URLSearchParams) {
 }
 
 export function decodeChallenge(params: URLSearchParams, fragment = ""): ShotChallenge | undefined {
-  if (params.toString().length > 512 || params.get("v") !== "1") return;
+  const game = readGameVersion(params);
+  if (game === false) return;
   const previous = readPrevious(fragment);
   if (!previous) return;
   const course = readCourse(params);
   if (!course) return;
   const rules = readBenchmark(params);
   if (!rules) return;
+  if (game && !matchesGameStart(params, course, rules.mode, game)) return;
   return {
     name: shareChallengeName(params.get("n") ?? ""),
     ...course,
     ...rules,
     substituted: params.get("c") === "1",
     ...readOptions(params, previous),
+    ...(game && { game }),
   };
+}
+
+function readGameVersion(params: URLSearchParams): GameChallengeCourse | false | undefined {
+  const version = params.get("v");
+  const length = params.toString().length;
+  if (version === "1") return length <= 512 ? undefined : false;
+  if (version !== "2" || length > maxGameQuery || params.getAll("g").length !== 1) return false;
+  return decodeGameCourse(params.get("g")) ?? false;
+}
+
+function matchesGameStart(
+  params: URLSearchParams,
+  course: NonNullable<ReturnType<typeof readCourse>>,
+  mode: ShotChallenge["mode"],
+  game: GameChallengeCourse,
+): boolean {
+  const first = game.rounds[0];
+  return (
+    !!first &&
+    first.originId === course.originId &&
+    first.targetId === course.targetId &&
+    first.trivia?.key === course.trivia?.key &&
+    (first.originMode === "personal") === (params.get("p") === "1") &&
+    mode === (game.mode === "dig" ? "dig" : "launch")
+  );
 }
 
 function readOptions(params: URLSearchParams, previous: readonly ChallengeScore[]) {

@@ -120,7 +120,7 @@ function ProfileContent({
 }
 
 function profileSection(own: boolean, page: Page): string | undefined {
-  return own && page !== "trail" ? progressTabs.find(([id]) => id === page)?.[1] : undefined;
+  return own && page !== "goals" ? progressTabs.find(([id]) => id === page)?.[1] : undefined;
 }
 
 function syncProfileDialog(element: HTMLDialogElement | null, open: boolean): void {
@@ -146,7 +146,7 @@ export function RoomProfileProvider({
   const solo = useContext(SoloContext);
   const [selected, setSelected] = useState<string>();
   const [league, setLeague] = useState<LocalLeague>();
-  const [page, setPage] = useState<Page>("trail");
+  const [page, setPage] = useState<Page>("goals");
   const leagueTrigger = useRef<HTMLButtonElement>(null);
   const roster = useMemo(
     () => new Map(state.players.map((player) => [player.id, player])),
@@ -192,7 +192,7 @@ export function RoomProfileProvider({
           if (event.currentTarget !== event.target) return;
           leagueTrigger.current = null;
           setLeague(undefined);
-          setPage("trail");
+          setPage("goals");
           setSelected(undefined);
           trigger.current?.focus({ preventScroll: true });
         }}

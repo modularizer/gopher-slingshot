@@ -20,7 +20,7 @@ import { isTriviaAnswerRound, TriviaAnswerReveal } from "./TriviaAnswerReveal";
 import { roundBullseyeGag, type BullseyeGag } from "./bullseyeGag";
 import { warmAudio } from "./audio/gameAudio";
 import { allowOptionalGag } from "./sponsors/gagBudget";
-import { challengeForReview } from "./challenge/shotChallenge";
+import { reviewChallengeLinks } from "./challenge/reviewChallengeLinks";
 import { replayRequest } from "./replayExport/replayExportPort";
 import { reconstructRoomShot } from "./roomShotReplay";
 
@@ -196,7 +196,7 @@ function RoomReview(props: RoomReviewProps): React.JSX.Element {
               canReplay={Boolean(film)}
               onReplay={flow.replayAgain}
               exportReplay={replayRequest(props, film)}
-              challenge={challengeForReview(props)}
+              {...reviewChallengeLinks(props)}
             />
           }
           onDone={flow.completeGlobe}

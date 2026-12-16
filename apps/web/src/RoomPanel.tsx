@@ -1,4 +1,5 @@
 /** Room lobby, active rounds, spectator view and completed score. */
+import type { ArchivedShot } from "./matchHistory";
 import { RoomProfileProvider } from "./playerProgress/RoomProfileProvider";
 import type { ChooseSpecial } from "./playerProgress/BadgeShelf";
 import { lobbyWardrobeAllocation } from "./roomCostumes";
@@ -36,6 +37,7 @@ const RoomRound = lazy(async () => ({ default: (await import("./RoomRound")).Roo
 
 interface Props {
   state: RoomState;
+  readMatchShots?: (() => readonly ArchivedShot[]) | undefined;
   waitingForHost?: boolean;
   name: string;
   connectionWarning?: React.ReactNode;
@@ -241,6 +243,7 @@ export function RoomPanel(props: Props): React.JSX.Element {
             <Suspense fallback={<p role="status">Opening the slingshot…</p>}>
               <RoomRound
                 state={state}
+                readMatchShots={props.readMatchShots}
                 origin={view.origin}
                 target={view.target}
                 me={view.me}

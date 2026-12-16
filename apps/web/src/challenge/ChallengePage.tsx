@@ -1,7 +1,6 @@
-/** Open a shared link straight into one local shot, followed by its real replay and comparison. */
+/** Play every round in a shared challenge with the live aiming and replay components. */
 import { useMemo, useRef, useState } from "react";
 import { motionAccess } from "../controls";
-import { defaultCompassRules } from "../compassPolicy";
 import { LaunchPreview } from "../gopher/LaunchPreview";
 import { roundScenery } from "../roundAimPlan";
 import type { LaunchPresentation } from "../gopher/launchPresentation";
@@ -16,11 +15,12 @@ import { useRoomAimDirection } from "../useRoomAimDirection";
 import { TriviaAnswerReveal } from "../TriviaAnswerReveal";
 import { reconstructRoomShot } from "../roomShotReplay";
 import { restrictElevation } from "../roomControls";
+import { challengeAimSettings } from "./challengeAimSettings";
 import { ChallengeIntro } from "./ChallengeIntro";
 import { randomChallengeCostume } from "./challengeCharacters";
 import { hasAimedBefore, rememberChallengePlayed } from "./challengeFirstRun";
-import { ChallengeResults } from "./ChallengeResults";
-import { challengeSender, type ShotChallenge } from "./shotChallenge";
+import { ChallengeResults, ChallengeRoundResult, GameChallengeResults } from "./ChallengeResults";
+import { challengeSender, personalChallengeOrigin, type ShotChallenge } from "./shotChallenge";
 import "./challenge.css";
 
 type Aim = ReturnType<typeof useRoomAimDirection>;
@@ -31,6 +31,7 @@ interface PlayProps {
   origin: Place;
   target: Place;
   base: string;
+  index?: number | undefined;
 }
 
 export default function ChallengePage({
@@ -63,12 +64,54 @@ export default function ChallengePage({
 function ChallengeEntry(props: PlayProps): React.JSX.Element {
   const [picked, setPicked] = useState<Place>();
   const [costume, choose] = useState(() => randomChallengeCostume(props.challenge));
+  const [scores, setScores] = useState<number[]>([]);
+  const [preset, setPreset] = useState(false);
   if (!picked)
     return <ChallengeIntro {...props} costume={costume} choose={choose} start={setPicked} />;
-  return <ChallengeGame {...props} origin={picked} costume={costume} />;
+  const course = props.challenge.game;
+  if (!course) return <ChallengeGame {...props} origin={picked} costume={costume} />;
+  const round = course.rounds[scores.length];
+  if (!round)
+    return (
+      <GameChallengeResults
+        challenge={props.challenge}
+        base={props.base}
+        scores={scores}
+        costume={costume}
+        preset={preset}
+      />
+    );
+  const origin =
+    round.originMode === "personal" && personalChallengeOrigin(picked.id)
+      ? picked
+      : resolveOrigin(round.originId);
+  const target = resolveOrigin(round.targetId);
+  if (!origin || !target)
+    return <main className="challenge-results panel">This course is no longer available.</main>;
+  return (
+    <ChallengeGame
+      key={scores.length}
+      {...props}
+      challenge={{
+        ...props.challenge,
+        ...round,
+        trivia: round.trivia,
+        originMode: round.originMode,
+      }}
+      index={scores.length}
+      origin={origin}
+      target={target}
+      costume={costume}
+      onNext={(score) => {
+        if (round.originMode === "personal" && !personalChallengeOrigin(origin.id)) setPreset(true);
+        setScores((current) => (current.length === scores.length ? [...current, score] : current));
+      }}
+    />
+  );
 }
 
-function useChallengeGame({ challenge, origin, target }: PlayProps) {
+function useChallengeGame({ challenge, origin, target, index = 0 }: PlayProps) {
+  const mode = challenge.game?.mode ?? challenge.mode;
   const [launcherId, setLauncher] = useState("planet");
   const [power, setPower] = useState(0);
   const [motion, setMotion] = useState(false);
@@ -79,14 +122,14 @@ function useChallengeGame({ challenge, origin, target }: PlayProps) {
   const [error, setError] = useState("");
   const fired = useRef(false);
   const phase = useMemo(
-    () => ({ phase: "aim" as const, round: 0, shotMode: challenge.mode }),
-    [challenge.mode],
+    () => ({ phase: "aim" as const, round: index, shotMode: mode }),
+    [index, mode],
   );
   const aim = useRoomAimDirection(
     {
-      round: 0,
+      round: index,
       heading: 0,
-      elevation: challenge.mode === "dig" ? -12 : 12,
+      elevation: mode === "dig" ? -12 : 12,
       power: 0,
       launcherId: undefined,
       personalOrigin: undefined,
@@ -105,7 +148,7 @@ function useChallengeGame({ challenge, origin, target }: PlayProps) {
     try {
       const input = await planner.prepare(
         { origin: origin.point, launcher, heading: aim.heading },
-        restrictElevation(challenge.mode, aim.elevation),
+        restrictElevation(mode, aim.elevation),
         load,
         !aim.automaticLoft,
       );
@@ -132,7 +175,7 @@ function useChallengeGame({ challenge, origin, target }: PlayProps) {
             power: launch.power,
             elevation: input.elevation,
             mode: simulation.raw.mode,
-            scenery: roundScenery(0),
+            scenery: roundScenery(index),
           },
           simulation.adjusted,
         );
@@ -168,7 +211,9 @@ function useChallengeGame({ challenge, origin, target }: PlayProps) {
   };
 }
 
-function ChallengeGame(props: PlayProps & { costume: string }): React.JSX.Element {
+function ChallengeGame(
+  props: PlayProps & { costume: string; onNext?: (score: number) => void },
+): React.JSX.Element {
   const game = useChallengeGame(props);
   const [finished, setFinished] = useState(false);
   const [answered, setAnswered] = useState(false);
@@ -182,6 +227,18 @@ function ChallengeGame(props: PlayProps & { costume: string }): React.JSX.Elemen
         onDone={() => {
           setAnswered(true);
         }}
+      />
+    );
+  if (finished && props.onNext && props.challenge.game)
+    return (
+      <ChallengeRoundResult
+        origin={props.origin}
+        target={props.target}
+        index={props.index ?? 0}
+        rounds={props.challenge.game.rounds.length}
+        score={shotOutcome(simulation)}
+        result={simulation.adjusted}
+        onNext={props.onNext}
       />
     );
   if (finished)
@@ -214,21 +271,19 @@ function ChallengeAim({
   target,
   game,
   costume,
+  index = 0,
 }: PlayProps & { game: ReturnType<typeof useChallengeGame>; costume: string }): React.JSX.Element {
   const { aim } = game;
+  const settings = challengeAimSettings(challenge);
   return (
     <main className="challenge-play">
       <RoundAim
         origin={origin}
         target={target}
-        triviaQuestion={challenge.trivia?.question}
-        round={0}
-        rounds={1}
+        {...settings}
+        round={index}
         launcherId={game.launcherId}
         costumeId={costume}
-        shotMode={challenge.mode}
-        compassRules={defaultCompassRules}
-        aimGlobe="off"
         heading={aim.heading}
         elevation={aim.elevation}
         power={game.power}
@@ -310,7 +365,15 @@ function ChallengeCoach({
         </button>
       </header>
       <p>
-        {challenge.trivia ? (
+        {challenge.game ? (
+          challenge.trivia ? (
+            "Aim at your answer."
+          ) : (
+            <>
+              Aim at <strong>{target.name}</strong>.
+            </>
+          )
+        ) : challenge.trivia ? (
           "One shot at your answer."
         ) : (
           <>

@@ -28,7 +28,7 @@
 }
 .journey-tabs {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   min-width: 0;
   gap: 0.35rem;
 }
@@ -51,10 +51,7 @@
   font-size: clamp(0.66rem, 2.3vw, 0.86rem);
   font-weight: 690;
 }
-.journey-tabs button:nth-child(3) svg {
-  color: #f4b777;
-}
-.journey-tabs button:nth-child(3) svg {
+.journey-tabs button[data-page="trophies"] svg {
   color: #b5aaff;
 }
 .journey-tabs button[aria-pressed="true"] {
@@ -68,7 +65,6 @@
 .journey-tabs button[aria-pressed="true"] svg {
   color: #436137;
 }
-.trail-overview,
 .trophy-shelf {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -438,7 +434,6 @@
 }
 @media (max-height: 635px) {
   .gopher-journey,
-  .trail-overview,
   .trophy-shelf {
     gap: 0.36rem;
   }

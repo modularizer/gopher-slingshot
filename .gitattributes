@@ -90,3 +90,6 @@ apps/web/public/asset-packs/**/*.glb -filter -diff -merge -text
 # Small runtime assets for the restyled plumber. Keep deploys independent of LFS for these files.
 apps/web/public/characters/11-plumber.png -filter -diff -merge -text
 apps/web/public/gopher/11-plumber.glb -filter -diff -merge -text
+
+# Compact reward icons for the Goals page; no LFS dependency in the published game.
+apps/web/public/rewards/goal-gear.webp -filter -diff -merge -text

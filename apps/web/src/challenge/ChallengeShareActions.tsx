@@ -49,9 +49,7 @@ export function ChallengeShareActions({
       </div>
       {feedback}
       <div className="challenge-qr" id={id} hidden={!visible}>
-        {source && (
-          <img src={source} width="216" height="216" alt="QR code for this shot challenge" />
-        )}
+        {source && <img src={source} width="216" height="216" alt="QR code for this challenge" />}
         {visible && !source && (
           <p role="status">
             This challenge link is too long for a QR code. Use Copy link or Share.

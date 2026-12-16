@@ -454,3 +454,20 @@ runs during ordinary play, and preparing a clip does not change score or round r
 The preview can be saved as MP4 or WebM, depending on the browser's encoder. It includes
 the 3D animation only, with no microphone, room voice, or screen capture. The phone's built-in
 screen recorder is the option for capturing the entire aiming and launch interface.
+
+## Share a full game
+
+From the last round or **Final standings**, use the chain-link icon to send a playable challenge
+with all the rounds you played and your official total. Choose **Final shot** to send just that shot. The dialog offers
+native sharing, a copyable link, a collapsible QR code, and the read-only recap
+when available. The recipient can play on their own schedule, review each
+shot, compare totals, and forward the same course with their result added.
+The per-shot share icon still opens the original one-shot challenge.
+
+A challenge reuses the original ordered destinations, bundled trivia clues,
+aiming aids, shot mode and scoring rules. It plays those rounds locally, not
+as a live or timed multiplayer room. For location-based rounds, players can use
+their own location or a public fallback; exact coordinates and recorded aim
+never travel in a challenge link. Courses that require an unbundled place or
+question are not offered as challenges. Shared scores are informal benchmarks,
+not independently verified competition results.

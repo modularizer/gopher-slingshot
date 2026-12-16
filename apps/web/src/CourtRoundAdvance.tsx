@@ -27,12 +27,14 @@ export function ReviewActions({
   onReplay,
   exportReplay,
   challenge,
+  finalShot,
 }: {
   label: React.ReactNode;
   canReplay: boolean;
   onReplay: () => void;
   exportReplay?: ReplayExportRequest | undefined;
   challenge?: ShotChallenge | undefined;
+  finalShot?: ShotChallenge | undefined;
 }): React.JSX.Element {
   return (
     <div className="replay-actions review-toolbar">
@@ -61,7 +63,7 @@ export function ReviewActions({
           <ShareIcon icon="download" />
         </button>
       )}
-      {challenge && <ChallengeShare challenge={challenge} />}
+      {challenge && <ChallengeShare challenge={challenge} finalShot={finalShot} />}
     </div>
   );
 }

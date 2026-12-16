@@ -4,6 +4,7 @@ import { costumes, standardCostumes } from "../gopher/costumes";
 import { challengeWardrobe } from "./challengeCharacters";
 import { PersonalChallengeStart } from "./PersonalChallengeStart";
 import { challengeSender, type ShotChallenge } from "./shotChallenge";
+import { resolveOrigin } from "../launchOrigins";
 import type { Place } from "../locations";
 
 const CharacterPreview = lazy(() => import("./ChallengeCharacterPreview"));
@@ -52,24 +53,8 @@ export function ChallengeIntro({
           </button>
         </div>
       </div>
-      <p className="challenge-intro-goal">
-        {challenge.trivia?.question ?? `One shot at ${target.name}`}
-      </p>
-      {challenge.originMode === "personal" ? (
-        <PersonalChallengeStart fallback={origin} start={start} />
-      ) : (
-        <div className="challenge-start-actions">
-          <p>From {origin.name}</p>
-          <button
-            type="button"
-            onClick={() => {
-              start(origin);
-            }}
-          >
-            Aim your shot
-          </button>
-        </div>
-      )}
+      <p className="challenge-intro-goal">{introGoal(challenge, target)}</p>
+      <ChallengeStartActions challenge={challenge} origin={origin} start={start} />
       {open && (
         <Suspense fallback={<p role="status">Opening the wardrobe…</p>}>
           <Turntable
@@ -86,5 +71,43 @@ export function ChallengeIntro({
         </Suspense>
       )}
     </main>
+  );
+}
+
+function introGoal(challenge: ShotChallenge, target: Place): string {
+  if (!challenge.game) return challenge.trivia?.question ?? `One shot at ${target.name}`;
+  const count = challenge.game.rounds.length;
+  return `${count.toString()} ${count === 1 ? "round" : "rounds"} · Same course, your turn`;
+}
+
+function ChallengeStartActions({
+  challenge,
+  origin,
+  start,
+}: {
+  challenge: ShotChallenge;
+  origin: Place;
+  start: (place: Place) => void;
+}): React.JSX.Element {
+  const personalRound = challenge.game?.rounds.find((round) => round.originMode === "personal");
+  if (challenge.originMode === "personal" || personalRound)
+    return (
+      <PersonalChallengeStart
+        fallback={(personalRound && resolveOrigin(personalRound.originId)) ?? origin}
+        start={start}
+      />
+    );
+  return (
+    <div className="challenge-start-actions">
+      <p>From {origin.name}</p>
+      <button
+        type="button"
+        onClick={() => {
+          start(origin);
+        }}
+      >
+        {challenge.game ? "Play challenge" : "Aim your shot"}
+      </button>
+    </div>
   );
 }

@@ -318,6 +318,7 @@ export function Multiplayer({
                 />
               }
               state={state}
+              readMatchShots={archive.shots}
               waitingForHost={waitingForHost}
               view={view}
               lobbyDevices={lobbyDevices}

@@ -165,20 +165,21 @@ function animatedBone(root: Object3D, name: string): Object3D | undefined {
   return root.getObjectByName(PropertyBinding.sanitizeNodeName(name)) ?? root.getObjectByName(name);
 }
 
+/** Create the exact wearable mesh used in the fitting room and on the rig. */
+export function rewardMesh(id: RewardId): Group {
+  if (id === "distance-crown" || id === "jade-circlet") return crown(id === "jade-circlet");
+  if (id === "wayfinder-sash" || id === "passport") return sash(id === "passport");
+  if (id === "veteran-watch" || id === "trail-pin") return medallion(id === "veteran-watch");
+  return playGear(id);
+}
+
 /** Attach to the animated head, paw or chest, without replacing the costume mesh. */
 export function attachReward(root: Object3D, id: RewardId): () => void {
   const slot = gearSlot(id);
   const boneName = slot === "head" ? "Head" : slot === "paw" ? "Forearm.L" : "Chest";
   const bone = animatedBone(root, boneName);
   if (!bone) return () => undefined;
-  const gear =
-    id === "distance-crown" || id === "jade-circlet"
-      ? crown(id === "jade-circlet")
-      : id === "wayfinder-sash" || id === "passport"
-        ? sash(id === "passport")
-        : id === "veteran-watch" || id === "trail-pin"
-          ? medallion(id === "veteran-watch")
-          : playGear(id);
+  const gear = rewardMesh(id);
   gear.name = id;
   bone.add(gear);
   return () => {

@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ShareIcon } from "../ShareIcon";
 import { nativeShare } from "../shareLinks";
+import { ChallengeLinkScope } from "./ChallengeLinkScope";
 import { ChallengeShareActions } from "./ChallengeShareActions";
 import "./challenge.css";
 import { challengePath, type ShotChallenge } from "./shotChallenge";
@@ -10,6 +11,8 @@ interface ShareRequest {
   challenge: ShotChallenge;
   isResult: boolean;
   opener: HTMLButtonElement;
+  finalShot?: ShotChallenge | undefined;
+  recapUrl?: string | undefined;
 }
 
 let active: ShareRequest | null = null;
@@ -41,34 +44,53 @@ export function ChallengeShareHost(): React.JSX.Element | null {
 export function ChallengeShare({
   challenge,
   label,
+  recapUrl,
+  finalShot,
 }: {
   challenge: ShotChallenge;
   label?: string;
+  finalShot?: ShotChallenge | undefined;
+  recapUrl?: string | undefined;
 }): React.JSX.Element {
-  const name = label ?? "Share this shot";
+  const name = label ?? (challenge.game ? "Copy challenge link" : "Share this shot");
   return (
     <button
       type="button"
-      className={label ? "secondary" : "secondary challenge-share-trigger"}
+      className={
+        label
+          ? "secondary"
+          : challenge.game
+            ? "secondary recap-copy-button challenge-share-trigger"
+            : "secondary challenge-share-trigger"
+      }
       aria-label={name}
       title={name}
       aria-haspopup="dialog"
       onClick={(event) => {
-        setRequest({ challenge, isResult: label !== undefined, opener: event.currentTarget });
+        setRequest({
+          challenge,
+          isResult: label !== undefined,
+          opener: event.currentTarget,
+          recapUrl,
+          finalShot,
+        });
       }}
     >
-      {label ?? <ShareIcon icon="share" />}
+      {label ?? <ShareIcon icon={challenge.game ? "link" : "share"} />}
     </button>
   );
 }
 
 function ChallengeShareDialog({ request }: { request: ShareRequest }): React.JSX.Element {
-  const { challenge, isResult, opener } = request;
+  const { challenge, isResult, opener, recapUrl, finalShot } = request;
+  const [finalOnly, setFinalOnly] = useState(false);
+  const selected = finalOnly && finalShot ? finalShot : challenge;
+  const fullGame = Boolean(selected.game);
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   const explanation = useId();
   const [status, setStatus] = useState<"copied" | "manual" | "unavailable">();
-  const url = new URL(challengePath(import.meta.env.BASE_URL, challenge), location.origin).href;
+  const url = new URL(challengePath(import.meta.env.BASE_URL, selected), location.origin).href;
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
   }, []);
@@ -84,8 +106,8 @@ function ChallengeShareDialog({ request }: { request: ShareRequest }): React.JSX
 
   async function share(): Promise<void> {
     const result = await nativeShare({
-      title: "One-shot Gopher Challenge",
-      text: "Can you beat my shot?",
+      title: fullGame ? "Gopher Game Challenge" : "One-shot Gopher Challenge",
+      text: fullGame ? "Can you beat my score on this course?" : "Can you beat my shot?",
       url,
     });
     if (result === "shared") dialog.current?.close();
@@ -107,7 +129,9 @@ function ChallengeShareDialog({ request }: { request: ShareRequest }): React.JSX
       }}
     >
       <header>
-        <h2 id={title}>{isResult ? "Share your result" : "Share this shot"}</h2>
+        <h2 id={title}>
+          {isResult ? "Share your result" : challenge.game ? "Challenge link" : "Share this shot"}
+        </h2>
         <button
           type="button"
           className="secondary"
@@ -118,14 +142,29 @@ function ChallengeShareDialog({ request }: { request: ShareRequest }): React.JSX
           <ShareIcon icon="close" />
         </button>
       </header>
+      {finalShot && (
+        <ChallengeLinkScope
+          finalOnly={finalOnly}
+          select={(value) => {
+            setFinalOnly(value);
+            setStatus(undefined);
+          }}
+        />
+      )}
       <p id={explanation}>
         {isResult
           ? "Send the same challenge with your score added. Anyone with the link can play and compare scores."
-          : "The link opens a one-shot challenge to beat your score. New players get a quick tutorial on how to aim and fire."}
+          : fullGame
+            ? "Friends play the same rounds and try to beat your total. New players get a quick tutorial."
+            : "Friends try to beat this shot. New players get a quick aiming tutorial."}
       </p>
-      <ChallengeShareActions url={url} feedback={<ShareFeedback status={status} url={url} />}>
+      <ChallengeShareActions
+        key={url}
+        url={url}
+        feedback={<ShareFeedback status={status} url={url} />}
+      >
         <button type="button" className="secondary" onClick={() => void copy()}>
-          <ShareIcon icon={status === "copied" ? "done" : "copy"} />
+          <ShareIcon icon={status === "copied" ? "done" : "link"} />
           Copy link
         </button>
         <button type="button" onClick={() => void share()}>
@@ -133,6 +172,11 @@ function ChallengeShareDialog({ request }: { request: ShareRequest }): React.JSX
           Share
         </button>
       </ChallengeShareActions>
+      {recapUrl && (
+        <a className="room-copy-fallback" href={recapUrl}>
+          Open results recap
+        </a>
+      )}
     </dialog>
   );
 }

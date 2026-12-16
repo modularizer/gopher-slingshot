@@ -1,4 +1,6 @@
 /** Share the finished match as a recap link, when its shots are all from bundled places. */
+import { ChallengeShare } from "./challenge/ChallengeShare";
+import type { ShotChallenge } from "./challenge/shotChallenge";
 import type { ScoringRule } from "@gopher/engine";
 import { useContext, useState } from "react";
 import type { DailyCourseKey } from "./lobbyCourse";
@@ -16,6 +18,8 @@ export function RecapShare({
   selectedDaily,
   scoringRule,
   officialTotal,
+  challenge,
+  finalShot,
 }: {
   name: string;
   tolerance: number;
@@ -24,17 +28,27 @@ export function RecapShare({
   selectedDaily?: DailyCourseKey | undefined;
   scoringRule?: ScoringRule | undefined;
   officialTotal?: number | undefined;
+  challenge?: ShotChallenge | undefined;
+  finalShot?: ShotChallenge | undefined;
 }): React.JSX.Element | null {
   const fromAddress = useContext(DailyContext);
   const claimed = selectedDaily ?? fromAddress;
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const plain = recapFromShots({ name, tolerance, rounds, shots, scoringRule, officialTotal });
-  if (!plain) return null;
-  const daily = claimed && playsDaily(claimed, plain.shots) ? claimed : undefined;
-  const link = new URL(
-    recapPath(import.meta.env.BASE_URL, { ...plain, ...(daily && { daily }) }),
-    window.location.origin,
-  ).href;
+
+  const daily = plain && claimed && playsDaily(claimed, plain.shots) ? claimed : undefined;
+  const link = plain
+    ? new URL(
+        recapPath(import.meta.env.BASE_URL, { ...plain, ...(daily && { daily }) }),
+        window.location.origin,
+      ).href
+    : undefined;
+  if (challenge)
+    return <ChallengeShare challenge={challenge} finalShot={finalShot} recapUrl={link} />;
+  return link ? <CopyRecap link={link} daily={Boolean(daily)} /> : null;
+}
+
+function CopyRecap({ link, daily }: { link: string; daily: boolean }): React.JSX.Element {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   async function copy(): Promise<void> {
     try {
       await navigator.clipboard.writeText(link);

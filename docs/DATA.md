@@ -76,7 +76,9 @@ overall percentile at twenty peers with twenty of your shots. This is a sample,
 not a global rank. No coordinates, display name, or shot history is sent. Offline play does not exchange
 ratings. Verified identity and global calibration are not implemented.
 
-**My Gopher** → **Trail** shows the real avatar, current rating title and pinned or suggested play challenge.
+**My Gopher** opens on **Goals**, a single tab for the avatar and rating, recent
+accuracy, pinned goal shortcut, and full goal list. Each row opens its requirements
+and wearable or playable character unlocks in place. The list uses a single baked atlas of the real wearable meshes, with existing portraits for playable unlocks. To regenerate it, call `renderGoalRewardAtlas()` from `/viewer/goalRewardAtlas.ts` on the Vite development server and save the returned WebP and layout to `public/rewards/goal-gear.webp` and `src/playerProgress/goalRewardLayout.json`.
 **Wardrobe** previews earned gear on the production rig. Each goal and skill badge awards
 one wearable piece; unlocks stay earned independently of later rating formulas. Equip
 one piece per head, chest or paw slot, or leave it empty. Existing one-piece outfits

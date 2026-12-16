@@ -7,6 +7,8 @@ import type { ArchivedShot } from "./matchHistory";
 import { podiumRaid } from "./robinHoodRaid";
 import { RobinHoodStandings } from "./RobinHoodStandings";
 import { RecapShare } from "./RecapShare";
+import { challengeForFinalShot } from "./challenge/shotChallenge";
+import { gameChallengeFor } from "./challenge/gameChallengeCourse";
 import { ResultsPodium } from "./ResultsPodium";
 import { roomPlayerColors } from "./roomMatchColors";
 import { sharedPathJobs } from "./sharedMatchPaths";
@@ -77,6 +79,7 @@ function MatchRecapShare({
 }): React.JSX.Element | null {
   if (!localId) return null;
   const player = state.players.find(({ id }) => id === localId);
+  const shots = allShots.filter(({ playerId }) => (playerId ?? localId) === localId);
   return (
     <RecapShare
       name={player?.name ?? ""}
@@ -85,7 +88,9 @@ function MatchRecapShare({
       scoringRule={state.scoringRule}
       rounds={state.rounds}
       selectedDaily={state.dailyCourse}
-      shots={allShots.filter(({ playerId }) => (playerId ?? localId) === localId)}
+      shots={shots}
+      challenge={gameChallengeFor(state, localId, shots)}
+      finalShot={challengeForFinalShot(state, localId, shots)}
     />
   );
 }
