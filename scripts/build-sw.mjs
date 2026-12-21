@@ -1,7 +1,7 @@
 /** Build-time offline manifest: precache the exact static assets produced by Vite. */
 import { createReadStream } from "node:fs";
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join, relative, dirname, sep } from "node:path";
 import { isGagResource } from "./gag-cache.mjs";
@@ -10,8 +10,12 @@ import { renderGameWorker } from "./game-worker-template.mjs";
 
 const workspace = dirname(dirname(fileURLToPath(import.meta.url)));
 const output = join(workspace, "apps", "web", "dist");
-// A first visit to a named room needs a shell even without a service worker.
-await copyFile(join(output, "index.html"), join(output, "404.html"));
+// GitHub Pages serves 404.html for deep links; Cloudflare Pages handles SPA routes without it.
+if (process.env.GITHUB_PAGES === "true") {
+  await copyFile(join(output, "index.html"), join(output, "404.html"));
+} else {
+  await rm(join(output, "404.html"), { force: true });
+}
 const assets = [];
 async function scan(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {

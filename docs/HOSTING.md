@@ -1,4 +1,4 @@
-# Static hosting on GitHub Pages
+# Static hosting
 
 This application must build to static files with no required runtime backend.
 
@@ -9,6 +9,20 @@ This application must build to static files with no required runtime backend.
 3. Once deployment succeeds, visit https://modularizer.github.io/gopher-slingshot/.
 
 The workflow builds `apps/web` with `GITHUB_PAGES=true`, which configures Vite's asset base to `/gopher-slingshot/`. The published artifact is `apps/web/dist`; do not publish the repository root.
+
+## Cloudflare Pages
+
+Production is served at https://gopher.torinhalsted.com/ by the Cloudflare Pages project `gopher-slingshot-git`, connected to `modularizer/gopher-slingshot` on branch `main`. The build command is `pnpm build`, the output directory is `apps/web/dist`, and it uses Node.js 22 (`NODE_VERSION=22`) and pnpm 10.33.0 (`PNPM_VERSION=10.33.0`) on build image v3. Cloudflare's own Git push trigger is off. A GitHub push webhook on the repository (all branches) calls the Pages deploy hook `every-push` for branch `main`. Every push to the repository therefore starts a production build and publishes it to `gopher-slingshot-git.pages.dev` and `gopher.torinhalsted.com`, including commits with `[skip ci]` or other skip markers. The custom domain's proxied `CNAME` points to `gopher-slingshot-git.pages.dev`. The earlier direct-upload project remains as `gopher-slingshot-direct-upload`.
+
+For a manual root-hosted deployment, build without `GITHUB_PAGES` and deploy `apps/web/dist`:
+
+```sh
+npx wrangler login
+pnpm build
+npx wrangler pages deploy apps/web/dist --project-name gopher-slingshot-git --branch main
+```
+
+Both production hosts share the existing GitHub Pages room scope, so the same room code joins the same room from either site. Other deployments keep separate room scopes.
 
 ## Local development
 

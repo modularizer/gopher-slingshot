@@ -1,4 +1,5 @@
 /** Serverless, deployment-wide rating grid; no matchmaking or gameplay state joins this mesh. */
+import { sharedDeploymentScope } from "../deploymentScope";
 import { ScoreMeshTransport } from "../scoreMeshTransport";
 import { digestSha256 } from "../sha256";
 import { historyGeneration } from "./historyDb";
@@ -26,7 +27,7 @@ const maxQueued = 256;
 const freezeMs = 60_000;
 
 async function scope(): Promise<string> {
-  const url = new URL(import.meta.env.BASE_URL, location.origin).href;
+  const url = sharedDeploymentScope(new URL(import.meta.env.BASE_URL, location.origin).href);
   const hash = await digestSha256(new TextEncoder().encode(url));
   const id = Array.from(hash.slice(0, 12), (value) => value.toString(16).padStart(2, "0")).join("");
   return "mrtchat/gopher-ratings-grid-v1/" + id;

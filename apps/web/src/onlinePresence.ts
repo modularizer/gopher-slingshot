@@ -8,6 +8,7 @@ import {
   type ActivityCounts,
   type ActivityPhase,
 } from "./publicActivityWire";
+import { sharedDeploymentScope } from "./deploymentScope";
 import { digestSha256 } from "./sha256";
 import { buildSignaling } from "./signalingConfig";
 
@@ -116,7 +117,11 @@ export async function connectOnlinePresence(
 ): Promise<void> {
   const [{ mqtt, broker }, digest] = await Promise.all([
     loadMqtt(),
-    digestSha256(new TextEncoder().encode(new URL(import.meta.env.BASE_URL, location.origin).href)),
+    digestSha256(
+      new TextEncoder().encode(
+        sharedDeploymentScope(new URL(import.meta.env.BASE_URL, location.origin).href),
+      ),
+    ),
   ]);
   if (signal.aborted || !allowed()) return;
   const scope = Array.from(digest.slice(0, 12), (n) => n.toString(16).padStart(2, "0")).join("");
