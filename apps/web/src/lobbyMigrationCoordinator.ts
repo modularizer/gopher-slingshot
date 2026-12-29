@@ -1,6 +1,6 @@
 /** Manage a bounded old-lobby connection while players separately choose and accept a move. */
 import { newCode } from "./peer";
-import { readRoute, roomAddress, roomQuery, type AppRoute } from "./roomRouting";
+import { readRoute, roomPath, roomQuery, type AppRoute } from "./roomRouting";
 import { defaultGame } from "./games";
 import { publicRoomId } from "./publicLobby";
 import { migrationLifetimeMs } from "./roomMigrationWire";
@@ -177,7 +177,7 @@ export class LobbyMigrationCoordinator {
     create: boolean,
   ): void {
     const base = import.meta.env.BASE_URL;
-    const canonical = roomAddress(base, route.code, route.game) + roomQuery(route);
+    const canonical = roomPath(base, route.code, route.game) + roomQuery(route);
     const proposal = {
       session: source,
       address: canonical,
