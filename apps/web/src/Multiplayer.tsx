@@ -1,5 +1,5 @@
 /** Multiplayer game code and checks. */
-import { useCallback, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, Suspense, useMemo, useRef, useState } from "react";
 import { HomeButton } from "./HomeButton";
 import { canReopenFinishedLobby, finishedHomeAction, showDeviceSetup } from "./finishedRoomLobby";
 import { createRoomShotArchive } from "./matchHistory";
@@ -39,9 +39,11 @@ import { roomPackBus } from "./creatorPacks/roomPackBus";
 import { RoomAux } from "./creatorPacks/RoomPackControls";
 import type { RoomEventBody } from "./roomLog";
 import { startLobbyGame } from "./creatorPacks/startAcceptedCourse";
-import { RoomConnection } from "./roomConnection";
+import type { RoomConnection } from "./roomConnection";
+import { useRoomConnectionLifecycle } from "./useRoomConnectionLifecycle";
 import { roomPlayerName } from "./roomNames";
 import { persistRoomName, storedRoomName, wireRoomName } from "./roomName";
+import { MultiplayerNameGate } from "./LargeRoomNamePrompt";
 import { playAgainFor } from "./publicLobby";
 import {
   publicLobbyMarker,
@@ -96,7 +98,9 @@ export function Multiplayer({
     fresh,
     legacySeed: usesLegacySeed(seed, game),
     publish,
-    onCityMode: () => cancelLocation.current(),
+    onCityMode: () => {
+      cancelLocation.current();
+    },
   });
   const direction = useRoomAimDirection(resume, state, mode.phone);
   const { aim, heading, elevation, automaticLoft, onHeading, onElevation, receive } = direction;
@@ -121,52 +125,27 @@ export function Multiplayer({
   });
   cancelLocation.current = lobbyDevices.cancelLocation;
   const initialRoom = useRoomGame(state, mode.setup.game, rules);
-  useEffect(() => {
-    const room = new RoomConnection({
-      code,
-      watchOnly,
-      solo,
-      launch,
-      id,
-      name: wireRoomName(nameRef.current),
-      packBus,
-      mayJoin: (known) => mayJoin.current(known),
-      tutorialOpen: () => tutorial.current,
-      initialRoom: (room) => initialRoom.current(room),
-      onState(next) {
-        archive.record(next, personalOriginRef.current);
-        capture(next);
-        setState(next);
-      },
-      onStatus(message, retry = false) {
-        setConnection(message);
-        setCanRetry(retry);
-      },
-    });
-    connectionRef.current = room;
-    const pagehide = (event: PageTransitionEvent): void => {
-      if (!event.persisted) room.pageHidden();
-    };
-    window.addEventListener("pagehide", pagehide);
-    return () => {
-      window.removeEventListener("pagehide", pagehide);
-      room.close();
-      connectionRef.current = null;
-    };
-  }, [
-    archive,
-    attempt,
-    capture,
+  useRoomConnectionLifecycle({
     code,
     id,
-    initialRoom,
-    launch,
-    mayJoin,
-    packBus,
+    fresh,
     solo,
-    tutorial,
     watchOnly,
-  ]);
+    launch,
+    attempt,
+    connectionRef,
+    nameRef,
+    personalOriginRef,
+    mayJoin,
+    tutorial,
+    initialRoom,
+    archive,
+    capture,
+    packBus,
+    setState,
+    setConnection,
+    setCanRetry,
+  });
   useMatchHandoff(state, id, () => {
     setState(null);
     setAttempt((value) => value + 1);
@@ -255,12 +234,8 @@ export function Multiplayer({
     dismissRecap();
     if (canReopenFinishedLobby(state, id)) connectionRef.current?.send({ kind: "reset" });
   }
-  const homeControl = (
-    <HomeButton
-      home={home}
-      onReturnToLobby={finishedHomeAction(Boolean(finished), returnToLobby)}
-    />
-  );
+  const homeAction = finishedHomeAction(Boolean(finished), returnToLobby);
+  const homeControl = <HomeButton home={home} onReturnToLobby={homeAction} />;
   const comms = <RoomComms state={state} selfId={id} disabled={skipMeshVoice(code, solo)} />;
   if (finished)
     return (
@@ -301,6 +276,14 @@ export function Multiplayer({
         data-active-match={activeMatchPresence(state, id)}
         data-telemetry-round={roundMarker(state, localPlaying(view))}
       >
+        <MultiplayerNameGate
+          solo={solo}
+          name={name}
+          guideOpen={tutorial.current}
+          state={state}
+          localId={id}
+          onName={rename}
+        />
         <RoomConnectionStatus
           code={code}
           connection={connection}
