@@ -23,7 +23,8 @@ export function useRoomDeviceSetup({ state, view, game, watchOnly, explicit, ...
   const awaitingGame = useGameDiscovery(!state && !explicit, guideOpen);
   const player = isPlayer(watchOnly, view);
   const lobby = player && (!state || state.phase === "lobby");
-  const usesLocation = !awaitingGame && usesDeviceOrigin(originSet(state, view, game));
+  const usesLocation =
+    !awaitingGame && usesDeviceOrigin(state ? gameOf(state).origins : game.origins);
   const devices = useLobbyDevices({
     ...inputs,
     lobby,
@@ -70,13 +71,6 @@ function waitingOnMobile(mobile: boolean, player: boolean, awaitingGame: boolean
 
 function isPlayer(watchOnly: boolean, view: RoomView | null): boolean {
   return !watchOnly && view?.me?.spectator !== true;
-}
-
-function originSet(state: RoomState | null, view: RoomView | null, game: Game): string {
-  // A just-created room initially has defaults; its address's game is applied next.
-  if (state && !(state.revision === 0 && state.hostId === view?.me?.id))
-    return gameOf(state).origins;
-  return game.origins;
 }
 
 function useGameDiscovery(unknown: boolean, guideOpen: boolean): boolean {
