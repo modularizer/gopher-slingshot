@@ -4,6 +4,8 @@ import { RoomConnection } from "./roomConnection";
 import type { DiscoverySignal, RoomMessage } from "./peer";
 import type { RoomState, RoundScore } from "./room";
 import type { RoomEvent } from "./roomLog";
+import { playAgainFor } from "./publicLobby";
+import { shouldShowRecap } from "./finishedRoomLobby";
 
 type Endpoint = {
   receive: (message: RoomMessage, sender: string) => void;
@@ -60,7 +62,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function open(id: string, joinExisting = false, watchOnly = false) {
+async function open(
+  id: string,
+  joinExisting = false,
+  watchOnly = false,
+  mayJoin?: (known: RoomState | undefined) => boolean,
+) {
   const displayed: RoomState[] = [];
   const connection = new RoomConnection({
     code,
@@ -68,6 +75,7 @@ async function open(id: string, joinExisting = false, watchOnly = false) {
     name: id,
     joinExisting,
     watchOnly,
+    ...(mayJoin && { mayJoin }),
     onState: (state) => displayed.push(state),
     onStatus: () => undefined,
   });
@@ -203,5 +211,72 @@ describe("late room entry", () => {
     expect(state(a.connection).results[0]).toMatchObject({ playerId: late, score: 42 });
     expect(state(b.connection).players.find((p) => p.id === late)?.total).toBe(42);
     expect(state(c.connection)).toEqual(state(a.connection));
+  });
+  it("seats a final-round newcomer in a rematch they can start, without changing the old match", async () => {
+    const a = await open(host);
+    a.connection.settings({ ...state(a.connection), rounds: 1 });
+    a.connection.start(false, 73);
+    flush();
+    vi.advanceTimersByTime(2_000);
+    shoot(a.connection, host, 75);
+    expect(state(a.connection)).toMatchObject({ phase: "reveal", round: 0, rounds: 1 });
+
+    const b = await open(late, true);
+    sync();
+    sync();
+    expect(state(b.connection).players.find((p) => p.id === late)).toMatchObject({
+      spectator: true,
+      watchOnly: false,
+      total: 0,
+    });
+    a.connection.nextRound(0);
+    flush();
+    const completed = state(a.connection);
+    expect(completed).toMatchObject({ phase: "complete", round: 0 });
+    expect(completed.results[0]).toMatchObject({ playerId: host, score: 75 });
+
+    const visitor = "bbbbbbbbbbbb";
+    let named = false;
+    const c = await open(visitor, true, false, () => named);
+    sync();
+    expect(state(c.connection).phase).toBe("complete");
+    expect(shouldShowRecap(state(c.connection), null, visitor)).toBe(false);
+    expect(playAgainFor(state(c.connection), visitor, () => undefined)).toBeUndefined();
+    c.connection.rename("Jamie");
+    named = true;
+    sync();
+    expect(shouldShowRecap(state(c.connection), null, visitor)).toBe(true);
+    expect(state(c.connection).players.find((p) => p.id === visitor)?.name).toBe("Jamie");
+
+    const watcher = "cccccccccccc";
+    const d = await open(watcher, true, true);
+    sync();
+    sync();
+    expect(playAgainFor(state(d.connection), watcher, () => undefined)).toBeUndefined();
+    d.connection.send({ kind: "reset" });
+    flush();
+    expect(state(a.connection).phase).toBe("complete");
+    expect(state(a.connection).results).toEqual(completed.results);
+    expect(state(a.connection).players.find((p) => p.id === host)?.total).toBe(75);
+
+    const start = playAgainFor(state(b.connection), late, () => {
+      b.connection.send({ kind: "reset" });
+      b.connection.start(false, 74);
+    });
+    expect(start).toBeDefined();
+    start?.();
+    flush();
+    for (const connection of [a.connection, b.connection, c.connection, d.connection]) {
+      const rematch = state(connection);
+      expect(rematch).toMatchObject({ phase: "aim", round: 0, results: [] });
+      expect(rematch.matchId).not.toBe(completed.matchId);
+      expect(rematch.players.find((p) => p.id === late)?.spectator).toBe(false);
+      expect(rematch.players.find((p) => p.id === visitor)?.spectator).toBe(false);
+      expect(rematch.players.find((p) => p.id === watcher)?.spectator).toBe(true);
+    }
+    vi.advanceTimersByTime(2_000);
+    shoot(b.connection, late, 42);
+    shoot(c.connection, visitor, 13);
+    expect(state(a.connection).results.map(({ playerId }) => playerId)).toEqual([late, visitor]);
   });
 });
