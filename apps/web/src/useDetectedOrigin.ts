@@ -32,11 +32,16 @@ export function useDetectedOrigin(choose: (originId: string) => void, enabled = 
   const [status, setStatus] = useState("");
   const [failed, setFailed] = useState(false);
   const [located, setLocated] = useState(false);
-  useEffect(() => {
-    if (enabled || !pending.current) return;
-    pending.current.abort();
+  function cancel(): void {
+    const attempt = pending.current;
+    if (!attempt) return;
     pending.current = undefined;
+    attempt.abort();
     setLocating(false);
+    setStatus("");
+  }
+  useEffect(() => {
+    if (!enabled) cancel();
   }, [enabled]);
   function mayRequest(): boolean {
     return allowed.current && !pending.current;
@@ -97,5 +102,5 @@ export function useDetectedOrigin(choose: (originId: string) => void, enabled = 
       finishAttempt(attempt);
     }
   }
-  return { locate, located, locating, failed, status };
+  return { locate, cancel, located, locating, failed, status };
 }
