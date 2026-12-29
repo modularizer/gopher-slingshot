@@ -235,30 +235,6 @@ main:has(.round-merged-review) {
   min-width: 0;
 }
 
-.review-round-count {
-  position: relative;
-  font-variant-numeric: tabular-nums;
-}
-
-.review-round-long {
-  display: inline-block;
-  width: max-content;
-  white-space: nowrap;
-}
-
-.review-round-fraction {
-  display: none;
-}
-
-.review-round-count[data-compact] .review-round-long {
-  position: absolute;
-  clip-path: inset(50%);
-}
-
-.review-round-count[data-compact] .review-round-fraction {
-  display: inline;
-}
-
 @media (max-width: 520px) {
   .round-merged-review > .review-toolbar,
   .review-toolbar > .review-round-label {
