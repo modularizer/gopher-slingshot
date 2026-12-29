@@ -49,6 +49,8 @@ export interface RoomConnectOptions {
   packBus?: RoomPackBus;
   mayJoin?: (known: RoomState | undefined) => boolean;
   tutorialOpen?: () => boolean;
+  /** Configure a room this connection actually creates, before showing its lobby. */
+  initialRoom?: (room: RoomState) => RoomState;
   onState: (state: RoomState) => void;
   onStatus: RoomStatus;
 }
@@ -79,6 +81,7 @@ export class RoomConnection {
   private transportAttempt = 0;
   private pulses = 0;
   private helloSent = false;
+  private initializingRoom = false;
   private readonly clocks = new RoomClockSync();
   private readonly sentAt = new Map<string, number>();
   private readonly startedAt = Date.now();
@@ -152,7 +155,7 @@ export class RoomConnection {
       return;
     }
     if (!this.discovery.warning) this.options.onStatus("");
-    this.options.onState(this.display(this.room));
+    if (!this.initializingRoom) this.options.onState(this.display(this.room));
   }
   private display(room: RoomState): RoomState {
     const shown = publicRoom(room);
@@ -243,6 +246,8 @@ export class RoomConnection {
     }
   }
   private sayHello(): void {
+    const initialize = !this.room && Boolean(this.options.initialRoom);
+    this.initializingRoom = initialize;
     const tutorial = this.room?.phase === "lobby" && this.options.tutorialOpen?.() === true;
     this.say({
       kind: "hello",
@@ -262,6 +267,11 @@ export class RoomConnection {
       gagConsent: true,
       ...(tutorial && { tutorial: true }),
     });
+    const created = this.room;
+    if (initialize && created && this.options.initialRoom)
+      this.settings(this.options.initialRoom(created));
+    this.initializingRoom = false;
+    if (initialize && this.room) this.options.onState(this.display(this.room));
   }
   private stagger(room: RoomState): number {
     const ids = room.players.filter((player) => !player.spectator).map((player) => player.id);
