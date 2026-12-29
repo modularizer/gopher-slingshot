@@ -1,7 +1,7 @@
 /** The room code in the lobby header: click it to type a different code and go to that room. */
 import { useState } from "react";
 import { useRoomNavigation } from "./roomNavigation";
-import { pastedLink, roomAddress, validRoomCode } from "./roomRouting";
+import { pastedLink, roomPath, validRoomCode } from "./roomRouting";
 
 function Icon({ path }: { path: string }): React.JSX.Element {
   return (
@@ -55,7 +55,7 @@ export function RoomCodeEditor({
     const link = pastedLink(draft);
     if (link) navigate(link);
     else if (next === code) setDraft(null);
-    else if (valid) navigate(roomAddress(import.meta.env.BASE_URL, next));
+    else if (valid) navigate(roomPath(import.meta.env.BASE_URL, next));
   };
   return (
     <form
