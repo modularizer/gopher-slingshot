@@ -19,11 +19,18 @@ describe("finished room Home", () => {
     expect(canReopenFinishedLobby({ ...complete, phase: "aim" }, host)).toBe(false);
   });
 
+  it("does not cover the enrollment/name gate of a completed-match visitor", () => {
+    const visitor = "aabbccddeeff";
+    expect(shouldShowRecap(complete, null, visitor)).toBe(false);
+    const enrolled = joinRoom(complete, visitor, "Jamie", false);
+    expect(shouldShowRecap(enrolled, null, visitor)).toBe(true);
+  });
+
   it("keeps the same match dismissed across peer updates and shows the next match recap", () => {
-    expect(shouldShowRecap(complete, null)).toBe(true);
+    expect(shouldShowRecap(complete, null, host)).toBe(true);
     expect(waitingInFinishedLobby(complete, 1)).toBe(true);
-    expect(shouldShowRecap({ ...complete, revision: complete.revision + 1 }, 1)).toBe(false);
+    expect(shouldShowRecap({ ...complete, revision: complete.revision + 1 }, 1, host)).toBe(false);
     expect(waitingInFinishedLobby({ ...complete, phase: "lobby" }, 1)).toBe(false);
-    expect(shouldShowRecap({ ...complete, matchSerial: 2 }, 1)).toBe(true);
+    expect(shouldShowRecap({ ...complete, matchSerial: 2 }, 1, host)).toBe(true);
   });
 });
