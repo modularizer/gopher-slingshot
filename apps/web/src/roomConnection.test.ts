@@ -5,6 +5,7 @@ import type { PeerRoom } from "./peer";
 import { RoomConnection } from "./roomConnection";
 import { matchPlan } from "./roomCoursePlan";
 import { roomGameSeed } from "./roomGameSeed";
+import { roomWithDraft } from "./roomRuleQuery";
 
 const connect = vi.hoisted(() =>
   vi.fn<typeof PeerRoom.connect>(() => new Promise<never>(() => undefined)),
@@ -106,6 +107,27 @@ it("does not create or join the room until local setup allows enrollment", () =>
   } finally {
     room.close();
     vi.useRealTimers();
+  }
+});
+
+it("initializes the selected course before exposing the first lobby state", () => {
+  const states: RoomState[] = [];
+  const room = new RoomConnection({
+    code: "CITY_SETUP",
+    id: "player000001",
+    name: "Gopher",
+    watchOnly: false,
+    solo: true,
+    initialRoom: (state) => roomWithDraft(state, { origins: "cities", targets: "world" }),
+    onState: (next) => states.push(next),
+    onStatus: () => undefined,
+  });
+  try {
+    expect(states).toHaveLength(1);
+    expect(states[0]?.allowPlayerOrigins).toBe(false);
+    expect(room.currentState()?.allowPlayerOrigins).toBe(false);
+  } finally {
+    room.close();
   }
 });
 
