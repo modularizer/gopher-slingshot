@@ -40,14 +40,14 @@ function acceptsReview(state: RoomState, playerId: string): boolean {
   return state.players.some((player) => player.id === playerId);
 }
 
-/** The manual button skips the timer only when every playing member has pressed it. */
+/** Any active player can advance the whole room without waiting for other reviews. */
 export function canSkipPodium(state: RoomState): boolean {
   if (hasCourtHold(state)) return false;
   if (state.courtOffer) return state.courtOffer.kind === "proceed";
   const votes = state.replayGate?.skip;
   if (!votes) return false;
   const players = state.players.filter(({ spectator }) => !spectator);
-  return players.length > 0 && players.every(({ id }) => votes.includes(id));
+  return players.some(({ id }) => votes.includes(id));
 }
 
 function skipVotes(gate: ReplayGate | null | undefined, playerId: string, vote: boolean): string[] {
@@ -91,7 +91,8 @@ export function setRoomReviewReady(
 ): RoomState {
   if (state.phase !== "reveal" || state.round !== round) return state;
   if (!acceptsReview(state, playerId)) return state;
-  if (hasCourtHold(state)) skip = false;
+  if (hasCourtHold(state) || !state.players.some((p) => p.id === playerId && !p.spectator))
+    skip = false;
   if (!reviewChanged(state.replayGate, playerId, ready, skip)) return state;
   const next = updatedGate(state, playerId, ready, now, skip);
   return {
