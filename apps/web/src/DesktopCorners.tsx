@@ -1,13 +1,14 @@
 /** Desktop-only links that sit outside the game and room controls. */
+import { RoomNavigationLink } from "./roomNavigation";
 import { BuildVersion } from "./BuildVersion";
 import "./desktopCorners.css";
 
 export function DesktopCorners({ home }: { home: string }): React.JSX.Element {
   return (
     <nav className="desktop-corners" aria-label="Gopher Slingshot links">
-      <a className="desktop-logo" href={home} aria-label="Gopher Slingshot home">
+      <RoomNavigationLink className="desktop-logo" href={home} aria-label="Gopher Slingshot home">
         <img src={home + "favicon.svg"} alt="" width="68" height="68" />
-      </a>
+      </RoomNavigationLink>
       <div className="desktop-corner-foot">
         <BuildVersion compact />
         <a
