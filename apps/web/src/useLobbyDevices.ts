@@ -135,18 +135,25 @@ function hasCameraAPI(): boolean {
   return typeof media?.getUserMedia === "function";
 }
 
+function presetOriginAction(
+  active: boolean,
+  needed: boolean,
+  cancel: () => void,
+  choose: (id: string) => void,
+): (() => void) | undefined {
+  if (!active || !needed) return;
+  return () => {
+    cancel();
+    choose("sf");
+  };
+}
+
 function useLocationSetup(options: Options, active: boolean, mobile: boolean) {
   const { usesLocation, personalOrigin, chooseOrigin } = options;
   const ready = validOriginId(personalOrigin);
   const needed = usesLocation && !ready;
   const location = useDetectedOrigin(chooseOrigin, active && needed);
-  const usePreset =
-    active && needed
-      ? () => {
-          location.cancel();
-          chooseOrigin("sf");
-        }
-      : undefined;
+  const usePreset = presetOriginAction(active, needed, location.cancel, chooseOrigin);
   const permission = usePermissionStatus("geolocation", active && needed);
   useEffect(() => {
     if (!active || !needed) return;

@@ -60,8 +60,18 @@ describe("room reducer", () => {
     expect(room.round).toBe(1);
     expect(room.results).toHaveLength(0);
   });
+  it("admits a late player immediately before the first shot of an untimed round", () => {
+    const active = setup();
+    const late = joinRoom(active, "late44444444", "Late", false);
+    expect(late.players.at(-1)).toMatchObject({ spectator: false, watchOnly: false, total: 0 });
+    expect(late.players.at(-1)?.costumeId).toBeDefined();
+    expect(late.targetIds).toBe(active.targetIds);
+    expect(late.matchId).toBe(active.matchId);
+    expect(submitRoom(late, "late44444444", launch, 0).results).toHaveLength(1);
+  });
   it("promotes late players next round but preserves explicit spectators", () => {
-    let room = joinRoom(setup(), "late44444444", "Late", false);
+    const active = submitRoom(setup(), hostId, launch, 0);
+    let room = joinRoom(active, "late44444444", "Late", false);
     room = joinRoom(room, "watch3333333", "Watcher", true);
     expect(room.players.find((p) => p.id === "late44444444")?.spectator).toBe(true);
     room = advanceRoom(revealRoom(room));

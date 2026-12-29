@@ -2,6 +2,7 @@
 import { ChallengeShareHost } from "./challenge/ChallengeShare";
 import { ReplayExportHost } from "./replayExport/ReplayExportHost";
 import { tabStorage } from "./tabStorage";
+import { preserveFreshRoomIntent } from "./freshRoomIntent";
 import { safeErrorClass } from "./diagnostics/diagnosticErrors";
 import { AudioUi } from "./audio/AudioUi";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -50,10 +51,15 @@ const base = import.meta.env.BASE_URL;
 // Clear legacy counters are available only to the local QA fixture.
 const legacyTelemetryFixture =
   import.meta.env.DEV && import.meta.env.VITE_TEST_LEGACY_TELEMETRY === "1";
-function identifyScreen(): Screen {
+function identifyScreen(explicitCreate = false): Screen {
   const initialURL = new URL(location.href);
   const parsed = readRoute(initialURL, base, newCode);
-  const route = offlineOnly() ? localRoomRoute(parsed, newCode) : parsed;
+  const route = preserveFreshRoomIntent(
+    offlineOnly() ? localRoomRoute(parsed, newCode) : parsed,
+    explicitCreate,
+    Date.now(),
+    tabStorage,
+  );
   const guess = route.screen === "invalid" ? guessRoom(initialURL, base) : undefined;
   const launch =
     route.screen === "room"
@@ -263,9 +269,9 @@ function App(): React.JSX.Element {
     };
   }, []);
 
-  function navigate(address: string): void {
+  function navigate(address: string, create = false): void {
     history.pushState(null, "", address);
-    setScreen(identifyScreen());
+    setScreen(identifyScreen(create));
   }
   return (
     <RoomNavigation.Provider value={navigate}>

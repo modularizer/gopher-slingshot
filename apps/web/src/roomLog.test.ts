@@ -231,27 +231,27 @@ describe("room event log", () => {
     expect(foldRoom(code, s.log)?.round).toBe(1);
   });
 
-  it("skips the podium timer only after every playing member taps Next round", () => {
+  it("advances everyone immediately when one playing member taps Next round", () => {
     const s = lobby();
     s.say("observer", { kind: "hello", name: "Watcher", spectator: true });
     s.say("ann", { kind: "result-delays", delays: { globeSeconds: 3, podiumSeconds: 15 } });
     s.say("ann", { kind: "start", seed: 5 });
     s.say("ann", { kind: "shot", round: 0, scored: scored("ann") });
     s.say("bob", { kind: "shot", round: 0, scored: scored("bob") });
-    s.say("ann", { kind: "review", round: 0, ready: true });
-    s.say("bob", { kind: "review", round: 0, ready: true });
-    const before = foldRoom(code, s.log)?.revealAdvanceAt;
+    s.say("observer", { kind: "review", round: 0, ready: true, skip: true });
+    s.say("observer", { kind: "advance", round: 0 });
+    expect(foldRoom(code, s.log)?.phase).toBe("reveal");
+
     s.say("ann", { kind: "review", round: 0, ready: true, skip: true });
     s.say("ann", { kind: "advance", round: 0 });
-    expect(foldRoom(code, s.log)).toMatchObject({ phase: "reveal", revealAdvanceAt: before });
+    const next = foldRoom(code, s.log);
+    expect(next).toMatchObject({ phase: "aim", round: 1, results: [] });
+    expect(next?.players.filter((player) => !player.spectator).map((p) => p.total)).toEqual([
+      100, 100,
+    ]);
     s.say("bob", { kind: "review", round: 0, ready: true, skip: true });
-    s.say("bob", { kind: "review", round: 0, ready: false });
     s.say("bob", { kind: "advance", round: 0 });
-    expect(foldRoom(code, s.log)?.phase).toBe("reveal");
-    s.say("bob", { kind: "review", round: 0, ready: true, skip: true });
-    const advance = s.say("bob", { kind: "advance", round: 0 });
-    expect(advance.at).toBeLessThan(before ?? 0);
-    expect(foldRoom(code, [...s.log].reverse())).toMatchObject({ phase: "aim", round: 1 });
+    expect(foldRoom(code, [...s.log].reverse())).toEqual(next);
   });
 
   it("ends a timed round when any player reports the clock ran out", () => {

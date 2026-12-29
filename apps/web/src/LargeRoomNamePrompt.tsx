@@ -1,56 +1,22 @@
-/** Interrupt only the local player, once per large room, to confirm their chosen display name. */
+/** Require a chosen display name before the local guest joins any multiplayer room. */
 import { useEffect, useId, useRef, useState } from "react";
-import {
-  isChosenRoomName,
-  sameRoomNameCount,
-  confirmedRoomName,
-  confirmRoomName,
-  requiresChosenRoomName,
-} from "./roomDisplayName";
+import { isChosenRoomName, multiplayerNameRequired, sameRoomNameCount } from "./roomDisplayName";
 import { cleanRoomName } from "./roomName";
 import type { RoomPlayer, RoomState } from "./room";
 import "./largeRoomNamePrompt.css";
 
 interface Props {
-  state: RoomState;
-  me: RoomPlayer;
-  name: string;
+  players: readonly RoomPlayer[];
+  localId: string;
   onName: (name: string) => void;
 }
 
-export function LargeRoomNamePrompt(props: Props): React.JSX.Element | null {
-  const { state, name } = props;
-  const [confirmed, setConfirmed] = useState(() => confirmedRoomName(state.code));
-  // Someone else can start the room while this player is typing. Never block a timed shot.
-  if (state.phase !== "lobby" || !requiresChosenRoomName(state.players)) return null;
-  if (confirmed && isChosenRoomName(name)) return null;
-  return (
-    <NameDialog
-      {...props}
-      onConfirm={(name) => {
-        confirmRoomName(state.code, name);
-        setConfirmed(name);
-        props.onName(name);
-      }}
-    />
-  );
-}
-
-function NameDialog({
-  state,
-  me,
-  name,
-  onConfirm,
-}: Props & {
-  onConfirm: (name: string) => void;
-}): React.JSX.Element {
-  const [draft, setDraft] = useState(name);
+export function MultiplayerNamePrompt({ players, localId, onName }: Props): React.JSX.Element {
+  const [draft, setDraft] = useState("");
   const [error, setError] = useState(false);
-  const duplicates = sameRoomNameCount(draft, state.players, me.id);
+  const duplicates = sameRoomNameCount(draft, players, localId);
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
-  const input = useId();
-  const hint = useId();
   const problem = useId();
   useEffect(() => {
     const modal = dialog.current;
@@ -64,7 +30,6 @@ function NameDialog({
       className="large-room-name"
       ref={dialog}
       aria-labelledby={title}
-      aria-describedby={hint}
       onCancel={(event) => {
         event.preventDefault();
       }}
@@ -73,21 +38,20 @@ function NameDialog({
         onSubmit={(event) => {
           event.preventDefault();
           if (!isChosenRoomName(draft)) setError(true);
-          else onConfirm(cleanRoomName(draft));
+          else onName(cleanRoomName(draft));
         }}
       >
-        <h2 id={title}>What should we call you?</h2>
-        <p id={hint}>Pick a name or nickname. Everyone in this room will see it.</p>
-        <label htmlFor={input}>Your name in this room</label>
+        <h2 id={title}>Your name</h2>
         <input
-          id={input}
+          aria-label="Your name"
           value={draft}
-          onChange={(e) => {
-            setDraft(e.currentTarget.value);
+          onChange={(event) => {
+            setDraft(event.currentTarget.value);
             setError(false);
           }}
           autoFocus
           autoComplete="nickname"
+          enterKeyHint="done"
           maxLength={40}
           placeholder="Name or nickname"
           aria-invalid={error}
@@ -95,12 +59,29 @@ function NameDialog({
         />
         <p id={problem} role={error ? "alert" : "status"}>
           {error
-            ? "Enter a name or nickname you chose."
+            ? "Choose a name or nickname."
             : duplicates > 0 &&
-              `${duplicates.toString()} other ${duplicates === 1 ? "player uses" : "players use"} this name. You can still use it.`}
+              `${duplicates.toString()} other ${duplicates === 1 ? "player uses" : "players use"} this name.`}
         </p>
-        <button type="submit">Use this name</button>
+        <button type="submit">Continue</button>
       </form>
     </dialog>
   );
+}
+
+export function MultiplayerNameGate({
+  solo,
+  name,
+  guideOpen,
+  state,
+  localId,
+  onName,
+}: Omit<Props, "players"> & {
+  solo: boolean | undefined;
+  name: string;
+  guideOpen: boolean;
+  state: RoomState | null;
+}): React.JSX.Element | null {
+  if (guideOpen || !multiplayerNameRequired(solo, name)) return null;
+  return <MultiplayerNamePrompt players={state?.players ?? []} localId={localId} onName={onName} />;
 }

@@ -108,10 +108,16 @@ function WaitingForOthers(props: Props): React.JSX.Element | null {
   return (
     <>
       <p className="muted">
-        {props.myShotSent ? "Shot launched. Waiting for the others…" : "Watching this round."}
+        {props.myShotSent
+          ? "Shot launched. Waiting for the others…"
+          : props.me?.watchOnly
+            ? "Watching this round."
+            : props.state.round + 1 < props.state.rounds
+              ? "Joining next round."
+              : "Joining the next game."}
       </p>
       <WaitingRoster state={props.state} />
-      <ContinueEarly {...props} />
+      {props.me?.spectator === false && <ContinueEarly {...props} />}
     </>
   );
 }

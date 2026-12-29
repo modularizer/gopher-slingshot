@@ -1,6 +1,8 @@
 /** The lobby display name is saved immediately as the player edits it. */
-import { useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { cleanRoomName } from "./roomName";
+import { isChosenRoomName } from "./roomDisplayName";
+import { SoloContext } from "./soloContext";
 
 export function RoomNameEditor({
   name,
@@ -16,11 +18,16 @@ export function RoomNameEditor({
   const [draft, setDraft] = useState(name);
   const composing = useRef(false);
   const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const solo = useContext(SoloContext);
+  useEffect(() => {
+    if (document.activeElement !== input.current) setDraft(name);
+  }, [name]);
 
   function update(value: string): void {
     setDraft(value);
     const clean = cleanRoomName(value);
-    if (!composing.current && clean !== name) onSave(clean);
+    if (!composing.current && clean !== name && (solo || isChosenRoomName(clean))) onSave(clean);
   }
 
   return (
@@ -28,6 +35,7 @@ export function RoomNameEditor({
       <label htmlFor={id}>Your name</label>
       <input
         id={id}
+        ref={input}
         value={draft}
         maxLength={40}
         placeholder={current}
@@ -43,7 +51,8 @@ export function RoomNameEditor({
           update(event.currentTarget.value);
         }}
         onBlur={() => {
-          setDraft(cleanRoomName(draft));
+          const clean = cleanRoomName(draft);
+          setDraft(solo || isChosenRoomName(clean) ? clean : name);
         }}
       />
     </div>

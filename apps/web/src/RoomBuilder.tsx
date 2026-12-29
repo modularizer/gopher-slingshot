@@ -290,7 +290,7 @@ function RoomBuilderFields({
           type="button"
           onClick={() => {
             onCreate?.();
-            navigate(path);
+            navigate(path, true);
           }}
         >
           Create room

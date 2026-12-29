@@ -1,7 +1,12 @@
 /** Large-room names are chosen by people, not derived from their costume or made unique. */
 import { describe, expect, it } from "vitest";
 import { createRoom, joinRoom, leaveLobby, renameRoomPlayer } from "./room";
-import { isChosenRoomName, requiresChosenRoomName, sameRoomNameCount } from "./roomDisplayName";
+import {
+  isChosenRoomName,
+  multiplayerNameRequired,
+  requiresChosenRoomName,
+  sameRoomNameCount,
+} from "./roomDisplayName";
 
 function full(count: number) {
   let state = createRoom("NAMES123", "host000", "Scout");
@@ -18,6 +23,13 @@ describe("large room display names", () => {
     expect(isChosenRoomName(" ")).toBe(false);
     expect(isChosenRoomName("Gopher")).toBe(false);
     expect(isChosenRoomName(" Jamie ")).toBe(true);
+  });
+  it("requires a name in any multiplayer room, but preserves a chosen name and allows solo defaults", () => {
+    expect(multiplayerNameRequired(undefined, "")).toBe(true);
+    expect(multiplayerNameRequired(false, "Gopher")).toBe(true);
+    expect(multiplayerNameRequired(false, "gopher")).toBe(true);
+    expect(multiplayerNameRequired(false, " Jamie ")).toBe(false);
+    expect(multiplayerNameRequired(true, "")).toBe(false);
   });
   it("allows identical custom names without suffixes and counts everyone else with that name", () => {
     let state = full(11);

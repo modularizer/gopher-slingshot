@@ -288,7 +288,8 @@ const handlers: Handlers = {
     replayRoomTrivia(state, peer, body.round, body.replay, at),
   expire: (state, _peer, at, body) =>
     state.round === body.round ? expireRoomTurn(state, at) : state,
-  early: (state, _peer, at, body) =>
+  early: (state, peer, at, body) =>
+    state.players.some((player) => player.id === peer && !player.spectator) &&
     state.round === body.round &&
     canContinueEarly(state, state.aimClock ? (body.roundAt ?? at) : at)
       ? revealRoom(state)

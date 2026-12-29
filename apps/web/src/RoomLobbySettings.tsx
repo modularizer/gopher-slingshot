@@ -48,7 +48,10 @@ export function RoomLobbySettings({
     changeOfflinePlay({ offline: value });
     if (solo === value) return;
     openOfflineSettingsAfterSwitch();
-    navigate(switchRoomAddress(state, import.meta.env.BASE_URL, newCode(), value, location.search));
+    navigate(
+      switchRoomAddress(state, import.meta.env.BASE_URL, newCode(), value, location.search),
+      true,
+    );
   }
   /** A game is two choices; the room settings that realise it follow from them. */
   const chooseGame = (game: Game): void => {
