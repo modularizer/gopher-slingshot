@@ -1,5 +1,6 @@
 /** Top-right "Back home" button; leaving is confirmed in a custom modal so a stray tap can't end a game. */
 import { useId, useRef } from "react";
+import { useRoomNavigation } from "./roomNavigation";
 import "./homeButton.css";
 
 export function HomeButton({
@@ -9,6 +10,7 @@ export function HomeButton({
   home: string;
   onReturnToLobby?: (() => void) | undefined;
 }): React.JSX.Element {
+  const navigate = useRoomNavigation();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const title = useId();
@@ -54,7 +56,8 @@ export function HomeButton({
               type="button"
               autoFocus
               onClick={() => {
-                location.assign(home);
+                dialog.current?.close();
+                navigate(home);
               }}
             >
               Yes, go home

@@ -91,13 +91,21 @@ export function handOffLobby(state: RoomState, code: string): RoomState {
   return { ...state, revision: state.revision + 1, handoff: { code, players } };
 }
 
-/** After a private match, any player can start the next one at once; public rooms re-queue. */
+/** A queued player can start a rematch; an explicit spectator cannot. */
+export function canStartRematch(state: RoomState | null, localId: string): boolean {
+  return (
+    state !== null &&
+    state.phase === "complete" &&
+    !parsePublicRoom(state.code) &&
+    state.players.some(({ id, watchOnly }) => id === localId && !watchOnly)
+  );
+}
+
+/** After a private match, any current or queued player may start the next one. */
 export function playAgainFor(
   state: RoomState | null,
+  localId: string,
   startNext: () => void,
 ): (() => void) | undefined {
-  if (!state || parsePublicRoom(state.code)) return undefined;
-  return () => {
-    if (state.phase === "complete") startNext();
-  };
+  return canStartRematch(state, localId) ? startNext : undefined;
 }

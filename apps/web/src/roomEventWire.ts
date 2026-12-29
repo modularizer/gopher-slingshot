@@ -18,6 +18,7 @@ import {
 import { validResultDelays } from "./resultDelays";
 import { roomCapacity, validCostume } from "./roomCostumes";
 import type { RoomEvent, RoomEventBody } from "./roomLog";
+import { decodeMigration, type MigrationFrame } from "./roomMigrationWire";
 import { validRoomCode } from "./roomRouting";
 import { originalSabotages, giftKinds, sabotageKinds } from "./roomSabotage";
 import { isPlaceDisplay } from "./placeDisplay";
@@ -27,6 +28,7 @@ import { validTurnDeadline, validTurnLimit } from "./turnTiming";
 /** Messages exchanged between browsers in a room. */
 export type RoomMessage =
   | { kind: "events"; events: RoomEvent[] }
+  | { kind: "migration"; frame: MigrationFrame }
   /** "This is the highest event number I hold from each player": peers reply with what's missing. */
   | { kind: "digest"; have: Record<string, number> };
 
@@ -275,6 +277,10 @@ export function decodeRoomMessage(text: unknown): RoomMessage | null {
   if (!payload) return null;
   if (payload.kind === "digest") {
     return validDigest(payload.have) ? { kind: "digest", have: payload.have } : null;
+  }
+  if (payload.kind === "migration") {
+    const frame = decodeMigration(payload.frame);
+    return frame ? { kind: "migration", frame } : null;
   }
   return payload.kind === "events" ? decodeEvents(payload) : null;
 }

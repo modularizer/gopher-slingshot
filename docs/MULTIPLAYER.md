@@ -56,7 +56,9 @@ in an untimed, non-trivia standard round can launch immediately. After a shot, d
 or clue round, or on a fixed creator course, the newcomer watches until the next shared round
 and becomes an active player automatically. The current course, deadlines and recorded scores
 do not change; newcomers begin with zero points, without synthetic earlier shots. Explicit
-spectators stay spectators.
+spectators stay spectators. A player arriving during the final reveal or after a completed
+match owns a seat for the next match, without being counted as a finisher. They can start
+a rematch with the existing players and receive a new active round.
 
 Once shots have been revealed, any active player can tap **Next round** to advance everyone
 immediately, without waiting for the other players' replays or confirmation. The shared aim
@@ -186,3 +188,27 @@ branches. Links carry up to 256 scores; the app never silently evicts a result. 
 randomly picks a character not already in the branch when one is available and lets the
 player open the wardrobe to change it before starting. The intro shows the selected costume
 on the real 3D game rig; it uses the replay assets and releases the scene for the chooser or aim.
+
+## Voluntary lobby migration
+
+Changing rooms from a multiplayer lobby with other members asks whether to invite
+those players or go alone. The room chooser can hold the previous lobby connection
+briefly while a new destination is selected. Solo rooms and lobbies with only
+one member never show the migration prompt.
+
+Invitations are transient, bounded direct room messages, not synced history or
+public broker posts. The receiver checks the transport sender against its
+existing room roster, the source room, explicit recipients, and a short expiry.
+Only an ordinary same-origin multiplayer room link is accepted; controller
+tokens, external URLs, and solo links are rejected. Acknowledgements are bound
+to the invitation and each recipient. A player chooses independently whether to
+stay or migrate; accepting navigates immediately, without waiting for others.
+The progress flock adds each accepting player as its acknowledgement arrives.
+Declining does not navigate, remove, or re-prompt that player. The old room
+continues with its non-migrating members.
+
+Migration uses the existing direct WebRTC room path, so a disconnected member
+cannot be promised delivery. Bounded experimental mesh rooms only deliver this
+direct invitation to reached neighbors. The five-second silent flock film and
+transparent flying-gopher sprite are loaded locally on demand; reduced-motion
+players retain a still image and the accepted name list.

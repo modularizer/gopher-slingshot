@@ -9,12 +9,13 @@ import { completedMatchKey, shouldShowRecap, waitingInFinishedLobby } from "./fi
 export function useFinishedRoomRecap(
   archive: ReturnType<typeof createRoomShotArchive>,
   live: RoomState | null,
+  localId: string,
 ) {
   const [finished, setFinished] = useState<FinishedMatch | null>(null);
   const dismissed = useRef<number | null>(null);
   const capture = useCallback(
     (state: RoomState): void => {
-      if (!shouldShowRecap(state, dismissed.current)) return;
+      if (!shouldShowRecap(state, dismissed.current, localId)) return;
       setFinished((prior) => {
         if (
           prior &&
@@ -24,7 +25,7 @@ export function useFinishedRoomRecap(
         return { state, shots: archive.shots(), allShots: archive.all() };
       });
     },
-    [archive],
+    [archive, localId],
   );
   return {
     finished,

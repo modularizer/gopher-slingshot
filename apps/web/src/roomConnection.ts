@@ -19,6 +19,7 @@ import type { ScoreMeshRoom } from "./scoreMeshRoom";
 import { isScoreMeshRoom } from "./scoreMeshTopology";
 import { RoomDiscovery } from "./roomDiscovery";
 import { RoomClockSync } from "./roomClockSync";
+import { RoomMigrationChannel } from "./roomMigrationChannel";
 import { projectRoomAimClock } from "./roomTriviaReplay";
 import { readingBlocksLocalShot } from "./triviaIntroState";
 import {
@@ -41,6 +42,8 @@ export class RoomConnection {
   private log: RoomEvent[];
   private room: RoomState | undefined;
   private closed = false;
+  private parked = false;
+  readonly migration: RoomMigrationChannel;
   private readonly discovery: RoomDiscovery;
   private transportAttempt = 0;
   private pulses = 0;
@@ -50,11 +53,16 @@ export class RoomConnection {
   private readonly clocks = new RoomClockSync();
   private readonly sentAt = new Map<string, number>();
   private readonly startedAt = Date.now();
-  private readonly pulse = window.setInterval(() => {
-    this.tick();
-  }, pulseMs);
+  private readonly pulse = window.setInterval(this.tick.bind(this), pulseMs);
   private name: string;
   constructor(private readonly options: RoomConnectOptions) {
+    this.migration = new RoomMigrationChannel(
+      options.id,
+      () => this.room,
+      (frame) => {
+        this.transport?.send({ kind: "migration", frame });
+      },
+    );
     this.discovery = new RoomDiscovery(options.onStatus);
     this.name = options.name;
     this.log = loadRoomLog(options.code, options.id);
@@ -111,6 +119,7 @@ export class RoomConnection {
   private refresh(): void {
     this.room = foldRoom(this.options.code, this.log);
     saveRoomLog(this.options.code, this.options.id, this.log);
+    if (this.parked) return;
     if (!this.room) {
       if (this.options.watchOnly && !this.discovery.warning) {
         this.options.onStatus(
@@ -149,6 +158,10 @@ export class RoomConnection {
   }
   private receive(message: RoomMessage, sender: string): void {
     if (this.closed) return;
+    if (message.kind === "migration") {
+      this.migration.receive(message.frame, sender);
+      return;
+    }
     if (message.kind === "digest") {
       this.receiveDigest(message.have, sender);
       return;
@@ -199,7 +212,7 @@ export class RoomConnection {
     return true;
   }
   private tick(): void {
-    if (this.closed) return;
+    if (this.closed || this.parked) return;
     this.pulses += 1;
     this.ensureJoined();
     if (this.pulses % digestEveryPulses === 0) this.sendDigest();
@@ -372,6 +385,9 @@ export class RoomConnection {
   rename(next: string): void {
     this.name = next;
     this.say({ kind: "rename", name: next });
+  }
+  parkForMigration(): void {
+    this.parked = true;
   }
   pageHidden(): void {
     if (this.room?.phase === "lobby") this.say({ kind: "depart" });

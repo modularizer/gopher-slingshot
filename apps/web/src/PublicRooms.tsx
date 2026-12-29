@@ -1,4 +1,5 @@
 /** Directory of public stranger lobbies; each is an ordinary addressable room URL. */
+import { RoomNavigationLink } from "./roomNavigation";
 import { publicRoomCode, publicRoomPresets } from "./publicLobby";
 import { RoomBuilder } from "./RoomBuilder";
 import { roomPath } from "./roomRouting";
@@ -19,13 +20,13 @@ export function PublicRooms({ base }: { base: string }): React.JSX.Element {
       </p>
       <div className="controls">
         {publicRoomPresets.map((rules) => (
-          <a
+          <RoomNavigationLink
             key={publicRoomCode(rules)}
             className="link-button secondary"
             href={roomPath(base, publicRoomCode(rules).toLowerCase())}
           >
             {label(rules.min, rules.max)}
-          </a>
+          </RoomNavigationLink>
         ))}
       </div>
       <h2>Or build your own</h2>

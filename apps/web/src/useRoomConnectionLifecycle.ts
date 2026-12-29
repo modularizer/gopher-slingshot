@@ -1,5 +1,6 @@
 /** Bind one room connection to the current route and release it on navigation. */
-import { useEffect, type RefObject } from "react";
+import { useContext, useEffect, type RefObject } from "react";
+import { LobbyMigration } from "./LobbyMigration";
 import type { RoomPackBus } from "./creatorPacks/roomPackBus";
 import type { createRoomShotArchive } from "./matchHistory";
 import type { MatchLaunch } from "./matchLaunch";
@@ -52,6 +53,7 @@ export function useRoomConnectionLifecycle({
   setConnection,
   setCanRetry,
 }: ConnectionInputs): void {
+  const migration = useContext(LobbyMigration);
   useEffect(() => {
     const room = new RoomConnection({
       code,
@@ -76,13 +78,15 @@ export function useRoomConnectionLifecycle({
       },
     });
     connectionRef.current = room;
+    const unregister = migration?.register(room);
     const pagehide = (event: PageTransitionEvent): void => {
       if (!event.persisted) room.pageHidden();
     };
     window.addEventListener("pagehide", pagehide);
     return () => {
       window.removeEventListener("pagehide", pagehide);
-      room.close();
+      if (unregister) unregister();
+      else room.close();
       connectionRef.current = null;
     };
   }, [
@@ -96,6 +100,7 @@ export function useRoomConnectionLifecycle({
     initialRoom,
     launch,
     mayJoin,
+    migration,
     nameRef,
     packBus,
     personalOriginRef,

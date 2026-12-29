@@ -1,6 +1,7 @@
 /** The room code in the lobby header: click it to type a different code and go to that room. */
 import { useState } from "react";
-import { pastedLink, roomAddress, validRoomCode } from "./roomRouting";
+import { useRoomNavigation } from "./roomNavigation";
+import { pastedLink, roomPath, validRoomCode } from "./roomRouting";
 
 function Icon({ path }: { path: string }): React.JSX.Element {
   return (
@@ -28,6 +29,7 @@ export function RoomCodeEditor({
   code: string;
   copy: React.ReactNode;
 }): React.JSX.Element {
+  const navigate = useRoomNavigation();
   const [draft, setDraft] = useState<string | null>(null);
   if (draft === null) {
     return (
@@ -51,9 +53,9 @@ export function RoomCodeEditor({
   const valid = validRoomCode(next) || pastedLink(draft) !== undefined;
   const go = (): void => {
     const link = pastedLink(draft);
-    if (link) location.assign(link);
+    if (link) navigate(link);
     else if (next === code) setDraft(null);
-    else if (valid) location.assign(roomAddress(import.meta.env.BASE_URL, next));
+    else if (valid) navigate(roomPath(import.meta.env.BASE_URL, next));
   };
   return (
     <form
@@ -80,7 +82,7 @@ export function RoomCodeEditor({
           const link = pastedLink(event.clipboardData.getData("text"));
           if (!link) return;
           event.preventDefault();
-          location.assign(link);
+          navigate(link);
         }}
         onKeyDown={(event) => {
           if (event.key === "Escape") setDraft(null);

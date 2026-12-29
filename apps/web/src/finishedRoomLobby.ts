@@ -5,8 +5,18 @@ export function completedMatchKey(state: RoomState): number {
   return state.matchSerial ?? state.matchSeed ?? 0;
 }
 
-export function shouldShowRecap(state: RoomState, dismissed: number | null): boolean {
-  return state.phase === "complete" && completedMatchKey(state) !== dismissed;
+export function shouldShowRecap(
+  state: RoomState,
+  dismissed: number | null,
+  localId: string,
+): boolean {
+  // A visitor to a completed match must finish enrollment (including their name)
+  // before the recap takes over the screen.
+  return (
+    state.phase === "complete" &&
+    completedMatchKey(state) !== dismissed &&
+    state.players.some(({ id }) => id === localId)
+  );
 }
 
 export function waitingInFinishedLobby(state: RoomState | null, dismissed: number | null): boolean {

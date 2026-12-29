@@ -84,7 +84,7 @@ export function Multiplayer({
   const personalOriginRef = useRef(personalOrigin);
   personalOriginRef.current = personalOrigin;
   const [state, setState] = useState<RoomState | null>(null);
-  const recap = useFinishedRoomRecap(archive, state);
+  const recap = useFinishedRoomRecap(archive, state, id);
   const { finished, capture, waitingForHost } = recap;
   const connectionRef = useRef<RoomConnection | null>(null);
   const court = useRoomCourt(state, id, connectionRef);
@@ -247,7 +247,7 @@ export function Multiplayer({
             match={finished}
             live={state}
             localId={id}
-            playAgain={playAgainFor(state, () => {
+            playAgain={playAgainFor(state, id, () => {
               noteMatchRestart(localPlaying(view, solo), solo);
               dismissRecap();
               connectionRef.current?.send({ kind: "reset" });

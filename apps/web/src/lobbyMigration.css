@@ -1,0 +1,108 @@
+.migration-dialog,
+.migration-flock {
+  color: #edf6ee;
+  background: #152729;
+  border: 1px solid #416255;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+.migration-dialog {
+  width: min(26rem, calc(100vw - 1.5rem));
+  padding: 0;
+}
+.migration-dialog::backdrop {
+  background: rgb(5 12 19 / 77%);
+}
+.migration-film {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  display: block;
+  object-fit: cover;
+  background: #3a7290;
+}
+.migration-dialog h2 {
+  font-size: 1.15rem;
+  margin: 0.9rem 1rem;
+}
+.migration-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0 1rem 1rem;
+}
+.migration-actions > button {
+  flex: 1 0 40%;
+  min-height: 2.75rem;
+}
+.migration-flock {
+  position: fixed;
+  right: 0.65rem;
+  bottom: 0.65rem;
+  width: min(16rem, calc(100vw - 1.3rem));
+  z-index: 25;
+  box-shadow: 0 0.4rem 1rem rgb(0 0 0 / 35%);
+}
+.migration-flock header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.3rem 0.65rem;
+}
+.migration-flock header button {
+  padding: 0.25rem 0.65rem;
+  min-width: 2.75rem;
+  font-size: 1.4rem;
+}
+.migration-flock ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0.25rem;
+  list-style: none;
+  padding: 0.3rem;
+  margin: 0;
+  max-height: 8rem;
+  overflow-y: auto;
+}
+.migration-flock li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-basis: calc(50% - 0.25rem);
+  max-width: calc(50% - 0.25rem);
+  font-size: 0.8rem;
+  animation: migrate-in 0.3s ease-out;
+}
+.migration-flock li:first-child {
+  flex-basis: 100%;
+  max-width: 100%;
+}
+.migration-flock li img {
+  width: 4rem;
+  height: 3rem;
+  object-fit: contain;
+}
+.migration-flock li span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@keyframes migrate-in {
+  from {
+    opacity: 0;
+    transform: translateX(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .migration-flock li {
+    animation: none;
+  }
+  .migration-flock li img {
+    display: none;
+  }
+}
