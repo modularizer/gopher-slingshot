@@ -71,11 +71,17 @@ const context = async (browser, cfg = {}, size = viewport(390, 844), mobile = tr
           test.highAccuracy = options?.enableHighAccuracy;
           if (cfg.stickyLocation && pending) return;
           pending = true;
-          if (test.location === "never") return;
+          if (test.location === "never") {
+            test.deliverLateLocation = () => {
+              success({ coords: { latitude: 44.06, longitude: -121.31, accuracy: 6 } });
+            };
+            return;
+          }
           setTimeout(() => {
             pending = false;
             if (test.location === "denied") failure({ code: 1, message: "Denied by QA" });
             else if (test.location === "timeout") failure({ code: 3, message: "No fix" });
+            else if (test.location === "unavailable") failure({ code: 2, message: "Unavailable" });
             else
               success({
                 coords: cfg.coords ?? { latitude: 44.06, longitude: -121.31, accuracy: 6 },
@@ -784,7 +790,7 @@ record("Paired phone GPS shares the selected public launch preference", async (b
     await phone.page.goto(decoded.data);
     await shown(phone.page.getByText("Paired with display.", { exact: true }));
     await phone.page.getByText("Launch location", { exact: true }).click();
-    await phone.page.getByText("Use San Francisco", { exact: true }).click();
+    await phone.page.getByText("Show San Francisco", { exact: true }).click();
     assert.equal((await read(phone.page)).geo, 0);
     assert.equal(
       await display.page.evaluate(() => localStorage.getItem("gopher.public-launch-privacy")),
@@ -830,8 +836,8 @@ record("Location handoff: public privacy before grant and retry", async (browser
     const publicLaunch = handoff.getByRole("group", { name: "Launch point shown in public games" });
     await shown(publicLaunch);
     assert(await publicLaunch.getByRole("radio", { name: "Within 20 miles" }).isChecked());
-    await publicLaunch.getByText("Use San Francisco", { exact: true }).click();
-    assert(await publicLaunch.getByRole("radio", { name: "Use San Francisco" }).isChecked());
+    await publicLaunch.getByText("Show San Francisco", { exact: true }).click();
+    assert(await publicLaunch.getByRole("radio", { name: "Show San Francisco" }).isChecked());
     assert.equal((await read(page)).geo, 0, "Choosing public privacy must not request location");
     assert.equal(
       await page.evaluate(() => localStorage.getItem("gopher.public-launch-privacy")),
@@ -846,7 +852,7 @@ record("Location handoff: public privacy before grant and retry", async (browser
     assert.equal(await page.getByRole("button", { name: "Enable camera", exact: true }).count(), 0);
     await page.getByRole("button", { name: "Allow location", exact: true }).click();
     await shown(page.getByRole("button", { name: "Try location again" }));
-    assert(await publicLaunch.getByRole("radio", { name: "Use San Francisco" }).isChecked());
+    assert(await publicLaunch.getByRole("radio", { name: "Show San Francisco" }).isChecked());
     assert.equal(await start(page).count(), 0, "Enrollment while GPS blocked");
     await shown(page.getByText(/The browser denied location access/));
     await checkSetupHelp(page);
@@ -1487,6 +1493,70 @@ record("Location permission granted in settings is picked up on return", async (
     });
     await shown(start(page), 14000);
     assert.equal((await read(page)).geo, 1);
+  } finally {
+    await ctx.close();
+  }
+});
+
+record("iPhone denied or failed location can enter lobby using San Francisco", async (browser) => {
+  for (const location of ["denied", "timeout", "unavailable", "never"]) {
+    const { ctx, page } = await context(browser, { apple: true, location });
+    try {
+      await page.goto(url("me/world/5/easy/QA-SF-FALLBACK?solo=1"));
+      await skipGuide(page);
+      const allow = page.getByRole("button", { name: "Allow location", exact: true });
+      const fallback = page.getByRole("button", { name: "Use San Francisco instead", exact: true });
+      await shown(allow);
+      await allow.click();
+      if (location !== "never") {
+        await shown(page.getByRole("button", { name: "Try location again" }));
+        await page.getByRole("button", { name: "Try location again" }).click();
+        await shown(page.getByRole("button", { name: "Try location again" }));
+      }
+      await fallback.click();
+      await shown(start(page), 14000);
+      assert.match(page.url(), /\/me\/world\//);
+      await page.evaluate(() => window.__qa.deliverLateLocation?.());
+      await pause(900);
+      assert(await start(page).isVisible());
+      assert.equal(await page.locator(".room-entrance").count(), 0);
+      const data = await read(page);
+      assert.equal(data.geo, location === "never" ? 1 : 2);
+      assert.equal(data.watches, data.cleared);
+      if (screenshotDir) {
+        await page.screenshot({ path: pathJoin(screenshotDir, `sf-fallback-${location}.png`) });
+      }
+      await start(page).click();
+      await shown(page.locator(".aim-scene"), 20000);
+      assert.match(await page.locator(".round-aim-target").innerText(), /From Golden Gate Bridge/);
+    } finally {
+      await ctx.close();
+    }
+  }
+  return "Denied, unavailable, timed-out and unanswered location; retry and explicit virtual origin enter lobby without GPS.";
+});
+
+record("iPhone City to city stays in lobby after a stale location callback", async (browser) => {
+  const { ctx, page } = await context(browser, { apple: true, location: "never" });
+  try {
+    await page.goto(url("?solo=1"));
+    await skipGuide(page);
+    const allow = page.getByRole("button", { name: "Allow location", exact: true });
+    await shown(allow);
+    await allow.click();
+    await page.getByRole("radio", { name: "City to city" }).locator("..").click();
+    await shown(start(page), 14000);
+    await page.waitForURL(/\/cities\//, { timeout: 14000 });
+    await page.evaluate(() => window.__qa.deliverLateLocation?.());
+    await pause(1500);
+    assert(await start(page).isVisible());
+    assert.equal(await page.locator(".room-entrance").count(), 0);
+    assert.equal(await page.getByRole("radio", { name: "City to city" }).first().isChecked(), true);
+    assert.deepEqual(
+      await page.evaluate(() => [window.__qa.geo, window.__qa.watches, window.__qa.cleared]),
+      [1, 1, 1],
+    );
+    return "A city-only course stays selected and the outstanding native read is canceled.";
   } finally {
     await ctx.close();
   }
@@ -3007,7 +3077,7 @@ record("Public launch privacy shows both choices and remembers the setting", asy
     };
     const settings = await open();
     const nearby = settings.getByRole("radio", { name: "Within 20 miles", exact: true });
-    const city = settings.getByRole("radio", { name: "Use San Francisco", exact: true });
+    const city = settings.getByRole("radio", { name: "Show San Francisco", exact: true });
     assert.equal(await nearby.isChecked(), true);
     await city.check();
     assert.equal(await city.isChecked(), true);
@@ -3124,6 +3194,39 @@ record("Two browsers exchange nearby and San Francisco public shots", async (bro
   } finally {
     await Promise.all([host.ctx.close(), guest.ctx.close()]);
   }
+});
+
+record("First replay displays one round counter at phone widths", async (browser) => {
+  for (const width of [360, 390]) {
+    const { ctx, page } = await context(browser, {}, viewport(width, 844));
+    try {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.goto(url("cities/world/5/easy/QA-REPLAY-LABEL?solo=1"));
+      await skipGuide(page);
+      await shown(start(page), 14000);
+      await start(page).click();
+      const scene = page.locator(".aim-scene");
+      await shown(scene, 20000);
+      const fire = page.getByRole("button", { name: /^(Launch|Dig)( |$)/i }).first();
+      for (let i = 0; i < 30 && !(await fire.isVisible()); i++) {
+        await scene.press("ArrowUp");
+        await pause(150);
+      }
+      await fire.click();
+      const counter = page.locator(".launch-preview .review-round-count");
+      await shown(counter, 25000);
+      assert.equal(await counter.innerText(), "Round 1 of 5");
+      assert.equal(await counter.locator(".review-round-fraction").isVisible(), false);
+      if (screenshotDir) {
+        await page.screenshot({
+          path: pathJoin(screenshotDir, `first-replay-counter-${width}.png`),
+        });
+      }
+    } finally {
+      await ctx.close();
+    }
+  }
+  return "Only the long round counter appears on first replay, before the globe is opened.";
 });
 
 record("Download a video of an actual fired replay", async (browser) => {

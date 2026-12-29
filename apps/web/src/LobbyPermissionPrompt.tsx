@@ -202,6 +202,11 @@ function DeviceSetupCard({
           />
         ))}
       </ul>
+      {devices.usePresetOrigin && (
+        <button type="button" className="secondary" onClick={devices.usePresetOrigin}>
+          Use San Francisco instead
+        </button>
+      )}
       {message && <p role="status">{message}</p>}
       {showHelp && (
         <>

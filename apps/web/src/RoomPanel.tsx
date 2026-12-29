@@ -28,7 +28,6 @@ import { gameOf } from "./games";
 import { LobbyCameraContext } from "./useCameraFeed";
 import type { useLobbyDevices } from "./useLobbyDevices";
 import { usesDeviceOrigin } from "./lobbyDevicePolicy";
-import { validOriginId } from "./launchOrigins";
 import { RoomInvite } from "./RoomInvite";
 import { SoloContext } from "./soloContext";
 import { lazy, Suspense, useContext } from "react";
@@ -204,7 +203,7 @@ function LobbySection(props: Props): React.JSX.Element {
         startDeadline={props.lobbyStartDeadline()}
         personalOrigin={props.personalOrigin}
         personalCamera={personalCamera}
-        deviceSetup={!waitingForHost && <LobbyDeviceAction {...props} />}
+        deviceSetup={!waitingForHost && <LobbyPermissionPrompt devices={props.lobbyDevices} />}
         playOptions={waitingForHost ? undefined : props.playOptions}
         stageSettings={solo ? settings : undefined}
         phoneMotion={props.phoneMode}
@@ -295,37 +294,6 @@ function RoomNameGate({ state, view, waitingForHost, name, onName }: Props) {
   if (!view.me || waitingForHost) return null;
   return (
     <LargeRoomNamePrompt key={state.code} state={state} me={view.me} name={name} onName={onName} />
-  );
-}
-
-function manualOriginFallback({ state, view, personalOrigin }: Props) {
-  const origins = gameOf(state).origins;
-  if (view.me?.spectator !== false || !usesDeviceOrigin(origins) || validOriginId(personalOrigin))
-    return;
-  if (origins === "each" && validOriginId(view.me.locationId)) return;
-  return view.origin;
-}
-
-function LobbyDeviceAction(props: Props) {
-  const fallback =
-    !props.lobbyDevices.mobile && props.lobbyDevices.locationFailed
-      ? manualOriginFallback(props)
-      : undefined;
-  return (
-    <>
-      <LobbyPermissionPrompt devices={props.lobbyDevices} />
-      {fallback && (
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => {
-            props.onPersonalOrigin(fallback.id);
-          }}
-        >
-          Use {fallback.name} instead
-        </button>
-      )}
-    </>
   );
 }
 

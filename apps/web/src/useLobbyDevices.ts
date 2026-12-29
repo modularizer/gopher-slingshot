@@ -9,6 +9,7 @@ import type { PermissionIssue } from "./devicePermissionRecovery";
 import type { useDeviceAim } from "./useDeviceAim";
 import { usePermissionStatus, type Status } from "./permissionStatus";
 import { useDetectedOrigin } from "./useDetectedOrigin";
+import { validOriginId } from "./launchOrigins";
 import { useLobbyCamera } from "./useLobbyCamera";
 import { motionRow, idleLocationRow, type DeviceStatus } from "./deviceChecklistRows";
 
@@ -61,7 +62,9 @@ export function useLobbyDevices(options: Options) {
     permissions: permissionActions(options, location),
     requiredReady,
     motionReady: !motion.needed,
-    locationReady: location.located,
+    locationReady: location.ready,
+    usePresetOrigin: location.usePreset,
+    cancelLocation: location.cancel,
     blocked: needsLobbySetup(mobile, lobby, guideOpen, motion.needed, location.needed),
     locationFailed: location.failed,
     status: location.message,
@@ -75,7 +78,7 @@ export function useLobbyDevices(options: Options) {
 
 function permissionActions(options: Options, location: ReturnType<typeof useLocationSetup>) {
   return {
-    location: options.usesLocation ? location.request : undefined,
+    location: location.needed ? location.request : undefined,
     locationReady: location.located,
     motion: () => (options.usesMotion ? options.aim.enable() : requestOrientation()),
     motionReady: options.aim.tracking,
@@ -132,19 +135,18 @@ function hasCameraAPI(): boolean {
   return typeof media?.getUserMedia === "function";
 }
 
-function needsLocation(
-  usesLocation: boolean,
-  located: boolean,
-  mobile: boolean,
-  personalOrigin: string | undefined,
-): boolean {
-  return usesLocation && !located && (mobile || !personalOrigin);
-}
-
 function useLocationSetup(options: Options, active: boolean, mobile: boolean) {
   const { usesLocation, personalOrigin, chooseOrigin } = options;
-  const location = useDetectedOrigin(chooseOrigin, usesLocation);
-  const needed = needsLocation(usesLocation, location.located, mobile, personalOrigin);
+  const ready = validOriginId(personalOrigin);
+  const needed = usesLocation && !ready;
+  const location = useDetectedOrigin(chooseOrigin, active && needed);
+  const usePreset =
+    active && needed
+      ? () => {
+          location.cancel();
+          chooseOrigin("sf");
+        }
+      : undefined;
   const permission = usePermissionStatus("geolocation", active && needed);
   useEffect(() => {
     if (!active || !needed) return;
@@ -161,6 +163,9 @@ function useLocationSetup(options: Options, active: boolean, mobile: boolean) {
   const denied = permission === "denied";
   return {
     request: location.locate,
+    cancel: location.cancel,
+    usePreset,
+    ready,
     needed,
     failed,
     located: location.located,

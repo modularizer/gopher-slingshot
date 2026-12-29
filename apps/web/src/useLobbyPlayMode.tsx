@@ -23,25 +23,24 @@ import type { RoomPlayer, RoomState } from "./room";
 export function useLobbyPlayMode({
   game,
   state,
-  id,
   fresh,
   legacySeed,
   publish,
+  onCityMode,
 }: {
   game: Game | undefined;
   state: RoomState | null;
-  id: string;
   fresh: boolean;
   legacySeed?: boolean;
   publish: (state: RoomState) => void;
+  onCityMode: () => void;
 }) {
   const [created, setCreated] = useState<Game>(() => {
     if (game) return game;
     const defaults = newLobbyGame();
     return legacySeed ? { ...defaults, targets: "world" } : defaults;
   });
-  const starting = !state || (state.revision === 0 && state.hostId === id);
-  const active = starting ? created : gameOf(state);
+  const active = state ? gameOf(state) : created;
 
   const [selection, setSelection] = useState(readAimControls);
   const fallback = defaultAimControls(
@@ -60,6 +59,7 @@ export function useLobbyPlayMode({
 
   function picker(me: RoomPlayer | undefined, aimOnly = false): React.ReactNode {
     function change(mode: LobbyPlayMode): void {
+      if (mode === "city-to-city") onCityMode();
       if (state && me) publish(chooseLobbyPlayMode(state, mode));
       else if (fresh) setCreated((prior) => gameWithPlayMode(prior, mode));
     }
