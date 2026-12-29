@@ -1,4 +1,4 @@
-/** A large room asks participants to choose their own names, not use wardrobe defaults. */
+/** Multiplayer display-name admission and large-room duplicate name policy. */
 import { cleanRoomName } from "./roomName";
 import { isDefaultName } from "./roomNames";
 import type { RoomPlayer } from "./room";
@@ -10,7 +10,7 @@ export function requiresChosenRoomName(players: readonly RoomPlayer[]): boolean 
 }
 
 export function isChosenRoomName(value: string): boolean {
-  return !isDefaultName(cleanRoomName(value));
+  return !isDefaultName(cleanRoomName(value)) && cleanRoomName(value).toLowerCase() !== "gopher";
 }
 
 export function sameRoomNameCount(
@@ -26,17 +26,7 @@ export function sameRoomNameCount(
       (player.requestedName ?? player.name).toLowerCase() === candidate,
   ).length;
 }
-export function confirmedRoomName(code: string): string {
-  try {
-    return sessionStorage.getItem("gopher-confirmed-name:" + code) ?? "";
-  } catch {
-    return "";
-  }
-}
-export function confirmRoomName(code: string, name: string): void {
-  try {
-    sessionStorage.setItem("gopher-confirmed-name:" + code, name);
-  } catch {
-    // The mounted prompt still remembers the submission without storage.
-  }
+/** Solo can use its character name; a saved chosen name admits a multiplayer guest. */
+export function multiplayerNameRequired(solo: boolean | undefined, name: string): boolean {
+  return !solo && !isChosenRoomName(name);
 }
