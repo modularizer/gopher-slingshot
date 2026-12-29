@@ -48,6 +48,24 @@ A game is where shots start, what they aim at and how many rounds, and the addre
 
 Evidence: unit tests only (routing, base path, redirect defaults, public identity, custom blobs, each-location plans). Not yet exercised in two real browsers or on a phone.
 
+## Joining a running game
+
+An invitation discovers and synchronizes the existing room log before enrolling, so joining
+cannot create a competing room or rewrite an existing match. A player who joins before any shot
+in an untimed, non-trivia standard round can launch immediately. After a shot, during a timed
+or clue round, or on a fixed creator course, the newcomer watches until the next shared round
+and becomes an active player automatically. The current course, deadlines and recorded scores
+do not change; newcomers begin with zero points, without synthetic earlier shots. Explicit
+spectators stay spectators. A player arriving during the final reveal or after a completed
+match owns a seat for the next match, without being counted as a finisher. They can start
+a rematch with the existing players and receive a new active round.
+
+Once shots have been revealed, any active player can tap **Next round** to advance everyone
+immediately, without waiting for the other players' replays or confirmation. The shared aim
+lead-in remains synchronized. **Finish game** behaves the same way on the final round.
+An active score appeal still pauses advancement; auto-advance after the existing review
+countdown remains available. A spectator cannot initiate this action.
+
 ## Shared shot starts
 
 At the start of each supported multiplayer round, one accepted room event opens aiming on a
