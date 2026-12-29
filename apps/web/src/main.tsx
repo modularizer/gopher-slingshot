@@ -28,6 +28,8 @@ import { guessRoom } from "./roomGuess";
 import { GuideHost, GuidePage } from "./onboarding/GuideEntry";
 import { useEntryWarmup } from "./useEntryWarmup";
 import { RoomNavigation } from "./roomNavigation";
+import { LobbyMigration, LobbyMigrationOverlay } from "./LobbyMigration";
+import { LobbyMigrationCoordinator } from "./lobbyMigrationCoordinator";
 import { PrivateHistoryInvite } from "./telemetry/PrivateHistoryInvite";
 import { TelemetryObserver } from "./telemetry/TelemetryObserver";
 import { installRuntimeFailureTelemetry } from "./telemetry/runtimeFailureTelemetry";
@@ -51,11 +53,11 @@ const base = import.meta.env.BASE_URL;
 // Clear legacy counters are available only to the local QA fixture.
 const legacyTelemetryFixture =
   import.meta.env.DEV && import.meta.env.VITE_TEST_LEGACY_TELEMETRY === "1";
-function identifyScreen(explicitCreate = false): Screen {
+function identifyScreen(makeCode: () => string, explicitCreate: boolean): Screen {
   const initialURL = new URL(location.href);
-  const parsed = readRoute(initialURL, base, newCode);
+  const parsed = readRoute(initialURL, base, makeCode);
   const route = preserveFreshRoomIntent(
-    offlineOnly() ? localRoomRoute(parsed, newCode) : parsed,
+    offlineOnly() ? localRoomRoute(parsed, makeCode) : parsed,
     explicitCreate,
     Date.now(),
     tabStorage,
@@ -96,7 +98,7 @@ function writeRoomAddress(route: Extract<AppRoute, { screen: "room" }>, watchOnl
     history.replaceState(null, "", canonical);
 }
 
-const initialScreen = identifyScreen();
+const initialScreen = identifyScreen(newCode, false);
 
 /**
  * What peers meet at. A public room's game is part of its identity; an ordinary room's is not, so
@@ -252,16 +254,26 @@ function useConnectivity(route: AppRoute): {
 /** The room chooser and lobby share one document so warmed assets stay in memory. */
 function App(): React.JSX.Element {
   const [screen, setScreen] = useState(initialScreen);
+  const [migration] = useState(() => new LobbyMigrationCoordinator());
   const current = screen.route.screen;
   const connectivity = useConnectivity(screen.route);
   const gameEntry = current === "home" || current === "room";
   useEntryWarmup(current);
   useEffect(() => {
+    function releaseMigration(event: PageTransitionEvent): void {
+      if (!event.persisted) migration.dispose();
+    }
+    window.addEventListener("pagehide", releaseMigration);
+    return () => {
+      window.removeEventListener("pagehide", releaseMigration);
+    };
+  }, [migration]);
+  useEffect(() => {
     if (import.meta.env.PROD) registerGameWorker(base);
   }, []);
   useEffect(() => {
     function restore(): void {
-      setScreen(identifyScreen());
+      setScreen(identifyScreen(newCode, false));
     }
     window.addEventListener("popstate", restore);
     return () => {
@@ -269,40 +281,46 @@ function App(): React.JSX.Element {
     };
   }, []);
 
-  function navigate(address: string, create = false): void {
+  function commitNavigation(address: string, freshCode?: string, create = false): void {
     history.pushState(null, "", address);
-    setScreen(identifyScreen(create));
+    setScreen(identifyScreen(freshCode ? () => freshCode : newCode, create));
+  }
+  function navigate(address: string, create = false): void {
+    migration.navigate(address, commitNavigation, create);
   }
   return (
-    <RoomNavigation.Provider value={navigate}>
-      {gameEntry && <AudioUi />}
-      <ReplayExportHost />
-      <ChallengeShareHost />
-      {connectivity.history && <PrivateHistoryInvite />}
-      <TelemetryObserver enabled={connectivity.telemetry} privateEnabled={connectivity.history} />
-      {current !== "controller" && <DesktopCorners home={base} />}
-      <GuideHost autoOpen={gameEntry}>
-        <OnlinePresence
-          enabled={connectivity.broadcast}
-          ratingEnabled={connectivity.ratings}
-          waitForRoom={current === "room"}
-        >
-          {current === "telemetry" ? (
-            <Suspense
-              fallback={
-                <main>
-                  <p role="status">Opening telemetry…</p>
-                </main>
-              }
-            >
-              <TelemetryPage />
-            </Suspense>
-          ) : (
-            <AppScreen {...screen} />
-          )}
-        </OnlinePresence>
-      </GuideHost>
-    </RoomNavigation.Provider>
+    <LobbyMigration.Provider value={migration}>
+      <RoomNavigation.Provider value={navigate}>
+        {gameEntry && <AudioUi />}
+        <ReplayExportHost />
+        <ChallengeShareHost />
+        {connectivity.history && <PrivateHistoryInvite />}
+        <TelemetryObserver enabled={connectivity.telemetry} privateEnabled={connectivity.history} />
+        {current !== "controller" && <DesktopCorners home={base} />}
+        <GuideHost autoOpen={gameEntry}>
+          <OnlinePresence
+            enabled={connectivity.broadcast}
+            ratingEnabled={connectivity.ratings}
+            waitForRoom={current === "room"}
+          >
+            {current === "telemetry" ? (
+              <Suspense
+                fallback={
+                  <main>
+                    <p role="status">Opening telemetry…</p>
+                  </main>
+                }
+              >
+                <TelemetryPage />
+              </Suspense>
+            ) : (
+              <AppScreen {...screen} />
+            )}
+          </OnlinePresence>
+        </GuideHost>
+        <LobbyMigrationOverlay coordinator={migration} navigate={commitNavigation} />
+      </RoomNavigation.Provider>
+    </LobbyMigration.Provider>
   );
 }
 
