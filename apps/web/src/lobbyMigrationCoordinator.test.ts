@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoom, joinRoom } from "./room";
 import { LobbyMigrationCoordinator } from "./lobbyMigrationCoordinator";
 import { RoomMigrationChannel } from "./roomMigrationChannel";
-import { migrationLifetimeMs } from "./roomMigrationWire";
+import { migrationLifetimeMs, type MigrationFrame } from "./roomMigrationWire";
+import { readRoute } from "./roomRouting";
 
 const alex = "aaaaaaaaaaaa";
 const bob = "bbbbbbbbbbbb";
@@ -71,5 +72,40 @@ describe("coordinated lobby migration", () => {
     expect(a.current().flock).toBeUndefined();
     expect(closes[0]).toHaveBeenCalledTimes(1);
     expect(closes[2]).not.toHaveBeenCalled();
+  });
+  it("retains the source through the room chooser and shares exactly the newly allocated room", () => {
+    const room = joinRoom(createRoom("OLDROOM", alex, "Alex"), bob, "Bob", false);
+    const sent: MigrationFrame[] = [];
+    const migration = new RoomMigrationChannel(
+      alex,
+      () => room,
+      (frame) => {
+        sent.push(frame);
+      },
+    );
+    const coordinator = new LobbyMigrationCoordinator();
+    const close = vi.fn();
+    const commit = vi.fn<(address: string, freshCode?: string) => void>();
+    const unregister = coordinator.register({
+      migration,
+      close,
+      parkForMigration: vi.fn(),
+      pageHidden: vi.fn(),
+    });
+    coordinator.navigate("/", commit);
+    unregister();
+    expect(close).not.toHaveBeenCalled();
+    expect(commit).toHaveBeenCalledWith("/");
+    coordinator.navigate("/cities/world?rounds=5&difficulty=easy", commit);
+    expect(coordinator.current().proposal?.count).toBe(1);
+    coordinator.answerProposal(true);
+    const offer = sent[0];
+    if (offer?.type !== "offer") throw new Error("No migration offer");
+    const targetRoom = readRoute(new URL(offer.address, location.origin), "/", () => "UNEXPECTED");
+    expect(targetRoom).toMatchObject({
+      screen: "room",
+      code: commit.mock.calls.at(-1)?.[1],
+      fresh: false,
+    });
   });
 });
