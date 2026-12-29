@@ -89,13 +89,14 @@ export function Multiplayer({
   const [connection, setConnection] = useState("Connecting to room…");
   const [canRetry, setCanRetry] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const cancelLocation = useRef<() => void>(() => undefined);
   const mode = useLobbyPlayMode({
     game,
     state,
-    id,
     fresh,
     legacySeed: usesLegacySeed(seed, game),
     publish,
+    onCityMode: () => cancelLocation.current(),
   });
   const direction = useRoomAimDirection(resume, state, mode.phone);
   const { aim, heading, elevation, automaticLoft, onHeading, onElevation, receive } = direction;
@@ -118,6 +119,8 @@ export function Multiplayer({
     chooseOrigin: setPersonalOrigin,
     aim,
   });
+  cancelLocation.current = lobbyDevices.cancelLocation;
+  const initialRoom = useRoomGame(state, mode.setup.game, rules);
   useEffect(() => {
     const room = new RoomConnection({
       code,
@@ -129,6 +132,7 @@ export function Multiplayer({
       packBus,
       mayJoin: (known) => mayJoin.current(known),
       tutorialOpen: () => tutorial.current,
+      initialRoom: (room) => initialRoom.current(room),
       onState(next) {
         archive.record(next, personalOriginRef.current);
         capture(next);
@@ -149,7 +153,20 @@ export function Multiplayer({
       room.close();
       connectionRef.current = null;
     };
-  }, [archive, attempt, capture, code, id, launch, mayJoin, packBus, solo, tutorial, watchOnly]);
+  }, [
+    archive,
+    attempt,
+    capture,
+    code,
+    id,
+    initialRoom,
+    launch,
+    mayJoin,
+    packBus,
+    solo,
+    tutorial,
+    watchOnly,
+  ]);
   useMatchHandoff(state, id, () => {
     setState(null);
     setAttempt((value) => value + 1);
@@ -167,7 +184,6 @@ export function Multiplayer({
   function publish(next: RoomState): void {
     connectionRef.current?.settings(next);
   }
-  useRoomGame(state, id, mode.setup.game, publish, rules);
   const takeSeed = useCourseSeed(seed);
   useShareLocation(state, id, personalOrigin, (body) => connectionRef.current?.send(body));
   const [chosenLauncher, setLauncherId] = useState<string | undefined>(resume.launcherId);
