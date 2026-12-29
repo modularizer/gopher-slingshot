@@ -16,7 +16,6 @@ import { LaunchOriginPicker } from "./LaunchOriginPicker";
 import { findMode, places } from "./locations";
 import { ownsLocation } from "./roomEach";
 import { RoomStandingsHUD } from "./RoomStandingsHUD";
-import { LargeRoomNamePrompt } from "./LargeRoomNamePrompt";
 import { coursePackReady } from "./roomPackRequirement";
 import { LobbyPackControls } from "./creatorPacks/RoomPackControls";
 import { RoomLobby, type LobbyPlayOptions } from "./RoomLobby";
@@ -237,7 +236,6 @@ export function RoomPanel(props: Props): React.JSX.Element {
           <ActiveRoomStandings state={state} me={view.me} />
           {inLobby && <LobbySection {...props} />}
           {!playing && !inLobby && <RoomMembers state={state} />}
-          <RoomNameGate {...props} />
           {playing && view.target && view.origin && (
             <Suspense fallback={<p role="status">Opening the slingshot…</p>}>
               <RoomRound
@@ -287,13 +285,6 @@ export function RoomPanel(props: Props): React.JSX.Element {
         </section>
       </LobbyCameraContext.Provider>
     </RoomProfileProvider>
-  );
-}
-
-function RoomNameGate({ state, view, waitingForHost, name, onName }: Props) {
-  if (!view.me || waitingForHost) return null;
-  return (
-    <LargeRoomNamePrompt key={state.code} state={state} me={view.me} name={name} onName={onName} />
   );
 }
 
