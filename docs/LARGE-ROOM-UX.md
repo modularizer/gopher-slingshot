@@ -17,9 +17,9 @@ shot submission. Small rooms keep their existing screen flow.
 
 Tie names and outfits to stable player IDs. Before ten distinct active outfits
 are in actual use, locked outfits are exclusive. Once ten are in use, the room
-keeps sharing enabled even when people leave or switch costumes. A room with
-more than ten active players asks everyone to enter or confirm a chosen name or
-nickname. This does not require a legal name or unique name. Report how many
+keeps sharing enabled even when people leave or switch costumes. Every multiplayer room asks for a chosen name or nickname before
+admission, unless a name is already saved on the device. Solo games continue to
+allow the gopher's name. This does not require a legal name or unique name. Report how many
 others use the name while typing; allow the name unchanged. Names and costumes
 do not distinguish scores, users, or roster slots internally.
 
