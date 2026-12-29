@@ -93,7 +93,7 @@ describe("room costume claims", () => {
   });
 
   it("admits a late arrival at the next round without changing the current shooter list", () => {
-    const active = startRoom(roomyLobby(25), 4);
+    const active = startRoom({ ...roomyLobby(25), turnSeconds: 30 }, 4);
     const late = joinRoom(active, "late-entry", "Gus", false);
     expect(late.players.at(-1)).toMatchObject({ spectator: true, watchOnly: false });
     const next = advanceRoom({ ...late, phase: "reveal" }, 1000);
