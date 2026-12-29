@@ -161,6 +161,14 @@ function SetupHandoff({
   );
 }
 
+function PresetOriginAction({ choose }: { choose?: (() => void) | undefined }) {
+  return choose ? (
+    <button type="button" className="secondary" onClick={choose}>
+      Use San Francisco instead
+    </button>
+  ) : null;
+}
+
 function DeviceSetupCard({
   devices,
   stuck = false,
@@ -202,11 +210,7 @@ function DeviceSetupCard({
           />
         ))}
       </ul>
-      {devices.usePresetOrigin && (
-        <button type="button" className="secondary" onClick={devices.usePresetOrigin}>
-          Use San Francisco instead
-        </button>
-      )}
+      <PresetOriginAction choose={devices.usePresetOrigin} />
       {message && <p role="status">{message}</p>}
       {showHelp && (
         <>
