@@ -12,7 +12,7 @@ export function LaunchPrivacyChoices(): React.JSX.Element {
         label="Launch point shown in public games"
         options={[
           { id: "nearby", label: "Within 20 miles" },
-          { id: "different-city", label: "Use San Francisco" },
+          { id: "different-city", label: "Show San Francisco" },
         ]}
         value={privacy}
         onChange={setLaunchPrivacy}
