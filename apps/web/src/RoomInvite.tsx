@@ -1,4 +1,5 @@
 /** Copy the raw room code or a direct invite without leaving the room. */
+import { RoomNavigationLink } from "./roomNavigation";
 import { useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { parsePublicRoom } from "./publicLobby";
@@ -63,7 +64,7 @@ function RoomPrivacyLink({
   const isPublic = parsePublicRoom(code) !== null;
   const label = isPublic ? "Start a private room" : "Join a public room";
   const link = (
-    <a
+    <RoomNavigationLink
       className="link-button secondary room-invite-link"
       // The room chooser has the private-room and invite entry points.
       href={isPublic ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + "public"}
@@ -72,7 +73,7 @@ function RoomPrivacyLink({
     >
       <CopyIcon kind={isPublic ? "lock" : "globe"} />
       {slot && <span>{label}</span>}
-    </a>
+    </RoomNavigationLink>
   );
   return slot ? createPortal(link, slot) : link;
 }
