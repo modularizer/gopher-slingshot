@@ -4,7 +4,6 @@
  */
 import { maskPublicMatchCode, publicRoomCourseOrigin } from "./publicLaunchPrivacy";
 import { aimScoringRule } from "@gopher/engine";
-import type { RoomPackBus } from "./creatorPacks/roomPackBus";
 import type { SabotageCommand } from "./roomSabotage";
 import { lobbyAutomation, lobbyStartDeadline } from "./roomLobbyAutomation";
 import { roomGameSeed } from "./roomGameSeed";
@@ -15,21 +14,19 @@ import { canSkipPodium } from "./roomReview";
 import { foldRoom, mergeEvents, nextEvent, type RoomEvent, type RoomEventBody } from "./roomLog";
 import { loadRoomLog, saveRoomLog } from "./roomLogStore";
 import { settingsEvents } from "./roomSettingsEvents";
-import type { MatchLaunch } from "./matchLaunch";
-import {
-  publicRoom,
-  validSubmission,
-  type RoomPlayer,
-  type RoomState,
-  type RoundScore,
-} from "./room";
+import { publicRoom, validSubmission, type RoomState, type RoundScore } from "./room";
 import type { ScoreMeshRoom } from "./scoreMeshRoom";
 import { isScoreMeshRoom } from "./scoreMeshTopology";
 import { RoomDiscovery } from "./roomDiscovery";
 import { RoomClockSync } from "./roomClockSync";
 import { projectRoomAimClock } from "./roomTriviaReplay";
 import { readingBlocksLocalShot } from "./triviaIntroState";
-type RoomStatus = (message: string, retry?: boolean) => void;
+import {
+  helloBody,
+  needsCapabilityRefresh,
+  sameShotRound,
+  type RoomConnectOptions,
+} from "./roomConnectOptions";
 const pulseMs = 650;
 /** Share what we hold every few pulses, so a missed message is repaired within seconds. */
 const digestEveryPulses = 3;
@@ -37,41 +34,8 @@ const digestEveryPulses = 3;
 const dueRetryMs = 2000;
 /** Spacing between players who might each report the same expired timer. */
 const staggerMs = 400;
-export interface RoomConnectOptions {
-  code: string;
-  id: string;
-  /** Set on the first load of a room a public lobby handed this player to. */
-  launch?: MatchLaunch | undefined;
-  watchOnly: boolean;
-  /** Never open MQTT signalling or WebRTC: the room is this browser alone. */
-  solo?: boolean | undefined;
-  name: string;
-  packBus?: RoomPackBus;
-  mayJoin?: (known: RoomState | undefined) => boolean;
-  tutorialOpen?: () => boolean;
-  /** Configure a room this connection actually creates, before showing its lobby. */
-  initialRoom?: (room: RoomState) => RoomState;
-  onState: (state: RoomState) => void;
-  onStatus: RoomStatus;
-}
 const eventId = (event: RoomEvent): string => `${event.peer}:${event.seq.toString()}`;
-function sameShotRound(live: RoomState, expected: RoomState): boolean {
-  return (
-    live.code === expected.code &&
-    live.hostId === expected.hostId &&
-    live.matchSerial === expected.matchSerial &&
-    live.matchSeed === expected.matchSeed &&
-    live.triviaPlayback?.replay === expected.triviaPlayback?.replay
-  );
-}
-function needsCapabilityRefresh(player: RoomPlayer): boolean {
-  return (
-    !player.supportsLongRouteScoring ||
-    !player.supportsSharedAim ||
-    !player.supportsGagConsent ||
-    !player.supportsSharedCourt
-  );
-}
+export type { RoomConnectOptions } from "./roomConnectOptions";
 export class RoomConnection {
   private transport: PeerRoom | ScoreMeshRoom | undefined;
   private log: RoomEvent[];
@@ -82,6 +46,7 @@ export class RoomConnection {
   private pulses = 0;
   private helloSent = false;
   private initializingRoom = false;
+  private readonly historyFrontier = new Map<string, number>();
   private readonly clocks = new RoomClockSync();
   private readonly sentAt = new Map<string, number>();
   private readonly startedAt = Date.now();
@@ -154,6 +119,7 @@ export class RoomConnection {
       }
       return;
     }
+    if (!this.joinHistoryReady()) return;
     if (!this.discovery.warning) this.options.onStatus("");
     if (!this.initializingRoom) this.options.onState(this.display(this.room));
   }
@@ -171,6 +137,11 @@ export class RoomConnection {
     };
   }
   private say(body: RoomEventBody, at = Date.now()): void {
+    if (
+      body.kind !== "hello" &&
+      !this.room?.players.some((player) => player.id === this.options.id)
+    )
+      return;
     const event = nextEvent(this.log, this.options.id, body, at);
     this.log = mergeEvents(this.log, [event]);
     this.refresh();
@@ -179,7 +150,7 @@ export class RoomConnection {
   private receive(message: RoomMessage, sender: string): void {
     if (this.closed) return;
     if (message.kind === "digest") {
-      this.sendMissing(message.have, sender);
+      this.receiveDigest(message.have, sender);
       return;
     }
     const known = new Set(this.log.map(eventId));
@@ -192,6 +163,13 @@ export class RoomConnection {
     this.refresh();
     if (this.transport && "sendTo" in this.transport)
       this.transport.send({ kind: "events", events: fresh }, sender);
+  }
+  private receiveDigest(have: Record<string, number>, sender: string): void {
+    const wasReady = this.joinHistoryReady();
+    for (const [peer, seq] of Object.entries(have))
+      this.historyFrontier.set(peer, Math.max(this.historyFrontier.get(peer) ?? 0, seq));
+    this.sendMissing(have, sender);
+    if (!wasReady && this.joinHistoryReady()) this.refresh();
   }
   private digest(): Record<string, number> {
     const have: Record<string, number> = {};
@@ -232,7 +210,15 @@ export class RoomConnection {
   private refreshScoringCapability(): void {
     if (this.room?.phase === "lobby" && this.due("hello", 5000)) this.sayHello();
   }
+  private joinHistoryReady(): boolean {
+    if (!this.options.joinExisting || this.options.solo) return true;
+    if (this.room?.players.some((player) => player.id === this.options.id)) return true;
+    if (!this.room || ![...this.historyFrontier.values()].some((seq) => seq > 0)) return false;
+    const local = this.digest();
+    return [...this.historyFrontier].every(([peer, seq]) => (local[peer] ?? 0) >= seq);
+  }
   private ensureJoined(): void {
+    if (!this.joinHistoryReady()) return;
     const me = this.room?.players.find((player) => player.id === this.options.id);
     if (me) {
       this.helloSent = true;
@@ -248,30 +234,14 @@ export class RoomConnection {
   private sayHello(): void {
     const initialize = !this.room && Boolean(this.options.initialRoom);
     this.initializingRoom = initialize;
-    const tutorial = this.room?.phase === "lobby" && this.options.tutorialOpen?.() === true;
-    this.say({
-      kind: "hello",
-      name: this.name,
-      spectator: this.options.watchOnly,
-      aimScoring: true,
-      routeScoring: true,
-      landingScoring: true,
-      longRouteScoring: true,
-      sharedAim: true,
-      scoreAppeals: true,
-      sharedCourt: true,
-      robinHood: true,
-      sabotage: true,
-      prankGifts: true,
-      gagOGram: true,
-      gagConsent: true,
-      ...(tutorial && { tutorial: true }),
-    });
+    this.say(helloBody(this.options, this.name, this.room));
+    if (initialize) this.finishInitialRoom();
+  }
+  private finishInitialRoom(): void {
     const created = this.room;
-    if (initialize && created && this.options.initialRoom)
-      this.settings(this.options.initialRoom(created));
+    if (created && this.options.initialRoom) this.settings(this.options.initialRoom(created));
     this.initializingRoom = false;
-    if (initialize && this.room) this.options.onState(this.display(this.room));
+    if (this.room) this.options.onState(this.display(this.room));
   }
   private stagger(room: RoomState): number {
     const ids = room.players.filter((player) => !player.spectator).map((player) => player.id);
@@ -389,6 +359,13 @@ export class RoomConnection {
     }
   }
   nextRound(round: number): void {
+    const room = this.room;
+    if (
+      room?.phase !== "reveal" ||
+      room.round !== round ||
+      !room.players.some((p) => p.id === this.options.id && !p.spectator)
+    )
+      return;
     this.say({ kind: "review", round, ready: true, skip: true });
     this.automate();
   }
