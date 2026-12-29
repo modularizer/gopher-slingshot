@@ -1,11 +1,13 @@
 /** Same-document links preserve warmed models and the guide as players enter rooms. */
 import { createContext, useContext, type ComponentProps, type MouseEvent } from "react";
 
-export const RoomNavigation = createContext((address: string) => {
-  location.assign(address);
-});
+export const RoomNavigation = createContext<(address: string, create?: boolean) => void>(
+  (address) => {
+    location.assign(address);
+  },
+);
 
-export function useRoomNavigation(): (address: string) => void {
+export function useRoomNavigation(): (address: string, create?: boolean) => void {
   return useContext(RoomNavigation);
 }
 
