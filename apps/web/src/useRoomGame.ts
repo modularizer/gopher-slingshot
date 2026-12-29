@@ -15,27 +15,15 @@ import { roomPath } from "./roomRouting";
 
 export function useRoomGame(
   state: RoomState | null,
-  playerId: string,
-  wanted: Game | undefined,
-  publish: (next: RoomState) => void,
+  wanted: Game,
   rules?: RoomRuleDraft,
-): void {
+): React.RefObject<(room: RoomState) => RoomState> {
   const daily = useContext(DailyContext);
-  const applied = useRef(false);
-  const settings = useRef(publish);
-  settings.current = publish;
-  useEffect(() => {
-    if (!state || (!wanted && !rules) || applied.current) return;
-    applied.current = true;
-    const fresh = state.hostId === playerId && state.phase === "lobby" && state.revision === 0;
-    if (!fresh) return;
-    const configured = roomWithDraft(
-      state,
-      wanted,
-      parsePublicRoom(state.code) ? undefined : rules,
-    );
-    settings.current(daily ? applyDailyMarker(configured, daily) : configured);
-  }, [state, playerId, wanted, rules, daily]);
+  const initial = useRef<(room: RoomState) => RoomState>((room) => room);
+  initial.current = (room) => {
+    const configured = roomWithDraft(room, wanted, parsePublicRoom(room.code) ? undefined : rules);
+    return daily ? applyDailyMarker(configured, daily) : configured;
+  };
   const code = state?.code;
   const modeId = state?.modeId;
   const personal = state?.allowPlayerOrigins ?? false;
@@ -62,4 +50,5 @@ export function useRoomGame(
     if (location.pathname === path) return;
     history.replaceState(null, "", path + location.search);
   }, [code, modeId, originId, personal, rounds, difficulty, shotMode, compassAllowed]);
+  return initial;
 }
