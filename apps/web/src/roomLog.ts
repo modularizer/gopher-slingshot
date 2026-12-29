@@ -35,7 +35,7 @@ import { applyRoomAppeal, markSharedCourt, type AppealCommand } from "./roomAppe
 import { roundAimClock } from "./roomTriviaReplay";
 import { departRoomPlayer } from "./roomDeparture";
 import { setRoomObserver } from "./roomObserver";
-import { handOffLobby } from "./publicLobby";
+import { canStartRematch, handOffLobby } from "./publicLobby";
 import { configureResultDelays, type ResultDelays } from "./resultDelays";
 import { canSkipPodium, refreshRoomReview, setRoomReviewReady } from "./roomReview";
 import type { ShotMode } from "./roomControls";
@@ -309,7 +309,7 @@ const handlers: Handlers = {
         )
       : state,
   depart: (state, peer) => departRoomPlayer(releaseFirstPlayer(state, peer), peer),
-  reset: (state, _peer, at) => resetRoom(state, at),
+  reset: (state, peer, at) => (canStartRematch(state, peer) ? resetRoom(state, at) : state),
   handoff: (state, _peer, _at, body) => handOffLobby(state, body.code),
 };
 
