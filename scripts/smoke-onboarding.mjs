@@ -1798,6 +1798,7 @@ record(
     const mobile = await context(browser, { apple: true, location: "denied", motion: "ready" });
     const desktop = await context(browser, {}, viewport(390, 844), false);
     try {
+      await useOnboardingRelay([mobile.ctx, desktop.ctx]);
       for (const profile of [mobile, desktop]) {
         await profile.page.goto(url());
         await skipGuide(profile.page);
@@ -1806,6 +1807,17 @@ record(
       assert.match(await quick(mobile.page).getAttribute("href"), /\/me\/world-mix$/);
       assert.match(await quick(desktop.page).getAttribute("href"), /\/cities\/world-mix$/);
       await quick(desktop.page).click();
+      const namePrompt = desktop.page.getByRole("dialog", { name: "Your name" });
+      await shown(namePrompt);
+      const nameInput = namePrompt.getByRole("textbox", { name: "Your name" });
+      await nameInput.fill("Gopher");
+      await namePrompt.getByRole("button", { name: "Continue" }).click();
+      await shown(namePrompt.getByRole("alert"));
+      await namePrompt.press("Escape");
+      assert(await namePrompt.isVisible());
+      await nameInput.fill("Desktop Player");
+      await namePrompt.getByRole("button", { name: "Continue" }).click();
+      await namePrompt.waitFor({ state: "hidden" });
       await shown(start(desktop.page));
       assert(await desktop.page.getByRole("radio", { name: "City to city" }).isChecked());
       assert.equal(await desktop.page.getByRole("group", { name: "Aim with" }).count(), 0);
@@ -1820,10 +1832,17 @@ record(
       assert(await mobile.page.getByRole("radio", { name: "Point my phone" }).isChecked());
       await mobile.page.getByRole("radio", { name: "Drag the screen" }).locator("..").click();
       await mobile.page.getByRole("radio", { name: "City to city" }).locator("..").click();
+      const mobileNamePrompt = mobile.page.getByRole("dialog", { name: "Your name" });
+      await shown(mobileNamePrompt);
+      await mobileNamePrompt.getByRole("textbox", { name: "Your name" }).fill("Mobile Player");
+      await mobileNamePrompt.getByRole("button", { name: "Continue" }).click();
+      await mobileNamePrompt.waitFor({ state: "hidden" });
+      await shown(start(mobile.page));
       await mobile.page.waitForURL(/\/cities\/world-mix\//);
+      assert(await mobile.page.getByRole("radio", { name: "City to city" }).isChecked());
       const { geo, motion, camera } = await read(mobile.page);
       assert.deepEqual({ geo, motion, camera }, { geo: 0, motion: 0, camera: 0 });
-      return "wide or narrow does not pick the mode; optional switch never prompts";
+      return "device defaults and mandatory multiplayer name preserved; optional switch never requests sensors";
     } finally {
       await Promise.all([mobile.ctx.close(), desktop.ctx.close()]);
     }
