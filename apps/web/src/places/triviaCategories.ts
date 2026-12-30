@@ -7,6 +7,7 @@ import { landmarkTrivia } from "./triviaLandmarks";
 import { natureTrivia } from "./triviaNature";
 import { triviaRegions, type TriviaRow } from "./triviaRow";
 import { sportsTrivia } from "./triviaSports";
+import { expandedTriviaRows } from "./triviaExpansion";
 
 export const mixedTriviaId = "trivia-mixed";
 
@@ -40,7 +41,11 @@ function course(id: string, name: string, entries: readonly QuizEntry[]) {
   };
 }
 
-const bundles = packs.map(({ id, name, rows }) => ({ id, name, entries: entriesFor(id, rows) }));
+const bundles = packs.map(({ id, name, rows }) => ({
+  id,
+  name,
+  entries: entriesFor(id, [...rows, ...expandedTriviaRows(id)]),
+}));
 const entries = bundles.flatMap((bundle) => bundle.entries);
 export const triviaPlaces = placesFrom(entries.map(({ place }) => place));
 
