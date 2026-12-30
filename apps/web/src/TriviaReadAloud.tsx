@@ -16,7 +16,8 @@ function voiceScore(voice: SpeechSynthesisVoice): number {
   return quality + accent + (voice.localService ? 3 : 0);
 }
 
-function playDeviceVoice(question: string): (() => void) | undefined {
+/** Use the local device’s selected English speaking voice for an unrecorded clue or answer. */
+export function playTriviaDeviceVoice(question: string): (() => void) | undefined {
   if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance !== "function")
     return undefined;
   const utterance = new SpeechSynthesisUtterance(question);
@@ -69,7 +70,7 @@ export function TriviaReadAloud({
       if (wait > 0) {
         timer = window.setTimeout(fallback, wait);
       } else if (!endSpeech && !masterMuted() && Date.now() < until) {
-        endSpeech = playDeviceVoice(question);
+        endSpeech = playTriviaDeviceVoice(question);
       }
     }
     function sync(): void {
