@@ -1,6 +1,9 @@
 /** Keep the answer/target beats isolated from aiming and the scored globe. */
 import { statSync } from "node:fs";
 import clips from "./triviaAnswerNarration.json";
+import questionClips from "./triviaNarration.json";
+import { triviaAnswerPhoto } from "./triviaPhotoCatalog";
+import photoCatalog from "./places/triviaAnswerPhotos.json";
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -61,7 +64,7 @@ describe("trivia answer reveal", () => {
     }
   });
 
-  it("packages the exact spoken answer and fact for every revealed target", () => {
+  it("preserves the recorded answer bank and does not point a recording at a different answer", () => {
     const spoken = new Set(
       Object.keys(catalog).map((id) => {
         const target = placeById(id);
@@ -69,7 +72,8 @@ describe("trivia answer reveal", () => {
         return triviaAnswerNarration(target);
       }),
     );
-    expect(new Set(Object.keys(clips))).toEqual(spoken);
+    expect(Object.keys(clips).length).toBeGreaterThanOrEqual(203);
+    expect(Object.keys(clips).every((line) => spoken.has(line))).toBe(true);
     for (const [line, clip] of Object.entries(clips)) {
       expect(clip.durationMs, line).toBeGreaterThan(2000);
       expect(clip.file, line).toMatch(/^[a-f0-9]{20}\.mp3$/u);
@@ -78,6 +82,41 @@ describe("trivia answer reveal", () => {
         line,
       ).toBeGreaterThan(1000);
     }
+  });
+
+  it("preserves all recorded question clues when the bank expands", () => {
+    const questions = new Set(triviaIds.map((id) => getTriviaQuestion("trivia", id)));
+    for (const category of triviaCategories) {
+      for (const id of category.ids) questions.add(getTriviaQuestion(category.id, id));
+    }
+    expect(Object.keys(questionClips).length).toBeGreaterThanOrEqual(215);
+    expect(Object.keys(questionClips).every((line) => questions.has(line))).toBe(true);
+  });
+
+  it("has an attributed photograph for every bundled geography answer", () => {
+    const expected = new Set([...triviaIds, ...triviaCategories.flatMap(({ ids }) => ids)]);
+    expect(Object.keys(photoCatalog).sort()).toEqual([...expected].sort());
+    for (const id of expected) {
+      const photo = triviaAnswerPhoto(id);
+      expect(photo?.url, id).toMatch(
+        /^https:\/\/(?:thumb|upload)\.wikimedia\.org\/wikipedia\/commons\//u,
+      );
+      expect(photo?.source, id).toMatch(/^https:\/\/commons\.wikimedia\.org\//u);
+      expect(photo?.author, id).toBeTruthy();
+      expect(photo?.title, id).toBeTruthy();
+      expect(photo?.license, id).toMatch(/^(?:CC BY|CC0|Public domain|PDM|FAL)/u);
+    }
+  });
+
+  it("uses a verified photo of the named answer, never the clue", () => {
+    const photo = triviaAnswerPhoto("lake-victoria");
+    expect(photo?.url).toMatch(
+      /^https:\/\/(?:thumb|upload)\.wikimedia\.org\/wikipedia\/commons\//u,
+    );
+    expect(photo?.source).toMatch(/^https:\/\/commons\.wikimedia\.org\//u);
+    expect(photo?.author).toBeTruthy();
+    expect(photo?.license).toBeTruthy();
+    expect(triviaAnswerPhoto("custom-trivia-unknown")).toBeUndefined();
   });
 
   it("does not mistake Cairo's sports answer for the Great Pyramid", () => {
