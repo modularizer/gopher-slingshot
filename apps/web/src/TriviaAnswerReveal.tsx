@@ -5,6 +5,7 @@ import type { RoomState } from "./room";
 import { getTriviaQuestion } from "./places/triviaClues";
 import { costumes } from "./gopher/costumes";
 import { TriviaReadAloud } from "./TriviaReadAloud";
+import { TriviaAnswerPhoto } from "./TriviaAnswerPhoto";
 import {
   triviaAnswerFact,
   triviaAnswerNarration,
@@ -103,7 +104,10 @@ export function TriviaAnswerReveal({
           {target.name}
         </h2>
         {target.locale && <p className="trivia-answer-locale">{target.locale}</p>}
-        <TargetGlobe target={target} />
+        <div className="trivia-answer-visual">
+          <TriviaAnswerPhoto id={target.id} name={target.name} />
+          <TargetGlobe target={target} />
+        </div>
         <p className="trivia-answer-coordinates">{triviaPinCoordinates(target)}</p>
         {fact && (
           <p className="trivia-answer-fact">

@@ -398,7 +398,7 @@ allowed or turned off for the room. If left unchanged, it follows the difficulty
 travel in the room link and apply to all players.
 
 Open **Trivia** in the course picker to choose **Capitals**, **Landmarks**, **Natural Wonders**, **History**,
-**Sports**, or **Arts & Culture** (32 questions each). **Mixed** draws from all 192. The selected pack
+**Sports**, or **Arts & Culture** (107 questions each). **Mixed** draws from all 642 categorized questions. The selected pack
 is part of the room link; original Trivia links still use the original 31-question pool.
 
 Trivia clues use events, people, designs, or other identifying facts without naming the answer's
@@ -414,8 +414,13 @@ after a player has fired; skipping ahead to aim doesn't stop other players from 
 
 The clips are synthesized locally with Kokoro v1.0 `am_fenrir` and Jerry’s approved cartoon voice processing
 ([model and license](https://huggingface.co/hexgrad/Kokoro-82M)). No model or voice API is shipped.
-The player fetches only the current MP3 when unmuted. After the shot replay, Jerry reads the answer and fun fact in the same voice. The shot-results button shows when the card will advance; replay restarts both the clip and its countdown. Edited or unavailable clips fall back to
-device speech. To regenerate edited questions, install `kokoro-onnx` and FFmpeg with the `rubberband` filter, download the local
+The player fetches only the current MP3 when unmuted. The original recordings are preserved.
+Newly authored clues and answers without recordings use the device's English speaking voice and
+a word-count reading budget. After the shot replay, the answer card shows a real, attributed
+Wikimedia Commons photograph, the exact target globe, coordinates, and a fun fact. The photograph
+is fetched only after reveal and cached locally for subsequent offline visits; if it is unavailable,
+the globe and written answer remain usable. No photo loading blocks shot results.
+The shot-results button shows when the card will advance; replay restarts both narration and its countdown. To regenerate edited questions, install `kokoro-onnx` and FFmpeg with the `rubberband` filter, download the local
 [ONNX model and voice files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0),
 and run:
 

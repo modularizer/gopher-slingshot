@@ -8,16 +8,17 @@ import { matchPlan } from "../roomCoursePlan";
 import { validOriginId } from "../launchOrigins";
 import { currentTriviaCategory, mixedTriviaId, triviaCategories } from "./triviaCategories";
 import { getTriviaQuestion, triviaIds } from "./triviaClues";
+import { triviaExpansionSources } from "./triviaExpansion";
 
 describe("trivia categories", () => {
-  it("offers six packs of 32 unique clues and preserves the old 31-clue course", () => {
+  it("offers six packs of 107 unique clues and preserves the old 31-clue course", () => {
     const packs = triviaCategories.filter(({ id }) => id !== mixedTriviaId);
     expect(packs).toHaveLength(6);
     expect(triviaIds).toHaveLength(31);
     const questions = new Set<string>();
     for (const { id, ids, groups } of packs) {
-      expect(ids).toHaveLength(32);
-      expect(new Set(ids).size).toBe(32);
+      expect(ids).toHaveLength(107);
+      expect(new Set(ids).size).toBe(107);
       expect(groups.every((group) => group.length >= 2)).toBe(true);
       expect(groups[0]?.length).toBeGreaterThanOrEqual(5);
       expect(groups[1]?.length).toBeGreaterThanOrEqual(5);
@@ -32,8 +33,24 @@ describe("trivia categories", () => {
         expect(getTriviaQuestion("world", target)).toBeUndefined();
       }
     }
-    expect(currentTriviaCategory(mixedTriviaId)?.ids).toHaveLength(192);
-    expect(questions.size).toBe(192);
+    expect(currentTriviaCategory(mixedTriviaId)?.ids).toHaveLength(642);
+    expect(questions.size).toBe(642);
+  });
+
+  it("adds exactly 450 sourced clues while keeping the original 223", () => {
+    const ids = currentTriviaCategory(mixedTriviaId)?.ids ?? [];
+    expect(ids.length + triviaIds.length).toBeGreaterThanOrEqual(3 * 223);
+    expect(triviaExpansionSources.size).toBe(450);
+    for (const [id, { qid, article }] of triviaExpansionSources) {
+      expect(ids, id).toContain(id);
+      expect(id).toMatch(/^[a-z0-9][a-z0-9-]{0,62}$/u);
+      expect(qid, id).toMatch(/^Q\d+$/u);
+      expect(article, id).not.toBe("");
+      const place = placeById(id);
+      expect(place?.point.latitudeDeg, id).not.toBeUndefined();
+      expect(Math.abs(place?.point.latitudeDeg ?? Infinity), id).toBeLessThanOrEqual(90);
+      expect(Math.abs(place?.point.longitudeDeg ?? Infinity), id).toBeLessThanOrEqual(180);
+    }
   });
 
   it.each(triviaCategories)("$name has deterministic, geographically varied rounds", (category) => {

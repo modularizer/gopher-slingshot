@@ -111,7 +111,7 @@ on demand, never on startup. Reduced motion skips gags,
 and optional assets never block a replay if they aren't ready.
 
 Trivia answers stay hidden until the room has revealed the round. After the player's replay,
-one answer card shows the place, globe pin, coordinates, and a fact for the clue. Narration
+one answer card shows the place, an attributed photograph, globe pin, coordinates, and a fact for the clue. Photos load only after reveal and never block play. Narration
 reads the answer and its fact and follows master mute. Shot paths and scores come afterward.
 The room's results countdown still waits for the review to finish.
 

@@ -2324,6 +2324,20 @@ record(
       );
       await useOnboardingRelay([host.ctx, guest.ctx]);
       const players = [host, guest];
+      const photo = await readFile(
+        new URL("../apps/web/public/characters/01-classic.png", import.meta.url),
+      );
+      for (const { ctx } of players) {
+        await ctx.route(
+          /^https:\/\/(?:thumb|upload)\.wikimedia\.org\/wikipedia\/commons\//u,
+          (route) =>
+            route.fulfill({
+              body: photo,
+              contentType: "image/png",
+              headers: { "access-control-allow-origin": "*" },
+            }),
+        );
+      }
       for (const [index, { ctx, page }] of players.entries()) {
         await ctx.addInitScript(
           (name) => {
@@ -2337,10 +2351,13 @@ record(
                 : getContext.call(this, type, ...args);
             };
             const started = (window.__decodedTriviaAudio = []);
+            window.__spokenTrivia = [];
             if (name === "Quiz Guest") localStorage.setItem("gopher.audio.muted", "true");
             // No system voices. Track the fetched MP3 through real Web Audio decoding and playback.
             if ("speechSynthesis" in window) {
-              speechSynthesis.speak = () => undefined;
+              speechSynthesis.speak = (utterance) => {
+                window.__spokenTrivia.push(utterance.text);
+              };
               speechSynthesis.getVoices = () => [];
             }
             const encoded = new WeakMap(),
@@ -2394,6 +2411,7 @@ record(
           const question = page.getByRole("region", { name: "Trivia question", exact: true });
           await shown(question);
           assert.equal(await answer(page).count(), 0);
+          assert.equal(await page.locator(".trivia-answer-photo").count(), 0);
           await question.getByRole("button", { name: "Skip narration" }).click();
           await question.waitFor({ state: "hidden", timeout: 18000 });
         }),
@@ -2424,6 +2442,15 @@ record(
           assert.equal(await results(page).count(), 0);
           await shown(card.getByRole("img", { name: /^Earth centered on/ }));
           await shown(card.getByText("Fun fact:", { exact: true }));
+          await shown(card.locator(".trivia-answer-photo img"));
+          await page.waitForFunction(() => {
+            const image = document.querySelector(".trivia-answer-photo img");
+            return image?.complete && image.naturalWidth > 0;
+          });
+          assert.match(
+            await card.locator(".trivia-answer-photo figcaption a").first().getAttribute("href"),
+            /^https:\/\/commons\.wikimedia\.org\//u,
+          );
           assert.match(
             await card.locator(".trivia-answer-coordinates").innerText(),
             /° [NS] · .+° [EW]/,
@@ -2438,30 +2465,35 @@ record(
             return canvas?.getContext("2d")?.getImageData(148, 148, 1, 1).data[3] === 255;
           });
           const clip = manifest[`The answer was ${name.replaceAll(" / ", ", ")}. ${fact}`];
-          assert.ok(clip, "packaged clip contains this answer and its specific fun fact");
+          const spoken = `The answer was ${name.replaceAll(" / ", ", ")}. ${fact}`;
           const countdown = card.getByRole("button", { name: "Show shot results" });
           await shown(countdown.locator(".advance-countdown-bar"));
           assert.match(await countdown.innerText(), /[1-9]\d?s/);
+          const narration = { file: clip?.file, spoken };
+          const played = async () =>
+            page.evaluate(
+              ({ file, spoken }) =>
+                file
+                  ? window.__decodedTriviaAudio.filter((value) => value === file).length
+                  : window.__spokenTrivia.filter((value) => value === spoken).length,
+              narration,
+            );
+          const waitForNarration = (count) =>
+            page.waitForFunction(
+              ({ file, spoken, count }) =>
+                (file
+                  ? window.__decodedTriviaAudio.filter((value) => value === file).length
+                  : window.__spokenTrivia.filter((value) => value === spoken).length) >= count,
+              { ...narration, count },
+            );
           if (index === 0) {
-            await page.waitForFunction(
-              (file) => window.__decodedTriviaAudio.includes(file),
-              clip.file,
-            );
+            await waitForNarration(1);
             await card.getByRole("button", { name: "Replay answer" }).click();
-            await page.waitForFunction(
-              (file) => window.__decodedTriviaAudio.filter((value) => value === file).length === 2,
-              clip.file,
-            );
+            await waitForNarration(2);
           } else {
-            assert.equal(
-              await page.evaluate((file) => window.__decodedTriviaAudio.includes(file), clip.file),
-              false,
-            );
+            assert.equal(await played(), 0);
             await card.locator("[data-scene-audio-toggle]").click();
-            await page.waitForFunction(
-              (file) => window.__decodedTriviaAudio.includes(file),
-              clip.file,
-            );
+            await waitForNarration(1);
           }
           const compare = await card.evaluate((element) => {
             const bounds = element.querySelector(".trivia-round-card").getBoundingClientRect();
@@ -2492,6 +2524,100 @@ record(
       return "two clients stay blind until both shoot; actual answer/fact audio honors mute and replay; one client skips, the other auto-advances";
     } finally {
       await Promise.all([host.ctx.close(), guest.ctx.close()]);
+    }
+  },
+);
+
+record(
+  "Expanded trivia speaks new clues and loads photographs only after a solo shot",
+  async (browser) => {
+    const { ctx, page } = await context(browser, { noWorker: true }, viewport(320, 568));
+    try {
+      const { readFile } = await import("node:fs/promises");
+      const fixture = await readFile(
+        new URL("../apps/web/public/characters/01-classic.png", import.meta.url),
+      );
+      let photoRequests = 0;
+      await ctx.route(
+        /^https:\/\/(?:thumb|upload)\.wikimedia\.org\/wikipedia\/commons\//u,
+        (route) => {
+          photoRequests++;
+          return route.fulfill({
+            body: fixture,
+            contentType: "image/png",
+            headers: { "access-control-allow-origin": "*" },
+          });
+        },
+      );
+      await ctx.addInitScript(() => {
+        localStorage.setItem("gopher-guide-completed-v2", "yes");
+        localStorage.setItem("gopher.audio.muted", "false");
+        window.__spokenTrivia = [];
+        speechSynthesis.speak = (utterance) => {
+          window.__spokenTrivia.push(utterance.text);
+        };
+        speechSynthesis.getVoices = () => [];
+        const getContext = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+          return type === "webgl" || type === "webgl2"
+            ? null
+            : getContext.call(this, type, ...args);
+        };
+      });
+      await page.goto(url("cities/trivia-mixed/1/easy/QA-EXPANDED-TRIVIA?solo=1&seed=1"));
+      await shown(start(page), 20000);
+      await start(page).click();
+      const question = page.getByRole("region", { name: "Trivia question", exact: true });
+      await shown(question, 20000);
+      const clue = await question.getByRole("heading", { level: 2 }).innerText();
+      await page.waitForFunction((line) => window.__spokenTrivia.includes(line), clue);
+      assert.equal(photoRequests, 0);
+      const skip = question.getByRole("button", { name: "Skip narration" });
+      if (await skip.isVisible()) await skip.click();
+      await question.waitFor({ state: "hidden", timeout: 20000 });
+      const scene = page.locator(".aim-scene");
+      await shown(scene, 22000);
+      const fire = page.getByRole("button", { name: /^(Launch|Dig)( |$)/i }).first();
+      for (let i = 0; i < 30 && !(await fire.isVisible()); i++) {
+        await scene.press("ArrowUp");
+        await pause(160);
+      }
+      assert.equal(photoRequests, 0);
+      await fire.click();
+      const reveal = page.getByRole("region", { name: "Trivia answer", exact: true });
+      const skipReplay = page.getByRole("button", { name: "Skip to results", exact: true });
+      await shown(skipReplay.or(reveal).first(), 28000);
+      if (await skipReplay.isVisible()) await skipReplay.click().catch(() => undefined);
+      await shown(reveal, 18000);
+      await shown(reveal.locator(".trivia-answer-photo img"));
+      const name = await reveal.getByRole("heading", { level: 2 }).innerText();
+      const fact = (await reveal.locator(".trivia-answer-fact").innerText()).replace(
+        /^Fun fact:\s*/u,
+        "",
+      );
+      await page.waitForFunction(
+        (line) => window.__spokenTrivia.includes(line),
+        `The answer was ${name.replaceAll(" / ", ", ")}. ${fact}`,
+      );
+      assert.equal(photoRequests, 1);
+      const layout = await reveal.evaluate((element) => {
+        const box = element.querySelector(".trivia-round-card").getBoundingClientRect();
+        return {
+          top: box.top,
+          bottom: box.bottom,
+          height: innerHeight,
+          scroll: element.scrollHeight - element.clientHeight,
+        };
+      });
+      assert.ok(
+        layout.top >= 0 && layout.bottom <= layout.height && layout.scroll <= 1,
+        JSON.stringify(layout),
+      );
+      await reveal.getByRole("button", { name: "Show shot results" }).click();
+      await shown(page.getByRole("region", { name: "Round results", exact: true }), 20000);
+      return "new clue and answer spoken, no photo during aim, credited photo after shot, compact layout and results";
+    } finally {
+      await ctx.close();
     }
   },
 );
