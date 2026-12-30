@@ -116,3 +116,91 @@
     white-space: nowrap;
   }
 }
+
+/* A large location photo, with the exact target globe still visible in its corner. */
+.trivia-answer-visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+}
+
+.trivia-answer-photo {
+  width: 100%;
+  margin: 0;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #588e83;
+  border-radius: 12px;
+  background: #143b50;
+}
+
+.trivia-answer-photo img {
+  display: block;
+  width: 100%;
+  height: clamp(106px, 29dvh, 234px);
+  object-fit: contain;
+  position: relative;
+  z-index: 1;
+}
+
+.trivia-answer-photo::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 18px;
+  background: var(--trivia-photo) center / cover no-repeat;
+  filter: blur(16px) brightness(0.6);
+  transform: scale(1.08);
+}
+
+.trivia-answer-photo figcaption {
+  position: relative;
+  z-index: 1;
+  background: #143b50;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 4px 8px;
+  font-size: 0.66rem;
+  line-height: 1.15;
+  text-align: left;
+  color: #c3ddca;
+}
+
+.trivia-answer-photo figcaption a {
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trivia-answer-photo figcaption .trivia-photo-license {
+  flex-shrink: 0;
+}
+
+.trivia-answer-visual:has(.trivia-answer-photo) .trivia-target-globe {
+  position: absolute;
+  z-index: 2;
+  right: 8px;
+  bottom: 27px;
+  width: clamp(70px, 13dvh, 108px);
+  border: 2px solid #dfe7ca;
+  box-shadow: 0 4px 16px #071f2fcc;
+  pointer-events: none;
+}
+
+.trivia-answer-visual:has(.trivia-answer-photo) .trivia-target-pin {
+  width: 8px;
+  border-width: 1px;
+  box-shadow: 0 0 0 3px #f6b47755;
+}
+
+@media (max-height: 650px) {
+  .trivia-answer-photo img {
+    height: clamp(100px, 25dvh, 160px);
+  }
+  .trivia-answer-visual:has(.trivia-answer-photo) .trivia-target-globe {
+    width: 66px;
+  }
+}
